@@ -7,8 +7,11 @@
 // JS is the live open/closed line and the back-to-top button — the phone
 // "More links" disclosure is a native <details> and needs none.
 //
-// TWO SHAPES FROM ONE DOM — the breakpoint is md (768 px):
-//   ≥ md  the brand block and four link columns in a grid, exactly as before.
+// THREE SHAPES FROM ONE DOM:
+//   ≥ lg  a "need help?" band, then the brand block, three link columns and
+//         the Visit card in one row.
+//   md–lg the band, the brand block, the three link columns as an even row,
+//         and the Visit card full width beneath them, laid out sideways.
 //   < md  ONE compact block for a 360 px phone: the brand, a one-line mission,
 //         four essential links (About · Contact · Privacy · language), the
 //         social icons, and a single "More links" disclosure
@@ -18,7 +21,17 @@
 //         away (crawlers follow it; e2e/seo.spec.ts pins the hub links).
 //   The groups are plain headed lists, not per-column <details> accordions:
 //   an accordion inside the disclosure would be two taps to a link, and
-//   plain groups need no inline script to open them from md up.
+//   plain groups need no inline script to open them from md up. Inside the
+//   disclosure each group's links run two to a row, which halves the scroll
+//   to the last group. The help band is not drawn below md: its two
+//   destinations are already one tap away (Contact in the essential links,
+//   Request a book in "More links"), and the collapsed phone footer is
+//   height-budgeted (e2e/footer-mobile.spec.ts).
+//
+// The Visit card holds the live status, the address, the phone and the email
+// in one surface. Each contact row is a whole-row link (a 44 px target), and
+// the card is padded rather than `overflow-hidden`, so a keyboard focus halo
+// on a row is never clipped.
 //
 // No auth lookup and no cookies()/headers() here, deliberately: the footer is
 // on every public page and the public tree must stay prerenderable.
@@ -29,7 +42,7 @@ import { KOHA_OPAC_ACCOUNT_URL } from "@/lib/opac/links";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ExternalLink, Globe, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowRight, ExternalLink, Globe, Headset, Mail, MapPin, Phone } from "lucide-react";
 import { Seal } from "@/components/ui/core/Seal";
 import InstallPWA from "@/components/ui/pwa/InstallPWA";
 import LanguageSwitcher from "@/components/ui/core/LanguageSwitcher";
@@ -62,8 +75,26 @@ const LINK_CLASS =
 const QUICK_LINK_CLASS =
   "inline-flex min-h-11 items-center rounded-[10px] px-2.5 text-[14px] font-semibold text-blue-50 decoration-gold-300/80 decoration-[1.5px] underline-offset-4 transition-colors hover:text-white hover:underline";
 
+// The lift is decoration on top of the border/background change, never the
+// only hover signal, and it is off under reduced motion.
 const ICON_BUTTON_CLASS =
-  "focus-field inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-blue-50 outline-none transition-colors hover:border-gold-300/70 hover:bg-white/[0.08] hover:text-white";
+  "focus-field inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-blue-50 outline-none transition-[color,background-color,border-color,transform] duration-200 hover:border-gold-300/70 hover:bg-white/[0.08] hover:text-white motion-safe:hover:-translate-y-0.5";
+
+const CTA_PRIMARY_CLASS =
+  "focus-field group/cta inline-flex h-11 items-center gap-2 rounded-[11px] border border-gold-300 bg-gold-300 px-4.5 text-[14px] font-semibold text-blue-950 outline-none transition-colors hover:border-gold-200 hover:bg-gold-200";
+
+const CTA_SECONDARY_CLASS =
+  "focus-field inline-flex h-11 items-center rounded-[11px] border border-white/20 bg-white/[0.03] px-4.5 text-[14px] font-semibold text-blue-50 outline-none transition-colors hover:border-gold-300/70 hover:bg-white/[0.08] hover:text-white";
+
+// A row inside the Visit card. `border-transparent` gives the focus system a
+// border to recolour; the halo is drawn by `.focus-field` on keyboard focus.
+const CARD_ROW_CLASS =
+  "focus-field flex items-start gap-3 rounded-[11px] border border-transparent px-3 py-2.5 outline-none transition-colors hover:bg-white/[0.06]";
+
+// The navy plate with two soft light sources: gold from the top-left (the
+// seal's side), cool blue from the bottom-right. Pure CSS, no paint per frame.
+const FOOTER_SURFACE =
+  "bg-[var(--ptec-plate)] bg-[radial-gradient(60rem_26rem_at_0%_0%,rgba(237,203,85,0.07),transparent_70%),radial-gradient(52rem_30rem_at_100%_100%,rgba(120,150,235,0.12),transparent_70%)]";
 
 function FooterColumn({
   id,
@@ -113,8 +144,9 @@ function FooterLinkList({
   newTabLabel: string;
 }) {
   const lineHeight = locale === "km" ? "leading-7" : "";
+  // Two to a row inside the phone's "More links"; one column from md up.
   return (
-    <ul className="flex flex-col">
+    <ul className="grid grid-cols-2 gap-x-4 md:flex md:flex-col">
       {links.map((link) => (
         <li key={link.href}>
           {link.external ? (
@@ -125,7 +157,7 @@ function FooterLinkList({
               className={`${LINK_CLASS} ${lineHeight}`}
             >
               {link.label}
-              <ExternalLink className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+              <ExternalLink className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />
               <span className="sr-only"> {newTabLabel}</span>
             </a>
           ) : (
@@ -153,16 +185,40 @@ function SocialLink({ href, label, children }: { href: string; label: string; ch
   );
 }
 
-function ContactRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function CardIcon({ children }: { children: ReactNode }) {
   return (
-    <li className="flex items-start gap-3">
-      <span
-        className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-white/[0.06] text-gold-200"
-        aria-hidden="true"
-      >
-        {icon}
-      </span>
-      <div className="min-w-0 text-[14px] leading-6 text-blue-50">{children}</div>
+    <span
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-gold-300/[0.12] text-gold-200 ring-1 ring-inset ring-gold-300/20"
+      aria-hidden="true"
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A phone/email row in the Visit card: the whole row is the link. */
+function ContactRow({
+  href,
+  icon,
+  srLabel,
+  breakAll = false,
+  children,
+}: {
+  href: string;
+  icon: ReactNode;
+  srLabel: string;
+  breakAll?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <a href={href} className={`${CARD_ROW_CLASS} items-center text-blue-50 hover:text-white`}>
+        <CardIcon>{icon}</CardIcon>
+        <span className={`min-w-0 text-[14px] leading-6 ${breakAll ? "break-all" : ""}`}>
+          <span className="sr-only">{srLabel}: </span>
+          {children}
+        </span>
+      </a>
     </li>
   );
 }
@@ -234,9 +290,7 @@ export default async function Footer() {
   const khmerCopy = locale === "km" ? "leading-8" : "leading-7";
 
   return (
-    <footer
-      className={`relative mt-auto w-full bg-[var(--ptec-plate)] text-blue-50 ${FOCUS_TOKENS}`}
-    >
+    <footer className={`relative mt-auto w-full text-blue-50 ${FOOTER_SURFACE} ${FOCUS_TOKENS}`}>
       {/* A hairline gold gradient separates the page from the navy footer. */}
       <div
         aria-hidden="true"
@@ -249,11 +303,52 @@ export default async function Footer() {
         data-footer-inner
         className="mx-auto max-w-[1360px] px-5 pb-[calc(var(--ptec-mobile-nav-clearance)+1.5rem)] pt-8 sm:px-8 md:pt-12 lg:px-10 lg:pb-10 lg:pt-14"
       >
-        <div className="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2 md:gap-y-10 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1.35fr] lg:gap-x-10">
+        {/* ── Help band (md+) ── The one call to action the footer makes: a
+            reader who reached the bottom of a page without finding what they
+            came for. Named by a label, not a heading (see FooterColumn). */}
+        <section
+          aria-labelledby="footer-help-title"
+          className="mb-10 hidden items-center justify-between gap-6 rounded-[18px] border border-white/10 bg-gradient-to-r from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 md:flex lg:mb-14 lg:px-7 lg:py-6"
+        >
+          <div className="flex min-w-0 items-center gap-4">
+            <span
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-gold-300/[0.14] text-gold-200 ring-1 ring-inset ring-gold-300/25"
+              aria-hidden="true"
+            >
+              <Headset className="h-5 w-5" />
+            </span>
+            <div className="min-w-0" lang={locale === "km" ? "km" : undefined}>
+              <p
+                id="footer-help-title"
+                className={`font-semibold text-white ${locale === "km" ? "text-[16px] leading-8" : "text-[17px] leading-7"}`}
+              >
+                {t("helpTitle")}
+              </p>
+              <p className={`max-w-xl text-[14px] text-blue-100 ${locale === "km" ? "leading-7" : "leading-6"}`}>
+                {t("helpBody")}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <Link href="/contact" className={CTA_PRIMARY_CLASS}>
+              {t("askLibrarian")}
+              <ArrowRight
+                className="h-4 w-4 transition-transform duration-200 motion-safe:group-hover/cta:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </Link>
+            {/* Same `?action=` deep link as the Get help column. */}
+            <Link href="/?action=request#contribute" className={`${CTA_SECONDARY_CLASS} max-lg:hidden`}>
+              {t("requestBook")}
+            </Link>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-3 md:gap-y-10 lg:grid-cols-[1.45fr_1fr_1fr_1fr_1.5fr] lg:gap-x-10">
           {/* ── Brand block ── */}
           <section
             aria-labelledby="footer-brand-heading"
-            className="mb-4 space-y-4 md:col-span-2 md:mb-0 md:space-y-5 lg:col-span-1"
+            className="mb-4 space-y-4 md:col-span-3 md:mb-0 md:space-y-5 lg:col-span-1"
           >
             {/* data-standalone-hide: inside the INSTALLED app on a phone the
                 reader knows whose app this is — the brand block is a
@@ -367,29 +462,36 @@ export default async function Footer() {
             </nav>
 
             {/* ── Visit ── */}
-            <FooterColumn id="footer-visit-heading" title={t("columns.visit")} locale={locale}>
-              <div className="space-y-4">
-                <FooterOpenStatus
-                  initialStatus={initialStatus}
-                  spec={spec}
-                  closures={closures}
-                  locale={locale}
-                />
-                {/* The address card replaces the maps iframe: one link to the
-                    place, no third-party frame on every page. */}
-                <a
-                  href={cfg.links.mapPlace}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="focus-field group/map block rounded-[12px] border border-white/12 bg-white/[0.04] p-4 outline-none transition-colors hover:border-gold-300/70 hover:bg-white/[0.07]"
-                >
-                  <span className="flex items-start gap-3">
-                    <span
-                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-gold-300/15 text-gold-200"
-                      aria-hidden="true"
-                    >
+            <FooterColumn
+              id="footer-visit-heading"
+              title={t("columns.visit")}
+              locale={locale}
+              className="md:col-span-3 lg:col-span-1"
+            >
+              <div className="rounded-[16px] border border-white/12 bg-white/[0.035] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                <div className="px-3 py-2.5">
+                  <FooterOpenStatus
+                    initialStatus={initialStatus}
+                    spec={spec}
+                    closures={closures}
+                    locale={locale}
+                  />
+                </div>
+                <div aria-hidden="true" className="mx-3 h-px bg-white/10" />
+                {/* md–lg the card is full width, so the address and the
+                    contact rows sit side by side; stacked everywhere else. */}
+                <div className="pt-1.5 md:max-lg:grid md:max-lg:grid-cols-2 md:max-lg:gap-1.5">
+                  {/* The address row replaces the maps iframe: one link to the
+                      place, no third-party frame on every page. */}
+                  <a
+                    href={cfg.links.mapPlace}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${CARD_ROW_CLASS} group/map`}
+                  >
+                    <CardIcon>
                       <MapPin className="h-4 w-4" />
-                    </span>
+                    </CardIcon>
                     <span className="min-w-0">
                       <span
                         lang={locale === "km" ? "km" : undefined}
@@ -397,28 +499,27 @@ export default async function Footer() {
                       >
                         {address}
                       </span>
-                      <span className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold-200 underline-offset-4 group-hover/map:underline">
+                      <span className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold-200 decoration-[1.5px] underline-offset-4 group-hover/map:underline">
                         {t("getDirections")}
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
                         <span className="sr-only">({t("opensInMaps")})</span>
                       </span>
                     </span>
-                  </span>
-                </a>
-                <ul className="space-y-2.5">
-                  <ContactRow icon={<Phone className="h-3.5 w-3.5" />}>
-                    <span className="sr-only">{t("phoneLabel")}: </span>
-                    <a href={cfg.phoneTel} className="underline-offset-4 hover:underline">
+                  </a>
+                  <ul className="md:max-lg:self-center">
+                    <ContactRow href={cfg.phoneTel} icon={<Phone className="h-3.5 w-3.5" />} srLabel={t("phoneLabel")}>
                       {cfg.phoneIntl}
-                    </a>
-                  </ContactRow>
-                  <ContactRow icon={<Mail className="h-3.5 w-3.5" />}>
-                    <span className="sr-only">{t("emailLabel")}: </span>
-                    <a href={`mailto:${cfg.email}`} className="break-all underline-offset-4 hover:underline">
+                    </ContactRow>
+                    <ContactRow
+                      href={`mailto:${cfg.email}`}
+                      icon={<Mail className="h-3.5 w-3.5" />}
+                      srLabel={t("emailLabel")}
+                      breakAll
+                    >
                       {cfg.email}
-                    </a>
-                  </ContactRow>
-                </ul>
+                    </ContactRow>
+                  </ul>
+                </div>
               </div>
             </FooterColumn>
 
@@ -431,15 +532,16 @@ export default async function Footer() {
         </div>
 
         {/* ── Bottom bar ── */}
-        <div className="mt-6 border-t border-white/10 pt-5 md:mt-10 md:pt-6">
-          {/* Stacked on a phone, deliberately: the back-to-top button stays
-              at the LEFT of its own row, because at the bottom of a page the
-              assistant's floating button sits over the footer's right edge
-              (e2e/footer-mobile.spec.ts checks nothing is covered). */}
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="mt-6 border-t border-white/10 pt-5 md:mt-12 md:pt-6">
+          {/* On a phone the back-to-top button LEADS the copyright row, at the
+              left edge, because at the bottom of a page the assistant's
+              floating button sits over the footer's right edge
+              (e2e/footer-mobile.spec.ts checks nothing is covered). The row's
+              right padding keeps the copyright text out from under it too. */}
+          <div className="flex items-center gap-4 max-md:pr-16 md:justify-between">
             <nav
               aria-label={t("legal")}
-              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-blue-100"
+              className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-blue-100"
             >
               <span lang={locale === "km" ? "km" : undefined}>
                 {t("copyright", {
@@ -462,7 +564,7 @@ export default async function Footer() {
                 </span>
               ))}
             </nav>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3 max-md:order-first">
               {/* On a phone the language control is one of the essential links. */}
               <LanguageSwitcher locale={locale} className="text-blue-50 max-md:hidden" />
               <FooterBackToTop label={t("backToTop")} className={ICON_BUTTON_CLASS} />
