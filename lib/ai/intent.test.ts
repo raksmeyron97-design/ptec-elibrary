@@ -78,6 +78,21 @@ describe("extractQuery", () => {
     expect(extractQuery("តើមានសៀវភៅអំពីគរុកោសល្យទេ?")).toBe("គរុកោសល្យ");
   });
 
+  it("strips a 'how / where do we find' opening, with or without the auxiliary", () => {
+    // The reported question: the auxiliary is missing, and the whole sentence
+    // used to be searched as the topic.
+    expect(extractQuery("How we find books for teaching in grade 5?")).toBe("teaching in grade 5");
+    expect(extractQuery("How do I find books about classroom management?")).toBe("classroom management");
+    expect(extractQuery("Where can I get books on lesson planning?")).toBe("lesson planning");
+    expect(extractQuery("How to find theses on action research")).toBe("action research");
+    expect(extractQuery("How can students find books for grade 3 mathematics?")).toBe("grade 3 mathematics");
+  });
+
+  it("leaves a 'how' question that is not a search request alone", () => {
+    expect(extractQuery("How does formative assessment work?")).not.toMatch(/^does/);
+    expect(extractQuery("How we teach fractions")).toBe("How we teach fractions");
+  });
+
   it("never returns empty — a bare verb keeps the original text", () => {
     expect(extractQuery("find")).toBeTruthy();
   });

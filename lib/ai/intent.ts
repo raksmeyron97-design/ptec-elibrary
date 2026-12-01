@@ -457,6 +457,13 @@ export function documentQuestionKind(lower: string): "content" | "overview" | nu
 // Strips the "find me books about" scaffolding so the retained text is the
 // topic — which is what gets embedded and cached.
 const LEAD_STRIP = [
+  // "How (do) we find books for X", "Where can I get books on X", "How to
+  // find X". Without it the whole sentence was the topic: "How we find books
+  // for teaching in grade 5" was searched for verbatim and answered "I
+  // couldn't find anything about …" (reported 2026-11-30). The auxiliary is
+  // optional because readers writing in a second language often drop it.
+  /^(?:how|where)\s+(?:(?:do|can|could|should|would|might)\s+)?(?:i|we|you|one|students?|teachers?)\s+(?:find|get|search\s+for|look\s+for|locate|access)\s+/i,
+  /^(?:how|where)\s+to\s+(?:find|get|search\s+for|look\s+for|locate|access)\s+/i,
   /^(please\s+)?(can you\s+|could you\s+|i want to\s+|i'?d like to\s+|i am looking for\s+|i'?m looking for\s+)?/i,
   /^(do you have\s+(any\s+)?|show me\s+(some\s+)?|find\s+(me\s+)?(some\s+)?|search for\s+|look for\s+|list\s+(some\s+)?|recommend\s+(me\s+)?(some\s+)?|suggest\s+(me\s+)?(some\s+)?)/i,
   /^(any\s+)?(good\s+)?(e-?books?|books?|theses|thesis|dissertations?|research(\s+papers?)?|articles?|posts?|news)\s+(about|on|regarding|related to|concerning|for)\s+/i,

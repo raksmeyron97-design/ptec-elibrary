@@ -14,6 +14,12 @@ import { ASK_OPEN_EVENT, type AskOpenDetail } from "@/lib/ask/open";
 // The resource page the reader is on, if any. Sent as `context` so retrieval
 // can scope to that record (lib/ask/resource-context.ts).
 import { resourceContext } from "@/lib/ask/resource-context";
+import {
+  classifyAskFailure,
+  historyForRequest,
+  type AskFailure,
+  type AskFailureKind,
+} from "@/lib/ask/failure";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface Book {
@@ -153,7 +159,7 @@ interface ChatMessage {
   books?: Book[];
   sources?: AnswerSource[];
   isError?: boolean;
-  errorKind?: "quota" | "cooldown" | "global_limit" | "auth" | "general";
+  errorKind?: AskFailureKind;
 }
 
 // ── Sparkle icon ──────────────────────────────────────────────────────────────
@@ -420,82 +426,70 @@ export default function AskWidget() {
       setMessages((prev) => [...prev, userMsg]);
       setLoading(true);
 
-      // Build history for API — last MAX_TURNS (6) turns only
-      const history = [...messages, userMsg]
-        .slice(-6)
-        .map((m) => ({ role: m.role === "assistant" ? "model" : "user", text: m.text }));
+      // Failed exchanges are left out: the error bubble is not the model
+      // talking, and keeping the question made a retyped retry a "duplicate".
+      const history = historyForRequest(messages, trimmed);
+
+      const fail = (failure: AskFailure) => {
+        if (failure.kind === "quota") {
+          setQuotaExhausted(true);
+          setRemaining(0);
+        } else if (failure.kind === "global_limit") {
+          setGlobalBusy(true);
+        } else if (failure.kind === "cooldown") {
+          setCooldownActive(true);
+          if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+          cooldownTimer.current = setTimeout(() => setCooldownActive(false), 5_000);
+        }
+        const text = failure.ref
+          ? `${t(failure.message)}\n${t("errorRef", { ref: failure.ref })}`
+          : t(failure.message);
+        setMessages((prev) => [
+          ...prev,
+          { id: genId(), role: "assistant", text, isError: true, errorKind: failure.kind },
+        ]);
+      };
 
       try {
-        const res = await fetch("/api/ai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: history,
-            ...(pageContext ? { context: pageContext } : {}),
-          }),
-        });
-
-        // Parse error kind from body when possible
-        let errorKind: ChatMessage["errorKind"] = "general";
-        if (!res.ok) {
-          let body: { error?: string } = {};
-          try { body = await res.json(); } catch { /* ignore */ }
-
-          if (res.status === 401 || body.error === "auth") {
-            errorKind = "auth";
-          } else if (res.status === 429 && body.error === "quota") {
-            setQuotaExhausted(true);
-            setRemaining(0);
-            setMessages((prev) => [
-              ...prev,
-              { id: genId(), role: "assistant", text: t("quotaReached"), isError: true, errorKind: "quota" },
-            ]);
-            return;
-          } else if (res.status === 429 && body.error === "cooldown") {
-            errorKind = "cooldown";
-            // Activate client-side cooldown UI for 5s
-            setCooldownActive(true);
-            if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-            cooldownTimer.current = setTimeout(() => setCooldownActive(false), 5_000);
-          } else if (body.error === "global_limit") {
-            setGlobalBusy(true);
-            setMessages((prev) => [
-              ...prev,
-              { id: genId(), role: "assistant", text: t("busy"), isError: true, errorKind: "global_limit" },
-            ]);
-            return;
-          } else if (res.status === 503) {
-            // Temporary server/DB error — show error but don't lock the widget
-            setMessages((prev) => [
-              ...prev,
-              { id: genId(), role: "assistant", text: t("error"), isError: true, errorKind: "general" },
-            ]);
-            return;
-          }
-
-          const errorText =
-            errorKind === "cooldown" ? t("slowDown") :
-            errorKind === "auth"     ? t("loginRequired") :
-            t("error");
-
-          setMessages((prev) => [
-            ...prev,
-            { id: genId(), role: "assistant", text: errorText, isError: true, errorKind },
-          ]);
+        let res: Response;
+        try {
+          res = await fetch("/api/ai", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              messages: history,
+              ...(pageContext ? { context: pageContext } : {}),
+            }),
+          });
+        } catch {
+          fail(classifyAskFailure({ network: true }));
           return;
         }
 
-        const data: {
+        if (!res.ok) {
+          let body: unknown = null;
+          try { body = await res.json(); } catch { /* a proxy's HTML error page */ }
+          fail(classifyAskFailure({ status: res.status, body }));
+          return;
+        }
+
+        let data: {
           answer: string;
           results?: Book[];
           sources?: AnswerSource[];
           remaining: number | null;
-        } = await res.json();
+        } | null = null;
+        try { data = await res.json(); } catch { /* unreadable body */ }
+        if (!data || typeof data.answer !== "string") {
+          fail(classifyAskFailure({ malformed: true, status: res.status }));
+          return;
+        }
+        const answer = data;
 
         // Track remaining quota (null = admin, unlimited)
-        if (data.remaining !== null && data.remaining !== undefined) {
-          setRemaining(data.remaining);
-          if (data.remaining <= 0) setQuotaExhausted(true);
+        if (answer.remaining !== null && answer.remaining !== undefined) {
+          setRemaining(answer.remaining);
+          if (answer.remaining <= 0) setQuotaExhausted(true);
         }
 
         setMessages((prev) => [
@@ -503,9 +497,9 @@ export default function AskWidget() {
           {
             id: genId(),
             role: "assistant",
-            text: data.answer,
-            books: data.results?.slice(0, 5),
-            sources: data.sources?.slice(0, 6),
+            text: answer.answer,
+            books: answer.results?.slice(0, 5),
+            sources: answer.sources?.slice(0, 6),
           },
         ]);
 
@@ -514,9 +508,11 @@ export default function AskWidget() {
         if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
         cooldownTimer.current = setTimeout(() => setCooldownActive(false), 5_000);
       } catch {
+        // Only a bug in this handler lands here; every network and server
+        // failure was classified above.
         setMessages((prev) => [
           ...prev,
-          { id: genId(), role: "assistant", text: t("error"), isError: true, errorKind: "general" },
+          { id: genId(), role: "assistant", text: t("error"), isError: true, errorKind: "server" },
         ]);
       } finally {
         setLoading(false);
