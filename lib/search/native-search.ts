@@ -52,6 +52,7 @@ import {
   pageHitKey,
   parseSort,
   prepareQuery,
+  refutesQueryGrade,
   searchScore,
   type ActiveSearchType,
   type Candidate,
@@ -87,6 +88,7 @@ import { keywordArrayLiteral, looksLikeBarcode } from "@/lib/catalogs/search-sco
 import { CATALOG_SCAN_CAP } from "@/lib/catalog";
 import { pagedScan } from "@/lib/db/paged-scan";
 import { clausesWithinBudget } from "@/lib/db/postgrest-url";
+import { gradeTitleClauses } from "@/lib/search/grade";
 import { articlePath } from "@/lib/journals/urls";
 
 export type { ActiveSearchType, SearchResult, SearchResultType, SearchSort } from "@/lib/search/ranking";
@@ -259,7 +261,7 @@ function isbnClauses(raw: string | null | undefined): string[] {
 
 /** Whole-query clauses for the fields where a phrase match is decisive, plus
  *  the rows the trigram pass nominated (`seedIds`) so a misspelt title still
- *  reaches the scorer. */
+ *  reaches the scorer, plus titles naming the grade the query names. */
 function phraseFilter(fields: string[], query: PreparedQuery, filters: Filters, withIsbn: boolean, seedIds: readonly string[] = []): string {
   const safe = sanitize(query.raw);
   // Small, decisive clauses first — they are the ones the budget must keep.
@@ -267,6 +269,12 @@ function phraseFilter(fields: string[], query: PreparedQuery, filters: Filters, 
   if (seedIds.length) clauses.push(`id.in.(${seedIds.join(",")})`);
   if (withIsbn && query.isbn) clauses.push(...isbnClauses(query.raw));
   if (withIsbn && filters.isbn) clauses.push(...isbnClauses(filters.isbn));
+  // A grade the query names, found in the other script too ("grade 5" →
+  // ថ្នាក់ទី៥): without it an English query reached no Khmer textbook at all,
+  // since the words share no characters. Exact in the database (grade 1 does
+  // not find grade 10), so the capped pool is not spent on rows the scorer
+  // would drop. Titles only — that is where a textbook states its grade.
+  clauses.push(...gradeTitleClauses(fields.filter((f) => f.startsWith("title")), query.grades));
   if (safe) clauses.push(...fields.map((f) => `${f}.ilike.%${safe}%`));
   return clausesWithinBudget(clauses).join(",");
 }
@@ -370,8 +378,13 @@ function rankCandidates(
 ): PerTypeSearch {
   const scored = candidates.map((row) => searchScore(row, query, pageHitIds));
   const protectedIds = new Set(seedIds);
+  // A title naming a different grade than the one asked for is refuted, and
+  // a seed's protection covers missing evidence, not contrary evidence.
+  const refuted = new Set(
+    candidates.filter((row) => refutesQueryGrade(row.titleText, query)).map((row) => row.id),
+  );
   const ranked = query.normalized
-    ? scored.filter((r) => (r.score ?? 0) > 0 || protectedIds.has(r.id))
+    ? scored.filter((r) => r.identity || (!refuted.has(r.id) && ((r.score ?? 0) > 0 || protectedIds.has(r.id))))
     : scored;
   const dropped = scored.length - ranked.length;
   ranked.sort((a, b) => compareBySort(a, b, sort));

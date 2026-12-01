@@ -30,6 +30,7 @@ import { EMBEDDING_DIM, EMBEDDING_MODEL } from "./models";
 import { embeddingsConfigured, getAIProvider } from "./provider";
 import { cacheKey, cached } from "./cache";
 import { filterTokens, orFilter, sanitizeFilterTerm } from "./guardrails";
+import { byGrade, gradeTitleClauses, gradeTitlePattern, gradesIn } from "@/lib/search/grade";
 import { normalizeQuery } from "./intent";
 import { MAX_RESULTS } from "./token-budget";
 import type { AILocale, ResultKind, SearchResult } from "./response";
@@ -235,6 +236,33 @@ async function keywordBooks(db: Db, query: string, limit: number) {
     .limit(limit * CANDIDATE_FACTOR);
   if (error) {
     console.error("[ai/retrieval] books keyword search:", error.message);
+    return [];
+  }
+  return (data ?? []) as any[];
+}
+
+/**
+ * Books whose TITLE carries the grade the reader named, in either script
+ * (lib/search/grade.ts). Its own query rather than more tokens in
+ * `keywordBooks`: that pool is capped by downloads, and popular books sharing
+ * a word such as "teaching" filled it before a single grade title arrived.
+ * The pattern is exact (grade 1 does not find grade 10); `byGrade` still
+ * checks every row, since the semantic leg can bring any title.
+ */
+const GRADE_POOL = 30;
+
+async function gradeBooks(db: Db, grades: readonly number[]) {
+  const clauses = gradeTitleClauses(["title"], grades);
+  if (!clauses.length) return [];
+  const { data, error } = await db
+    .from("books")
+    .select(BOOK_CARD_SELECT)
+    .eq("is_published", true)
+    .or(clauses.join(","))
+    .order("download_count", { ascending: false })
+    .limit(GRADE_POOL);
+  if (error) {
+    console.error("[ai/retrieval] books grade search:", error.message);
     return [];
   }
   return (data ?? []) as any[];
@@ -512,6 +540,8 @@ export async function searchWorks(
   const limit = opts.limit ?? MAX_RESULTS;
   const types = new Set<ResultKind>(opts.types ?? ["book"]);
   const named = opts.entity?.trim() || query;
+  // An ISBN or a named work is identity; a grade only narrows a topic search.
+  const grades = opts.isbn || opts.entity ? [] : gradesIn(query);
   const key = cacheKey([
     "works", normalizeQuery(query), [...types].sort().join("+"), limit, opts.keywordOnly,
     normalizeQuery(named), opts.isbn,
@@ -553,6 +583,16 @@ export async function searchWorks(
     if (types.has("book")) {
       dbQueries += 2;
       rows.push(...(await keywordBooks(db, query, limit)).map(bookRow));
+      if (gradeTitlePattern(grades)) {
+        dbQueries++;
+        const pooled = new Set(rows.map((r) => r.result.url));
+        for (const r of await gradeBooks(db, grades)) {
+          const card = bookRow(r);
+          if (pooled.has(card.result.url)) continue;
+          pooled.add(card.result.url);
+          rows.push(card);
+        }
+      }
     }
     if (types.has("research")) {
       dbQueries++;
@@ -614,9 +654,15 @@ export async function searchWorks(
     // ONE ordering decision, over the merged pool, before anything is cut.
     // Each leg arrives in its own table's popularity/recency order, which says
     // nothing about which of them answers the question.
-    const ranked = rankWorks(
-      rows.map((r) => ({ ...r, title: r.result.title, author: r.result.author })),
-      named,
+    // A grade the reader named is a constraint, not a word: a title naming
+    // another grade is dropped, which is also what stops ថ្នាក់ទី១ (grade 1)
+    // answering with grades 10–12.
+    const ranked = byGrade(
+      rankWorks(
+        rows.map((r) => ({ ...r, title: r.result.title, author: r.result.author })),
+        named,
+      ),
+      grades,
     );
     // The resolved work leads, whatever the pool made of it.
     const ordered = entityCard
