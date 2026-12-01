@@ -13,9 +13,37 @@ interface Props {
    *  (the tab bar's More sheet, the phone footer). The default keeps the
    *  compact 36px trigger the desktop header and footer were designed with. */
   size?: 'default' | 'touch';
+  /** Which side of the trigger the menu opens on. "up" is for a switcher at
+   *  the bottom of the page (the footer's bottom bar): the closed menu is
+   *  invisible and inert but still laid out, so a menu hanging BELOW the last
+   *  thing on the page extends the document and leaves a strip of body
+   *  background under the footer. */
+  placement?: 'down' | 'up';
+  /** Which edge of the trigger the menu lines up with. "start" is for a
+   *  trigger at the left edge of the screen (the phone footer), where an
+   *  end-aligned menu would open off-screen. */
+  align?: 'start' | 'end';
 }
 
-export default function LanguageSwitcher({ locale, className, size = 'default' }: Props) {
+// Whole class names only: Tailwind generates what it can read in the source,
+// so a class assembled from pieces would silently get no CSS.
+const PLACEMENT = {
+  down: { position: 'top-[calc(100%+8px)]', closed: '-translate-y-1' },
+  up: { position: 'bottom-[calc(100%+8px)]', closed: 'translate-y-1' },
+} as const;
+
+const ANCHOR = {
+  down: { end: 'right-0 origin-top-right', start: 'left-0 origin-top-left' },
+  up: { end: 'right-0 origin-bottom-right', start: 'left-0 origin-bottom-left' },
+} as const;
+
+export default function LanguageSwitcher({
+  locale,
+  className,
+  size = 'default',
+  placement = 'down',
+  align = 'end',
+}: Props) {
   const t = useTranslations('nav');
   const router = useRouter();
   const pathname = usePathname();
@@ -98,10 +126,10 @@ export default function LanguageSwitcher({ locale, className, size = 'default' }
         id={menuId}
         inert={!open}
         aria-hidden={!open}
-        className={`absolute right-0 top-[calc(100%+8px)] z-[120] w-44 origin-top-right rounded-xl border border-divider bg-bg-surface p-1.5 text-text-body shadow-lg ring-1 ring-black/5 transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
+        className={`absolute ${PLACEMENT[placement].position} ${ANCHOR[placement][align]} z-[120] w-44 rounded-xl border border-divider bg-bg-surface p-1.5 text-text-body shadow-lg ring-1 ring-black/5 transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
           open
             ? 'pointer-events-auto translate-y-0 opacity-100'
-            : 'pointer-events-none -translate-y-1 opacity-0'
+            : `pointer-events-none ${PLACEMENT[placement].closed} opacity-0`
         }`}
       >
         <div className="px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">

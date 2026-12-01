@@ -410,7 +410,7 @@ export default async function Footer() {
                   </Link>
                 </li>
                 <li className="px-2.5">
-                  <LanguageSwitcher locale={locale} size="touch" className="text-blue-50" />
+                  <LanguageSwitcher locale={locale} size="touch" align="start" className="text-blue-50" />
                 </li>
               </ul>
             </nav>
@@ -565,8 +565,11 @@ export default async function Footer() {
               ))}
             </nav>
             <div className="flex shrink-0 items-center gap-3 max-md:order-first">
-              {/* On a phone the language control is one of the essential links. */}
-              <LanguageSwitcher locale={locale} className="text-blue-50 max-md:hidden" />
+              {/* On a phone the language control is one of the essential links.
+                  Here it is the last control on the page, so its menu opens
+                  UP: a closed menu hanging below it extended the document by
+                  81 px and showed the body background under the footer. */}
+              <LanguageSwitcher locale={locale} placement="up" className="text-blue-50 max-md:hidden" />
               <FooterBackToTop label={t("backToTop")} className={ICON_BUTTON_CLASS} />
             </div>
           </div>

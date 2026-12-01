@@ -258,6 +258,15 @@ test.describe("from 768 px the footer is the four-column layout", () => {
       await expect(footer.locator('a[href="/journals"]')).toBeVisible();
       // The legal pair lives in the bottom bar from md up.
       await expect(footer.getByRole("navigation", { name: "Legal" }).getByRole("link", { name: "Borrow & Return Policy" })).toBeVisible();
+      // The document ends where the footer ends. The bottom bar's language
+      // menu is laid out even while closed; when it opened DOWNWARD it hung
+      // 81 px below the footer, so scrolling to the end showed a strip of
+      // the light body background under the navy plate.
+      const gapBelowFooter = await page.evaluate(() => {
+        const footerBottom = document.querySelector("footer")!.getBoundingClientRect().bottom + window.scrollY;
+        return document.documentElement.scrollHeight - footerBottom;
+      });
+      expect(gapBelowFooter).toBeLessThanOrEqual(1);
     });
   }
 });
