@@ -37,6 +37,7 @@ import {
   tokenizeSearchQuery,
   typoTolerance,
 } from "./normalize";
+import { gradeAgreement, gradesIn } from "./grade";
 
 export type SearchResultType = "book" | "research" | "publication" | "catalog" | "learning_path" | "post";
 export type ActiveSearchType = "all" | SearchResultType;
@@ -144,6 +145,13 @@ export const RANKING_WEIGHTS = {
   termAbstract: 6,
   /** A query term one typo away from a title word ("practicl" ~ "practical"). */
   termTitleFuzzy: 16,
+  /**
+   * The title names the school grade the reader asked for, in either script:
+   * "grade 5" and ថ្នាក់ទី៥ are one fact (lib/search/grade.ts). Keyword-strength,
+   * because it is the only credit a Khmer textbook can earn from an English
+   * query — without it that row scored zero and was dropped as noise.
+   */
+  gradeTitle: 60,
   pdfPage: 42,
   anyText: 8,
   /** Ceiling of the three popularity components together (8 + 10 + 7.5). */
@@ -162,6 +170,8 @@ export type PreparedQuery = {
   terms: string[];
   /** Canonical ISBN when the whole query is one, else null. */
   isbn: string | null;
+  /** School grades (1–12) the query names, in either script; empty when none. */
+  grades: number[];
 };
 
 export function prepareQuery(raw: string): PreparedQuery {
@@ -169,7 +179,7 @@ export function prepareQuery(raw: string): PreparedQuery {
   const terms = tokenizeSearchQuery(raw)
     .map(normalizeSearchText)
     .filter((t) => t && t !== normalized);
-  return { raw, normalized, terms: Array.from(new Set(terms)), isbn: queryIsbn(raw) };
+  return { raw, normalized, terms: Array.from(new Set(terms)), isbn: queryIsbn(raw), grades: gradesIn(raw) };
 }
 
 /** Khmer digits to ASCII: call numbers are stored with ASCII digits, and a reader may type ៣៩៥.១. */
@@ -182,6 +192,16 @@ const CALL_NUMBER_QUERY = /^\d{3}(?: |$)/;
 
 export function pageHitKey(type: string, id: string): string {
   return `${type}:${id}`;
+}
+
+/**
+ * True when the title names a school grade and none of them is the one the
+ * query asks for. A REFUTATION, not an absence of evidence: the caller drops
+ * such a row even where it protects zero-score rows (the trigram seeds), since
+ * to a trigram index ថ្នាក់ទី១ resembles every ថ្នាក់ទី… title in the library.
+ */
+export function refutesQueryGrade(titleText: string, query: PreparedQuery): boolean {
+  return query.grades.length > 0 && gradeAgreement(titleText, query.grades) === "conflict";
 }
 
 /**
@@ -253,6 +273,21 @@ export function searchScore(row: Candidate, query: PreparedQuery, pageHitIds: Re
   if (pageHitIds.has(pageHitKey(row.type, row.id))) bump(RANKING_WEIGHTS.pdfPage, "pdf");
   if (relevance === 0 && q && termMatches(normalizeSearchText(row.searchableText), q))
     bump(RANKING_WEIGHTS.anyText, "text");
+
+  // A grade the reader names is a constraint, not a word. A title naming it
+  // earns credit whichever script either side is in; a title naming only a
+  // DIFFERENT grade is not an answer, however well its other words matched —
+  // a Khmer query is matched as a substring, so ថ្នាក់ទី១ (grade 1) used to
+  // return every ថ្នាក់ទី១០, ១១ and ១២ book as a title match. Its relevance is
+  // zeroed, which `rankCandidates` reads as "not a result". Identity (an exact
+  // title, ISBN or call number) is never overruled.
+  if (query.grades.length) {
+    if (gradeAgreement(row.titleText, query.grades) === "match") bump(RANKING_WEIGHTS.gradeTitle, "title");
+    else if (!identity && refutesQueryGrade(row.titleText, query)) {
+      relevance = 0;
+      matched.clear();
+    }
+  }
 
   const popularity =
     (Math.min(row.views ?? 0, 1200) / 1200) * 8 +

@@ -1,5 +1,8 @@
-// lib/ai/grade.ts — a school grade named in English or Khmer is ONE fact.
-// Pure — no I/O, no `server-only`.
+// lib/search/grade.ts — a school grade named in English or Khmer is ONE fact.
+// Pure — no I/O, no `server-only`. Shared by the assistant's catalogue lookup
+// (lib/ai/retrieval.ts) and the /search page (lib/search/native-search.ts
+// gathers, lib/search/ranking.ts scores), so the two cannot disagree about
+// what "grade 5" means.
 //
 // Most of this collection is MoEYS textbooks and teacher's guides, and their
 // titles carry the grade in Khmer: "ថ្នាក់ទី៥", rarely "ថ្នាក់ទី 5" or a mix of
@@ -13,9 +16,10 @@
 //
 //   1. A grade the reader names is searched in BOTH spellings.
 //   2. A title that names a DIFFERENT grade is not an answer. Khmer has no
-//      word boundaries, so `%ថ្នាក់ទី១%` (grade 1) also matches ថ្នាក់ទី១០,
-//      ១១ and ១២, and "grade 1" matches "Grade 10". The grade a title names
-//      is therefore read back and compared as a NUMBER after the rows arrive.
+//      word boundaries, so a substring search for ថ្នាក់ទី១ (grade 1) also
+//      finds ថ្នាក់ទី១០, ១១ and ១២ — and /search already did exactly that
+//      for a Khmer query, since its scorer matches Khmer as a substring. The
+//      grade a title names is therefore read back and compared as a NUMBER.
 //      A title that names no grade is neither confirmed nor refuted and stays.
 
 const KHMER_DIGITS = "០១២៣៤៥៦៧៨៩";
@@ -47,13 +51,20 @@ export function toKhmerDigits(n: number): string {
   return String(n).replace(/[0-9]/g, (d) => KHMER_DIGITS[Number(d)]);
 }
 
-const RANGE_JOIN = String.raw`\s*(?:-|–|—|to|and|&)\s*`;
-const EN_NUMBERED = new RegExp(String.raw`\bgrades?\s*(\d{1,2})(?:${RANGE_JOIN}(\d{1,2}))?\b`, "gi");
+// A grade word followed by a RUN of numbers: "Grades 4-6", "grades 1 and 2",
+// "Grade 5/6", ថ្នាក់ទី៧ ដល់ ថ្នាក់ទី៩, and the production title
+// អេឡិចត្រូនិចសម្រាប់ថ្នាក់ទី៧-៨-៩ — three grades, which a two-number reading
+// took as 7-8 and so refuted the book for a grade-9 search. No comma: "Grade
+// 5, 2nd edition" is one grade.
+const EN_RUN_JOIN = String.raw`\s*(?:-|–|—|/|to|and|&)\s*`;
+const EN_NUMBERED = new RegExp(String.raw`\bgrades?\s*(\d{1,2}(?:${EN_RUN_JOIN}\d{1,2})*)\b`, "gi");
 const EN_WORD = new RegExp(String.raw`\bgrades?\s+(${Object.keys(WORD_NUMBERS).join("|")})\b`, "gi");
 const EN_ORDINAL_NUM = /\b(\d{1,2})(?:st|nd|rd|th)[\s-]+grade\b/gi;
 const EN_ORDINAL_WORD = new RegExp(String.raw`\b(${Object.keys(ORDINAL_WORDS).join("|")})[\s-]+grade\b`, "gi");
 // No \b: it is defined over ASCII and never matches before a Khmer letter.
-const KM_NUMBERED = /ថ្នាក់ទី\s*([0-9០-៩]+)(?:\s*(?:-|–|ដល់)\s*(?:ថ្នាក់ទី\s*)?([0-9០-៩]+))?/gu;
+const KM_NUMBERED = /ថ្នាក់ទី\s*([0-9០-៩]+(?:\s*(?:-|–|—|\/|ដល់|និង)\s*(?:ថ្នាក់ទី\s*)?[0-9០-៩]+)*)/gu;
+/** Between exactly two numbers, these mean "through"; anything else lists. */
+const RANGE_MARK = /^\s*(?:-|–|—|to|ដល់)\s*(?:ថ្នាក់ទី\s*)?$/iu;
 
 function addRange(into: Set<number>, from: number, to = from): void {
   if (!Number.isInteger(from) || !Number.isInteger(to)) return;
@@ -63,31 +74,55 @@ function addRange(into: Set<number>, from: number, to = from): void {
   for (let g = lo; g <= hi; g++) into.add(g);
 }
 
+/** A run of grade numbers: two joined by a range mark span, otherwise each counts alone. */
+function addRun(into: Set<number>, run: string): void {
+  const numbers = run.match(/[0-9០-៩]+/g) ?? [];
+  if (numbers.length === 2) {
+    const between = run.slice(run.indexOf(numbers[0]) + numbers[0].length, run.lastIndexOf(numbers[1]));
+    if (RANGE_MARK.test(between)) {
+      addRange(into, digitsToNumber(numbers[0]), digitsToNumber(numbers[1]));
+      return;
+    }
+  }
+  for (const n of numbers) addRange(into, digitsToNumber(n));
+}
+
 /** Every school grade (1–12) the text names, ascending. Empty when it names none. */
 export function gradesIn(text: string): number[] {
   if (!text) return [];
   const found = new Set<number>();
-  for (const m of text.matchAll(EN_NUMBERED)) addRange(found, Number(m[1]), m[2] ? Number(m[2]) : undefined);
+  for (const m of text.matchAll(EN_NUMBERED)) addRun(found, m[1]);
   for (const m of text.matchAll(EN_WORD)) addRange(found, WORD_NUMBERS[m[1].toLowerCase()]);
   for (const m of text.matchAll(EN_ORDINAL_NUM)) addRange(found, Number(m[1]));
   for (const m of text.matchAll(EN_ORDINAL_WORD)) addRange(found, ORDINAL_WORDS[m[1].toLowerCase()]);
-  for (const m of text.matchAll(KM_NUMBERED)) {
-    addRange(found, digitsToNumber(m[1]), m[2] ? digitsToNumber(m[2]) : undefined);
-  }
+  for (const m of text.matchAll(KM_NUMBERED)) addRun(found, m[1]);
   return [...found].sort((a, b) => a - b);
 }
 
 /**
- * The literal spellings to look for in a title, for each grade asked about.
- * Substrings, so they over-match (grade 1 finds grade 10); `byGrade` removes
- * what they over-match. Empty for a range too wide to be a search.
+ * A POSIX regular expression (Postgres `~*`, PostgREST `imatch`) that finds a
+ * title naming any of the asked grades, in either script and either digit set.
+ * Null when no grade was asked, or a range too wide to be a search.
+ *
+ * A regex rather than `ilike` substrings because the pools it feeds are
+ * capped: `%ថ្នាក់ទី១%` also matches grades 10–12, which outnumber grade 1 in
+ * this catalogue, and filled the pool before a grade-1 title arrived. The
+ * trailing class refuses a following digit, so the database answers the
+ * question exactly. It contains no comma, quote or backslash, so it can sit
+ * inside a double-quoted PostgREST value as is.
  */
-export function gradeSearchTerms(grades: readonly number[]): string[] {
-  if (grades.length === 0 || grades.length > MAX_SEARCHED_GRADES) return [];
-  return grades.flatMap((n) => {
-    const km = toKhmerDigits(n);
-    return [`ថ្នាក់ទី${km}`, `ថ្នាក់ទី ${km}`, `ថ្នាក់ទី${n}`, `grade ${n}`];
-  });
+export function gradeTitlePattern(grades: readonly number[]): string | null {
+  if (grades.length === 0 || grades.length > MAX_SEARCHED_GRADES) return null;
+  const numbers = [...grades]
+    .sort((a, b) => b - a)
+    .flatMap((n) => [String(n), toKhmerDigits(n)]);
+  return `(ថ្នាក់ទី|grades?) ?(${numbers.join("|")})([^0-9០-៩]|$)`;
+}
+
+/** `field.imatch."pattern"` clauses for a PostgREST `.or()`, one per field. */
+export function gradeTitleClauses(fields: readonly string[], grades: readonly number[]): string[] {
+  const pattern = gradeTitlePattern(grades);
+  return pattern ? fields.map((f) => `${f}.imatch."${pattern}"`) : [];
 }
 
 export type GradeAgreement = "match" | "conflict" | "none";

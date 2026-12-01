@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { byGrade, gradeAgreement, gradeSearchTerms, gradesIn, toKhmerDigits } from "./grade";
+import {
+  byGrade,
+  gradeAgreement,
+  gradeTitleClauses,
+  gradeTitlePattern,
+  gradesIn,
+  toKhmerDigits,
+} from "./grade";
 
 describe("gradesIn", () => {
   it("reads the English forms readers type", () => {
@@ -23,6 +30,20 @@ describe("gradesIn", () => {
     expect(gradesIn("Grades 4-6")).toEqual([4, 5, 6]);
     expect(gradesIn("grades 1 and 2")).toEqual([1, 2]);
     expect(gradesIn("ថ្នាក់ទី៧ ដល់ ថ្នាក់ទី៩")).toEqual([7, 8, 9]);
+    expect(gradesIn("Grade 5/6")).toEqual([5, 6]);
+  });
+
+  it("reads a LIST of grades, as a production title writes one", () => {
+    // From the search benchmark's labels: three grades, not the range 7-8.
+    expect(gradesIn("អេឡិចត្រូនិចសម្រាប់ថ្នាក់ទី៧-៨-៩ (ស្ទែម)")).toEqual([7, 8, 9]);
+    expect(gradeAgreement("អេឡិចត្រូនិចសម្រាប់ថ្នាក់ទី៧-៨-៩ (ស្ទែម)", [9])).toBe("match");
+    expect(gradesIn("ថ្នាក់ទី១ និង ២")).toEqual([1, 2]);
+    expect(gradesIn("grades 1 and 3")).toEqual([1, 3]);
+  });
+
+  it("does not read an edition or a year after a comma as a grade", () => {
+    expect(gradesIn("Grade 5, 2nd edition")).toEqual([5]);
+    expect(gradesIn("Grade 5, 2019")).toEqual([5]);
   });
 
   it("reads a two-digit grade as one number, never as its first digit", () => {
@@ -40,15 +61,45 @@ describe("gradesIn", () => {
   });
 });
 
-describe("gradeSearchTerms", () => {
-  it("searches both scripts and both digit sets", () => {
-    expect(gradeSearchTerms([5])).toEqual(["ថ្នាក់ទី៥", "ថ្នាក់ទី ៥", "ថ្នាក់ទី5", "grade 5"]);
+describe("gradeTitlePattern", () => {
+  // The same POSIX-compatible pattern the database runs; JS agrees with
+  // Postgres on everything it uses (alternation, an optional space, a negated
+  // class and $), so it is exercised here directly.
+  const matches = (title: string, grades: number[]) =>
+    new RegExp(gradeTitlePattern(grades)!, "iu").test(title);
+
+  it("finds the grade in both scripts and both digit sets", () => {
     expect(toKhmerDigits(12)).toBe("១២");
+    for (const title of ["គណិតវិទ្យា ថ្នាក់ទី៥", "ភាសាខ្មែរ ថ្នាក់ទី ៥", "ថ្នាក់ទី5", "Grade 5 English", "grade5"]) {
+      expect(matches(title, [5]), title).toBe(true);
+    }
+  });
+
+  it("does not find grade 10, 11 or 12 when asked for grade 1", () => {
+    expect(matches("ភាសាខ្មែរ ថ្នាក់ទី១", [1])).toBe(true);
+    for (const title of ["គណិតវិទ្យា ថ្នាក់ទី១០", "ថ្នាក់ទី ១១", "ថ្នាក់ទី12", "Grade 10 Physics"]) {
+      expect(matches(title, [1]), title).toBe(false);
+    }
+  });
+
+  it("finds a two-digit grade without matching its first digit's grade", () => {
+    expect(matches("ថ្នាក់ទី១២", [12])).toBe(true);
+    expect(matches("ថ្នាក់ទី១២", [1, 2])).toBe(false);
+  });
+
+  it("is safe inside a double-quoted PostgREST value", () => {
+    const p = gradeTitlePattern([1, 5, 12])!;
+    expect(p).not.toMatch(/[",\\]/);
+    expect(gradeTitleClauses(["title", "title_km"], [5])).toEqual([
+      `title.imatch."${gradeTitlePattern([5])}"`,
+      `title_km.imatch."${gradeTitlePattern([5])}"`,
+    ]);
   });
 
   it("does not turn a whole-school range into a search", () => {
-    expect(gradeSearchTerms([1, 2, 3, 4, 5, 6])).toEqual([]);
-    expect(gradeSearchTerms([])).toEqual([]);
+    expect(gradeTitlePattern([1, 2, 3, 4, 5, 6])).toBeNull();
+    expect(gradeTitlePattern([])).toBeNull();
+    expect(gradeTitleClauses(["title"], [])).toEqual([]);
   });
 });
 
