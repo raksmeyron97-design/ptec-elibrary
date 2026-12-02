@@ -94,19 +94,20 @@ async function readingProgressRows(
   return run("book_id, progress_pct, last_read_at");
 }
 
+// The book columns the shelves read with the reader's SESSION client, so it
+// asks whether a PDF exists (`has_file`, 0176), never where it is; `file_url`
+// is only the fallback for a database without 0176
+// (lib/books/file-presence.ts).
+const bookFields = (fileColumn: FilePresenceColumn) => `id, title, slug, description, cover_url, cover_color,
+    department, language, pages, rating,
+    authors ( name ), categories ( name ), departments ( name ), book_files ( format, ${fileColumn} )`;
+
 export default async function DashboardPage() {
   const t = await getTranslations("dashboard");
   const locale = await getLocale();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/login?callbackUrl=${locale === "km" ? "/km" : ""}/dashboard`);
-
-  // Read with the reader's SESSION client, so it asks whether a PDF exists
-  // (`has_file`, 0176), never where it is; `file_url` is only the fallback for
-  // a database without 0176 (lib/books/file-presence.ts).
-  const bookFields = (fileColumn: FilePresenceColumn) => `id, title, slug, description, cover_url, cover_color,
-    department, language, pages, rating,
-    authors ( name ), categories ( name ), departments ( name ), book_files ( format, ${fileColumn} )`;
 
   const [
     profileResult, savedBooks, progressResult, readingLists,
