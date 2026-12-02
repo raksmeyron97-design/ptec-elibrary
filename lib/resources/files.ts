@@ -3,16 +3,27 @@
 // Typed read service for canonical resource files (migration 0106). Returns a
 // resource's files with their storage-object metadata (provider, resolved URL,
 // visibility, checksum), replacing the per-type book_files / publication_files
-// / single-column shapes. Uses the anon+RLS client (resource_files is public
-// only for published resources).
+// / single-column shapes.
 //
-// IMPORTANT: this returns file METADATA and references, never bytes. Restricted
-// downloads still flow through /api/books/[slug]/download, which is where
-// signed URLs and access checks live. `url` here is the public CDN URL only
-// when the storage object already resolves to one (Zima); a bare R2 key has a
-// null url and must be signed at download time.
+// SERVER-ONLY, SERVICE ROLE (0177). `storage_objects` holds storage addresses
+// Zima serves without credentials, so since 0177 `anon` and `authenticated`
+// hold no privilege on it at all; this module reads with the service client.
+// That bypasses RLS, so it does NOT filter to published resources — the
+// caller decides who may see what, exactly as for any other service read.
+//
+// IMPORTANT: this returns file METADATA and references, never bytes — and
+// `objectKey` / `url` are the raw storage address. Never put them on a value
+// that reaches a browser (lib/books/storage-url-exposure.test.ts). Downloads
+// flow through /api/books/[slug]/download, which is where access checks and
+// short-lived signed URLs live. `url` is the CDN URL only when the object
+// already resolves to one (Zima); a bare R2 key has a null url.
+//
+// A failed read THROWS. Returning [] would make "the database did not answer"
+// indistinguishable from "this resource has no files".
 
-import { createClient } from "@/lib/supabase/server";
+import "server-only";
+
+import { createServiceClient } from "@/lib/supabase/server";
 import type { ResourceType, FileRole } from "./types";
 
 export type ResourceFileRef = {
@@ -51,7 +62,7 @@ export async function getResourceFiles(
   resourceType: ResourceType,
   resourceId: string,
 ): Promise<ResourceFileRef[]> {
-  const supabase = await createClient();
+  const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("resource_files")
     .select(
@@ -63,9 +74,9 @@ export async function getResourceFiles(
     .order("file_role", { ascending: true })
     .order("sequence", { ascending: true });
 
-  if (error || !data) return [];
+  if (error) throw new Error(`resource files read failed: ${error.message}`);
 
-  return (data as unknown as Row[])
+  return ((data ?? []) as unknown as Row[])
     .filter((row) => row.storage_objects != null)
     .map((row) => ({
       role: row.file_role,

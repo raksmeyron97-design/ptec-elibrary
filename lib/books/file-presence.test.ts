@@ -230,6 +230,45 @@ describe("migration 0176", () => {
   });
 });
 
+// ── 0177: least privilege on book_files / storage_objects ───────────────────
+//
+// A column-level revoke cannot narrow a table-level grant, so 0177 revokes the
+// table grants and grants back named columns. These pin that shape, and that
+// the column list is exactly what non-service readers select (next block).
+
+/** The book_files columns anon/authenticated may SELECT after 0177. */
+const ANON_GRANTED_BOOK_FILE_COLUMNS = ["id", "book_id", "format", "file_size_kb", "has_file"];
+
+describe("migration 0177", () => {
+  const sql = readFileSync(join(process.cwd(), "supabase/migrations/0177_book_files_least_privilege.sql"), "utf8")
+    .replace(/--.*$/gm, "")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+
+  it("revokes every table privilege on book_files and storage_objects from public, anon and authenticated", () => {
+    expect(sql).toContain("revoke all on table public.book_files from public, anon, authenticated;");
+    expect(sql).toContain("revoke all on table public.storage_objects from public, anon, authenticated;");
+  });
+
+  it("grants back SELECT on exactly the columns public readers use", () => {
+    const m = sql.match(/grant select \(([^)]*)\) on table public\.book_files to anon, authenticated;/);
+    expect(m, "column grant not found").not.toBeNull();
+    const cols = m![1].split(",").map((c) => c.trim()).sort();
+    expect(cols).toEqual([...ANON_GRANTED_BOOK_FILE_COLUMNS].sort());
+    expect(cols).not.toContain("file_url");
+  });
+
+  // A table-level grant would re-cover every column, file_url included.
+  it("never grants a table-level privilege on either table, and never grants storage_objects at all", () => {
+    expect(sql).not.toMatch(/grant (select|insert|update|delete|truncate|references|trigger|all)[a-z ,]* on (table )?public\.book_files to/);
+    expect(sql).not.toMatch(/grant [^;]* on (table )?public\.storage_objects/);
+  });
+
+  it("is bounded by a short lock timeout", () => {
+    expect(sql).toContain("set local lock_timeout = '2s';");
+  });
+});
+
 // ── The inventory: who still reads file_url, and with what client ───────────
 //
 // Every select naming book_files.file_url, found by scanning the source. Each
@@ -337,6 +376,32 @@ describe("book_files.file_url inventory", () => {
     }
     const entry = SERVICE_ROLE_READERS["lib/books/index.ts"];
     expect(importers.sort()).toEqual(entry.client === "injected" ? [...entry.callers].sort() : []);
+  });
+
+  // After 0177 a non-service read of any other column is a 42501 at runtime —
+  // a broken page, not a build error. So every book_files select in a file that
+  // does NOT construct a service client may name only granted columns.
+  // `${…}` is the has_file/file_url fallback column (file_url is reached only
+  // on a pre-0176 schema, where it is still granted).
+  it("every non-service read of book_files names only columns 0177 grants", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) {
+        const rel = file.split(sep).join("/");
+        if (rel in SERVICE_ROLE_READERS) continue; // reviewed above
+        const src = readFileSync(file, "utf8");
+        if (SERVICE_CLIENT.test(src)) continue;
+        const lists = [...src.matchAll(EMBED)].map((m) => m[1]).concat([...src.matchAll(DIRECT)].map((m) => m[2]));
+        for (const list of lists) {
+          for (const raw of list.split(",")) {
+            const col = raw.trim();
+            if (!col || /^\$\{[^}]+\}$/.test(col)) continue;
+            if (!ANON_GRANTED_BOOK_FILE_COLUMNS.includes(col)) offenders.push(`${rel}: ${col}`);
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   // The two reads this PR moved: the anon listing and the session dashboard.

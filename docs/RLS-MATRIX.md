@@ -38,7 +38,7 @@ only (RLS enabled, no client policies — PostgREST returns zero rows / 42501).
 | Table | anon SELECT | auth SELECT | INSERT | UPDATE | DELETE |
 |---|---|---|---|---|---|
 | books | pub | pub (+all if admin) | admin | admin | admin |
-| book_files | pub (via parent book) | same | admin | admin | admin |
+| book_files | pub (via parent book) — **columns** `id, book_id, format, file_size_kb, has_file` only (0177); `file_url`, `content_hash`, `download_count`, `created_at` are 42501 | same | svc | svc | svc |
 | catalog_books | ✅ all | ✅ all | admin | admin | admin |
 | catalog_copies | ✅ all | ✅ all | admin | admin | admin |
 | research_reports (theses) | pub | pub (+all if admin) | admin | admin | admin |
@@ -166,7 +166,7 @@ public **only when the linked resource is published** (an inlined
 | organizations | ✅ | ✅ | super_admin |
 | contributors | ✅ | ✅ | admin |
 | resource_contributors | pub (of linked resource) | pub (+all if admin) | admin |
-| storage_objects | pub-visibility metadata only | same (+all if admin) | admin |
+| storage_objects | ✗ no grant (0177) — 42501 | ✗ no grant (0177) | svc |
 | resource_files | pub (of linked resource) | pub (+all if admin) | admin |
 | subjects | ✅ (status=active) | ✅ | admin |
 | resource_subjects | pub (of linked resource) | pub (+all if admin) | admin |
