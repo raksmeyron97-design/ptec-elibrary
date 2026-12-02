@@ -10,6 +10,11 @@
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "./supabase/public";
 import { mapRowToBook, type Book } from "./books";
+import {
+  FILE_PRESENCE_COLUMN,
+  withFilePresenceFallback,
+  type FilePresenceColumn,
+} from "./books/file-presence";
 import { getDepartments } from "@/app/actions/departments";
 import { getLanguages, getFormats, getCategories } from "@/app/actions/filters";
 import { PUBLIC_FEATURED_RENDER_LIMIT } from "@/lib/books/featured";
@@ -55,13 +60,20 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // value is inlined into an or() filter.
 const DATEISH_RE = /^[0-9T:.\-+Z ]+$/;
 
-function listingSelect(deptFilter: boolean): string {
+// The listing runs on the ANON client, so it asks whether a PDF exists
+// (`has_file`, 0176) rather than where it is. `file_url` is only the
+// fallback for a database that has not applied 0176 yet — see
+// withFilePresenceFallback() in lib/books/file-presence.ts.
+function listingSelect(
+  deptFilter: boolean,
+  fileColumn: FilePresenceColumn = FILE_PRESENCE_COLUMN,
+): string {
   return `id, title, slug, description, cover_color, cover_url, language,
     published_at, created_at, department, pages, isbn, rating, download_count,
     view_count, tags, review_count, avg_rating,
     authors(name), categories(name),
     ${deptFilter ? "departments!inner(name)" : "departments(name)"},
-    book_files(format, file_url, file_size_kb)`;
+    book_files(format, ${fileColumn}, file_size_kb)`;
 }
 
 function sanitizeQuery(rawQ: string | undefined): string | undefined {
@@ -86,7 +98,7 @@ function resolveSort(sort: string | undefined): { key: string; def: SortDef } {
 async function buildListingQuery(
   supabase: ReturnType<typeof createPublicClient>,
   params: BooksListParams,
-  opts: { count?: "exact" } = {}
+  opts: { count?: "exact"; fileColumn?: FilePresenceColumn } = {}
 ) {
   const q = sanitizeQuery(params.q);
   const dept = params.dept?.trim();
@@ -96,7 +108,7 @@ async function buildListingQuery(
 
   let query = supabase
     .from("books_with_stats")
-    .select(listingSelect(!!dept), opts.count ? { count: opts.count } : undefined)
+    .select(listingSelect(!!dept, opts.fileColumn), opts.count ? { count: opts.count } : undefined)
     .eq("is_published", true)
     // nullsFirst:false keeps rows with a null sort value at the end for both
     // directions, which the keyset predicate below relies on.
@@ -176,8 +188,10 @@ export const getBooksPage = unstable_cache(
     // statistics, not data, and made the visible total flap (113 vs 116)
     // while nothing changed. At this catalog's scale an exact count is a
     // trivial index scan, and the result is cached under the "books" tag.
-    const { query } = await buildListingQuery(supabase, params, { count: "exact" });
-    const { data, error, count } = await query.range(from, to);
+    const { data, error, count } = await withFilePresenceFallback(async (fileColumn) => {
+      const { query } = await buildListingQuery(supabase, params, { count: "exact", fileColumn });
+      return query.range(from, to);
+    });
 
     if (error) {
       // PGRST103 = page offset beyond dataset size; not a real error
@@ -211,8 +225,6 @@ export async function getBooksAfter(
   const supabase = createPublicClient();
   const { def } = resolveSort(params.sort);
 
-  let { query } = await buildListingQuery(supabase, params);
-
   const idOk = UUID_RE.test(cursor.id);
   const v = cursor.v;
   const vOk =
@@ -222,29 +234,33 @@ export async function getBooksAfter(
         ? DATEISH_RE.test(v)
         : v === null;
 
-  if (def.keyset && idOk && vOk) {
-    if (v === null) {
-      // Already inside the null tail: walk it by id.
-      query = query.is(def.column, null).lt("id", cursor.id);
-    } else {
-      const cmp = def.ascending ? "gt" : "lt";
-      // (col, id) after the cursor row, plus the null tail (nulls sort last).
-      query = query.or(
-        [
-          `${def.column}.${cmp}.${v}`,
-          `and(${def.column}.eq.${v},id.lt.${cursor.id})`,
-          `${def.column}.is.null`,
-        ].join(",")
-      );
-    }
-    query = query.limit(BOOKS_PAGE_SIZE);
-  } else {
-    // title sort (or malformed cursor): fall back to offset.
-    const from = Math.max(0, cursor.offset);
-    query = query.range(from, from + BOOKS_PAGE_SIZE - 1);
-  }
+  const { data, error } = await withFilePresenceFallback(async (fileColumn) => {
+    let { query } = await buildListingQuery(supabase, params, { fileColumn });
 
-  const { data, error } = await query;
+    if (def.keyset && idOk && vOk) {
+      if (v === null) {
+        // Already inside the null tail: walk it by id.
+        query = query.is(def.column, null).lt("id", cursor.id);
+      } else {
+        const cmp = def.ascending ? "gt" : "lt";
+        // (col, id) after the cursor row, plus the null tail (nulls sort last).
+        query = query.or(
+          [
+            `${def.column}.${cmp}.${v}`,
+            `and(${def.column}.eq.${v},id.lt.${cursor.id})`,
+            `${def.column}.is.null`,
+          ].join(",")
+        );
+      }
+      query = query.limit(BOOKS_PAGE_SIZE);
+    } else {
+      // title sort (or malformed cursor): fall back to offset.
+      const from = Math.max(0, cursor.offset);
+      query = query.range(from, from + BOOKS_PAGE_SIZE - 1);
+    }
+
+    return query;
+  });
   if (error) {
     if ((error as any).code !== "PGRST103") {
       console.error("Supabase error:", error.message);
@@ -280,13 +296,17 @@ export async function getBooksAfter(
 export const getFeaturedBooks = unstable_cache(
   async (): Promise<(Book & { reviewCount: number })[]> => {
     const supabase = createPublicClient();
-    const { data, error } = await supabase
-      .from("books_with_stats")
-      .select(listingSelect(false))
-      .eq("is_published", true)
-      .not("featured_at", "is", null)
-      .order("featured_position", { ascending: true })
-      .limit(PUBLIC_FEATURED_RENDER_LIMIT);
+    // The has_file fallback runs FIRST, so its 42703 is never mistaken for
+    // the pre-0149 one handled below.
+    const { data, error } = await withFilePresenceFallback((fileColumn) =>
+      supabase
+        .from("books_with_stats")
+        .select(listingSelect(false, fileColumn))
+        .eq("is_published", true)
+        .not("featured_at", "is", null)
+        .order("featured_position", { ascending: true })
+        .limit(PUBLIC_FEATURED_RENDER_LIMIT),
+    );
 
     if (error) {
       // 42703 = the curation columns are not in this database yet.

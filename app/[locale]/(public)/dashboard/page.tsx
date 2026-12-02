@@ -26,6 +26,7 @@ import { kohaReadsPatrons } from "@/lib/koha/patron-server";
 import { SectionHeading } from "@/components/ui/dashboard/primitives";
 import { LIBRARY_SECTION_ID } from "@/components/ui/dashboard/library-tab";
 import { mapRowToBook } from "@/lib/books";
+import { withFilePresenceFallback, type FilePresenceColumn } from "@/lib/books/file-presence";
 import { toBookCardData, toBookCardList } from "@/lib/books/card-data";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { AppRole } from "@/lib/types/roles";
@@ -100,9 +101,12 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/login?callbackUrl=${locale === "km" ? "/km" : ""}/dashboard`);
 
-  const BOOK_FIELDS = `id, title, slug, description, cover_url, cover_color,
+  // Read with the reader's SESSION client, so it asks whether a PDF exists
+  // (`has_file`, 0176), never where it is; `file_url` is only the fallback for
+  // a database without 0176 (lib/books/file-presence.ts).
+  const bookFields = (fileColumn: FilePresenceColumn) => `id, title, slug, description, cover_url, cover_color,
     department, language, pages, rating,
-    authors ( name ), categories ( name ), departments ( name ), book_files ( format, file_url )`;
+    authors ( name ), categories ( name ), departments ( name ), book_files ( format, ${fileColumn} )`;
 
   const [
     profileResult, savedBooks, progressResult, readingLists,
@@ -114,7 +118,9 @@ export default async function DashboardPage() {
       .eq("id", user.id)
       .single<Profile>(),
     getSavedBooks(),
-    readingProgressRows(supabase, user.id, BOOK_FIELDS),
+    withFilePresenceFallback((fileColumn) =>
+      readingProgressRows(supabase, user.id, bookFields(fileColumn)),
+    ),
     getMyReadingLists(),
     getNewContentForSubscriptions().catch(() => []),
     getInProgressPaths().catch(() => []),
