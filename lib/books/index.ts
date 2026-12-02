@@ -6,8 +6,15 @@ import {
   coverColors,
   slugify,
 } from "../book-utils";
+import { bookFileExists } from "./file-presence";
 
 export { departments, coverColors, slugify };
+
+/** `books.id` is a uuid; anything else cannot name a proxy route. */
+const BOOK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isBookId(id: unknown): id is string {
+  return typeof id === "string" && BOOK_ID_RE.test(id);
+}
 export type { Book };
 
 // license/verified_at (migration 0062) are deliberately NOT included here —
@@ -75,11 +82,18 @@ export function mapRowToBook(row: any): Book & { reviewCount: number } {
     // The PROXY url, never the raw storage url. A Book flows into Client
     // Components and Server Action results, so `pdfUrl` is a published string;
     // book_files.file_url is credential-free and would be a permanent, policy-
-    // free download link for anyone who read it out of the payload. Falls back
-    // to the raw value only for a row with no id (the static seed data), which
-    // has no proxy route to point at.
-    pdfUrl:        pdfFile?.file_url
-                     ? (row.id ? bookFileHref(row.id) : pdfFile.file_url)
+    // free download link for anyone who read it out of the payload.
+    //
+    // Fail-closed (Institutional Book Access, PR 1a-i): a row without a valid
+    // book id has no proxy route to point at, so it gets NO link rather than
+    // the raw address. This mapper never returns `file_url` under any input.
+    //
+    // Whether a file exists is read through `bookFileExists()`, so a PUBLIC
+    // read can select `book_files.has_file` (0176) and never `file_url` at
+    // all; service-role reads that still select `file_url` get the same
+    // answer from the same rule.
+    pdfUrl:        bookFileExists(pdfFile) && isBookId(row.id)
+                     ? bookFileHref(row.id)
                      : null,
     allowDownload: row.allow_download !== false,
     fileAccess:    row.file_access ?? undefined,

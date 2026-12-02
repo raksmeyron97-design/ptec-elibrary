@@ -23,6 +23,7 @@ import { isExpensiveSearchDisabled } from "@/lib/rate-limit-policy";
 import { scrubLogValue } from "@/lib/log-safe";
 import { resolveBookDownloadAccess } from "@/lib/books/access";
 import { dropRestrictedRows, getRestrictedBookIds } from "@/lib/books/restricted";
+import { matchUnscopedBookChunks } from "@/lib/books/restricted-chunks";
 import { resolveDownloadAccess } from "@/lib/publications/access";
 import {
   academicTextToPlainText,
@@ -1332,20 +1333,29 @@ async function searchPageContent(
 const SEMANTIC_MIN_SIMILARITY = 0.35;
 const SEMANTIC_SNIPPET_LEN = 230;
 
-async function semanticPassages(db: DB, q: string, limit = 6): Promise<PageHit[]> {
+/**
+ * Exported for its test (lib/books/restricted-chunks.test.ts), which proves a
+ * restricted book's chunk cannot reach a returned snippet.
+ */
+export async function semanticPassages(db: DB, q: string, limit = 6): Promise<PageHit[]> {
   if (q.length < 4 || !embeddingsConfigured() || isExpensiveSearchDisabled()) return [];
   try {
     const vec = await embedQuery(q);
-    const { data, error } = await db.rpc("match_book_chunks", {
-      query_embedding: vec,
-      match_count: limit * 2, // over-fetch: multiple chunks may share a record
-      min_similarity: SEMANTIC_MIN_SIMILARITY,
+    // Through the restricted-aware helper, never the RPC directly: the same
+    // 0151 rule searchPageContent() applies to the lexical "found inside"
+    // hits above, now applied to the semantic ones too. p_exclude_ids keeps
+    // restricted books out of the candidates; the helper's row filter is what
+    // makes it correct, and refuses every book row if the set is unreadable.
+    const result = await matchUnscopedBookChunks(db, {
+      queryEmbedding: vec,
+      matchCount: limit * 2, // over-fetch: multiple chunks may share a record
+      minSimilarity: SEMANTIC_MIN_SIMILARITY,
     });
-    if (error || !data?.length) return [];
+    if (!result.ok || !result.rows.length) return [];
 
     const hits: PageHit[] = [];
     const seen = new Set<string>();
-    for (const r of data as any[]) {
+    for (const r of result.rows as any[]) {
       if (r.source !== "book" && r.source !== "research" && r.source !== "publication") continue;
       const key = `${r.source}:${r.record_id}`;
       if (seen.has(key)) continue; // rows arrive ordered by similarity — keep the best chunk

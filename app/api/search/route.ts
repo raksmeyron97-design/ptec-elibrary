@@ -28,6 +28,7 @@ import { estimateTokens } from "@/lib/ai/token-budget";
 import { recordAiRequest } from "@/lib/ai/telemetry";
 import { noResults } from "@/lib/ai/templates";
 import { articlePath } from "@/lib/journals/urls";
+import { matchUnscopedBookChunks } from "@/lib/books/restricted-chunks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,21 +90,25 @@ async function chunkSearch(
   db: ReturnType<typeof createServiceClient>,
   vec: number[],
 ): Promise<AIPassage[]> {
-  const { data, error } = await db.rpc("match_book_chunks", {
-    query_embedding: vec,
-    match_count: 12,
-    min_similarity: CHUNK_MIN_SIMILARITY,
+  // Through the restricted-aware helper, never the RPC directly: a
+  // catalogue-only book's chunk must not become a snippet in this response
+  // (0151). The helper passes p_exclude_ids AND drops restricted rows after
+  // the call, failing closed when the restricted set cannot be read.
+  const result = await matchUnscopedBookChunks(db, {
+    queryEmbedding: vec,
+    matchCount: 12,
+    minSimilarity: CHUNK_MIN_SIMILARITY,
   });
-  if (error) {
+  if (!result.ok) {
     // Fail open pre-migration / on RPC trouble — works search still runs.
-    console.error("[/api/search] match_book_chunks error:", error.message);
+    console.error("[/api/search] match_book_chunks error:", result.error);
     return [];
   }
 
   // Rows arrive ordered by similarity; keep the best chunk per work.
   const passages: AIPassage[] = [];
   const seen = new Set<string>();
-  for (const r of (data ?? []) as any[]) {
+  for (const r of result.rows as any[]) {
     const url = urlFor(r.source, r.ref);
     if (seen.has(url)) continue;
     seen.add(url);

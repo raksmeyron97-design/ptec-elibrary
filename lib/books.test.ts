@@ -16,9 +16,12 @@ describe('slugify', () => {
   });
 });
 
+// books.id is a uuid, and mapRowToBook only builds a proxy url from one.
+const BOOK_ID = '00000000-0000-4000-8000-000000000123';
+
 describe('mapRowToBook — file url and download policy', () => {
   const withFile = (over: Record<string, unknown> = {}) => ({
-    id: 'db-123',
+    id: BOOK_ID,
     slug: 'x',
     title: 'X',
     book_files: [{ format: 'pdf', file_url: 'https://cdn.example/secret/book.pdf' }],
@@ -31,14 +34,17 @@ describe('mapRowToBook — file url and download policy', () => {
   // Server Action results, so putting the raw url on it publishes the file.
   it('never exposes the raw storage url', () => {
     const book = mapRowToBook(withFile());
-    expect(book.pdfUrl).toBe('/api/books/db-123/file');
+    expect(book.pdfUrl).toBe(`/api/books/${BOOK_ID}/file`);
     expect(book.pdfUrl).not.toContain('cdn.example');
   });
 
-  it('falls back to the raw url only when there is no id to build a proxy url from', () => {
+  // Fail-closed (Institutional Book Access, PR 1a-i): with no id there is no
+  // proxy route to point at, so there is NO link. This used to fall back to
+  // the raw storage url, which made the shared mapper able to publish it.
+  it('gives no link at all when there is no id to build a proxy url from', () => {
     const row = withFile();
     delete (row as Record<string, unknown>).id;
-    expect(mapRowToBook(row).pdfUrl).toBe('https://cdn.example/secret/book.pdf');
+    expect(mapRowToBook(row).pdfUrl).toBeNull();
   });
 
   it('reports no pdf when the book has no file', () => {
@@ -58,7 +64,7 @@ describe('mapRowToBook — file url and download policy', () => {
 describe('mapRowToBook', () => {
   it('should map a complete DB row correctly', () => {
     const mockRow = {
-      id: 'db-123',
+      id: BOOK_ID,
       slug: 'test-book',
       title: 'Test Book',
       authors: { name: 'John Doe' },
@@ -84,7 +90,7 @@ describe('mapRowToBook', () => {
     expect(book.department).toBe('Science');
     expect(book.year).toBe(2023);
     // The PROXY url, never the raw storage url — see bookFileHref().
-    expect(book.pdfUrl).toBe('/api/books/db-123/file');
+    expect(book.pdfUrl).toBe(`/api/books/${BOOK_ID}/file`);
     expect(book.rating).toBe(4.5);
   });
 
