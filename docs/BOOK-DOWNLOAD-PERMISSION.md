@@ -183,6 +183,21 @@ have made this whole feature decorative. All of them now emit
 Legacy R2 bare keys are unaffected: they were already served through a
 short-lived presigned GET made server-side, never handed to the client.
 
+**The database was the last place that handed it out (0176 + 0177).** The app
+never sent `file_url` to a browser, but `anon` and `authenticated` held SELECT
+on the whole of `book_files` (and `storage_objects`), so the address was
+readable straight through the Data API with the public anon key. `0176` added
+`book_files.has_file` so public readers can ask whether a file exists without
+asking where; `0177` revoked the table grants and granted back only
+`id, book_id, format, file_size_kb, has_file`, and revoked `storage_objects`
+entirely. A column revoke alone would not have done it — a table-level grant
+covers every column. `lib/books/file-presence.test.ts` pins the reviewed list
+of service-role `file_url` readers and fails on any new non-service one.
+
+What this does **not** do: an address that was already readable stays
+fetchable from Zima by anyone who holds it. Database least privilege stops
+disclosure; it does not make a stored object private.
+
 ---
 
 ## 5. Who may still download a restricted book

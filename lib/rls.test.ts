@@ -81,6 +81,9 @@ const ANON_ZERO_TABLES = [
   "announcement_push_deliveries",
   "announcement_status_history",
   "announcement_templates",
+  // 0177 — storage addresses (url/object_key) Zima serves without
+  // credentials; no anon/authenticated privilege at all.
+  "storage_objects",
 ];
 
 // Tables anonymous users must NOT be able to write to (content tables).
@@ -94,7 +97,9 @@ const ANON_WRITE_DENIED = [
   "categories",
   "departments",
   // Canonical resource model (0104–0108) — public SELECT is intentional
-  // (published-scoped policies + explicit grants), so these belong here, not in
+  // (published-scoped policies + explicit grants), EXCEPT storage_objects,
+  // which 0177 closed entirely (it is also in ANON_ZERO_TABLES and stays here
+  // because the write invariant still holds). These belong here, not in
   // ANON_ZERO_TABLES: the invariant is that anon can never WRITE them.
   "organizations",
   "contributors",
@@ -135,6 +140,30 @@ describe.skipIf(!RUN)("RLS behavioral probes (live PostgREST)", () => {
     it.each(ANON_WRITE_DENIED)("cannot insert into %s", async (table) => {
       expect(await insertDenied(table, ANON)).toBe(true);
     });
+
+    // 0177 — book_files is readable by named columns only. A storage address
+    // (file_url) is a grant-level denial, directly or through an embed; the
+    // columns public readers use still answer. The positive half guards
+    // against the probe "passing" because the whole table is closed.
+    it("book_files answers the granted columns, including has_file", async () => {
+      const res = await fetch(`${URL_}/rest/v1/book_files?select=id,book_id,format,file_size_kb,has_file&limit=1`, {
+        headers: headers(ANON),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it.each([
+      ["book_files?select=file_url&limit=1"],
+      ["book_files?select=*&limit=1"],
+      ["book_files?select=content_hash&limit=1"],
+      ["books?select=id,book_files(file_url)&limit=1"],
+      ["books_with_stats?select=id,book_files(format,file_url)&limit=1"],
+    ])("%s is denied at the grant level", async (path) => {
+      const res = await fetch(`${URL_}/rest/v1/${path}`, { headers: headers(ANON) });
+      expect([401, 403]).toContain(res.status);
+      const body = (await res.json().catch(() => ({}))) as { code?: string };
+      expect(body.code).toBe("42501");
+    });
   });
 
   describe.skipIf(!USER_JWT)("authenticated reader", () => {
@@ -147,6 +176,15 @@ describe.skipIf(!RUN)("RLS behavioral probes (live PostgREST)", () => {
         "role_permissions",
       ]) {
         expect(await rowsVisible(table, USER_JWT), table).toBe(0);
+      }
+    });
+
+    it("cannot read a storage address (0177)", async () => {
+      for (const path of ["book_files?select=file_url&limit=1", "storage_objects?select=url&limit=1"]) {
+        const res = await fetch(`${URL_}/rest/v1/${path}`, { headers: headers(USER_JWT) });
+        expect(res.ok, path).toBe(false);
+        const body = (await res.json().catch(() => ({}))) as { code?: string };
+        expect(body.code, path).toBe("42501");
       }
     });
 

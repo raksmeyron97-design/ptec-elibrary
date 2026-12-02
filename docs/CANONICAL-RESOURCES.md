@@ -51,7 +51,10 @@ would fight several deliberate, documented decisions in the schema).
    (`contributors`, `subjects`, `organizations`) are public-read/admin-write like
    `authors`/`categories`. Link tables are public **only when the linked
    resource is published** (mirroring `publication_authorships`); admins see all.
-   `storage_objects` exposes only `public`-visibility metadata to anon.
+   `storage_objects` exposed only `public`-visibility metadata to anon until
+   0177, which revoked every anon/authenticated privilege on it: its `url` and
+   `object_key` are credential-free storage addresses. It is service-role
+   only; `lib/resources/files.ts` reads it with the service client.
 5. **Multi-tenant ready, not activated.** `organization_id` exists and is
    populated everywhere; existing single-tenant RLS is **not** rewritten. When a
    second org is onboarded, add org predicates to write policies — the columns
