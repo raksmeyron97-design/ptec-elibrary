@@ -21,14 +21,23 @@
 -- lib/books/file-presence.ts): an empty or whitespace-only address is no file.
 --
 -- Generated + STORED so it can never disagree with `file_url` and no write
--- path has to remember it. `book_files` is small (one row per book), so the
--- table rewrite the stored column implies is brief; the lock timeout bounds it.
+-- path has to remember it. On PostgreSQL 17 this REWRITES the table and its
+-- indexes under AccessExclusiveLock, held until commit (measured locally:
+-- 9 ms at 2k rows, 78 ms at 20k, 612 ms at 200k). `book_files` is one row per
+-- book, so the rewrite itself is brief.
+--
+-- `lock_timeout` does NOT bound the rewrite. It bounds how long this statement
+-- WAITS to acquire the lock — and while it waits, every new reader of
+-- `book_files` queues behind it (measured: a plain SELECT stalled for the
+-- whole wait behind a long-running transaction). So it is kept short: if the
+-- lock is not free within 2 s the migration fails cleanly, nothing is
+-- applied, and it is simply re-run.
 --
 -- Rollback: `alter table public.book_files drop column if exists has_file;`
 -- after reverting the code (which falls back to `file_url` when the column is
 -- absent, so the order of the two is not load-bearing).
 
-set local lock_timeout = '10s';
+set local lock_timeout = '2s';
 
 alter table public.book_files
   add column if not exists has_file boolean
