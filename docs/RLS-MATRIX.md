@@ -42,7 +42,8 @@ only (RLS enabled, no client policies — PostgREST returns zero rows / 42501).
 | catalog_books | ✅ all | ✅ all | admin | admin | admin |
 | catalog_copies | ✅ all | ✅ all | admin | admin | admin |
 | research_reports (theses) | pub | pub (+all if admin) | admin | admin | admin |
-| publications (+authors/affiliations/authorships/files) | pub | pub (+admin) | svc | svc | svc |
+| publications (+authors/affiliations/authorships) | pub | pub (+admin) | svc | svc | svc |
+| publication_files | ✗ no grant (0180) — attachment storage addresses | ✗ no grant (0180) | svc | svc | svc |
 | posts | pub ∧ visibility≠admin_only | same (+admin) | admin | admin | admin |
 | learning_paths / modules / steps | pub | pub (+librarian all) | librarian | librarian | librarian |
 | authors, categories, departments | ✅ all | ✅ all | admin | admin | admin |
