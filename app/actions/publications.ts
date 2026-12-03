@@ -42,6 +42,7 @@ import {
 import { isValidOrcid, normalizeOrcid } from "@/lib/seo/identifiers";
 import { safeExternalUrl } from "@/lib/authors/links";
 import { slugify as slugifyValue } from "@/lib/book-utils";
+import { getPublicationPdfUrl } from "@/lib/files/locations";
 
 const REVALIDATE_PATHS = ["/admin/publications", "/publications"];
 
@@ -345,7 +346,12 @@ export async function getPublicationForAdmin(id: string): Promise<{
   if (error || !data) {
     return { data: null, error: error?.message ?? "Not found" };
   }
-  return { data: mapRowToPublication(data), error: null };
+  const pub = mapRowToPublication(data);
+  // The editor writes pdf_url back on save, so it needs the real address —
+  // read from the service-only locations table (0181). A failed read THROWS:
+  // an empty value here would let one save erase the article's PDF.
+  pub.pdf_url = await getPublicationPdfUrl(pub.id, admin.supabase);
+  return { data: pub, error: null };
 }
 
 // ── Figures (visual content, migration 0125) ─────────────────────────────────
@@ -553,11 +559,8 @@ export async function updatePublication(
     return { success: false as const, error: sanitized.error ?? "Invalid publication data" };
   }
 
-  const { data: before } = await supabase
-    .from("publications")
-    .select("pdf_url")
-    .eq("id", id)
-    .maybeSingle();
+  // The stored address, from the service-only locations table (0181).
+  const before = { pdf_url: await getPublicationPdfUrl(id, supabase).catch(() => null) };
 
   const { error } = await supabase
     .from("publications")
@@ -666,9 +669,12 @@ export async function deletePublication(id: string) {
   // Fetch URLs before deleting so we can clean up storage afterwards
   const { data: row } = await supabase
     .from("publications")
-    .select("title, pdf_url, cover_url, publication_files(file_url)")
+    .select("title, cover_url, publication_files(file_url)")
     .eq("id", id)
     .single();
+  // The PDF address lives in the service-only locations table (0181), which
+  // the delete below cascades away — so it is read first.
+  const pdfUrl = await getPublicationPdfUrl(id, supabase).catch(() => null);
 
   await supabase.from("view_logs").delete().eq("content_type", "publication").eq("content_id", id);
   await supabase.from("book_pages").delete().eq("record_type", "publication").eq("record_id", id);
@@ -687,7 +693,7 @@ export async function deletePublication(id: string) {
 
   // Best-effort Zima cleanup (non-fatal — DB row is already gone)
   const extraFiles = Array.isArray(row?.publication_files) ? row.publication_files : [];
-  const urls = [row?.pdf_url, row?.cover_url, ...extraFiles.map((f: { file_url: string }) => f.file_url)];
+  const urls = [pdfUrl, row?.cover_url, ...extraFiles.map((f: { file_url: string }) => f.file_url)];
   for (const url of urls) {
     if (url) await zimaDelete(url as string).catch(() => null);
   }

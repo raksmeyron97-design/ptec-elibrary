@@ -18,7 +18,8 @@ export type ArticleOpenAccessRow = {
   allow_download?: boolean | null;
   download_disabled_reason?: string | null;
   fulltext_redistributable?: boolean | null;
-  pdf_url?: string | null;
+  /** 0181: whether a hosted PDF exists; the address is service-only. */
+  has_pdf?: boolean | null;
   is_published?: boolean | null;
 };
 
@@ -32,6 +33,6 @@ export function articleIsOpenAccess(row: ArticleOpenAccessRow): boolean {
     allow_download: row.allow_download,
     download_disabled_reason: row.download_disabled_reason,
     fulltext_redistributable: row.fulltext_redistributable,
-    pdf_url: row.pdf_url,
+    has_pdf: row.has_pdf,
   }).canDownload;
 }

@@ -143,7 +143,7 @@ function specsFor(type: QualityResourceType): ItemSpec[] {
     { key: "journal", label: "Journal / publisher", required: false, weight: 2, evaluate: (r) => ({ status: present(str(r, "journal_name")) }) },
     { key: "doi", label: "DOI", required: false, weight: 2, evaluate: (r) => ({ status: present(str(r, "doi")) }) },
     { key: "keywords", label: "Keywords", required: false, weight: 1, evaluate: (r) => ({ status: arr(r, "keywords").length ? "ok" : "missing" }) },
-    { key: "file", label: "File (PDF)", required: false, weight: 1, evaluate: (r) => ({ status: present(str(r, "pdf_url")) }) },
+    { key: "file", label: "File (PDF)", required: false, weight: 1, evaluate: (r) => ({ status: r.has_pdf === true ? "ok" : present(str(r, "pdf_url")) }) },
   ];
 }
 

@@ -176,7 +176,7 @@ function mapThesis(row: Row): ScholarlyWork {
 
 const PUBLICATION_SELECT = `id, slug, title, abstract, references, language, publication_date,
   published_at, created_at, updated_at, license, keywords, subjects, article_type, journal_name,
-  volume, issue_no, page_start, page_end, doi, pdf_url,
+  volume, issue_no, page_start, page_end, doi, has_pdf,
   publication_authorships(author_order, publication_authors(full_name))`;
 
 function publicationCreators(row: Row): string[] {
@@ -206,8 +206,8 @@ function mapPublication(row: Row): ScholarlyWork {
       academicTextToPlainText(row.abstract, normalizePublicationReferences(row.references)) || null,
     keywords: [...new Set([...strArray(row.keywords), ...strArray(row.subjects)])],
     landingUrl: `${SITE_URL}${articlePath(row.slug)}`,
-    fileUrl: row.pdf_url ? `${SITE_URL}${articlePath(row.slug)}` : null,
-    format: row.pdf_url ? "application/pdf" : null,
+    fileUrl: row.has_pdf === true ? `${SITE_URL}${articlePath(row.slug)}` : null,
+    format: row.has_pdf === true ? "application/pdf" : null,
     doi: row.doi ?? null,
     isbn: null,
     rights: row.license ?? null,

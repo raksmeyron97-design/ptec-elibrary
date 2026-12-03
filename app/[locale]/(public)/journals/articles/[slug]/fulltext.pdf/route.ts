@@ -17,6 +17,7 @@ import { articleIsOpenAccess } from "@/lib/journals/open-access";
 import { articlePath } from "@/lib/journals/urls";
 import { servePublicPdf } from "@/lib/fulltext/serve-pdf";
 import { restrictedFulltextResponse } from "@/lib/fulltext/restricted";
+import { getPublicationPdfUrl } from "@/lib/files/locations";
 
 type Params = { params: Promise<{ slug: string; locale: string }> };
 
@@ -51,11 +52,22 @@ async function handle(request: Request, { params }: Params, head: boolean): Prom
     });
   }
 
+  // The address is read only now, for an article already cleared as open
+  // access, from the service-only locations table (0181). A failed read is a
+  // 503 a reader can retry — never a 404 claiming the file does not exist.
+  let pdfUrl: string | null;
+  try {
+    pdfUrl = await getPublicationPdfUrl(pub.id as string);
+  } catch {
+    return new Response("Temporarily unavailable", { status: 503 });
+  }
+  if (!pdfUrl) return new Response("Not found", { status: 404 });
+
   return servePublicPdf({
     request,
-    fileUrl: pub.pdf_url as string,
+    fileUrl: pdfUrl,
     filename: pub.title ?? slug,
-    version: { contentHash: pub.content_hash ?? null, fileUrl: pub.pdf_url as string, updatedAt: pub.updated_at ?? null },
+    version: { contentHash: null, fileUrl: pdfUrl, updatedAt: pub.updated_at ?? null },
     head,
   });
 }

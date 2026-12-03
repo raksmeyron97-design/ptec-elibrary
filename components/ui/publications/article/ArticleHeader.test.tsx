@@ -111,7 +111,8 @@ function pub(over: Partial<Publication> = {}): Publication {
     copyright: null,
     language: "en",
     cover_url: null,
-    pdf_url: "publications/x/handmade.pdf",
+    has_pdf: true,
+    pdf_url: null,
     seo_title: null,
     seo_description: null,
     og_image: null,
@@ -137,7 +138,7 @@ async function renderHeader(
 ) {
   const authorships = p.authorships ?? [];
   const { markerFor, ordered } = affiliationMarkers(authorships, opts.affiliations ?? []);
-  const access = resolveDownloadAccess({ ...p, allow_download: p.allow_download, pdf_url: p.pdf_url });
+  const access = resolveDownloadAccess({ ...p, allow_download: p.allow_download, has_pdf: p.has_pdf });
   const tree = await resolveServerTree(
     <ArticleHeader
       pub={p}
@@ -272,7 +273,7 @@ describe("ArticleHeader — actions follow the access decision", () => {
   });
 
   it("citation-only: the primary action is the publisher, and the page says where the text is", async () => {
-    await renderHeader(pub({ pdf_url: null }), { publisherHref: "https://doi.org/10.1021/ed500287q" });
+    await renderHeader(pub({ has_pdf: false }), { publisherHref: "https://doi.org/10.1021/ed500287q" });
     const read = screen.getByRole("link", { name: /Read at the publisher/ });
     expect(read).toHaveAttribute("href", "https://doi.org/10.1021/ed500287q");
     expect(read).toHaveAttribute("target", "_blank");
@@ -282,7 +283,7 @@ describe("ArticleHeader — actions follow the access decision", () => {
   });
 
   it("no file: neither Read nor PDF, and the page says so", async () => {
-    await renderHeader(pub({ pdf_url: null }));
+    await renderHeader(pub({ has_pdf: false }));
     expect(screen.queryByRole("link", { name: "Read article" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent("No file attached");

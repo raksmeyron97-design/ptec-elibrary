@@ -49,7 +49,7 @@ import {
 } from "./retry";
 import { judgeEnvironment, PROBE_SAMPLE_SIZE } from "./environment";
 import { pagedScan } from "@/lib/db/paged-scan";
-import { getThesisLocations } from "@/lib/files/locations";
+import { getPublicationPdfUrls, getThesisLocations } from "@/lib/files/locations";
 
 /** Records processed in one reconciliation pass. */
 export const DEFAULT_BATCH = 10;
@@ -152,11 +152,11 @@ export async function listIndexableResources(db: SupabaseClient): Promise<Resour
           .range(from, to),
       "research_reports",
     ),
-    scanAll<{ id: string; title: string | null; pdf_url: string | null }>(
+    scanAll<{ id: string; title: string | null }>(
       (from, to) =>
         db
           .from("publications")
-          .select("id, title, pdf_url")
+          .select("id, title")
           .eq("is_published", true)
           .order("id", { ascending: true })
           .range(from, to),
@@ -180,13 +180,17 @@ export async function listIndexableResources(db: SupabaseClient): Promise<Resour
     const fileUrl = thesisLocations.get(r.id)?.fileUrl;
     if (fileUrl) out.push({ recordType: "research", recordId: r.id, title: r.title ?? "", fileUrl });
   }
+  // Publication addresses: the service-only locations table (0181); a failed
+  // read throws for the same reason as the thesis one above.
+  const publicationPdfs = await getPublicationPdfUrls(publications.map((p) => p.id), db);
   for (const p of publications) {
-    if (p.pdf_url)
+    const pdfUrl = publicationPdfs.get(p.id);
+    if (pdfUrl)
       out.push({
         recordType: "publication",
         recordId: p.id,
         title: p.title ?? "",
-        fileUrl: p.pdf_url,
+        fileUrl: pdfUrl,
       });
   }
   return out;

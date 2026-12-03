@@ -860,7 +860,7 @@ async function searchPublications(db: DB, rawQ: string, filters: Filters, limit:
       license: p.license ?? null,
       allow_download: p.allow_download,
       fulltext_redistributable: p.fulltext_redistributable,
-      pdf_url: p.pdf_url,
+      has_pdf: p.has_pdf,
     }).canDownload;
     return {
       id: p.id,
@@ -881,11 +881,11 @@ async function searchPublications(db: DB, rawQ: string, filters: Filters, limit:
       downloadCount: p.download_count ?? 0,
       excerpt: makeExcerpt(abstract || abstractKm),
       keywords: [...new Set([...keywords, ...subjects])],
-      format: p.pdf_url ? "PDF" : null,
-      availability: digitalAvailability({ hasFile: Boolean(p.pdf_url), canDownload }),
+      format: p.has_pdf === true ? "PDF" : null,
+      availability: digitalAvailability({ hasFile: p.has_pdf === true, canDownload }),
       actions: {
         view: articlePath(p.slug),
-        read: p.pdf_url ? `${articlePath(p.slug)}#fulltext` : undefined,
+        read: p.has_pdf === true ? `${articlePath(p.slug)}#fulltext` : undefined,
         download: canDownload ? `/api/publications/${p.slug}/file?download=1` : undefined,
         cite: `${articlePath(p.slug)}#cite-panel`,
         save: `${articlePath(p.slug)}#save`,
