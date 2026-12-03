@@ -7,6 +7,7 @@ import ThesisVerifyPanel from "@/components/admin/theses/ThesisVerifyPanel";
 import { normalizeStatus, STATUS_LABELS, STATUS_TONES } from "@/lib/admin/theses-shared";
 import type { SupplementaryFile } from "@/lib/admin/thesis-file-validation";
 import { createServiceClient } from "@/lib/supabase/server";
+import { getThesisLocation } from "@/lib/files/locations";
 import { getThesisRank } from "@/lib/theses/download-permission";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -29,6 +30,10 @@ export default async function EditThesisPage({ params }: { params: Promise<{ id:
 
   // Download Access — current global rank + who last set the override.
   const service = createServiceClient();
+  // The file addresses (0181: service-only). THROWS on a failed read, on
+  // purpose: the form writes fileUrl and supplementaryFiles back on save, so
+  // an empty value here would let one save erase the thesis's PDF reference.
+  const location = await getThesisLocation(report.id, service);
   let rank: number | null = null;
   try {
     rank = await getThesisRank(service, report.id);
@@ -85,9 +90,9 @@ export default async function EditThesisPage({ params }: { params: Promise<{ id:
     references: report.references ?? null,
     coverUrl: report.cover_url ?? null,
     coverAltText: report.cover_alt_text ?? null,
-    fileUrl: report.file_url ?? null,
+    fileUrl: location?.fileUrl ?? null,
     fileSizeKb: report.file_size_kb ?? null,
-    supplementaryFiles: (report.supplementary_files ?? []) as SupplementaryFile[],
+    supplementaryFiles: (location?.supplementaryFiles ?? []) as SupplementaryFile[],
     status: normalizeStatus(report.status),
     scheduledAt: report.scheduled_at ?? null,
     seoTitle: report.seo_title ?? null,
@@ -164,7 +169,7 @@ export default async function EditThesisPage({ params }: { params: Promise<{ id:
             thesisId={report.id}
             slug={report.slug ?? null}
             isPublished={isLive}
-            hasFile={Boolean(report.file_url)}
+            hasFile={report.has_file === true}
             hasLicense={Boolean(report.license && report.license !== "unknown")}
             blocked={report.download_override === "block"}
             currentAccess={report.access === "open" ? "open" : "restricted"}

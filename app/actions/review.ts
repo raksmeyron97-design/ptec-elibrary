@@ -94,7 +94,7 @@ const WORKFLOW_COLS =
 const BOOK_BASE_COLS =
   "id, title, slug, cover_url, status, created_at, language, published_at, description, category_id, isbn, pages, tags, authors(name)";
 const RESEARCH_BASE_COLS =
-  "id, title, cover_url, status, created_at, author_names, advisor_name, abstract, academic_year, file_url, file_size_kb, keywords, doi, department_id";
+  "id, title, cover_url, status, created_at, author_names, advisor_name, abstract, academic_year, has_file, file_size_kb, keywords, doi, department_id";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -359,7 +359,7 @@ async function publishBlockerFor(
   const { data, error } = await supabase
     .from("research_reports")
     .select(
-      "title, slug, program, cohort, academic_year, author_names, advisor_name, file_url, cover_url, abstract, keywords, references, license, official_title_verified",
+      "title, slug, program, cohort, academic_year, author_names, advisor_name, has_file, cover_url, abstract, keywords, references, license, official_title_verified",
     )
     .eq("id", id)
     .maybeSingle();

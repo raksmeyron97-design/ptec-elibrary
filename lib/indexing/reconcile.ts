@@ -49,6 +49,7 @@ import {
 } from "./retry";
 import { judgeEnvironment, PROBE_SAMPLE_SIZE } from "./environment";
 import { pagedScan } from "@/lib/db/paged-scan";
+import { getThesisLocations } from "@/lib/files/locations";
 
 /** Records processed in one reconciliation pass. */
 export const DEFAULT_BATCH = 10;
@@ -141,11 +142,11 @@ export async function listIndexableResources(db: SupabaseClient): Promise<Resour
           .range(from, to),
       "books",
     ),
-    scanAll<{ id: string; title: string | null; file_url: string | null }>(
+    scanAll<{ id: string; title: string | null }>(
       (from, to) =>
         db
           .from("research_reports")
-          .select("id, title, file_url")
+          .select("id, title")
           .eq("is_published", true)
           .order("id", { ascending: true })
           .range(from, to),
@@ -171,9 +172,13 @@ export async function listIndexableResources(db: SupabaseClient): Promise<Resour
       .sort()[0];
     if (url) out.push({ recordType: "book", recordId: b.id, title: b.title ?? "", fileUrl: url });
   }
+  // Thesis addresses live in the service-only locations table (0181). A failed
+  // read throws: an empty map would read as "no thesis has a file" and the
+  // reconciler would treat every thesis as unindexable.
+  const thesisLocations = await getThesisLocations(theses.map((r) => r.id), db);
   for (const r of theses) {
-    if (r.file_url)
-      out.push({ recordType: "research", recordId: r.id, title: r.title ?? "", fileUrl: r.file_url });
+    const fileUrl = thesisLocations.get(r.id)?.fileUrl;
+    if (fileUrl) out.push({ recordType: "research", recordId: r.id, title: r.title ?? "", fileUrl });
   }
   for (const p of publications) {
     if (p.pdf_url)

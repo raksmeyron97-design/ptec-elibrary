@@ -242,7 +242,7 @@ function SummaryRow({
               title={report.title}
               className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-divider bg-bg-surface text-text-muted transition-colors hover:border-brand/40 hover:text-brand active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
             />
-            {report.file_url && (
+            {report.has_file === true && (
               <ThesisCardDownload
                 reportId={report.id}
                 thesisPath={href}

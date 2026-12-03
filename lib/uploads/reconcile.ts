@@ -45,6 +45,7 @@ import {
   type UploadSession,
 } from "@/lib/uploads/session";
 import { sweepStaging } from "@/lib/uploads/staging";
+import { thesisIdsByFileUrl } from "@/lib/files/locations";
 
 /** A finalize cannot legitimately outlive the route's own 300 s ceiling. */
 const FINALIZING_STUCK_MS = 15 * 60 * 1000;
@@ -79,10 +80,16 @@ export type ReconcileReport = {
  */
 async function isReferenced(url: string): Promise<boolean> {
   const db = createServiceClient();
+  // Thesis PDFs: the address lives in the service-only locations table (0181).
+  // A thrown lookup is NOT evidence of absence — it counts as referenced.
+  const thesisReferenced = await thesisIdsByFileUrl(url, db).then(
+    (ids) => ids.length > 0,
+    () => true,
+  );
+  if (thesisReferenced) return true;
   const checks = await Promise.all([
     db.from("book_files").select("id").eq("file_url", url).limit(1).maybeSingle(),
     db.from("books").select("id").eq("cover_url", url).limit(1).maybeSingle(),
-    db.from("research_reports").select("id").eq("file_url", url).limit(1).maybeSingle(),
   ]);
   for (const { data, error } of checks) {
     // FAIL SAFE, LOUDLY. A lookup that errored is not evidence of absence, and

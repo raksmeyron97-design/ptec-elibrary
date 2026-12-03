@@ -21,7 +21,8 @@ export type ThesisOpenAccessRow = {
   license?: string | null;
   access_consent_at?: string | null;
   is_published?: boolean | null;
-  file_url?: string | null;
+  /** 0181: whether the thesis has a PDF (the address is service-only). */
+  has_file?: boolean | null;
   download_override?: string | null;
 };
 
@@ -30,7 +31,7 @@ export function thesisIsOpenAccess(row: ThesisOpenAccessRow): boolean {
   return (
     row.access === "open" &&
     row.is_published === true &&
-    Boolean(row.file_url?.trim()) &&
+    row.has_file === true &&
     Boolean(row.access_consent_at) &&
     thesisLicense(row.license) !== null &&
     row.download_override !== "block"

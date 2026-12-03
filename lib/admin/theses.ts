@@ -16,6 +16,7 @@ import {
   type ThesisProgramOption,
   type ThesisTextOption,
 } from "@/lib/admin/theses-shared";
+import { fileMarker } from "@/lib/theses/file-marker";
 
 /**
  * Server-only data-access helpers for the admin Theses CMS. Constants,
@@ -28,7 +29,7 @@ type ServiceClient = ReturnType<typeof createServiceClient>;
 
 const LIST_COLUMNS = `
   id, title, slug, author_names, advisor_name, program, cohort, academic_year,
-  status, verified_at, cover_url, file_url, doi, view_count, download_count,
+  status, verified_at, cover_url, has_file, doi, view_count, download_count,
   created_at, updated_at, published_at, scheduled_at,
   abstract, keywords, references, license
 `;
@@ -52,7 +53,7 @@ function toRow(r: Record<string, unknown>): ThesisListRow {
     status: normalizeStatus(r.status as string),
     verifiedAt: (r.verified_at as string) ?? null,
     coverUrl: (r.cover_url as string) ?? null,
-    fileUrl: (r.file_url as string) ?? null,
+    fileUrl: fileMarker(r.has_file as boolean | null | undefined),
     doi: (r.doi as string) ?? null,
     viewCount: (r.view_count as number) ?? 0,
     downloadCount: (r.download_count as number) ?? 0,
@@ -97,8 +98,8 @@ async function applyFilters(supabase: ServiceClient, base: any, params: ThesesQu
   if (params.academicYear && params.academicYear !== "all") {
     query = query.eq("academic_year", params.academicYear);
   }
-  if (params.fileStatus === "has_pdf") query = query.not("file_url", "is", null);
-  if (params.fileStatus === "missing_pdf") query = query.is("file_url", null);
+  if (params.fileStatus === "has_pdf") query = query.eq("has_file", true);
+  if (params.fileStatus === "missing_pdf") query = query.eq("has_file", false);
   if (params.fileStatus === "has_cover") query = query.not("cover_url", "is", null);
   if (params.fileStatus === "missing_cover") query = query.is("cover_url", null);
 
@@ -290,7 +291,7 @@ export async function getThesesSummary(): Promise<ThesesSummary> {
     supabase.from("research_reports").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
     supabase.from("research_reports").select("id", { count: "exact", head: true }).eq("status", "scheduled"),
     supabase.from("research_reports").select("id", { count: "exact", head: true }).eq("status", "archived"),
-    supabase.from("research_reports").select("id", { count: "exact", head: true }).is("file_url", null),
+    supabase.from("research_reports").select("id", { count: "exact", head: true }).eq("has_file", false),
     supabase.from("research_reports").select(LIST_COLUMNS).limit(QUALITY_SCAN_CAP),
   ]);
 

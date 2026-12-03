@@ -238,7 +238,7 @@ export function buildThesisRecord(input: ThesisRecordInput): ThesisRecord {
     locale,
   );
 
-  const hasFile = Boolean(row.file_url);
+  const hasFile = row.has_file === true;
   const access = resolveThesisAccess({ decision: input.decision, hasFile, authenticated: false });
   const rank = access.rank != null && access.rank <= TOP_N_PROTECTED ? access.rank : null;
 

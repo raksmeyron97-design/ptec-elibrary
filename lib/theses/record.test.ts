@@ -27,7 +27,7 @@ const ROW = {
   published_at: "2024-07-18T00:00:00Z",
   defense_date: "2024-06-02",
   verified_at: "2024-09-12T00:00:00Z",
-  file_url: "https://storage.example/research/x/thesis.pdf",
+  has_file: true,
   download_override: null,
   keywords: ["numeracy", "play-based learning"],
   references: "Smith, J. (2020). Play. https://doi.org/10.1/abc\nLee, K. (2019). Counting.",
@@ -169,7 +169,7 @@ describe("buildThesisRecord — access and sections", () => {
   it("offers no full-text section without a PDF, and lists only sections with content", () => {
     const bare = buildThesisRecord(
       input({ decision: { reason: "FILE_UNAVAILABLE", effectivePolicy: "allowed", rank: null } }, {
-        file_url: null,
+        has_file: false,
         references: null,
         table_of_contents: null,
       }),

@@ -9,6 +9,7 @@ import { zimaFetch } from "@/lib/zima";
 import { clientIp } from "@/lib/client-ip";
 import { lockdownResponse } from "@/lib/security/lockdown";
 import { evaluateThesisDownload, type ThesisPolicyRow } from "@/lib/theses/download-permission";
+import { getThesisLocation } from "@/lib/files/locations";
 import { resolveThesisAccess } from "@/lib/theses/access";
 
 // Legacy R2 client — kept for backward compat with bare-key records in the DB.
@@ -104,7 +105,7 @@ export async function GET(
     .eq("id", id)
     .maybeSingle();
 
-  if (error || !report?.file_url) {
+  if (error || !report || report.has_file !== true) {
     return new NextResponse("Not found", { status: 404 });
   }
 
@@ -127,7 +128,16 @@ export async function GET(
     return new NextResponse("This thesis is restricted", { status: 403 });
   }
 
-  const fileUrl = report.file_url as string;
+  // The address comes from the service-only locations table (0181), read
+  // only after the permission engine has cleared this reader. A failed read is
+  // a 503, never a 404 that says the file does not exist.
+  let fileUrl: string | null;
+  try {
+    fileUrl = (await getThesisLocation(report.id as string, supabase))?.fileUrl ?? null;
+  } catch {
+    return new NextResponse("Temporarily unavailable", { status: 503 });
+  }
+  if (!fileUrl) return new NextResponse("Not found", { status: 404 });
   const safeTitle = encodeURIComponent(`${report.title}.pdf`);
   const disposition = `inline; filename="${safeTitle}"; filename*=UTF-8''${safeTitle}`;
   const rangeHeader = request.headers.get("range");

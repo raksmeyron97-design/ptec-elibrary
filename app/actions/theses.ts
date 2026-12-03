@@ -24,6 +24,7 @@ import {
   type ContentsEntry,
 } from "@/lib/theses/contents";
 import { capSlug } from "@/lib/slug";
+import { getThesisLocation, getThesisLocations, type ThesisLocation } from "@/lib/files/locations";
 
 
 // Admin-side paths only; public tags/paths/counters are handled by the
@@ -390,7 +391,7 @@ export async function toggleThesisPublishStatus(id: string, isPublished: boolean
   if (isPublished) {
     const { data } = await supabase
       .from("research_reports")
-      .select("title, slug, program, cohort, academic_year, author_names, advisor_name, file_url, cover_url, abstract, keywords, references, license, published_at")
+      .select("title, slug, program, cohort, academic_year, author_names, advisor_name, has_file, cover_url, abstract, keywords, references, license, published_at")
       .eq("id", id)
       .single();
     if (!data) return { success: false, error: "Thesis not found" };
@@ -479,9 +480,12 @@ export async function deleteThesis(id: string) {
   // Fetch URLs before deleting so we can clean up R2 afterwards
   const { data: row } = await supabase
     .from("research_reports")
-    .select("title, file_url, cover_url")
+    .select("title, cover_url")
     .eq("id", id)
     .single();
+  // The PDF address lives in the service-only locations table (0181), which
+  // the delete below cascades away — so it is read first.
+  const location = await getThesisLocation(id, supabase).catch(() => null);
 
   await supabase.from("view_logs").delete().eq("content_type", "research_report").eq("content_id", id);
   // Full-text page index, chunk embeddings and the index-state row
@@ -509,7 +513,7 @@ export async function deleteThesis(id: string) {
   }
 
   // Best-effort Zima cleanup (non-fatal — DB row is already gone)
-  for (const url of [row?.file_url, row?.cover_url]) {
+  for (const url of [location?.fileUrl, row?.cover_url]) {
     if (url) await zimaDelete(url as string).catch(() => null);
   }
 
@@ -536,11 +540,7 @@ export async function updateThesis(id: string, formData: ThesisData) {
   }
 
   // Detect a new/replaced PDF so we can re-run full-text indexing below.
-  const { data: before } = await supabase
-    .from("research_reports")
-    .select("file_url")
-    .eq("id", id)
-    .single();
+  const before = await getThesisLocation(id, supabase).catch(() => null);
 
   if (typeof formData.slug === "string") {
     const slugBase = slugify(formData.slug);
@@ -566,7 +566,7 @@ export async function updateThesis(id: string, formData: ThesisData) {
 
   // Full-text page indexing (book_pages) — only when the PDF actually changed.
   const newFileUrl = formData.file_url;
-  if (newFileUrl && newFileUrl !== before?.file_url) {
+  if (newFileUrl && newFileUrl !== before?.fileUrl) {
     after(() => indexPdfPagesSafe("research", id, newFileUrl));
   }
 
@@ -583,7 +583,7 @@ async function setThesisStatus(id: string, status: ThesisStatus, extra?: Record<
   if (status === "published" || status === "scheduled") {
     const { data: existing } = await supabase
       .from("research_reports")
-      .select("title, slug, program, cohort, academic_year, author_names, advisor_name, file_url, cover_url, abstract, keywords, references, license")
+      .select("title, slug, program, cohort, academic_year, author_names, advisor_name, has_file, cover_url, abstract, keywords, references, license")
       .eq("id", id)
       .single();
     if (!existing) throw new Error("Thesis not found");
@@ -678,7 +678,7 @@ type VerifyResult = { success: boolean; error?: string };
 const THESIS_VERIFY_COLS = `
   id, title, slug, status, created_by, author_names, language, published_at,
   academic_year, abstract, license, cover_url, source_attribution,
-  department_id, advisor_name, file_url, file_size_kb, keywords, doi
+  department_id, advisor_name, has_file, file_size_kb, keywords, doi
 `;
 
 async function loadThesisVerifyTarget(
@@ -864,7 +864,10 @@ export async function bulkUpdateTheses(
   if (!ids.length) return { success: 0, failed: 0 };
 
   if (action === "delete") {
-    const { data: rows } = await supabase.from("research_reports").select("id, file_url, cover_url").in("id", ids);
+    const { data: rows } = await supabase.from("research_reports").select("id, cover_url").in("id", ids);
+    // PDF addresses from the service-only locations table (0181), read before
+    // the delete cascades them away.
+    const locations = await getThesisLocations(ids, supabase).catch(() => new Map<string, ThesisLocation>());
     await supabase.from("view_logs").delete().eq("content_type", "research_report").in("content_id", ids);
     await supabase.from("book_pages").delete().eq("record_type", "research").in("record_id", ids);
     await supabase.from("book_chunks").delete().eq("record_type", "research").in("record_id", ids);
@@ -876,7 +879,7 @@ export async function bulkUpdateTheses(
     const { error, count } = await supabase.from("research_reports").delete({ count: "exact" }).in("id", ids);
 
     for (const row of rows ?? []) {
-      for (const url of [row.file_url, row.cover_url]) {
+      for (const url of [locations.get(row.id as string)?.fileUrl, row.cover_url]) {
         if (url) await zimaDelete(url as string).catch(() => null);
       }
     }

@@ -1,0 +1,145 @@
+import { describe, it, expect } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, sep } from "node:path";
+
+/**
+ * Option B, step 2a: no code reads a THESIS file address from research_reports.
+ *
+ * A thesis's file_url / supplementary_files / content_hash are storage
+ * addresses Zima serves without credentials. Since 0181 they live in
+ * research_report_locations (service role only); step 4 drops them from
+ * research_reports. Public code asks has_file / has_supplementary instead;
+ * server code that needs the address reads it through lib/files/locations.ts.
+ *
+ * Step 4 can only ship while this test passes — a reader still selecting
+ * file_url from research_reports would fail with 42703 the moment the column
+ * goes, and one reading `row.file_url` off a `select *` would silently see
+ * every thesis as having no file.
+ */
+
+const ROOTS = ["app", "components", "lib"];
+const SKIP = new Set(["node_modules", ".next", ".claude", "__snapshots__"]);
+function* sourceFiles(dir: string): Generator<string> {
+  for (const entry of readdirSync(dir)) {
+    if (SKIP.has(entry)) continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) yield* sourceFiles(full);
+    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) yield full;
+  }
+}
+const rel = (f: string) => f.split(sep).join("/");
+/** Code only: comments that NAME a column are not reads. */
+const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+const read = (f: string) => code(readFileSync(f, "utf8"));
+
+const MOVING = /\b(file_url|supplementary_files|content_hash)\b/;
+
+describe("the locations tables have one reader", () => {
+  // storage.ts lists the table as one of the places a stored file can be
+  // referenced from ("used by" in the storage browser) — it reads ids, and is
+  // admin-only behind the storage permission.
+  const ALLOWED = new Set(["lib/files/locations.ts", "app/actions/storage.ts"]);
+
+  it("only lib/files/locations.ts (and the storage usage scan) names them", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) {
+        if (ALLOWED.has(rel(file))) continue;
+        if (/\b(research_report_locations|publication_locations)\b/.test(read(file))) offenders.push(rel(file));
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("no research_reports read names an address column", () => {
+  /** Resolve `.select(CONST)` to the constant's text in the same file. */
+  function constText(src: string, name: string): string | null {
+    const m = new RegExp(`(?:const|let)\\s+${name}\\b[^=]*=\\s*([\`"'])([\\s\\S]*?)\\1`).exec(src);
+    return m ? m[2] : null;
+  }
+
+  it("selects and filters on research_reports never name file_url, supplementary_files or content_hash", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) {
+        const src = read(file);
+        for (const m of src.matchAll(/from\(\s*["'`]research_reports["'`]\s*\)/g)) {
+          // The chain this `.from()` starts, up to the end of its statement.
+          const tail = src.slice(m.index! + m[0].length, m.index! + m[0].length + 900);
+          const chain = tail.slice(0, (tail.search(/;\s*\n|\n\s*\n/) + 1) || tail.length);
+          // Writers (step 3) may still write the columns; this is about reads.
+          if (/\.(update|insert|upsert|delete)\(/.test(chain.slice(0, 40))) continue;
+          const sel = /\.select\(\s*(?:([`"'])([\s\S]*?)\1|([A-Za-z_][\w.]*))/.exec(chain);
+          const cols = sel ? (sel[2] ?? constText(src, sel[3].split(".")[0]) ?? "") : "";
+          if (MOVING.test(cols)) offenders.push(`${rel(file)}: select ${cols.replace(/\s+/g, " ").slice(0, 80)}`);
+          const filter = /\.(eq|neq|is|not|in|ilike|like|gt|lt|gte|lte)\(\s*["'`](file_url|supplementary_files|content_hash)["'`]/.exec(chain);
+          if (filter) offenders.push(`${rel(file)}: filter ${filter[0]}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  // Helpers that take the table and the column list as ARGUMENTS
+  // (e.g. publishedRowsByIds(db, "research_reports", "…", ids) in
+  // lib/authors/profile.ts) never write `.from("research_reports")`.
+  it("a column list passed alongside the table name never names an address column", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) {
+        const src = read(file);
+        for (const m of src.matchAll(/["'`]research_reports["'`]\s*,\s*([`"'])([\s\S]*?)\1/g)) {
+          if (MOVING.test(m[2])) offenders.push(`${rel(file)}: ${m[2].replace(/\s+/g, " ").slice(0, 80)}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("the thesis byte-serving routes read the address through the accessor", () => {
+  for (const route of [
+    "app/api/theses/[id]/file/route.ts",
+    "app/api/theses/[id]/download/route.ts",
+    "app/[locale]/(public)/theses/[slug]/fulltext.pdf/route.ts",
+  ]) {
+    it(route, () => {
+      const src = read(join(process.cwd(), route));
+      expect(src).toMatch(/getThesisLocation\(/);
+      expect(src).not.toMatch(/\b(report|row)\.(file_url|content_hash|supplementary_files)\b/);
+    });
+  }
+});
+
+describe("thesis modules do not read an address field off a row", () => {
+  const THESIS_MODULES = [
+    /^lib\/theses\//,
+    /^components\/ui\/theses\//,
+    /^components\/admin\/theses\//,
+    /^app\/\[locale\]\/\(public\)\/theses\//,
+    /^app\/api\/theses\//,
+    /^app\/\(admin\)\/admin\/\(protected\)\/theses\//,
+    /^lib\/admin\/theses\.ts$/,
+    /^lib\/authors\/profile\.ts$/,
+  ];
+  // The admin form is a WRITER: it sends file_url / supplementary_files /
+  // content_hash on save. It moves in step 3.
+  const WRITERS = new Set(["components/admin/theses/form/ThesisForm.tsx"]);
+
+  it("reads has_file / has_supplementary, never .file_url / .supplementary_files / .content_hash", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) {
+        const r = rel(file);
+        if (!THESIS_MODULES.some((p) => p.test(r)) || WRITERS.has(r)) continue;
+        const src = read(file);
+        for (const m of src.matchAll(/\.(file_url|supplementary_files|content_hash)\b/g)) {
+          const line = src.slice(0, m.index).split("\n").length;
+          offenders.push(`${r}:${line} ${m[0]}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
