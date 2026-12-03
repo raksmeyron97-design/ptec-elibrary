@@ -331,18 +331,45 @@ export function mapRowToPublication(row: any): Publication {
  * section of one page, and a failed embed would take the whole record with it.
  * getPublicationFigures() fetches it separately and returns [] on error.
  */
-export const PUBLICATION_DETAIL_SELECT = `*,
-  publication_authorships(author_order, is_corresponding, affiliation_ids,
+const AUTHORSHIPS_ENRICHED = `publication_authorships(author_order, is_corresponding, affiliation_ids,
     publication_authors(id, full_name, full_name_km, orcid, email, bio, bio_km, photo_url,
       slug, position_title, affiliation_name, website_url, google_scholar_url,
-      research_gate_url, research_interests, is_published)),
-  publication_files(id, label, file_url, file_type, size_bytes, sort_order)`;
+      research_gate_url, research_interests, is_published))`;
+const AUTHORSHIPS_LEGACY = `publication_authorships(author_order, is_corresponding, affiliation_ids,
+    publication_authors(id, full_name, full_name_km, orcid, email, bio, bio_km, photo_url))`;
+// The attachments' storage addresses. SERVICE-ROLE selects only: since 0180
+// anon and authenticated hold no privilege on publication_files at all.
+const FILES = `publication_files(id, label, file_url, file_type, size_bytes, sort_order)`;
+
+/**
+ * The detail select for SERVICE-ROLE readers (admin editor, authoring
+ * workspace, cite route): authors plus the attachments with their addresses.
+ * A public/session reader must use PUBLICATION_PUBLIC_DETAIL_SELECT instead.
+ */
+export const PUBLICATION_DETAIL_SELECT = `*,
+  ${AUTHORSHIPS_ENRICHED},
+  ${FILES}`;
 
 /** The pre-0125 shape, used only as the retry when the enriched select fails. */
 export const PUBLICATION_DETAIL_SELECT_LEGACY = `*,
-  publication_authorships(author_order, is_corresponding, affiliation_ids,
-    publication_authors(id, full_name, full_name_km, orcid, email, bio, bio_km, photo_url)),
-  publication_files(id, label, file_url, file_type, size_bytes, sort_order)`;
+  ${AUTHORSHIPS_LEGACY},
+  ${FILES}`;
+
+/**
+ * The detail select for the PUBLIC article page (session client).
+ *
+ * No `publication_files` embed: no public surface renders a publication's
+ * attachments, and their `file_url` is a storage address Zima serves without
+ * credentials. Not asking for it is what lets 0180 withdraw anon and
+ * authenticated access to that table entirely — a public read that embedded it
+ * would then fail with 42501 and take the article page down with it.
+ */
+export const PUBLICATION_PUBLIC_DETAIL_SELECT = `*,
+  ${AUTHORSHIPS_ENRICHED}`;
+
+/** The pre-0125 public shape, the retry when the enriched one fails. */
+export const PUBLICATION_PUBLIC_DETAIL_SELECT_LEGACY = `*,
+  ${AUTHORSHIPS_LEGACY}`;
 
 /** publication_authors columns as they existed before migration 0125. */
 export const AUTHOR_SELECT_LEGACY =

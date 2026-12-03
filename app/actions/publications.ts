@@ -22,6 +22,8 @@ import {
   mapRowToFigure,
   PUBLICATION_DETAIL_SELECT,
   PUBLICATION_DETAIL_SELECT_LEGACY,
+  PUBLICATION_PUBLIC_DETAIL_SELECT,
+  PUBLICATION_PUBLIC_DETAIL_SELECT_LEGACY,
   AUTHOR_SELECT_FULL,
   AUTHOR_SELECT_LEGACY,
   isMissingColumnError,
@@ -271,7 +273,7 @@ export async function getPublicationBySlug(slug: string): Promise<{
       .eq("is_published", true)
       .single();
 
-  let { data, error } = await detail(PUBLICATION_DETAIL_SELECT);
+  let { data, error } = await detail(PUBLICATION_PUBLIC_DETAIL_SELECT);
 
   // The enriched select names 0125's author-profile columns explicitly, so it
   // fails outright against a database where the migration has not landed —
@@ -280,7 +282,7 @@ export async function getPublicationBySlug(slug: string): Promise<{
   // then falls back to name-derived author links, which is what it did before.
   if (error && /column|does not exist|schema cache/i.test(error.message ?? "")) {
     console.warn("[publications] enriched detail select failed, retrying legacy:", error.message);
-    ({ data, error } = await detail(PUBLICATION_DETAIL_SELECT_LEGACY));
+    ({ data, error } = await detail(PUBLICATION_PUBLIC_DETAIL_SELECT_LEGACY));
   }
 
   if (error || !data) {
