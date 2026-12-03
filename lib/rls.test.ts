@@ -89,6 +89,9 @@ const ANON_ZERO_TABLES = [
   // 0177 — storage addresses (url/object_key) Zima serves without
   // credentials; no anon/authenticated privilege at all.
   "storage_objects",
+  // 0181 — thesis / publication file addresses (option B); service role only.
+  "research_report_locations",
+  "publication_locations",
 ];
 
 // Tables anonymous users must NOT be able to write to (content tables).
