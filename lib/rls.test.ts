@@ -93,6 +93,9 @@ const ANON_ZERO_TABLES = [
   "institutional_memberships",
   // 0180 — publication attachments (file_url); service role only.
   "publication_files",
+  // 0181 — thesis / publication file addresses (option B); service role only.
+  "research_report_locations",
+  "publication_locations",
 ];
 
 // Tables anonymous users must NOT be able to write to (content tables).
