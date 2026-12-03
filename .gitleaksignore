@@ -1,0 +1,19 @@
+# Gitleaks false positives, pinned by exact fingerprint (commit:file:rule:line).
+#
+# Every entry is the placeholder IndexNow key "0123456789abcdef" passed to
+# vi.stubEnv("INDEXNOW_KEY", ...) or used as a fixture in a unit test, added in
+# ad37bba (2026-10-01). None is, or was ever, a real key.
+#
+# They only surface on a FULL-history scan, which gitleaks-action runs for a
+# workflow_dispatch (e.g. re-running Docker Publish by hand); push and PR runs
+# scan only their own commits. A fingerprint matches one occurrence in one
+# commit, so this exempts nothing new: any other finding, including the same
+# value in a different file or commit, still fails the scan.
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/cache/revalidate.test.ts:generic-api-key:157
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/seo/indexnow.test.ts:generic-api-key:101
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/seo/indexnow.test.ts:generic-api-key:111
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/seo/indexnow.test.ts:generic-api-key:129
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/seo/indexnow.test.ts:generic-api-key:135
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/seo/indexnow.test.ts:generic-api-key:37
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/seo/indexnow.test.ts:generic-api-key:86
+ad37bba0a898d70ee14106db50f9de9b1802ae31:lib/seo/indexnow.test.ts:generic-api-key:93
