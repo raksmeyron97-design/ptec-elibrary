@@ -73,7 +73,12 @@ const ANON_ZERO_TABLES = [
   "book_requests",
   "notifications",
   "search_result_clicks",
-  "team_members", // 0071 closed anon reads; served via service role
+  // 0071 closed anon reads; 0144 reopened them with a base-table policy that
+  // exposed private phone numbers; 0178 closed them again. The public
+  // directory is team_members_public (positive control below).
+  "team_members",
+  "team_members_with_email", // admin view (security_invoker) — 0178
+
   "role_permissions",
   // 0100 Announcement Center — service-role only, no anon/authenticated policies.
   "announcements",
@@ -141,6 +146,13 @@ describe.skipIf(!RUN)("RLS behavioral probes (live PostgREST)", () => {
       expect(await insertDenied(table, ANON)).toBe(true);
     });
 
+    // 0178 — the team directory still answers through the masked public
+    // view; without this, "team_members exposes zero rows" would also pass
+    // if the view itself broke and the About pages emptied.
+    it("team_members_public still answers anon (positive control for 0178)", async () => {
+      expect(await rowsVisible("team_members_public", ANON)).toBeGreaterThan(0);
+    });
+
     // 0177 — book_files is readable by named columns only. A storage address
     // (file_url) is a grant-level denial, directly or through an embed; the
     // columns public readers use still answer. The positive half guards
@@ -197,7 +209,14 @@ describe.skipIf(!RUN)("RLS behavioral probes (live PostgREST)", () => {
     it("cannot self-elevate via profiles.role", async () => {
       // Column grants limit authenticated UPDATE to full_name/avatar_url;
       // PATCHing role must be rejected (42501) — never applied.
-      const res = await fetch(`${URL_}/rest/v1/profiles?id=eq.self`, {
+      //
+      // Aimed at the caller's OWN row (the `sub` of their token). This used
+      // to send `id=eq.self`, which is not a uuid: PostgREST refused it with
+      // 22P02 before any privilege was checked, so the probe could never
+      // observe the denial it exists to prove.
+      const sub = JSON.parse(Buffer.from(USER_JWT.split(".")[1], "base64url").toString("utf8")).sub as string;
+      expect(sub, "token has no sub").toMatch(/^[0-9a-f-]{36}$/i);
+      const res = await fetch(`${URL_}/rest/v1/profiles?id=eq.${sub}`, {
         method: "PATCH",
         headers: headers(USER_JWT),
         body: JSON.stringify({ role: "super_admin" }),
