@@ -51,12 +51,15 @@ async function fetchAll<T>(q: string, key: string): Promise<T[] | null> {
 const csv = (v: string | number | boolean | null | undefined) =>
   escapeCsvCell(typeof v === "boolean" ? String(v) : v);
 
-type Thesis = { id: string; slug: string; title: string; file_url: string | null; file_size_kb: number | null; access?: string | null };
+// has_file (0181) answers "is there a PDF" without the address; file_url is
+// only the fallback for a database that predates it (step 4 drops the column).
+type Thesis = { id: string; slug: string; title: string; has_file?: boolean | null; file_url?: string | null; file_size_kb: number | null; access?: string | null };
 type IndexState = { record_id: string; record_type: string; status: string };
 
 async function main(): Promise<void> {
   console.log(`Reading from ${new URL(url!).host} (${service ? "service role" : "anon"}, read-only, sequential)`);
   const theses =
+    (await fetchAll<Thesis>("research_reports?select=id,slug,title,has_file,file_size_kb,access&is_published=eq.true&order=id.asc", anon!)) ??
     (await fetchAll<Thesis>("research_reports?select=id,slug,title,file_url,file_size_kb,access&is_published=eq.true&order=id.asc", anon!)) ??
     (await fetchAll<Thesis>("research_reports?select=id,slug,title,file_url,file_size_kb&is_published=eq.true&order=id.asc", anon!)) ??
     [];
@@ -69,10 +72,11 @@ async function main(): Promise<void> {
   let ready = 0;
   for (const t of theses) {
     const problems: string[] = [];
-    if (!t.file_url) problems.push("no PDF");
+    const hasFile = t.has_file ?? Boolean(t.file_url);
+    if (!hasFile) problems.push("no PDF");
     const kb = t.file_size_kb ?? null;
     if (kb != null && kb > SCHOLAR_MAX_KB) problems.push(`over 5 MB (${(kb / 1024).toFixed(1)} MB)`);
-    if (kb == null && t.file_url) problems.push("size not recorded");
+    if (kb == null && hasFile) problems.push("size not recorded");
     const status = states ? (statusById.get(t.id) ?? "never_attempted") : "unknown";
     if (status === "no_text_layer") problems.push("no text layer (a scan)");
     if (status === "failed" || status === "unfetchable") problems.push(`text extraction ${status}`);

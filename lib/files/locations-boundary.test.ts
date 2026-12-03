@@ -124,7 +124,8 @@ describe("thesis modules do not read an address field off a row", () => {
     /^lib\/authors\/profile\.ts$/,
   ];
   // The admin form is a WRITER: it sends file_url / supplementary_files /
-  // content_hash on save. It moves in step 3.
+  // content_hash on save, and the save action writes them to
+  // research_report_locations (step 3).
   const WRITERS = new Set(["components/admin/theses/form/ThesisForm.tsx"]);
 
   it("reads has_file / has_supplementary, never .file_url / .supplementary_files / .content_hash", () => {
@@ -216,5 +217,106 @@ describe("public publication code does not read .pdf_url", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+// ── Step 3: writers move to the locations tables ────────────────────────────
+//
+// Nothing writes an address to research_reports or publications any more; the
+// parent columns are stale from here on and step 4 drops them. A writer that
+// still sent one would fail with 42703 the moment they go — or, worse, before
+// that, store an address that no reader looks at.
+
+function allowList(src: string, name: string): string[] {
+  const m = new RegExp(`const\\s+${name}\\s*=\\s*\\[([\\s\\S]*?)\\]`).exec(src);
+  if (!m) throw new Error(`${name} not found`);
+  return [...m[1].matchAll(/["'`](\w+)["'`]/g)].map((x) => x[1]);
+}
+
+describe("the save allow-lists carry no address column", () => {
+  it("THESIS_FIELDS names none of file_url / supplementary_files / content_hash", () => {
+    const fields = allowList(read(join(process.cwd(), "app/actions/theses.ts")), "THESIS_FIELDS");
+    expect(fields.length).toBeGreaterThan(10);
+    expect(fields.filter((f) => MOVING.test(f))).toEqual([]);
+  });
+
+  it("PUBLICATION_FIELDS does not name pdf_url", () => {
+    const fields = allowList(read(join(process.cwd(), "app/actions/publications.ts")), "PUBLICATION_FIELDS");
+    expect(fields.length).toBeGreaterThan(10);
+    expect(fields).not.toContain("pdf_url");
+  });
+
+  it("negative control: the extractor sees an address key when one is listed", () => {
+    const src = `const THESIS_FIELDS = [\n  "title", "file_url",\n] as const;`;
+    expect(allowList(src, "THESIS_FIELDS").filter((f) => MOVING.test(f))).toEqual(["file_url"]);
+  });
+});
+
+describe("no write to a parent table names an address key", () => {
+  const WRITE = /from\(\s*["'`](research_reports|publications)["'`]\s*\)\s*\.(insert|update|upsert)\(/g;
+  function offendersIn(src: string, file: string): string[] {
+    const out: string[] = [];
+    for (const m of src.matchAll(WRITE)) {
+      const body = src.slice(m.index! + m[0].length, m.index! + m[0].length + 800);
+      const end = body.search(/;\s*\n/);
+      const chain = end >= 0 ? body.slice(0, end) : body;
+      const keys = m[1] === "publications" ? /\bpdf_url\s*:/ : /\b(file_url|supplementary_files|content_hash)\s*:/;
+      if (keys.test(chain)) out.push(`${file}: ${m[1]}.${m[2]}`);
+    }
+    return out;
+  }
+
+  it("app/, components/ and lib/ write addresses only through lib/files/locations.ts", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) offenders.push(...offendersIn(read(file), rel(file)));
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("negative control: a literal address key in an update is caught", () => {
+    const src = `await db.from("research_reports").update({ title, file_url: url }).eq("id", id);\n`;
+    expect(offendersIn(src, "x.ts")).toEqual(["x.ts: research_reports.update"]);
+    const pub = `await db.from("publications").insert([{ title, pdf_url: u }]);\n`;
+    expect(offendersIn(pub, "y.ts")).toEqual(["y.ts: publications.insert"]);
+  });
+
+  /** The body of one exported function, up to the next top-level export. */
+  function fnBody(src: string, name: string): string {
+    const start = src.search(new RegExp(`export\\s+async\\s+function\\s+${name}\\b`));
+    if (start < 0) throw new Error(`${name} not found`);
+    const next = src.slice(start + 1).search(/\nexport\s/);
+    return next < 0 ? src.slice(start) : src.slice(start, start + 1 + next);
+  }
+
+  it("every thesis and publication save action writes the address through the accessor", () => {
+    const theses = read(join(process.cwd(), "app/actions/theses.ts"));
+    expect(theses).toMatch(/setThesisLocation\(/);
+    for (const fn of ["createThesis", "updateThesis"]) {
+      expect(fnBody(theses, fn), fn).toMatch(/writeThesisLocation\(|setThesisLocation\(/);
+    }
+    const pubs = read(join(process.cwd(), "app/actions/publications.ts"));
+    for (const fn of ["createPublication", "updatePublication"]) {
+      expect(fnBody(pubs, fn), fn).toMatch(/setPublicationPdfUrl\(/);
+    }
+  });
+});
+
+describe("the journal workspace RPC writes the PDF address to publication_locations", () => {
+  const dir = join(process.cwd(), "supabase/migrations");
+  const files = readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+  const latest = [...files].reverse().find((f) =>
+    /create\s+(or\s+replace\s+)?function\s+public\.save_publication_atomic\b/i.test(readFileSync(join(dir, f), "utf8")),
+  );
+
+  it("its latest definition never writes publications.pdf_url and upserts the locations row", () => {
+    expect(latest).toBeDefined();
+    const sql = readFileSync(join(dir, latest!), "utf8");
+    const fn = sql.slice(sql.search(/function\s+public\.save_publication_atomic\b/i));
+    const insert = /insert\s+into\s+public\.publications\s*\(([\s\S]*?)\)/i.exec(fn);
+    expect(insert?.[1]).toBeDefined();
+    expect(insert![1]).not.toMatch(/\bpdf_url\b/);
+    expect(fn).not.toMatch(/\bpdf_url\s*=\s*(?!\s|excluded\.)/i);
+    expect(fn).toMatch(/insert\s+into\s+public\.publication_locations/i);
   });
 });

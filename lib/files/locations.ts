@@ -148,3 +148,69 @@ export async function getPublicationPdfUrls(
   }
   return out;
 }
+
+// ── Writers (option B, step 3) ──────────────────────────────────────────────
+//
+// The ONLY way the app writes a file address. Nothing writes the parent
+// columns any more (step 4 drops them); the locations tables' own triggers
+// (0184) keep research_reports.has_file / has_supplementary and
+// publications.has_pdf in step.
+
+/**
+ * A failed address write. `duplicate` is the database refusing a content hash
+ * another thesis already holds (research_report_locations_content_hash_key,
+ * 0184) — the race backstop behind the upload route's duplicate check.
+ */
+export class LocationWriteError extends Error {
+  readonly duplicate: boolean;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = "LocationWriteError";
+    this.duplicate = code === "23505";
+  }
+}
+
+/** Fields to set. A key that is ABSENT is left as stored; `null` clears it. */
+export interface ThesisLocationPatch {
+  fileUrl?: string | null;
+  supplementaryFiles?: unknown;
+  contentHash?: string | null;
+}
+
+/**
+ * Set a thesis's addresses. Only the keys present in `patch` are written, so
+ * an edit that does not touch the PDF never erases its stored hash.
+ * THROWS on failure: the caller must not report a save that lost its file.
+ */
+export async function setThesisLocation(
+  id: string,
+  patch: ThesisLocationPatch,
+  db: Db = createServiceClient(),
+): Promise<void> {
+  const row: Record<string, unknown> = { research_report_id: id, updated_at: new Date().toISOString() };
+  if ("fileUrl" in patch) row.file_url = blankToNull(patch.fileUrl);
+  if ("supplementaryFiles" in patch) row.supplementary_files = patch.supplementaryFiles ?? [];
+  if ("contentHash" in patch) row.content_hash = blankToNull(patch.contentHash);
+  if (Object.keys(row).length === 2) return; // nothing to write
+  const { error } = await db.from("research_report_locations").upsert(row, { onConflict: "research_report_id" });
+  if (error) throw new LocationWriteError(`thesis location write failed: ${error.message}`, error.code);
+}
+
+/** Set (or clear, with null) a publication's hosted-PDF address. THROWS on failure. */
+export async function setPublicationPdfUrl(
+  id: string,
+  pdfUrl: string | null,
+  db: Db = createServiceClient(),
+): Promise<void> {
+  const { error } = await db
+    .from("publication_locations")
+    .upsert(
+      { publication_id: id, pdf_url: blankToNull(pdfUrl), updated_at: new Date().toISOString() },
+      { onConflict: "publication_id" },
+    );
+  if (error) throw new LocationWriteError(`publication location write failed: ${error.message}`, error.code);
+}
+
+function blankToNull(v: string | null | undefined): string | null {
+  return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+}

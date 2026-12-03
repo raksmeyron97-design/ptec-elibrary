@@ -23,8 +23,12 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const SOURCES = [
   { table: "book_files", pk: ["id"], columns: ["file_url"], label: "book PDFs" },
   { table: "books", pk: ["id"], columns: ["cover_url"], label: "book covers" },
-  { table: "research_reports", pk: ["id"], columns: ["file_url", "cover_url"], label: "theses" },
-  { table: "publications", pk: ["id"], columns: ["pdf_url", "cover_url"], label: "publications" },
+  { table: "research_reports", pk: ["id"], columns: ["cover_url"], label: "thesis covers" },
+  // Thesis and publication PDF addresses live in the service-only locations
+  // tables since 0181 (option B); the parent columns go in step 4.
+  { table: "research_report_locations", pk: ["research_report_id"], columns: ["file_url"], label: "thesis PDFs" },
+  { table: "publications", pk: ["id"], columns: ["cover_url"], label: "publication covers" },
+  { table: "publication_locations", pk: ["publication_id"], columns: ["pdf_url"], label: "publication PDFs" },
   { table: "team_members", pk: ["id"], columns: ["photo_url"], label: "team photos" },
 ];
 

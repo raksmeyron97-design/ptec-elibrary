@@ -245,7 +245,11 @@ async function main() {
       }
     }
     if (await tableExists(db, "research_reports")) {
-      const noFile = await count(db, `SELECT count(*)::int AS n FROM research_reports WHERE is_published AND (file_url IS NULL OR file_url = '')`);
+      // Since 0181 the address lives in research_report_locations and the
+      // parent carries has_file; a backup taken before 0181 has neither.
+      const noFile = (await tableExists(db, "research_report_locations"))
+        ? await count(db, `SELECT count(*)::int AS n FROM research_reports WHERE is_published AND NOT has_file`)
+        : await count(db, `SELECT count(*)::int AS n FROM research_reports WHERE is_published AND (file_url IS NULL OR file_url = '')`);
       note(noFile ? "warn" : "pass", "public-content", noFile ? `${noFile} published theses without file_url` : "every published thesis has a file_url");
     }
 
@@ -285,7 +289,12 @@ async function main() {
     };
     await collect(`SELECT f.file_url AS u FROM book_files f JOIN books b ON b.id = f.book_id WHERE b.is_published LIMIT 3`);
     await collect(`SELECT cover_url AS u FROM books WHERE is_published AND cover_url IS NOT NULL LIMIT 2`);
-    await collect(`SELECT file_url AS u FROM research_reports WHERE is_published AND file_url IS NOT NULL LIMIT 3`);
+    const beforeTheses = urls.length;
+    await collect(`SELECT l.file_url AS u FROM research_report_locations l JOIN research_reports r ON r.id = l.research_report_id WHERE r.is_published AND l.file_url IS NOT NULL LIMIT 3`);
+    if (urls.length === beforeTheses) {
+      // A backup taken before 0181 still holds the address on the parent.
+      await collect(`SELECT file_url AS u FROM research_reports WHERE is_published AND file_url IS NOT NULL LIMIT 3`);
+    }
     let ok = 0;
     for (const u of urls) if (await headOk(u)) ok += 1;
     timings.relinkMs = Date.now() - p0;
