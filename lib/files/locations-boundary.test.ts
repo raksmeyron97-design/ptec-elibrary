@@ -320,3 +320,82 @@ describe("the journal workspace RPC writes the PDF address to publication_locati
     expect(fn).toMatch(/insert\s+into\s+public\.publication_locations/i);
   });
 });
+
+describe("step 4: the address columns are gone from the parent tables and stay gone", () => {
+  const dir = join(process.cwd(), "supabase/migrations");
+  const files = readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+  const STEP4 = "0185_file_locations_step4.sql";
+  const ADDRESS: Record<string, string[]> = {
+    research_reports: ["file_url", "supplementary_files", "content_hash"],
+    publications: ["pdf_url"],
+  };
+  /** SQL statements, comments removed. Good enough for DDL: no `;` inside these. */
+  const statements = (sql: string) =>
+    sql.replace(/--.*$/gm, "").split(";").map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+  /** Statements that put an address column (back) on a parent table. */
+  function reintroductions(sql: string): string[] {
+    const hits: string[] = [];
+    for (const s of statements(sql)) {
+      for (const [table, cols] of Object.entries(ADDRESS)) {
+        const target = new RegExp(`^(alter table|create table)( if not exists)? (public\\.)?${table}\\b`, "i");
+        if (!target.test(s)) continue;
+        for (const col of cols) {
+          const added = /^alter/i.test(s)
+            ? new RegExp(`\\badd (column )?(if not exists )?${col}\\b`, "i")
+            : new RegExp(`[(,] ?${col} `, "i");
+          if (added.test(s)) hits.push(`${table}.${col}`);
+        }
+      }
+    }
+    return hits;
+  }
+
+  it("0185 drops all four columns and both sync triggers", () => {
+    expect(files).toContain(STEP4);
+    const sql = statements(readFileSync(join(dir, STEP4), "utf8")).join(";\n");
+    for (const [table, cols] of Object.entries(ADDRESS)) {
+      for (const col of cols) {
+        expect(sql, `${table}.${col}`).toMatch(new RegExp(`alter table public\\.${table}[^;]*drop column ${col}\\b`, "i"));
+      }
+    }
+    expect(sql).toMatch(/drop trigger if exists research_reports_sync_location/i);
+    expect(sql).toMatch(/drop trigger if exists publications_sync_location/i);
+    // It refuses to drop an address that exists only on a parent row.
+    expect(sql).toMatch(/raise exception/i);
+  });
+
+  it("no later migration adds one of them back", () => {
+    const later = files.filter((f) => f > STEP4);
+    const offenders = later.flatMap((f) => reintroductions(readFileSync(join(dir, f), "utf8")).map((h) => `${f}: ${h}`));
+    expect(offenders).toEqual([]);
+  });
+
+  it("negative control: re-adding a column is caught, other columns are not", () => {
+    expect(reintroductions("alter table public.research_reports add column if not exists file_url text;")).toEqual([
+      "research_reports.file_url",
+    ]);
+    expect(reintroductions("ALTER TABLE publications ADD pdf_url text;")).toEqual(["publications.pdf_url"]);
+    expect(reintroductions("alter table public.research_reports add column has_file boolean;")).toEqual([]);
+    expect(reintroductions("alter table public.book_files add column file_url text;")).toEqual([]);
+  });
+
+  it("the seed writes addresses to the locations tables, never the parent rows", () => {
+    const seed = readFileSync(join(process.cwd(), "supabase/seed.sql"), "utf8");
+    const parentWrites = statements(seed).filter((s) =>
+      /^(insert into|update) (public\.)?(research_reports|publications)\b/i.test(s) &&
+      /\b(file_url|supplementary_files|content_hash|pdf_url)\b/i.test(s),
+    );
+    expect(parentWrites).toEqual([]);
+    expect(seed).toMatch(/insert into public\.research_report_locations/i);
+    expect(seed).toMatch(/insert into public\.publication_locations/i);
+  });
+
+  it("restoring a content version never writes an address or a derived flag back", () => {
+    const src = readFileSync(join(process.cwd(), "app/actions/content-versions.ts"), "utf8");
+    const excluded = /const RESTORE_EXCLUDED = new Set\(\[([\s\S]*?)\]\)/.exec(src)?.[1] ?? "";
+    for (const key of ["file_url", "supplementary_files", "content_hash", "pdf_url", "has_file", "has_supplementary", "has_pdf"]) {
+      expect(excluded, key).toMatch(new RegExp(`"${key}"`));
+    }
+  });
+});

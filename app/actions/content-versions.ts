@@ -35,6 +35,18 @@ const RESTORE_EXCLUDED = new Set([
   "rating",
   "embedding",
   "is_published", // derived from status by the sync triggers
+  // File addresses left the parent rows (option B, 0185): a snapshot taken
+  // before then still carries them, and writing one back is an unknown column.
+  // They live in research_report_locations / publication_locations now, which
+  // no snapshot covers — so a restore never moves a file.
+  "file_url",
+  "supplementary_files",
+  "content_hash",
+  "pdf_url",
+  // Derived from those locations tables by triggers (0184).
+  "has_file",
+  "has_supplementary",
+  "has_pdf",
 ]);
 
 function assertTable(table: string): asserts table is VersionedTable {

@@ -318,19 +318,22 @@ ON CONFLICT (id) DO NOTHING;
 -- The PDFs are bare legacy keys that exist in no local store: the spec asks
 -- the file route whether it would SERVE each one (401/403 or not), which is
 -- the property under test, and never renders the bytes.
+-- The addresses live in the service-only research_report_locations table
+-- (0181, the parent columns dropped in 0185); its trigger sets has_file.
+INSERT INTO public.research_report_locations (research_report_id, file_url) VALUES
+  ('44444444-4444-4444-8444-444444444401', 'research/seed/reading-fluency-grade-3.pdf'),
+  ('44444444-4444-4444-8444-444444444402', 'research/seed/teacher-motivation-retention.pdf'),
+  ('44444444-4444-4444-8444-444444444404', 'research/seed/digital-access-study-habits.pdf')
+ON CONFLICT (research_report_id) DO NOTHING;
+
 UPDATE public.research_reports SET
-  file_url          = 'research/seed/reading-fluency-grade-3.pdf',
   download_override = 'allow',
   title_km          = 'ភាពស្ទាត់ក្នុងការអាន នៅថ្នាក់ទី៣',
   table_of_contents = '[{"level":1,"label":"ABSTRACT","page":"iii"},{"level":1,"number":"1","label":"INTRODUCTION","page":"1"},{"level":2,"number":"1.1","label":"Background of the study","page":"2"},{"level":1,"number":"2","label":"METHOD","page":"9"},{"level":1,"label":"REFERENCES","page":"41"}]'::jsonb,
   "references"      = E'Rasinski, T. (2010). The fluent reader. Scholastic.\nTopping, K. (1995). Paired reading, spelling and writing. Cassell.'
 WHERE id = '44444444-4444-4444-8444-444444444401';
 
-UPDATE public.research_reports SET file_url = 'research/seed/teacher-motivation-retention.pdf'
-WHERE id = '44444444-4444-4444-8444-444444444402';
-
 UPDATE public.research_reports SET
-  file_url          = 'research/seed/digital-access-study-habits.pdf',
   download_override = 'block'
 WHERE id = '44444444-4444-4444-8444-444444444404';
 
@@ -536,7 +539,7 @@ ON CONFLICT (id) DO NOTHING;
 -- purpose: initials are what a fresh install shows, and that fallback is worth
 -- seeing by default.
 --
--- PDFs: pdf_url holds a bare storage key with no object behind it — the shape
+-- PDFs: the address (publication_locations.pdf_url) is a bare storage key with no object behind it — the shape
 -- a legacy record has, and the closest thing to real data a seed can offer
 -- without a storage backend. That is deliberate, and it makes the response code
 -- the whole test of the access gate:
@@ -737,7 +740,7 @@ INSERT INTO public.publications
   (id, slug, title, title_km, article_type, journal_name, volume, issue_no,
    page_start, page_end, doi, issn, publication_date, abstract, abstract_km,
    keywords, subjects, publisher, license, copyright, language,
-   cover_url, pdf_url, "references", table_of_contents, learning_outcomes, faqs,
+   cover_url, "references", table_of_contents, learning_outcomes, faqs,
    allow_download, download_disabled_reason, fulltext_redistributable,
    is_published, published_at)
 VALUES
@@ -755,7 +758,7 @@ VALUES
    '{"teacher education","longitudinal study","induction","retention"}',
    '{"Education","Educational Research"}',
    'PTEC Press', 'CC BY 4.0', '© 2025 the authors', 'en',
-   '/ptec-library-opt.jpg', 'publications/seed/first-posting-graduates.pdf',
+   '/ptec-library-opt.jpg',
    '[{"id":"ref-hattie-2009","text":"Hattie, J. (2009). Visible Learning: A Synthesis of Over 800 Meta-Analyses Relating to Achievement. Routledge."},
      {"id":"ref-ingersoll-2011","text":"Ingersoll, R. M., & Strong, M. (2011). The impact of induction and mentoring programs for beginning teachers. Review of Educational Research, 81(2), 201-233.","doi":"10.3102/0034654311403323"},
      {"id":"ref-moeys-2023","text":"Ministry of Education, Youth and Sport (2023). Teacher Policy Action Plan 2024-2030. Phnom Penh.","url":"https://www.moeys.gov.kh/"}]'::jsonb,
@@ -782,7 +785,7 @@ VALUES
    '{"literacy","assessment","khmer","early grades"}',
    '{"Education","Khmer Literature"}',
    'PTEC Press', 'CC BY-NC 4.0', '© 2025 PTEC', 'en',
-   NULL, 'publications/seed/khmer-literacy-framework.pdf',
+   NULL,
    '[{"id":"ref-rti-2016","text":"RTI International (2016). Early Grade Reading Assessment (EGRA) Toolkit, Second Edition."}]'::jsonb,
    '[]'::jsonb, '{}', '[]'::jsonb,
    false,
@@ -804,7 +807,7 @@ VALUES
    '{"Education"}',
    'American Chemical Society', '© 2025 American Chemical Society. All rights reserved.',
    '© 2025 American Chemical Society', 'en',
-   '/og-default.png', 'publications/seed/jchemed-5c01467.pdf',
+   '/og-default.png',
    '[]'::jsonb, '[]'::jsonb, '{}', '[]'::jsonb,
    true, NULL, false, true, '2025-11-11'),
 
@@ -821,7 +824,7 @@ VALUES
    '{"wellbeing","teachers","survey","rural education"}',
    '{"Educational Research"}',
    'PTEC Press', NULL, NULL, 'en',
-   NULL, 'publications/seed/teacher-wellbeing-survey.pdf',
+   NULL,
    '[]'::jsonb, '[]'::jsonb, '{}', '[]'::jsonb,
    false, NULL, false, true, '2024-10-09'),
 
@@ -838,7 +841,7 @@ VALUES
    '{"assessment literacy","scoping review","pre-service"}',
    '{"Education","Educational Research"}',
    'Southeast Asian Review of Education', 'CC BY 4.0', NULL, 'en',
-   NULL, NULL,
+   NULL,
    '[]'::jsonb, '[]'::jsonb, '{}', '[]'::jsonb,
    true, NULL, true, true, '2024-04-22'),
 
@@ -853,9 +856,19 @@ VALUES
    NULL,
    '{"multigrade","rural schools"}', '{"Education"}',
    'PTEC Press', NULL, NULL, 'en',
-   NULL, NULL, '[]'::jsonb, '[]'::jsonb, '{}', '[]'::jsonb,
+   NULL, '[]'::jsonb, '[]'::jsonb, '{}', '[]'::jsonb,
    true, NULL, false, false, NULL)
 ON CONFLICT (id) DO NOTHING;
+
+-- The hosted-PDF addresses live in the service-only publication_locations
+-- table (0181, the parent column dropped in 0185); its trigger sets has_pdf.
+-- (5) and (6) have no hosted PDF, so they have no row.
+INSERT INTO public.publication_locations (publication_id, pdf_url) VALUES
+  ('99999999-9999-4999-8999-99999999b001', 'publications/seed/first-posting-graduates.pdf'),
+  ('99999999-9999-4999-8999-99999999b002', 'publications/seed/khmer-literacy-framework.pdf'),
+  ('99999999-9999-4999-8999-99999999b003', 'publications/seed/jchemed-5c01467.pdf'),
+  ('99999999-9999-4999-8999-99999999b004', 'publications/seed/teacher-wellbeing-survey.pdf')
+ON CONFLICT (publication_id) DO NOTHING;
 
 
 -- ── Authorships (order, corresponding author, affiliation markers) ──────────
