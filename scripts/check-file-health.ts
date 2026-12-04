@@ -196,12 +196,20 @@ async function runPool<T>(items: T[], worker: (item: T) => Promise<void>, concur
   await Promise.all(Array.from({ length: concurrency }, next));
 }
 
+/** A one-to-one embed comes back as an object, or a one-row array on older PostgREST. */
+function embeddedOne<T>(v: unknown): T | null {
+  if (Array.isArray(v)) return (v[0] as T) ?? null;
+  return (v as T) ?? null;
+}
+
 async function main() {
   console.log("Fetching published books and theses…");
 
   const [{ data: books }, { data: theses }] = await Promise.all([
     db.from("books").select("id, cover_url, book_files(file_url)").eq("is_published", true),
-    db.from("research_reports").select("id, cover_url, file_url").eq("is_published", true),
+    // A thesis's PDF address lives in research_report_locations (0181), not
+    // on research_reports; it is embedded through the one-to-one FK.
+    db.from("research_reports").select("id, cover_url, research_report_locations(file_url)").eq("is_published", true),
   ]);
 
   const targets: Target[] = [];
@@ -213,7 +221,8 @@ async function main() {
   }
   for (const r of theses ?? []) {
     if (r.cover_url) targets.push({ recordType: "research", recordId: r.id, field: "cover_url", url: r.cover_url });
-    if (r.file_url) targets.push({ recordType: "research", recordId: r.id, field: "file_url", url: r.file_url });
+    const fileUrl = embeddedOne<{ file_url: string | null }>(r.research_report_locations)?.file_url;
+    if (fileUrl) targets.push({ recordType: "research", recordId: r.id, field: "file_url", url: fileUrl });
   }
 
   const zimaTargets = targets.filter((t) => isZimaUrl(t.url)).length;

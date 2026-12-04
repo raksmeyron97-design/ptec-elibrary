@@ -42,7 +42,7 @@ import {
 import { isValidOrcid, normalizeOrcid } from "@/lib/seo/identifiers";
 import { safeExternalUrl } from "@/lib/authors/links";
 import { slugify as slugifyValue } from "@/lib/book-utils";
-import { getPublicationPdfUrl } from "@/lib/files/locations";
+import { getPublicationPdfUrl, setPublicationPdfUrl } from "@/lib/files/locations";
 
 const REVALIDATE_PATHS = ["/admin/publications", "/publications"];
 
@@ -132,7 +132,7 @@ const PUBLICATION_FIELDS = [
   "issue_no", "page_start", "page_end", "article_no", "doi",
   "publication_date", "abstract", "abstract_km", "keywords", "publisher",
   "isbn", "subjects", "table_of_contents", "learning_outcomes", "faqs",
-  "license", "copyright", "language", "cover_url", "pdf_url", "source_url", "references",
+  "license", "copyright", "language", "cover_url", "source_url", "references",
   "is_published", "allow_download", "download_disabled_reason",
 ] as const satisfies readonly (keyof PublicationData)[];
 
@@ -529,6 +529,16 @@ export async function createPublication(
     }
   }
 
+  // The hosted PDF lives in publication_locations (option B, step 3), never
+  // in publications.pdf_url.
+  if ("pdf_url" in formData) {
+    try {
+      await setPublicationPdfUrl(created.id, formData.pdf_url ?? null, supabase);
+    } catch (pdfErr) {
+      return { success: false as const, error: `Saved article but failed to attach its PDF: ${errorMessage(pdfErr)}` };
+    }
+  }
+
   await queuePublicationEmbedding(created.id);
   if (formData.pdf_url) {
     const pdfUrl = formData.pdf_url;
@@ -604,6 +614,14 @@ export async function updatePublication(
       if (fileErr) {
         return { success: false as const, error: `Updated article but failed to attach files: ${fileErr.message}` };
       }
+    }
+  }
+
+  if ("pdf_url" in formData) {
+    try {
+      await setPublicationPdfUrl(id, formData.pdf_url ?? null, supabase);
+    } catch (pdfErr) {
+      return { success: false as const, error: `Updated article but failed to save its PDF: ${errorMessage(pdfErr)}` };
     }
   }
 

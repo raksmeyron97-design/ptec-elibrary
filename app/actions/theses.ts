@@ -24,7 +24,14 @@ import {
   type ContentsEntry,
 } from "@/lib/theses/contents";
 import { capSlug } from "@/lib/slug";
-import { getThesisLocation, getThesisLocations, type ThesisLocation } from "@/lib/files/locations";
+import {
+  getThesisLocation,
+  getThesisLocations,
+  setThesisLocation,
+  LocationWriteError,
+  type ThesisLocation,
+  type ThesisLocationPatch,
+} from "@/lib/files/locations";
 
 
 // Admin-side paths only; public tags/paths/counters are handled by the
@@ -77,8 +84,8 @@ function sanitizeSearchTerm(input: string): string {
 const THESIS_FIELDS = [
   "title", "slug", "abstract", "program", "faculty", "subject", "cohort",
   "academic_year", "author_names", "advisor_name", "co_advisor_name",
-  "cover_url", "cover_alt_text", "file_url", "file_size_kb", "content_hash",
-  "supplementary_files", "license", "is_published", "status", "scheduled_at",
+  "cover_url", "cover_alt_text", "file_size_kb",
+  "license", "is_published", "status", "scheduled_at",
   "keywords", "doi", "published_at", "defense_date", "submitted_date",
   "references", "thesis_type", "language", "seo_title", "seo_description",
   "og_image", "title_km", "abstract_km", "table_of_contents",
@@ -108,6 +115,42 @@ function sanitizeThesisData(formData: ThesisData, { requireCore = false } = {}):
   }
   if ("table_of_contents" in data) data.table_of_contents = sanitizeContents(data.table_of_contents);
   return { data: data as Partial<ThesisData> };
+}
+
+/**
+ * The file addresses in a save request, as a locations patch (option B,
+ * step 3). They are written to research_report_locations, never to
+ * research_reports — only the keys the request carries, so an edit that does
+ * not touch the PDF leaves its stored hash alone.
+ */
+function thesisLocationPatch(formData: ThesisData): ThesisLocationPatch {
+  const patch: ThesisLocationPatch = {};
+  if ("file_url" in formData) patch.fileUrl = typeof formData.file_url === "string" ? formData.file_url : null;
+  if ("supplementary_files" in formData) {
+    patch.supplementaryFiles = Array.isArray(formData.supplementary_files) ? formData.supplementary_files : [];
+  }
+  if ("content_hash" in formData) patch.contentHash = typeof formData.content_hash === "string" ? formData.content_hash : null;
+  return patch;
+}
+
+/** Write a save's addresses; on failure, the sentence the librarian sees. */
+async function writeThesisLocation(
+  supabase: ReturnType<typeof createServiceClient>,
+  id: string,
+  formData: ThesisData,
+  saved: string,
+  retry: string,
+): Promise<string | null> {
+  try {
+    await setThesisLocation(id, thesisLocationPatch(formData), supabase);
+    return null;
+  } catch (err) {
+    console.error("[theses] location write failed", id, err);
+    if (err instanceof LocationWriteError && err.duplicate) {
+      return `${saved}, but its PDF was not attached: the same file is already attached to another thesis.`;
+    }
+    return `${saved}, but its file was not. ${retry}`;
+  }
 }
 
 /** Blocks the transition to published/scheduled when required fields (spec §26)
@@ -441,7 +484,9 @@ export async function createThesis(formData: ThesisData) {
   const slug = await uniqueThesisSlug(supabase, slugBase);
   sanitized.data.slug = slug;
 
-  const publishError = checkPublishReady(sanitized.data);
+  // The file is not a research_reports column any more; the gate still asks
+  // whether the request attaches one.
+  const publishError = checkPublishReady({ ...sanitized.data, file_url: formData.file_url ?? null });
   if (publishError) return { success: false, error: publishError };
 
   const { data: created, error } = await supabase.from("research_reports").insert([{
@@ -453,11 +498,25 @@ export async function createThesis(formData: ThesisData) {
     return { success: false, error: error.message };
   }
 
+  // The record exists whatever happens next, so it is audited and revalidated
+  // either way. A failed address write is reported — never a save that lost
+  // the PDF passed off as a success, and never a delete of what was just made.
+  const locationError = await writeThesisLocation(
+    supabase,
+    created.id as string,
+    formData,
+    "The thesis was saved",
+    // Not "save again": resubmitting the create form would make a second thesis.
+    "Open it from Manage Theses and attach the PDF there.",
+  );
+
   const meta = await requestMeta();
   await logAdminAction(admin.user.id, "thesis.create", "research_reports", created?.id, { title: formData.title, status: sanitized.data.status, ...meta });
 
   await createAdminNotification("new_report", `New thesis: "${formData.title}"`, undefined, "/theses");
   revalidateAllTheses();
+
+  if (locationError) return { success: false, id: created.id as string, error: locationError };
 
   // Full-text page indexing (book_pages) — background, non-blocking, log-only on failure.
   if (created?.id && formData.file_url) {
@@ -547,7 +606,9 @@ export async function updateThesis(id: string, formData: ThesisData) {
     sanitized.data.slug = await uniqueThesisSlug(supabase, slugBase, id);
   }
 
-  const publishError = checkPublishReady(sanitized.data);
+  const publishError = checkPublishReady(
+    "file_url" in formData ? { ...sanitized.data, file_url: formData.file_url ?? null } : sanitized.data,
+  );
   if (publishError) return { success: false, error: publishError };
 
   const { error } = await supabase
@@ -559,10 +620,14 @@ export async function updateThesis(id: string, formData: ThesisData) {
     return { success: false, error: error.message };
   }
 
+  const locationError = await writeThesisLocation(supabase, id, formData, "The details were saved", "Save again to retry.");
+
   const meta = await requestMeta();
   await logAdminAction(admin.user.id, "thesis.update", "research_reports", id, { title: formData.title, status: sanitized.data.status, ...meta });
 
   revalidateAllTheses();
+
+  if (locationError) return { success: false, error: locationError };
 
   // Full-text page indexing (book_pages) — only when the PDF actually changed.
   const newFileUrl = formData.file_url;

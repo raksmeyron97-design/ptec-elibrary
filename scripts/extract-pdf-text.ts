@@ -105,12 +105,20 @@ async function fetchPermanentlySkippedKeys(): Promise<Set<string>> {
   return keys;
 }
 
+/** A one-to-one embed comes back as an object, or a one-row array on older PostgREST. */
+function embeddedOne<T>(v: unknown): T | null {
+  if (Array.isArray(v)) return (v[0] as T) ?? null;
+  return (v as T) ?? null;
+}
+
 async function main() {
   const [{ data: books }, { data: theses }, { data: publications }, indexedKeys, permanentKeys] =
     await Promise.all([
       db.from("books").select("id, title, book_files(file_url)").eq("is_published", true),
-      db.from("research_reports").select("id, title, file_url").eq("is_published", true),
-      db.from("publications").select("id, title, pdf_url").eq("is_published", true),
+      // File addresses live in the service-only locations tables (0181),
+      // embedded through their one-to-one FKs.
+      db.from("research_reports").select("id, title, research_report_locations(file_url)").eq("is_published", true),
+      db.from("publications").select("id, title, publication_locations(pdf_url)").eq("is_published", true),
       REEXTRACT_ALL ? Promise.resolve(new Set<string>()) : fetchIndexedRecordKeys(),
       REEXTRACT_ALL ? Promise.resolve(new Set<string>()) : fetchPermanentlySkippedKeys(),
     ]);
@@ -129,13 +137,15 @@ async function main() {
     }
   }
   for (const r of theses ?? []) {
-    if (r.file_url && !alreadyIndexed.has(`research:${r.id}`)) {
-      targets.push({ recordType: "research", recordId: r.id, title: r.title, rawUrl: r.file_url });
+    const fileUrl = embeddedOne<{ file_url: string | null }>(r.research_report_locations)?.file_url;
+    if (fileUrl && !alreadyIndexed.has(`research:${r.id}`)) {
+      targets.push({ recordType: "research", recordId: r.id, title: r.title, rawUrl: fileUrl });
     }
   }
   for (const p of publications ?? []) {
-    if (p.pdf_url && !alreadyIndexed.has(`publication:${p.id}`)) {
-      targets.push({ recordType: "publication", recordId: p.id, title: p.title, rawUrl: p.pdf_url });
+    const pdfUrl = embeddedOne<{ pdf_url: string | null }>(p.publication_locations)?.pdf_url;
+    if (pdfUrl && !alreadyIndexed.has(`publication:${p.id}`)) {
+      targets.push({ recordType: "publication", recordId: p.id, title: p.title, rawUrl: pdfUrl });
     }
   }
 
