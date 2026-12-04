@@ -215,6 +215,10 @@ export default function EngagementAnalytics({
 
   return (
     <div data-engagement-chart-version="v2" data-range={granularity}>
+      {/* One toolbar row: WHAT is charted on the left, HOW on the right.
+          The comparison mode used to be announced a second time in a pill
+          ("Previous period on") beside the very controls that set it; the
+          legend under the row already names every series drawn. */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="dash-seg" role="group" aria-label={t("metricLabel")}>
           {METRICS.map((key) => (
@@ -230,60 +234,57 @@ export default function EngagementAnalytics({
           ))}
         </div>
 
-        <span className="ms-auto rounded-full border border-divider bg-paper px-2 py-1 text-xs font-semibold text-text-muted">
-          {comparisonLabel}
-        </span>
-        <button
-          type="button"
-          aria-pressed={state.comparison === "metrics"}
-          onClick={() =>
-            dispatch({
-              type: "setComparison",
-              comparison: state.comparison === "metrics" ? state.defaultComparison : "metrics",
-            })
-          }
-          /* These two report aria-pressed but used to look identical on and
-             off, so the state was announced to a screen reader and hidden from
-             everyone else. Tailwind v4's aria-pressed variant gives them the
-             same filled treatment the segmented controls beside them use. */
-          className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-brand/5 aria-pressed:bg-brand/10 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-brand/25"
-        >
-          {t("compareMetrics")}
-        </button>
-        <button
-          type="button"
-          aria-pressed={state.tableVisible}
-          onClick={() => dispatch({ type: "toggleTable" })}
-          aria-label={state.tableVisible ? t("hideTable") : t("showTable")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-paper hover:text-brand aria-pressed:bg-brand/10 aria-pressed:text-brand aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-brand/25"
-        >
-          <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "reset" })}
-          aria-label={t("resetChart")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted hover:bg-paper hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <div className="dash-seg" role="group" aria-label={t("grainLabel")}>
+            {CHART_GRAINS.filter((grain) => granularity === "hour" ? grain === "hour" : grain !== "hour").map((grain) => (
+              <button
+                key={grain}
+                type="button"
+                aria-pressed={state.grain === grain}
+                onClick={() => dispatch({ type: "setGrain", grain })}
+                className="dash-seg-btn text-xs"
+              >
+                {t(`grain.${grain}`)}
+              </button>
+            ))}
+          </div>
+          <span className="sr-only" aria-live="polite">{comparisonLabel}</span>
+          <button
+            type="button"
+            aria-pressed={state.comparison === "metrics"}
+            onClick={() =>
+              dispatch({
+                type: "setComparison",
+                comparison: state.comparison === "metrics" ? state.defaultComparison : "metrics",
+              })
+            }
+            className="dash-navbtn"
+          >
+            {t("compareMetrics")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={state.tableVisible}
+            onClick={() => dispatch({ type: "toggleTable" })}
+            aria-label={state.tableVisible ? t("hideTable") : t("showTable")}
+            title={state.tableVisible ? t("hideTable") : t("showTable")}
+            className="dash-navbtn dash-navbtn--icon"
+          >
+            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "reset" })}
+            aria-label={t("resetChart")}
+            title={t("resetChart")}
+            className="dash-navbtn dash-navbtn--icon"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <div className="dash-seg" role="group" aria-label={t("grainLabel")}>
-          {CHART_GRAINS.filter((grain) => granularity === "hour" ? grain === "hour" : grain !== "hour").map((grain) => (
-            <button
-              key={grain}
-              type="button"
-              aria-pressed={state.grain === grain}
-              onClick={() => dispatch({ type: "setGrain", grain })}
-              className="dash-seg-btn text-xs"
-            >
-              {t(`grain.${grain}`)}
-            </button>
-          ))}
-        </div>
-
+      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
         {state.comparison === "metrics" && (
           <fieldset className="flex flex-wrap items-center gap-2" aria-label={t("advancedSeries")}>
             {METRICS.map((key) => {

@@ -11,7 +11,6 @@ import {
   ChevronDown,
   Clock,
   Info,
-  ListChecks,
   MoreHorizontal,
 } from "lucide-react";
 import type { ActionCenterData, ActionItem, ActionSeverity } from "@/lib/admin/intelligence";
@@ -113,11 +112,11 @@ export default function NeedsAttentionPanel({ data }: { data: ActionCenterData }
               column. Rendering them twice — once per layout — would put every
               label in the accessibility tree twice. */}
           <span className="flex flex-wrap items-center gap-2 lg:contents">
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--dash-status-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--dash-status-fg)] ring-1 ring-inset ring-[var(--dash-status-line)] lg:order-1">
+            <span className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[var(--dash-status-fg)] lg:order-1">
               <Icon className="dash-mark h-3.5 w-3.5" aria-hidden="true" />
               {t(`severity.${item.severity}`)}
             </span>
-            <span className="rounded-md bg-[var(--dash-well)] px-1.5 py-px text-xs font-semibold text-text-muted lg:order-2 lg:w-fit lg:bg-transparent lg:px-0 lg:text-[13px]">
+            <span className="text-xs font-medium text-[var(--dash-ink-3)] lg:order-2 lg:w-fit lg:text-[13px]">
               {t(`module.${item.module}`)}
             </span>
             <span className={`text-xs text-text-muted lg:order-4 ${detectedLabel ? "" : "max-lg:hidden"}`}>
@@ -148,7 +147,7 @@ export default function NeedsAttentionPanel({ data }: { data: ActionCenterData }
           <div className="flex shrink-0 items-center gap-1 justify-self-end lg:order-5">
             <Link
               href={item.href}
-              className="flex h-9 items-center gap-1 whitespace-nowrap rounded-[10px] border border-brand/25 bg-white px-3 text-xs font-bold text-brand transition-colors hover:bg-brand/5"
+              className="flex h-8 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-brand transition-colors hover:bg-brand/5"
             >
               {t(`action.${item.key}`)}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -158,7 +157,7 @@ export default function NeedsAttentionPanel({ data }: { data: ActionCenterData }
               type="button"
               aria-expanded={isOpen}
               onClick={() => setOpenRow(isOpen ? null : item.key)}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] text-text-muted transition-colors hover:bg-[var(--dash-well)] hover:text-text-heading"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-[var(--dash-well)] hover:text-text-heading"
             >
               <ChevronDown
                 className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -177,7 +176,7 @@ export default function NeedsAttentionPanel({ data }: { data: ActionCenterData }
                   onBlur={(e) => {
                     if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenuRow(null);
                   }}
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] text-text-muted transition-colors hover:bg-[var(--dash-well)] hover:text-text-heading"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-[var(--dash-well)] hover:text-text-heading"
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                   <span className="sr-only">{t("moreActions")}</span>
@@ -234,9 +233,6 @@ export default function NeedsAttentionPanel({ data }: { data: ActionCenterData }
       className="dash-card scroll-mt-28 overflow-visible"
     >
       <header className="dash-panel-head">
-        <span className="dash-ico dash-ico--md dash-ico--brand" aria-hidden="true">
-          <ListChecks className="h-[18px] w-[18px]" />
-        </span>
         <div className="min-w-0 flex-1">
           <h2 id="attention-heading" className="text-sm font-bold leading-5 text-text-heading">
             {t("title")}
@@ -246,11 +242,13 @@ export default function NeedsAttentionPanel({ data }: { data: ActionCenterData }
           </p>
         </div>
 
-        {/* Severity filters as chips in their own severity colours — the
-            count is the reason to press one, so it is printed on it. */}
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("filterLabel")}>
+        {/* Severity filters as one segmented control; the count is the
+            reason to press one, so it is printed on it. The severity colour
+            rides on a dot rather than on five differently tinted pills. */}
+        <div className="dash-seg" role="group" aria-label={t("filterLabel")}>
           {FILTERS.map((f) => {
             const active = filter === f;
+            const tone = severityChip(f);
             return (
               <button
                 key={f}
@@ -261,12 +259,11 @@ export default function NeedsAttentionPanel({ data }: { data: ActionCenterData }
                   setFilter(f);
                   setExpanded(false);
                 }}
-                className={`dash-chip cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-                  active ? "dash-chip--active" : severityChip(f)
-                }`}
+                className={`dash-seg-btn inline-flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-40 ${tone}`}
               >
+                {tone && <span className="dash-dot" aria-hidden="true" />}
                 {t(`filter.${f}`)}
-                <span className="tabular-nums opacity-80">{counts[f]}</span>
+                <span className="tabular-nums text-[var(--dash-ink-3)]">{counts[f]}</span>
               </button>
             );
           })}

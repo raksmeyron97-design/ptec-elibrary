@@ -86,7 +86,7 @@ export default function HeaderMenu({
   const buttonClass =
     variant === "quiet"
       ? "flex h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-text-muted transition-colors hover:bg-paper hover:text-text-heading "
-      : "flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-paper px-3 text-sm font-semibold text-text-heading transition-colors hover:bg-brand/10 hover:text-brand ";
+      : "flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--dash-line)] bg-bg-surface px-3 text-sm font-semibold text-text-heading transition-colors hover:border-brand/40 hover:text-brand ";
 
   return (
     <div ref={rootRef} className="relative">
@@ -111,7 +111,7 @@ export default function HeaderMenu({
           // Popover layer, not the sticky layer: the control bar is a later
           // sibling on --dash-z-sticky, so an equal z-index let it paint over
           // this menu.
-          className="absolute end-0 top-10 z-[var(--dash-z-popover)] min-w-48 rounded-xl border border-divider bg-bg-surface p-1 shadow-lg"
+          className="dash-popover absolute end-0 top-10 min-w-48 p-1"
         >
           {items.map((item) => {
             const ItemIcon = item.iconKey ? ICONS[item.iconKey] : undefined;
