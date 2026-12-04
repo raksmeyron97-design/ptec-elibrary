@@ -20,6 +20,7 @@ import { logDownloadAttempt } from "@/lib/analytics/events";
 import { zimaFetch } from "@/lib/zima";
 import { lockdownResponse } from "@/lib/security/lockdown";
 import { evaluateThesisDownload, type ThesisPolicyRow } from "@/lib/theses/download-permission";
+import { getThesisLocation } from "@/lib/files/locations";
 
 const s3 = new S3Client({
   region: "auto",
@@ -113,7 +114,26 @@ export async function GET(
     return deny(decision.reason, 403);
   }
 
-  const fileUrl = report.file_url as string;
+  // The address comes from the service-only locations table (0181), read only
+  // after the decision allowed this reader. A failed read is a 503 recorded as
+  // a FAILED attempt — never counted, never a 404 claiming there is no file.
+  let fileUrl: string | null;
+  try {
+    fileUrl = (await getThesisLocation(report.id as string, service))?.fileUrl ?? null;
+  } catch {
+    await logDownloadAttempt({
+      status: "failed", resourceType: "thesis", resourceId: report.id as string, userId: user.id,
+      reason: "FILE_UNAVAILABLE", idempotencyKey: denyIdem("LOCATION_READ_FAILED"),
+    });
+    return deny("FILE_UNAVAILABLE", 503);
+  }
+  if (!fileUrl) {
+    await logDownloadAttempt({
+      status: "failed", resourceType: "thesis", resourceId: report.id as string, userId: user.id,
+      reason: "FILE_UNAVAILABLE", idempotencyKey: denyIdem("FILE_UNAVAILABLE"),
+    });
+    return deny("FILE_UNAVAILABLE", 404);
+  }
 
   // 9. Verify the file is actually retrievable BEFORE counting. A "successful
   //    download" is only recorded once the server has an eligible file response

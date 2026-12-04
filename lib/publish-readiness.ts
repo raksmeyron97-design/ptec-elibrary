@@ -9,6 +9,7 @@
 
 import { validateThesisPublish, firstValidationError } from "@/lib/admin/thesis-validation";
 import { isGenericThesisTitle } from "@/lib/seo/thesis-seo";
+import { fileMarker } from "@/lib/theses/file-marker";
 
 /** Blocks a thesis transition to published/scheduled when required fields
  *  (spec §26) are missing. Returns the first human-readable blocker. */
@@ -31,7 +32,7 @@ export function checkThesisPublishReady(merged: Record<string, unknown>): string
     academicYear: (merged.academic_year as string) ?? null,
     authorNames: (merged.author_names as string) ?? null,
     advisorName: (merged.advisor_name as string) ?? null,
-    fileUrl: (merged.file_url as string) ?? null,
+    fileUrl: (merged.file_url as string) ?? fileMarker(merged.has_file as boolean | null | undefined),
     coverUrl: (merged.cover_url as string) ?? null,
     abstract: (merged.abstract as string) ?? null,
     keywords: (merged.keywords as string[]) ?? [],

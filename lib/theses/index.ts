@@ -14,7 +14,8 @@ export interface Thesis {
   author_names: string | null;
   advisor_name: string | null;
   cover_url: string | null;
-  file_url: string | null;
+  /** 0181: whether a PDF exists. The address is service-only (lib/files/locations.ts). */
+  has_file: boolean;
   file_size_kb: number | null;
   is_published: boolean;
   view_count: number;
@@ -39,7 +40,7 @@ export function mapRowToThesis(row: any): Thesis {
     author_names: row.author_names,
     advisor_name: row.advisor_name,
     cover_url: row.cover_url,
-    file_url: row.file_url,
+    has_file: row.has_file === true,
     file_size_kb: row.file_size_kb,
     is_published: row.is_published,
     view_count: row.view_count ?? 0,

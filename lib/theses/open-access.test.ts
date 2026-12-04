@@ -6,7 +6,7 @@ const open: ThesisOpenAccessRow = {
   license: "cc_by",
   access_consent_at: "2026-09-30T00:00:00Z",
   is_published: true,
-  file_url: "https://storage.example/research/x.pdf",
+  has_file: true,
   download_override: "inherit",
 };
 
@@ -21,7 +21,9 @@ describe("thesisIsOpenAccess", () => {
     expect(thesisIsOpenAccess({ ...open, license: null })).toBe(false);
     expect(thesisIsOpenAccess({ ...open, access_consent_at: null })).toBe(false);
     expect(thesisIsOpenAccess({ ...open, is_published: false })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, file_url: "  " })).toBe(false);
+    expect(thesisIsOpenAccess({ ...open, has_file: false })).toBe(false);
+    expect(thesisIsOpenAccess({ ...open, has_file: null })).toBe(false);
+    expect(thesisIsOpenAccess({ ...open, has_file: undefined })).toBe(false);
   });
   it("an admin block closes the public door too", () => {
     expect(thesisIsOpenAccess({ ...open, download_override: "block" })).toBe(false);

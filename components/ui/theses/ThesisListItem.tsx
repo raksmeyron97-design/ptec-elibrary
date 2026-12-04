@@ -57,7 +57,7 @@ export default async function ThesisListItem({
   const language = getLanguageLabel(report);
   const advisor = report.advisor_name || null;
   const coAdvisor = getCoAdvisor(report);
-  const hasFile = !!report.file_url;
+  const hasFile = report.has_file === true;
 
   // Cohort · Faculty · Year — the collection's own axes, strongest first.
   // Every part optional; `facultyLabel` is the page-resolved name and

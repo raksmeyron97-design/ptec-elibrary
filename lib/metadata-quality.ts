@@ -127,7 +127,7 @@ function specsFor(type: QualityResourceType): ItemSpec[] {
       ...common,
       { key: "institution", label: "Department / institution", required: false, weight: 2, evaluate: (r) => ({ status: r.department_id ? "ok" : "missing" }) },
       { key: "advisor", label: "Advisor", required: false, weight: 1, evaluate: (r) => ({ status: present(str(r, "advisor_name")) }) },
-      { key: "file", label: "File (PDF)", required: true, weight: 3, evaluate: (r) => ({ status: present(str(r, "file_url")) }) },
+      { key: "file", label: "File (PDF)", required: true, weight: 3, evaluate: (r) => ({ status: r.has_file === true ? "ok" : present(str(r, "file_url")) }) },
       {
         key: "file_size", label: "File size", required: false, weight: 1,
         evaluate: (r) => ({ status: num(r, "file_size_kb") ? "ok" : "missing" }),

@@ -75,7 +75,7 @@ export async function GET(
   // by — so a client that opens the reader on `canRead` is never answered 403.
   const access = resolveThesisAccess({
     decision,
-    hasFile: !!report.file_url,
+    hasFile: report.has_file === true,
     authenticated: !!user,
   });
 

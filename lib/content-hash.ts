@@ -4,6 +4,7 @@
 
 import { createHash } from "crypto";
 import { createServiceClient } from "@/lib/supabase/server";
+import { findThesisByContentHash } from "@/lib/files/locations";
 
 export function sha256Hex(bytes: ArrayBuffer): string {
   return createHash("sha256").update(Buffer.from(bytes)).digest("hex");
@@ -33,19 +34,22 @@ export async function findDuplicatePdf(
     .limit(1);
   if (exclude?.type === "book") bookQ = bookQ.neq("book_id", exclude.id);
 
-  let researchQ = db
-    .from("research_reports")
-    .select("id, slug, title")
-    .eq("content_hash", contentHash)
-    .limit(1);
-  if (exclude?.type === "research") researchQ = researchQ.neq("id", exclude.id);
+  // Theses: the hash lives in the service-only locations table (0181).
+  const researchLookup = findThesisByContentHash(
+    contentHash,
+    exclude?.type === "research" ? exclude.id : undefined,
+    db,
+  ).then(
+    (hit) => ({ hit, err: null as string | null }),
+    (e: unknown) => ({ hit: null, err: e instanceof Error ? e.message : String(e) }),
+  );
 
-  const [{ data: bookHit, error: bookErr }, { data: researchHit, error: researchErr }] =
-    await Promise.all([bookQ.maybeSingle(), researchQ.maybeSingle()]);
+  const [{ data: bookHit, error: bookErr }, { hit: researchHit, err: researchErr }] =
+    await Promise.all([bookQ.maybeSingle(), researchLookup]);
 
   // Fail open: a broken dedupe lookup must never block a legitimate upload.
   if (bookErr) console.error("[content-hash] book lookup failed:", bookErr.message);
-  if (researchErr) console.error("[content-hash] research lookup failed:", researchErr.message);
+  if (researchErr) console.error("[content-hash] research lookup failed:", researchErr);
 
   if (bookHit) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

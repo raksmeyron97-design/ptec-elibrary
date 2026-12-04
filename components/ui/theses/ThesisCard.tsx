@@ -29,7 +29,7 @@ export default async function ThesisCard({
   const year = getYear(report);
   const department = facultyLabel ?? getDepartment(report);
   const language = getLanguageLabel(report);
-  const hasFile = !!report.file_url;
+  const hasFile = report.has_file === true;
   const metaLine = [programLabel, department, year, language].filter(Boolean).join(" · ");
 
   return (

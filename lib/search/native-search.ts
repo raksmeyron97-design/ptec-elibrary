@@ -723,7 +723,7 @@ async function searchResearch(db: DB, rawQ: string, filters: Filters, limit: num
     let query: any = db
       .from("research_reports")
       .select(
-        "id, slug, title, cover_url, abstract, author_names, advisor_name, co_advisor_name, program, cohort, academic_year, subject, faculty, keywords, language, thesis_type, view_count, download_count, published_at, created_at, file_url",
+        "id, slug, title, cover_url, abstract, author_names, advisor_name, co_advisor_name, program, cohort, academic_year, subject, faculty, keywords, language, thesis_type, view_count, download_count, published_at, created_at, has_file",
         { count: "exact" },
       )
       .eq("is_published", true);
@@ -771,12 +771,12 @@ async function searchResearch(db: DB, rawQ: string, filters: Filters, limit: num
       downloadCount: r.download_count ?? 0,
       excerpt: makeExcerpt(r.abstract),
       keywords,
-      format: r.file_url ? "PDF" : null,
-      availability: digitalAvailability({ hasFile: Boolean(r.file_url), canDownload: Boolean(r.file_url) }),
+      format: r.has_file === true ? "PDF" : null,
+      availability: digitalAvailability({ hasFile: r.has_file === true, canDownload: r.has_file === true }),
       actions: {
         view: `/theses/${ref}`,
-        read: r.file_url ? `/theses/${ref}#fulltext` : undefined,
-        download: r.file_url ? `/api/theses/${r.id}/file?download=1` : undefined,
+        read: r.has_file === true ? `/theses/${ref}#fulltext` : undefined,
+        download: r.has_file === true ? `/api/theses/${r.id}/file?download=1` : undefined,
         cite: `/theses/${ref}#cite`,
         save: `/theses/${ref}#save`,
       },

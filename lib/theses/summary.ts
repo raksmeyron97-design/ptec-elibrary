@@ -86,7 +86,7 @@ export function filterReports(
     if (filters.year && (r.academic_year ?? "") !== filters.year) return false;
     if (filters.cohort && String(r.cohort ?? "") !== filters.cohort) return false;
     if (filters.program && (r.program ?? "") !== filters.program) return false;
-    if (filters.hasPdf && !r.file_url) return false;
+    if (filters.hasPdf && r.has_file !== true) return false;
     if (filters.q && !matchesQuery(r, filters.q)) return false;
     return true;
   });

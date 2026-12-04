@@ -383,7 +383,7 @@ async function thesisWorks(
     (from, to) =>
       supabase
         .from("research_reports")
-        .select("id, slug, title, abstract, author_names, cover_url, doi, published_at, created_at, faculty, file_url")
+        .select("id, slug, title, abstract, author_names, cover_url, doi, published_at, created_at, faculty, has_file")
         .eq("is_published", true)
         .or(aliases.map((a) => `author_names.ilike.%${a}%`).join(","))
         .order("id", { ascending: true })
@@ -405,7 +405,7 @@ async function thesisWorks(
       byline: clean(row.author_names),
       doi: clean(row.doi),
       coverUrl: clean(row.cover_url),
-      downloadable: !!row.file_url,
+      downloadable: row.has_file === true,
     }));
 }
 
@@ -424,7 +424,7 @@ async function advisedThesisWorks(
     (from, to) =>
       supabase
         .from("research_reports")
-        .select("id, slug, title, abstract, author_names, advisor_name, co_advisor_name, published_at, created_at, faculty, file_url")
+        .select("id, slug, title, abstract, author_names, advisor_name, co_advisor_name, published_at, created_at, faculty, has_file")
         .eq("is_published", true)
         .or(aliases.flatMap((a) => [`advisor_name.ilike.%${a}%`, `co_advisor_name.ilike.%${a}%`]).join(","))
         .order("id", { ascending: true })
@@ -446,7 +446,7 @@ async function advisedThesisWorks(
       byline: clean(row.author_names),
       doi: null,
       coverUrl: null,
-      downloadable: !!row.file_url,
+      downloadable: row.has_file === true,
     }));
 }
 
@@ -545,7 +545,7 @@ async function canonicalThesisWorks(
   const data = await publishedRowsByIds(
     supabase,
     "research_reports",
-    "id, slug, title, abstract, author_names, cover_url, doi, published_at, created_at, faculty, file_url",
+    "id, slug, title, abstract, author_names, cover_url, doi, published_at, created_at, faculty, has_file",
     ids,
   );
   return data.map((row) => ({
@@ -559,7 +559,7 @@ async function canonicalThesisWorks(
     byline: clean(row.author_names),
     doi: clean(row.doi),
     coverUrl: clean(row.cover_url),
-    downloadable: !!row.file_url,
+    downloadable: row.has_file === true,
   }));
 }
 

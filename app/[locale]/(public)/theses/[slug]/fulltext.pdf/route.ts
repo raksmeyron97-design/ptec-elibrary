@@ -19,11 +19,12 @@ import { decodeSlugParam } from "@/lib/slug";
 import { thesisIsOpenAccess } from "@/lib/theses/open-access";
 import { servePublicPdf } from "@/lib/fulltext/serve-pdf";
 import { restrictedFulltextResponse } from "@/lib/fulltext/restricted";
+import { getThesisLocation } from "@/lib/files/locations";
 
 type Params = { params: Promise<{ slug: string; locale: string }> };
 
 const COLUMNS =
-  "id, slug, title, file_url, content_hash, updated_at, is_published, license, download_override, access, access_consent_at";
+  "id, slug, title, has_file, updated_at, is_published, license, download_override, access, access_consent_at";
 
 async function handle(request: Request, { params }: Params, head: boolean): Promise<Response> {
   const locked = lockdownResponse("downloads", "/theses/[slug]/fulltext.pdf");
@@ -61,11 +62,22 @@ async function handle(request: Request, { params }: Params, head: boolean): Prom
     });
   }
 
+  // The address is read only now, for a thesis already cleared as open
+  // access, from the service-only locations table (0181). A failed read is a
+  // 503 a reader can retry — never a 404 claiming the file does not exist.
+  let location;
+  try {
+    location = await getThesisLocation(row.id as string);
+  } catch {
+    return new Response("Temporarily unavailable", { status: 503 });
+  }
+  if (!location?.fileUrl) return new Response("Not found", { status: 404 });
+
   return servePublicPdf({
     request,
-    fileUrl: row.file_url as string,
+    fileUrl: location.fileUrl,
     filename: row.title,
-    version: { contentHash: row.content_hash, fileUrl: row.file_url as string, updatedAt: row.updated_at },
+    version: { contentHash: location.contentHash, fileUrl: location.fileUrl, updatedAt: row.updated_at },
     head,
   });
 }

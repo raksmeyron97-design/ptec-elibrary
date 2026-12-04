@@ -14,6 +14,7 @@ const {
   zimaFetch,
   evaluateThesisDownload,
   isVerifiedGoogleCrawler,
+  getThesisLocation,
 } = vi.hoisted(() => {
   const maybeSingle = vi.fn();
   const eq = vi.fn(() => ({ maybeSingle }));
@@ -25,7 +26,8 @@ const {
   const zimaFetch = vi.fn();
   const evaluateThesisDownload = vi.fn();
   const isVerifiedGoogleCrawler = vi.fn();
-  return { maybeSingle, createServiceClient, createClient, getUser, zimaFetch, evaluateThesisDownload, isVerifiedGoogleCrawler };
+  const getThesisLocation = vi.fn();
+  return { maybeSingle, createServiceClient, createClient, getUser, zimaFetch, evaluateThesisDownload, isVerifiedGoogleCrawler, getThesisLocation };
 });
 
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient, createClient }));
@@ -36,6 +38,8 @@ vi.mock("@/lib/client-ip", () => ({ clientIp: () => "203.0.113.9" }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ success: true, reset: 0 })) }));
 vi.mock("@/lib/rate-limit-policy", () => ({ ratePolicy: () => ({ limit: 100, windowMs: 60000 }) }));
 vi.mock("@/lib/security-log", () => ({ logSecurityEvent: vi.fn() }));
+// 0181: the address lives in the service-only locations table.
+vi.mock("@/lib/files/locations", () => ({ getThesisLocation }));
 
 import { GET } from "./route";
 import { NextRequest } from "next/server";
@@ -52,7 +56,7 @@ beforeEach(() => {
     data: {
       id: "abc-123",
       title: "A Thesis",
-      file_url: "https://cdn.example/thesis.pdf",
+      has_file: true,
       is_published: true,
       status: "published",
       download_override: "inherit",
@@ -60,6 +64,7 @@ beforeEach(() => {
     error: null,
   });
   evaluateThesisDownload.mockResolvedValue({ allowed: true, reason: "ALLOWED", effectivePolicy: "allowed" });
+  getThesisLocation.mockResolvedValue({ fileUrl: "https://cdn.example/thesis.pdf", supplementaryFiles: [], contentHash: null });
   isVerifiedGoogleCrawler.mockResolvedValue(false);
   zimaFetch.mockResolvedValue({
     ok: true,
@@ -139,5 +144,31 @@ describe("GET /api/theses/[id]/file", () => {
     });
     const res = await GET(req("/api/theses/abc-123/file"), { params: params("abc-123") });
     expect(res.status).toBe(200);
+  });
+
+  // 0181 (option B): the row says whether there is a file; the ADDRESS comes
+  // from the service-only locations table, read only for a cleared reader.
+  it("answers 404 for a thesis without a file, without reading any address", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { id: "abc-123", title: "A Thesis", has_file: false, is_published: true, status: "published" },
+      error: null,
+    });
+    const res = await GET(req("/api/theses/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(404);
+    expect(getThesisLocation).not.toHaveBeenCalled();
+    expect(zimaFetch).not.toHaveBeenCalled();
+  });
+
+  it("answers 503, never 404, when the address cannot be read", async () => {
+    getThesisLocation.mockRejectedValueOnce(new Error("db down"));
+    const res = await GET(req("/api/theses/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(503);
+    expect(zimaFetch).not.toHaveBeenCalled();
+  });
+
+  it("streams from the address the locations table holds", async () => {
+    const res = await GET(req("/api/theses/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(200);
+    expect(zimaFetch).toHaveBeenCalledWith("https://cdn.example/thesis.pdf", null);
   });
 });

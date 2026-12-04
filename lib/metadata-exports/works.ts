@@ -122,7 +122,7 @@ function mapBook(row: Row): ScholarlyWork {
 
 const THESIS_SELECT = `id, slug, title, abstract, author_names, advisor_name, language, subject,
   keywords, published_at, created_at, updated_at, license, doi, academic_year, program, faculty,
-  file_url, verified_at, departments(name)`;
+  has_file, verified_at, departments(name)`;
 
 /**
  * Creator names for an exported record.
@@ -159,8 +159,8 @@ function mapThesis(row: Row): ScholarlyWork {
     abstract: row.abstract ?? null,
     keywords: [...new Set([row.subject, ...strArray(row.keywords)].filter(Boolean))] as string[],
     landingUrl: `${SITE_URL}/theses/${row.slug}`,
-    fileUrl: row.file_url ? `${SITE_URL}/api/theses/${row.id}/download` : null,
-    format: row.file_url ? "application/pdf" : null,
+    fileUrl: row.has_file === true ? `${SITE_URL}/api/theses/${row.id}/download` : null,
+    format: row.has_file === true ? "application/pdf" : null,
     doi: row.doi ?? null,
     isbn: null,
     rights: row.license ?? null,

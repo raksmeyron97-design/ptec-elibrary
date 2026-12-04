@@ -41,6 +41,7 @@ import {
   type CatalogueTextReport,
   type CatalogueTextRow,
 } from "@/lib/admin/catalogue-text-report";
+import { fileMarker } from "@/lib/theses/file-marker";
 
 export type ContentType = "book" | "research";
 
@@ -52,7 +53,7 @@ const BOOK_QUALITY_COLUMNS = `
 
 const THESIS_QUALITY_COLUMNS = `
   id, title, slug, author_names, advisor_name, program, cohort, academic_year,
-  published_at, abstract, keywords, references, cover_url, file_url, license
+  published_at, abstract, keywords, references, cover_url, has_file, license
 `;
 
 /**
@@ -124,7 +125,7 @@ function scoreThesis(row: Record<string, unknown>) {
     keywords: Array.isArray(row.keywords) ? row.keywords as string[] : [],
     references: (row.references as string) ?? null,
     coverUrl: (row.cover_url as string) ?? null,
-    fileUrl: (row.file_url as string) ?? null,
+    fileUrl: fileMarker(row.has_file as boolean | null | undefined),
     license: (row.license as string) ?? null,
   });
   return { completeness: result.score, missing: result.missing };

@@ -92,7 +92,7 @@ export async function anonymousThesisDecision(row: ResearchReport): Promise<Thes
   } catch {
     return resolveDownloadPolicy({
       isPublished: true,
-      hasFile: !!row.file_url,
+      hasFile: row.has_file === true,
       override: row.download_override,
       rank: null,
       authenticated: false,

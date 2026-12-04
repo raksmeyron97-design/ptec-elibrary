@@ -277,13 +277,15 @@ export interface StorageUsageRef {
   title: string | null;
 }
 
-const USAGE_SOURCES: Array<{ table: string; column: string; titleColumn: string | null }> = [
+// `idColumn` / `reportAs` let a source whose key is not `id` — the 0181
+// service-only locations table — be reported as the table an admin knows.
+const USAGE_SOURCES: Array<{ table: string; column: string; titleColumn: string | null; idColumn?: string; reportAs?: string }> = [
   { table: "books", column: "cover_url", titleColumn: "title" },
   { table: "book_files", column: "file_url", titleColumn: null },
   { table: "posts", column: "cover_url", titleColumn: "title" },
   { table: "catalog_books", column: "cover_url", titleColumn: "title" },
   { table: "research_reports", column: "cover_url", titleColumn: "title" },
-  { table: "research_reports", column: "file_url", titleColumn: "title" },
+  { table: "research_report_locations", column: "file_url", titleColumn: null, idColumn: "research_report_id", reportAs: "research_reports" },
   { table: "publications", column: "cover_url", titleColumn: "title" },
   { table: "publication_files", column: "file_url", titleColumn: null },
   { table: "team_members", column: "photo_url", titleColumn: "name" },
@@ -297,8 +299,8 @@ export async function resolveStorageFileUsageAction(storageKey: string): Promise
     let checkedAllSources = true;
 
     const results = await Promise.allSettled(
-      USAGE_SOURCES.map(async ({ table, column, titleColumn }) => {
-        const select = titleColumn ? `id, ${titleColumn}` : "id";
+      USAGE_SOURCES.map(async ({ table, column, titleColumn, idColumn = "id", reportAs }) => {
+        const select = titleColumn ? `${idColumn}, ${titleColumn}` : idColumn;
         const { data, error } = (await db.from(table).select(select).ilike(column, `%${storageKey}`).limit(10)) as unknown as {
           data: Record<string, unknown>[] | null;
           error: { message: string } | null;
@@ -307,8 +309,8 @@ export async function resolveStorageFileUsageAction(storageKey: string): Promise
         return (data ?? []).map((row) => {
           const record = row;
           return {
-            table,
-            id: String(record.id),
+            table: reportAs ?? table,
+            id: String(record[idColumn]),
             title: titleColumn ? ((record[titleColumn] as string | null) ?? null) : null,
           } satisfies StorageUsageRef;
         });

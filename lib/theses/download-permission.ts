@@ -129,7 +129,8 @@ export type ThesisPolicyRow = {
   id: string;
   is_published: boolean | null;
   status?: string | null;
-  file_url: string | null;
+  /** 0181: whether the thesis has a PDF. The address itself is service-only. */
+  has_file: boolean | null;
   download_override?: string | null;
 };
 
@@ -194,7 +195,7 @@ export async function evaluateThesisDownload(args: {
 
   return resolveDownloadPolicy({
     isPublished,
-    hasFile: !!report.file_url,
+    hasFile: report.has_file === true,
     override: normalizeOverride(report.download_override),
     rank,
     authenticated: !!userId,
