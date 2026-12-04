@@ -323,23 +323,67 @@ type ActivityEvent = {
 
 type SignupEvent = { bucketKey: string; count: number; current: boolean };
 
+/** PostgREST's per-response cap (db-max-rows). */
+const FETCH_PAGE = 1000;
+/** Pages requested concurrently once the first page comes back full. */
+const FETCH_CONCURRENCY = 6;
 /**
- * PostgREST caps responses at 1000 rows; page through so long windows are
- * not silently truncated.
+ * A ceiling, not a page budget. A 365-day custom range reads 730 days of
+ * events (the period plus its comparison); this clears that with room to grow.
+ */
+export const FETCH_ALL_MAX_ROWS = 500_000;
+
+export class DashboardRowCeilingError extends Error {
+  constructor(maxRows: number) {
+    super(`Dashboard query exceeded ${maxRows} rows; refusing to report a partial window`);
+    this.name = "DashboardRowCeilingError";
+  }
+}
+
+/**
+ * Reads a whole event window out of PostgREST, which caps every response at
+ * 1000 rows.
+ *
+ * This used to stop after 20 pages WITHOUT saying so. The windows are ordered
+ * oldest-first and span the period plus its comparison period, so once a
+ * window passed 20,000 raw rows (staff views are filtered out only AFTER the
+ * read) it was the NEWEST days that went missing: production's 30-day chart
+ * showed detail views and visitors falling to 0 for the last six days, while
+ * reader opens and downloads — far fewer rows — kept going. A window that
+ * cannot be read whole now throws rather than returning a partial set that
+ * reads like a complete one.
+ *
+ * Page 0 is read alone (most windows fit in it); after that pages are read
+ * {@link FETCH_CONCURRENCY} at a time. The `page` callback must apply a stable
+ * ORDER BY — offset pages of an unordered set may repeat or skip rows.
  */
 export async function fetchAllRows<T>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  maxRows: number = FETCH_ALL_MAX_ROWS,
 ): Promise<T[]> {
-  const PAGE = 1000;
-  const MAX_PAGES = 20;
-  const rows: T[] = [];
-  for (let i = 0; i < MAX_PAGES; i++) {
-    const { data, error } = await page(i * PAGE, (i + 1) * PAGE - 1);
+  const read = async (index: number): Promise<T[]> => {
+    const { data, error } = await page(index * FETCH_PAGE, (index + 1) * FETCH_PAGE - 1);
     if (error) throw new Error(`Dashboard query failed: ${error.message}`);
-    rows.push(...(data ?? []));
-    if (!data || data.length < PAGE) break;
+    return data ?? [];
+  };
+
+  const maxPages = Math.ceil(maxRows / FETCH_PAGE);
+  const first = await read(0);
+  const rows: T[] = [...first];
+  if (first.length < FETCH_PAGE) return rows;
+
+  for (let next = 1; next < maxPages; next += FETCH_CONCURRENCY) {
+    const indexes = Array.from(
+      { length: Math.min(FETCH_CONCURRENCY, maxPages - next) },
+      (_, offset) => next + offset,
+    );
+    const pages = await Promise.all(indexes.map(read));
+    for (const data of pages) {
+      rows.push(...data);
+      if (data.length < FETCH_PAGE) return rows;
+    }
   }
-  return rows;
+  throw new DashboardRowCeilingError(maxRows);
 }
 
 // ── Activity fetching: daily aggregates first, raw logs as fallback ─────────
@@ -434,6 +478,7 @@ async function fetchActivityFromLogs(
         .gte("viewed_at", prevStartIso)
         .lte("viewed_at", endIso)
         .order("viewed_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to),
     ),
     // Note: hosted download_logs references book_files, not books directly.
@@ -444,6 +489,7 @@ async function fetchActivityFromLogs(
         .gte("downloaded_at", prevStartIso)
         .lte("downloaded_at", endIso)
         .order("downloaded_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to),
     ),
     supabase

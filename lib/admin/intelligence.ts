@@ -337,6 +337,7 @@ async function fetchViewRows(supabase: ServiceClient, win: Window): Promise<Even
           .gte("viewed_at", win.prevStart.toISOString())
           .lte("viewed_at", win.end.toISOString())
           .order("viewed_at", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
     );
   const rows = await fetchWithColumnFallback(
@@ -372,6 +373,7 @@ export async function fetchReaderOpenRows(supabase: ServiceClient, win: Window):
         .gte("opened_at", win.prevStart.toISOString())
         .lte("opened_at", win.end.toISOString())
         .order("opened_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{
           data: Row[] | null;
           error: { message: string } | null;
@@ -413,6 +415,7 @@ async function fetchDownloadRows(supabase: ServiceClient, win: Window): Promise<
           .gte("downloaded_at", win.prevStart.toISOString())
           .lte("downloaded_at", win.end.toISOString())
           .order("downloaded_at", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
     );
   const rows = await fetchWithColumnFallback(
