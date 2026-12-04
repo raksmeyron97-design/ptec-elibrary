@@ -34,14 +34,11 @@ export default async function RecentAdminActivity({
   return (
     <section aria-labelledby="activity-heading" className="dash-card flex h-full flex-col">
       <div className="dash-panel-head">
-        <span className="dash-ico dash-ico--md dash-ico--brand" aria-hidden="true">
-          <History className="h-[18px] w-[18px]" />
-        </span>
         <div className="min-w-0">
           <h2 id="activity-heading" className="text-sm font-bold text-text-heading">
             {t("title")}
           </h2>
-          <p className="text-xs text-text-muted">{t("subtitle")}</p>
+          <p className="mt-0.5 text-xs leading-[18px] text-text-muted">{t("subtitle")}</p>
         </div>
       </div>
 

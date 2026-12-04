@@ -1055,7 +1055,7 @@ export default function AdminSidebar({
 
             The inner wrapper caps the reading measure at 1440px and centres
             it. A plain div creates no new scroll container or containing
-            block, so `.dash-controlbar`'s `position: sticky` still resolves
+            block, so `.dash-navbar`'s `position: sticky` still resolves
             against <main>. */}
         <main className="flex-1 overflow-y-auto bg-[var(--dash-bg)] px-7 py-6">
           <div className="mx-auto w-full max-w-[1440px]">{children}</div>

@@ -1,38 +1,29 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, GraduationCap, Layers, Library, Newspaper, Route, type LucideIcon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { CollectionCounts } from "@/lib/admin/collection-pulse";
 import { numberFormat } from "./formatters";
 
 type TileKey = keyof CollectionCounts;
 
-const TILES: { key: TileKey; icon: LucideIcon; tone: "digital" | "print" | "guided" }[] = [
-  { key: "books", icon: BookOpen, tone: "digital" },
-  { key: "theses", icon: GraduationCap, tone: "digital" },
-  { key: "publications", icon: Newspaper, tone: "digital" },
-  { key: "printTitles", icon: Library, tone: "print" },
-  { key: "printCopies", icon: Layers, tone: "print" },
-  { key: "learningPaths", icon: Route, tone: "guided" },
-];
-
-const TONE_CLASS = {
-  digital: "",
-  print: "dash-tile--print",
-  guided: "dash-tile--guided",
-} as const;
+/** Shelf order: the digital collection, the print collection, then the guided
+ *  routes through both. */
+const TILES: TileKey[] = ["books", "theses", "publications", "printTitles", "printCopies", "learningPaths"];
 
 /**
- * "What the library holds" — six solid tiles, one per shelf.
+ * "What the library holds" — one strip, one cell per shelf.
  *
  * These are STOCK, not traffic: they never follow the date range, and the
  * section says so, because a row of big numbers directly above a row of
- * period numbers is otherwise read as one set. Three surfaces separate the
- * digital collection, the print collection and the guided routes through
- * both; the counts come from the public counting rule (`getCollectionStats`)
- * so a tile can never disagree with the homepage.
+ * period numbers is otherwise read as one set. They are drawn QUIETER than
+ * the period's KPI cards (one white strip, 20px figures, no icon tiles) for
+ * the same reason: they change slowly, and the six solid navy/black/gold
+ * blocks they used to be were the loudest thing on a page whose news is the
+ * period below them. The counts come from the public counting rule
+ * (`getCollectionStats`) so a cell can never disagree with the homepage.
  *
- * A tile links to its admin list only when the viewer can open that list —
- * `hrefs` is decided by the caller from the route registry, so no tile points
+ * A cell links to its admin list only when the viewer can open that list —
+ * `hrefs` is decided by the caller from the route registry, so no cell points
  * at a 403. A count that could not be read says "Unavailable", never 0.
  */
 export default function CollectionTiles({
@@ -47,58 +38,50 @@ export default function CollectionTiles({
 
   return (
     <section aria-labelledby="collection-heading">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <h2 id="collection-heading" className="dash-eyebrow">
-          {t("title")}
-        </h2>
-        <p className="text-xs leading-4 text-text-muted">{t("hint")}</p>
+      <div className="dash-section-head">
+        <h2 id="collection-heading">{t("title")}</h2>
+        <p>{t("hint")}</p>
       </div>
 
       {counts === null ? (
-        <p className="dash-card mt-2.5 px-4 py-5 text-sm text-text-muted">{t("unavailable")}</p>
+        <p className="dash-card mt-3 px-4 py-5 text-sm text-text-muted">{t("unavailable")}</p>
       ) : (
         /* Sized by the COLUMN, not the window: the admin sidebar can be a
            64px rail or 256px wide, so a viewport breakpoint cannot know how
-           much room six tiles have. Three per row (the reference's 2×3)
-           until the column fits six tiles of ~180px. */
-        <div className="@container mt-2.5">
-        <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @xl:gap-4 @6xl:grid-cols-6">
-          {TILES.map(({ key, icon: Icon, tone }) => {
-            const value = counts[key];
-            const href = hrefs[key];
-            // Figure beside the icon, label under both: the label gets the
-            // tile's full width, which is what "Journal articles" and the
-            // Khmer labels need.
-            const body = (
-              <>
-                <span className="flex w-full items-start justify-between gap-3">
-                  <span className="dash-tile-ico" aria-hidden="true">
-                    <Icon className="h-[17px] w-[17px]" />
+           much room six cells have. */
+        <div className="@container mt-3">
+          <ul className="dash-stats grid grid-cols-2 @lg:grid-cols-3 @5xl:grid-cols-6">
+            {TILES.map((key) => {
+              const value = counts[key];
+              const href = hrefs[key];
+              const body = (
+                <>
+                  <span className="dash-stat-label dash-truncate">{t(key)}</span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="dash-stat-value">
+                      {value === null ? (
+                        <span className="text-[13px] font-semibold text-[var(--dash-ink-3)]">{t("countUnavailable")}</span>
+                      ) : (
+                        nf.format(value)
+                      )}
+                    </span>
+                    {href && <ChevronRight className="dash-stat-go h-4 w-4" aria-hidden="true" />}
                   </span>
-                  <span className="dash-tile-value text-end text-[28px] font-extrabold leading-8">
-                    {value === null ? (
-                      <span className="text-[13px] font-semibold">{t("countUnavailable")}</span>
-                    ) : (
-                      nf.format(value)
-                    )}
-                  </span>
-                </span>
-                <span className="dash-tile-label dash-truncate w-full text-[13px] font-semibold">{t(key)}</span>
-              </>
-            );
-            return (
-              <li key={key} className="min-w-0">
-                {href ? (
-                  <Link href={href} className={`dash-tile ${TONE_CLASS[tone]}`}>
-                    {body}
-                  </Link>
-                ) : (
-                  <div className={`dash-tile ${TONE_CLASS[tone]}`}>{body}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                </>
+              );
+              return (
+                <li key={key} className="min-w-0">
+                  {href ? (
+                    <Link href={href} className="dash-stat">
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="dash-stat">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </section>

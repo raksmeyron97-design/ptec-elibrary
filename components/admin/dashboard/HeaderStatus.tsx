@@ -24,7 +24,7 @@ const LEVEL_GLYPH: Record<HealthLevel, string> = {
 };
 
 /**
- * The greeting line's live answers, as chips: "is the library running
+ * The greeting line's live answers, as plain inline facts: "is the library running
  * normally?" and — on the Overview — "is anything waiting on me?", then when
  * the numbers were read.
  *
@@ -61,14 +61,17 @@ export default async function HeaderStatus({
   return (
     <>
       {degraded ? (
-        <Link href={href} className={`${LEVEL_STATUS[level]} dash-chip [--focus-ring-offset:1px]`}>
+        <Link
+          href={href}
+          className={`${LEVEL_STATUS[level]} dash-metaitem font-semibold text-[var(--dash-status-fg)] hover:underline [--focus-ring-offset:1px]`}
+        >
           <span aria-hidden="true" className="dash-dot" />
-          <span aria-hidden="true">{LEVEL_GLYPH[level]}</span>
+          <span aria-hidden="true" className="dash-mark">{LEVEL_GLYPH[level]}</span>
           {label}
           <span className="font-normal">{t("failingChecks", { count: failing })}</span>
         </Link>
       ) : (
-        <span className={`${LEVEL_STATUS[level]} dash-chip`}>
+        <span className={`${LEVEL_STATUS[level]} dash-metaitem`}>
           <span aria-hidden="true" className="dash-dot" />
           {label}
         </span>
@@ -76,13 +79,13 @@ export default async function HeaderStatus({
       {attention && attention.count > 0 && (
         <a
           href={attention.href}
-          className={`${attention.critical ? "dash-status--crit" : "dash-status--warn"} dash-chip [--focus-ring-offset:1px]`}
+          className={`${attention.critical ? "dash-status--crit" : "dash-status--warn"} dash-metaitem font-semibold text-[var(--dash-status-fg)] hover:underline [--focus-ring-offset:1px]`}
         >
           <AttentionIcon className="dash-mark h-3.5 w-3.5" aria-hidden="true" />
           {tLib("attention", { count: attention.count })}
         </a>
       )}
-      <span className="text-xs text-text-muted">{t("updatedAt", { time })}</span>
+      <span className="dash-metaitem">{t("updatedAt", { time })}</span>
     </>
   );
 }

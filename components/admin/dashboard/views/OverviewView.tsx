@@ -49,7 +49,7 @@ export type OverviewAccess = {
 /**
  * The Overview, in the order a library reads its own ledger:
  *
- *   1. What do we hold?              → Collection tiles (stock; ignore the range)
+ *   1. What do we hold?              → Collection strip (stock; ignores the range)
  *   2. What did readers do?          → the four KPI cards (the period)
  *   3. How is it moving, and when
  *      do we publish?                → Engagement trend + publishing calendar
@@ -106,7 +106,7 @@ export default async function OverviewView({
       {/* `dash-stagger` fades each block up in sequence on mount — a pure CSS
           animation (no client JS) that collapses to an instant reveal under
           prefers-reduced-motion. */}
-      <div className="dash-stagger space-y-6">
+      <div className="dash-stagger space-y-8">
         {/* 1 — What the library holds. */}
         <CollectionTiles counts={pulse.collection} hrefs={access.tileHrefs} />
 
@@ -130,7 +130,7 @@ export default async function OverviewView({
           {/* `items-start`: the chart's height follows its width and the
               calendar's follows its scheduled list, so stretching them to
               one height only ever painted an empty band inside one card. */}
-          <div className="grid items-start gap-5 @5xl:grid-cols-12 [&>*]:min-w-0">
+          <div className="grid items-start gap-4 @5xl:grid-cols-12 [&>*]:min-w-0">
             <DashPanel
               id="engagement"
               title={t("engagement.title")}
@@ -164,7 +164,7 @@ export default async function OverviewView({
         {/* 5 — What came in, and what readers asked for. A matched pair: both
             are grid items and stretch to one height. */}
         <div className="@container">
-        <div className="grid gap-5 @3xl:grid-cols-2 [&>*]:min-w-0">
+        <div className="grid gap-4 @3xl:grid-cols-2 [&>*]:min-w-0">
           <RecentlyAddedPanel
             className={access.requests ? undefined : "@3xl:col-span-2"}
             rows={data.recentlyAdded}
@@ -207,7 +207,7 @@ export default async function OverviewView({
         {/* 8 — What to look at next. Three readings of the same period —
             stacked until the column fits all three, never two-and-an-orphan. */}
         <div className="@container">
-        <div className="grid gap-5 @5xl:grid-cols-3 [&>*]:min-w-0">
+        <div className="grid gap-4 @5xl:grid-cols-3 [&>*]:min-w-0">
           <ReadingRhythmPanel rhythm={rhythm} />
           <SearchOpportunityPanel
             opportunities={data.searchOpportunities}

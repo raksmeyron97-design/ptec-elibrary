@@ -73,7 +73,7 @@ export default async function EngagementPathways({
     });
     const count = numerator[key];
     return (
-      <div key={key} className="flex min-w-0 items-center gap-2.5 rounded-xl bg-paper/55 px-2.5 py-2">
+      <div key={key} className="flex min-w-0 items-center gap-2.5 py-1">
         <span className={`dash-ico dash-ico--${tint} dash-ico--sm`} aria-hidden="true">{icon}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1 text-xs font-semibold text-text-body">
@@ -85,7 +85,7 @@ export default async function EngagementPathways({
               ? t("collecting")
               : t("ratio", { numerator: nf.format(count), denominator: nf.format(denominator[key]) })}
           </p>
-          <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-text-muted">
+          <p className="mt-0.5 text-[11px] font-medium text-text-muted">
             {t(`attribution.${ATTRIBUTION[key]}`)}
           </p>
         </div>
@@ -128,9 +128,9 @@ export default async function EngagementPathways({
 
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-      <article className={`${leadSpan} rounded-2xl border border-brand/15 border-s-[3px] border-s-brand bg-brand/[0.025] p-3`}>
-        <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-text-heading">
-          <Search className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+      <article className={`${leadSpan} dash-pathway p-4`}>
+        <h3 className="dash-pathway-title">
+          <Search className="size-3.5" aria-hidden="true" />
           {t("pathway.search")}
         </h3>
         <div className="mt-2">
@@ -139,29 +139,29 @@ export default async function EngagementPathways({
         <p className="mt-2 text-xs leading-4 text-text-muted">{t("pathway.searchNote")}</p>
       </article>
 
-      <article className={`${leadSpan} rounded-2xl border border-brand/15 border-s-[3px] border-s-[var(--ptec-navy-950)] bg-brand/[0.025] p-3`}>
-        <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-text-heading">
-          <Eye className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+      <article className={`${leadSpan} dash-pathway p-4`}>
+        <h3 className="dash-pathway-title">
+          <Eye className="size-3.5" aria-hidden="true" />
           {t("pathway.content")}
         </h3>
-        <div className="mt-2 space-y-2">
+        <div className="mt-2 divide-y divide-[var(--dash-line-subtle)]">
           {rateRow("readRate", <BookOpenCheck className="h-[15px] w-[15px]" />, "reader", readerCollecting)}
           {rateRow("downloadRate", <Download className="h-[15px] w-[15px]" />, "downloads", false)}
         </div>
       </article>
 
       {conversion && (
-        <article className="rounded-2xl border border-accent/30 border-s-[3px] border-s-[var(--ptec-accent-line)] bg-accent/[0.05] p-3 md:col-span-2 xl:col-span-2">
-          <div className="flex items-center gap-3">
-            <span className="dash-ico dash-ico--gold dash-ico--sm" aria-hidden="true">
-              <Activity className="h-[15px] w-[15px]" />
-            </span>
+        <article className="dash-pathway p-4 md:col-span-2 xl:col-span-2">
+          <h3 className="dash-pathway-title">
+            <Activity className="size-3.5" aria-hidden="true" />
+            {t("conversion")}
+          </h3>
+          <div className="mt-2 flex items-center gap-3 py-1">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1 text-xs font-semibold text-text-body">
-                {t("conversion")}
+                {t("conversionShortDef")}
                 <InfoTip label={t("conversion")} text={t("conversionDef")} />
               </div>
-              <p className="text-xs leading-4 text-text-muted">{t("conversionShortDef")}</p>
             </div>
             <div className="shrink-0 text-end">
               <p className="text-xl font-bold leading-none tabular-nums text-text-heading">
@@ -177,9 +177,9 @@ export default async function EngagementPathways({
         </article>
       )}
 
-      <article className="rounded-2xl border border-divider bg-paper/35 p-3 md:col-span-2 xl:col-span-6">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-text-muted">{t("volumeEvidence")}</h3>
-        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-5">
+      <article className="dash-pathway p-4 md:col-span-2 xl:col-span-6">
+        <h3 className="dash-pathway-title">{t("volumeEvidence")}</h3>
+        <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-5">
           {(
             [
               ["searches", volumes.searches, prevVolumes.searches],
@@ -191,7 +191,7 @@ export default async function EngagementPathways({
           ).map(([key, value, previous]) => (
             <div key={key} className="min-w-0">
               <dt className="dash-truncate text-xs font-medium text-text-muted">{t(`volumes.${key}`)}</dt>
-              <dd className="text-sm font-bold tabular-nums text-text-heading">
+              <dd className="mt-0.5 text-base font-bold tabular-nums text-text-heading">
                 {value === null ? t("collectingShort") : nf.format(value)}
                 {compare && previous !== null && previous > 0 && value !== null && (
                   <span className="ms-1 text-xs font-normal text-text-muted">{t("prev", { value: nf.format(previous) })}</span>

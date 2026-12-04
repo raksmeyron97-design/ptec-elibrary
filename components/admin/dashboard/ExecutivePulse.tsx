@@ -214,14 +214,12 @@ export default async function ExecutivePulse({
           ignore the date range; these four cards are the period's traffic.
           Two rows of big numbers without a label between them read as one
           set, so the section names the period it answers for. */}
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <h2 id="pulse-heading" className="dash-eyebrow">
+      <div className="dash-section-head">
+        <h2 id="pulse-heading">
           {periodTitle}
           <span className="sr-only"> · {t("sectionLabel", { range: rangeLabel })}</span>
         </h2>
-        <p className="text-xs leading-4 text-text-muted">
-          {filters.compare ? tPeriod("hintCompare") : tPeriod("hint")}
-        </p>
+        <p>{filters.compare ? tPeriod("hintCompare") : tPeriod("hint")}</p>
       </div>
 
       {/* The full health card appears only when a check is NOT passing — then
@@ -244,8 +242,8 @@ export default async function ExecutivePulse({
           had said anything); two across up to a 1024px column; four across
           beyond. Column, not window: the admin sidebar is 64px or 256px, and a
           viewport breakpoint cannot know which. */}
-      <div className="@container mt-2.5">
-        <div className="dash-scroll-x -mx-1 flex snap-x snap-mandatory gap-4 px-1 pb-1 @xl:mx-0 @xl:grid @xl:snap-none @xl:grid-cols-2 @xl:gap-5 @xl:px-0 @xl:pb-0 @5xl:grid-cols-4 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start @xl:[&>*]:w-auto">
+      <div className="@container mt-3">
+        <div className="dash-scroll-x -mx-1 flex snap-x snap-mandatory gap-3 px-1 pb-1 @xl:mx-0 @xl:grid @xl:snap-none @xl:grid-cols-2 @xl:gap-4 @xl:px-0 @xl:pb-0 @5xl:grid-cols-4 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start @xl:[&>*]:w-auto">
           {rowCards.map((card) => (
             <MetricCard
               key={card.metric}
