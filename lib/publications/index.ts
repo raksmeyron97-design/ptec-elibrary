@@ -143,6 +143,14 @@ export interface Publication {
   copyright: string | null;
   language: string;
   cover_url: string | null;
+  /** 0181: whether a hosted PDF exists. What every public reader asks. */
+  has_pdf: boolean;
+  /**
+   * The hosted PDF's storage ADDRESS. Never read from the publications row
+   * (step 4 drops it there): only the admin loader fills it, from the
+   * service-only locations table, because the editor writes it back on save.
+   * Null everywhere else.
+   */
   pdf_url: string | null;
   /** The article's page at its publisher (0167). A citation-only record links here or to its DOI. */
   source_url?: string | null;
@@ -283,7 +291,9 @@ export function mapRowToPublication(row: any): Publication {
     copyright: row.copyright ?? null,
     language: row.language ?? "en",
     cover_url: row.cover_url ?? null,
-    pdf_url: row.pdf_url ?? null,
+    has_pdf: row.has_pdf === true,
+    // Never copied from the row: see the type. getPublicationForAdmin fills it.
+    pdf_url: null,
     source_url: typeof row.source_url === "string" && row.source_url.trim() ? row.source_url : null,
     // Same rule as the author profile fields: only carry what was selected.
     ...(typeof row.allow_download === "boolean" ? { allow_download: row.allow_download } : {}),

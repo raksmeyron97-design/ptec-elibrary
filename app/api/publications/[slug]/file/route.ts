@@ -10,6 +10,7 @@ import { lockdownResponse } from "@/lib/security/lockdown";
 import { resolveDownloadAccess } from "@/lib/publications/access";
 import { doiUrl } from "@/lib/seo/identifiers";
 import { clientIp } from "@/lib/client-ip";
+import { getPublicationPdfUrl } from "@/lib/files/locations";
 
 // Legacy R2 client — kept for backward compat with bare-key records in the DB.
 const s3 = new S3Client({
@@ -69,7 +70,7 @@ export async function GET(
     .eq("is_published", true)
     .single();
 
-  if (error || !publication?.pdf_url) {
+  if (error || !publication || publication.has_pdf !== true) {
     return new NextResponse("Not found", { status: 404 });
   }
 
@@ -97,7 +98,7 @@ export async function GET(
     allow_download: publication.allow_download,
     download_disabled_reason: publication.download_disabled_reason,
     fulltext_redistributable: publication.fulltext_redistributable,
-    pdf_url: publication.pdf_url,
+    has_pdf: publication.has_pdf,
   });
 
   if (download && !access.canDownload) {
@@ -122,6 +123,16 @@ export async function GET(
   }
 
   // Count explicit downloads (inline viewer reads are counted as views instead)
+  // The address comes from the service-only locations table (0181), read
+  // only once the access decision allowed it, and BEFORE a download is
+  // counted — a failed read is a 503 and must not count as a download.
+  let fileUrl: string | null;
+  try {
+    fileUrl = await getPublicationPdfUrl(publication.id as string, supabase);
+  } catch {
+    return new NextResponse("Temporarily unavailable", { status: 503 });
+  }
+  if (!fileUrl) return new NextResponse("Not found", { status: 404 });
   if (download) {
     await supabase
       .rpc("increment_publication_download_count", { row_id: publication.id })
@@ -130,7 +141,6 @@ export async function GET(
       });
   }
 
-  const fileUrl = publication.pdf_url as string;
   const safeTitle = encodeURIComponent(`${publication.title}.pdf`);
   const disposition = download
     ? `attachment; filename="${safeTitle}"; filename*=UTF-8''${safeTitle}`

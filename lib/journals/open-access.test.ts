@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { articleIsOpenAccess } from "./open-access";
 
-const base = { slug: "a", title: "A", pdf_url: "https://s/a.pdf", is_published: true };
+const base = { slug: "a", title: "A", has_pdf: true, is_published: true };
 
 describe("articleIsOpenAccess", () => {
   it("an openly licensed article with a PDF is public", () => {
@@ -11,7 +11,7 @@ describe("articleIsOpenAccess", () => {
     expect(articleIsOpenAccess({ ...base, license: null, fulltext_redistributable: true })).toBe(true);
   });
   it("no PDF, downloads switched off, an unpublished article, or no open licence: not public", () => {
-    expect(articleIsOpenAccess({ ...base, pdf_url: null, license: "CC BY 4.0" })).toBe(false);
+    expect(articleIsOpenAccess({ ...base, has_pdf: false, license: "CC BY 4.0" })).toBe(false);
     expect(articleIsOpenAccess({ ...base, license: "CC BY 4.0", allow_download: false })).toBe(false);
     expect(articleIsOpenAccess({ ...base, license: "CC BY 4.0", is_published: false })).toBe(false);
     expect(articleIsOpenAccess({ ...base, license: null, publisher: "Elsevier" })).toBe(false);

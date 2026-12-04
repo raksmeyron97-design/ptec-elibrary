@@ -12,7 +12,7 @@ const base: DownloadAccessInput = {
   title: "From What Chemistry Can Do to What Chemists Should Do",
   publisher: "PTEC",
   license: "CC BY 4.0",
-  pdf_url: "https://cdn.example/article.pdf",
+  has_pdf: true,
 };
 
 describe("resolveDownloadAccess", () => {
@@ -28,7 +28,7 @@ describe("resolveDownloadAccess", () => {
 
   describe("no file", () => {
     it("refuses both download and online reading", () => {
-      const access = resolveDownloadAccess({ ...base, pdf_url: null });
+      const access = resolveDownloadAccess({ ...base, has_pdf: false });
       expect(access.canDownload).toBe(false);
       // The distinction that matters: nothing to read is not the same as
       // "you may not read this".
@@ -37,7 +37,8 @@ describe("resolveDownloadAccess", () => {
     });
 
     it("treats an empty string as no file", () => {
-      expect(resolveDownloadAccess({ ...base, pdf_url: "" }).reason).toBe("no-file");
+      expect(resolveDownloadAccess({ ...base, has_pdf: null }).reason).toBe("no-file");
+      expect(resolveDownloadAccess({ ...base, has_pdf: undefined }).reason).toBe("no-file");
     });
   });
 

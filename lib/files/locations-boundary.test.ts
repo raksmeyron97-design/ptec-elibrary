@@ -143,3 +143,78 @@ describe("thesis modules do not read an address field off a row", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// ── Step 2b: a publication's hosted-PDF address (publications.pdf_url) ──────
+
+describe("no publications read names pdf_url", () => {
+  function constText(src: string, name: string): string | null {
+    const m = new RegExp(`(?:const|let)\\s+${name}\\b[^=]*=\\s*([\`"'])([\\s\\S]*?)\\1`).exec(src);
+    return m ? m[2] : null;
+  }
+
+  it("selects and filters on publications / publications_with_stats never name pdf_url", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) {
+        const src = read(file);
+        for (const m of src.matchAll(/from\(\s*["'`]publications(?:_with_stats)?["'`]\s*\)/g)) {
+          const tail = src.slice(m.index! + m[0].length, m.index! + m[0].length + 900);
+          const chain = tail.slice(0, (tail.search(/;\s*\n|\n\s*\n/) + 1) || tail.length);
+          if (/\.(update|insert|upsert|delete)\(/.test(chain.slice(0, 40))) continue;
+          const sel = /\.select\(\s*(?:([`"'])([\s\S]*?)\1|([A-Za-z_][\w.]*))/.exec(chain);
+          const cols = sel ? (sel[2] ?? constText(src, sel[3].split(".")[0]) ?? "") : "";
+          if (/\bpdf_url\b/.test(cols)) offenders.push(`${rel(file)}: select ${cols.replace(/\s+/g, " ").slice(0, 80)}`);
+          const filter = /\.(eq|neq|is|not|in|ilike|like)\(\s*["'`]pdf_url["'`]/.exec(chain);
+          if (filter) offenders.push(`${rel(file)}: filter ${filter[0]}`);
+        }
+        for (const m of src.matchAll(/["'`]publications["'`]\s*,\s*([`"'])([\s\S]*?)\1/g)) {
+          if (/\bpdf_url\b/.test(m[2])) offenders.push(`${rel(file)}: helper list ${m[2].replace(/\s+/g, " ").slice(0, 80)}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("the publication byte-serving routes read the address through the accessor", () => {
+  for (const route of [
+    "app/api/publications/[slug]/file/route.ts",
+    "app/[locale]/(public)/journals/articles/[slug]/fulltext.pdf/route.ts",
+  ]) {
+    it(route, () => {
+      const src = read(join(process.cwd(), route));
+      expect(src).toMatch(/getPublicationPdfUrl\(/);
+      expect(src).not.toMatch(/\b(pub|publication|row)\.pdf_url\b/);
+    });
+  }
+});
+
+describe("public publication code does not read .pdf_url", () => {
+  const PUBLIC_MODULES = [
+    /^lib\/publications\//,
+    /^lib\/journals\//,
+    /^components\/ui\/publications\//,
+    /^app\/\[locale\]\/\(public\)\/journals\//,
+    /^app\/api\/publications\//,
+    /^lib\/search\//,
+    /^lib\/authors\//,
+    /^lib\/metadata-exports\//,
+    /^lib\/oai\//,
+    /^lib\/ai\//,
+  ];
+
+  it("asks has_pdf; the address is only for the admin editor and the writers", () => {
+    const offenders: string[] = [];
+    for (const root of ROOTS) {
+      for (const file of sourceFiles(root)) {
+        const r = rel(file);
+        if (!PUBLIC_MODULES.some((p) => p.test(r))) continue;
+        const src = read(file);
+        for (const m of src.matchAll(/\.pdf_url\b/g)) {
+          offenders.push(`${r}:${src.slice(0, m.index).split("\n").length}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

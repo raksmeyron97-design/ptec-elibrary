@@ -69,6 +69,7 @@ const pub: Publication = {
   copyright: null,
   language: 'en',
   cover_url: null,
+  has_pdf: false,
   pdf_url: null,
   seo_title: null,
   seo_description: null,

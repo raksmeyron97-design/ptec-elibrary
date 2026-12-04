@@ -36,6 +36,7 @@ import {
   type PublicationData,
   type PublicationFileInput,
 } from "@/app/actions/publications";
+import { getPublicationPdfUrl } from "@/lib/files/locations";
 
 const REVALIDATE_PATHS = ["/admin/publications", "/publications"];
 const MAX_DRAFT_PAYLOAD_CHARS = 800_000;
@@ -193,12 +194,8 @@ export async function savePublicationWorkspace(
   if (useRpc) {
     let previousPdfUrl: string | null = null;
     if (isUpdate) {
-      const { data: before } = await supabase
-        .from("publications")
-        .select("pdf_url")
-        .eq("id", input.publicationId as string)
-        .maybeSingle();
-      previousPdfUrl = (before?.pdf_url as string | null) ?? null;
+      // The stored address, from the service-only locations table (0181).
+      previousPdfUrl = await getPublicationPdfUrl(input.publicationId as string, supabase).catch(() => null);
     }
 
     const { data: result, error } = await supabase.rpc("save_publication_atomic", {
@@ -530,7 +527,7 @@ export async function publishPublicationValidated(id: string): Promise<PublishVa
     subjects: (record.subjects as string[] | null) ?? [],
     license: record.license as string | null,
     cover_url: record.cover_url as string | null,
-    hasPdf: !!record.pdf_url,
+    hasPdf: record.has_pdf === true,
     sourceUrl: (record.source_url as string | null | undefined) ?? null,
     authorshipCount: Array.isArray(record.publication_authorships)
       ? record.publication_authorships.length

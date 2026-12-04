@@ -293,7 +293,7 @@ async function publicationWorks(
       supabase
         .from("publications")
         .select(
-          "id, slug, title, title_km, abstract, journal_name, doi, cover_url, pdf_url, " +
+          "id, slug, title, title_km, abstract, journal_name, doi, cover_url, has_pdf, " +
             "publication_date, published_at, publisher, license, allow_download, " +
             "fulltext_redistributable, publication_authorships!inner(author_id)",
         )
@@ -328,7 +328,7 @@ async function publicationWorks(
       license: row.license ?? null,
       allow_download: row.allow_download,
       fulltext_redistributable: row.fulltext_redistributable,
-      pdf_url: row.pdf_url,
+      has_pdf: row.has_pdf,
     }).canDownload,
   }));
 }
@@ -575,7 +575,7 @@ async function canonicalPublicationWorks(
   const rows = await publishedRowsByIds(
     supabase,
     "publications",
-    "id, slug, title, abstract, journal_name, doi, cover_url, pdf_url, " +
+    "id, slug, title, abstract, journal_name, doi, cover_url, has_pdf, " +
       "publication_date, published_at, publisher, license, allow_download, fulltext_redistributable",
     ids,
   );
@@ -601,7 +601,7 @@ async function canonicalPublicationWorks(
       license: row.license ?? null,
       allow_download: row.allow_download,
       fulltext_redistributable: row.fulltext_redistributable,
-      pdf_url: row.pdf_url,
+      has_pdf: row.has_pdf,
     }).canDownload,
   }));
 }

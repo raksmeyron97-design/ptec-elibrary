@@ -331,7 +331,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
   const doi = normalizeDoi(pub.doi);
   // A citation-only record (no PDF; decision 2026-10-02) sends readers to the
   // publisher: its DOI, or the article's own page when it has none (0167).
-  const publisherHref = pub.pdf_url
+  const publisherHref = pub.has_pdf
     ? null
     : (doi ? doiUrl(doi) : null) ?? safeExternalUrl(pub.source_url ?? null);
   // The file API keeps its /api/publications path: it is not part of the
@@ -350,7 +350,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     allow_download: pub.allow_download,
     download_disabled_reason: pub.download_disabled_reason,
     fulltext_redistributable: pub.fulltext_redistributable,
-    pdf_url: pub.pdf_url,
+    has_pdf: pub.has_pdf,
   });
   const shareUrl = `${SITE_URL}${articlePath(slug)}`;
 
@@ -381,7 +381,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     abstract: !!(pub.abstract?.trim() || pub.abstract_km?.trim()),
     toc: pub.table_of_contents.length > 0,
     outcomes: pub.learning_outcomes.length > 0,
-    fulltext: !!pub.pdf_url,
+    fulltext: pub.has_pdf,
     figures: figures.length > 0,
     references: pub.references.length > 0,
     authors: authorships.length > 0,

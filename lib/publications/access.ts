@@ -35,8 +35,11 @@ export interface DownloadAccessInput {
   download_disabled_reason?: string | null;
   /** Column from 0092. An explicit admin override of the licence heuristic. */
   fulltext_redistributable?: boolean | null;
-  /** Whether a file exists at all. */
-  pdf_url?: string | null;
+  /**
+   * Whether a hosted PDF exists (0181: publications.has_pdf). The address
+   * itself is service-only (lib/files/locations.ts) and never an input here.
+   */
+  has_pdf?: boolean | null;
 }
 
 export type DownloadDenialReason =
@@ -84,7 +87,7 @@ function isRedistributable(pub: DownloadAccessInput): boolean {
  * unavailable one.
  */
 export function resolveDownloadAccess(pub: DownloadAccessInput): DownloadAccess {
-  const hasFile = !!pub.pdf_url;
+  const hasFile = pub.has_pdf === true;
   if (!hasFile) {
     return { canDownload: false, canReadOnline: false, reason: "no-file", message: null };
   }
