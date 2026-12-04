@@ -923,6 +923,23 @@ html:lang("en") :is(.dash-shell, .dash-drawer) {
    row itself carries no border — only a hover wash. */
 .dash-attention-row { background: #fff; transition: background .15s ease; }
 .dash-attention-row:hover { background: color-mix(in srgb, var(--dash-blue) 3%, #fff); }
+/* A pathway group: one hairline box, no tinted fill, no coloured rail — the
+   rates inside are the content, the box only groups them. */
+.dash-pathway {
+  border-radius: var(--dash-r-md);
+  border: 1px solid var(--dash-line);
+  background: var(--dash-surface);
+}
+.dash-pathway-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--dash-t-sm);
+  line-height: var(--dash-lh-sm);
+  font-weight: 600;
+  color: var(--dash-ink-2);
+}
+.dash-pathway-title svg { color: var(--dash-ink-3); }
 .dash-pathway-step {
   display: flex;
   align-items: center;
@@ -1053,11 +1070,6 @@ html:lang("en") :is(.dash-shell, .dash-drawer) {
   background: var(--dash-well);
   border: 1px solid var(--dash-line);
 }
-/* Severity edge — the same four semantic tokens the icons use, so a rule's
-   border and its icon can never drift apart. */
-.dash-insight--positive { border-inline-start: 3px solid var(--ptec-success); }
-.dash-insight--warning  { border-inline-start: 3px solid var(--ptec-warning); }
-.dash-insight--info     { border-inline-start: 3px solid var(--ptec-info); }
 
 /* ── Activity timeline ────────────────────────────────────────────────────
    One rail + one dot per entry, drawn entirely from the <li> so the markup
@@ -1728,31 +1740,113 @@ a.dash-stat:focus-visible .dash-stat-go { opacity: 1; transform: none; color: va
   color: var(--dash-blue);
 }
 
-/* ── Reading rhythm (weekday bars) ─────────────────────────────────────── */
+/* ── Reading rhythm (weekday bars) ─────────────────────────────────────
+   A plot area with a baseline and ONE reference line (the weekday average),
+   seven bars that grow up from the baseline on load, one after another, and
+   the day names on their own row under the baseline. The busiest day is the
+   only bar in full navy; hovering a column lifts its bar and its figure.
+
+   `--dash-rhythm-label` is the room reserved above the tallest bar for its
+   figure, so a bar's height and the average line's position are both read
+   against the same span: (plot height − label room) × share of the maximum. */
 .dash-rhythm {
-  display: grid;
+  --dash-rhythm-label: 22px;
+  position: relative;
   flex: 1 1 auto;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  min-height: 164px;
+  min-height: 184px;
+  box-shadow: inset 0 -1px 0 var(--dash-line);
 }
-.dash-rhythm-col { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; }
-.dash-rhythm-track {
+.dash-rhythm-plot {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+.dash-rhythm-col {
+  position: relative;
+  z-index: 1;
   display: flex;
-  flex: 1 1 auto;
-  align-items: flex-end;
-  justify-content: center;
-  width: 100%;
-  min-height: 60px;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.dash-rhythm-value {
+  margin-bottom: 4px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: var(--dash-surface);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--dash-ink-3);
+  font-variant-numeric: tabular-nums;
+  transition: color .15s ease;
+  animation: dash-fade-in .3s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 55ms + 320ms);
 }
 .dash-rhythm-bar {
   display: block;
   width: 100%;
-  max-width: 34px;
-  min-height: 2px;
-  border-radius: 7px 7px 3px 3px;
-  background: color-mix(in srgb, var(--dash-blue) 24%, #fff);
+  max-width: 40px;
+  height: calc((100% - var(--dash-rhythm-label)) * var(--h, 0));
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--dash-blue) 20%, #fff);
+  transform-origin: bottom;
+  transition: background-color .15s ease;
+  animation: dash-bar-grow .7s cubic-bezier(.2, .8, .2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms);
 }
-.dash-rhythm-col[data-top] .dash-rhythm-bar { background: var(--dash-blue); }
-.dash-rhythm-col[data-top] .dash-rhythm-value { color: var(--dash-blue); }
+@keyframes dash-bar-grow { from { transform: scaleY(0); } }
+.dash-rhythm-col:hover .dash-rhythm-bar { background: color-mix(in srgb, var(--dash-blue) 38%, #fff); }
+.dash-rhythm-col:hover .dash-rhythm-value { color: var(--dash-ink); }
+.dash-rhythm-col[data-top] .dash-rhythm-bar {
+  background: linear-gradient(to top, var(--dash-blue), color-mix(in srgb, var(--dash-blue) 78%, #fff));
+}
+.dash-rhythm-col[data-top] .dash-rhythm-value { color: var(--dash-blue); font-weight: 700; }
+/* The average: a hairline across the plot with its figure at the end. */
+.dash-rhythm-avg {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 0;
+  bottom: calc((100% - var(--dash-rhythm-label)) * var(--h, 0));
+  border-top: 1px dashed color-mix(in srgb, var(--dash-ink-3) 55%, transparent);
+  pointer-events: none;
+  animation: dash-fade-in .3s ease-out backwards;
+  animation-delay: 700ms;
+}
+.dash-rhythm-key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dash-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.dash-rhythm-key::before {
+  content: "";
+  width: 14px;
+  border-top: 1px dashed color-mix(in srgb, var(--dash-ink-3) 55%, transparent);
+}
+.dash-rhythm-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0 16px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dash-ink-3);
+}
+.dash-rhythm-days > [data-top] { color: var(--dash-blue); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .dash-rhythm-bar,
+  .dash-rhythm-value,
+  .dash-rhythm-avg { animation-duration: .01ms; animation-delay: 0ms; }
+  .dash-rhythm-bar, .dash-rhythm-value { transition: none; }
+}
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations, getLocale } from "next-intl/server";
-import { ArrowRight, Search, TrendingUp } from "lucide-react";
+import { CircleCheck, TrendingUp } from "lucide-react";
 import type { SearchOpportunity } from "@/lib/admin/dashboard-shared";
 import OpportunityActions from "./OpportunityActions";
 import { numberFormat } from "./formatters";
@@ -39,14 +39,11 @@ export default async function SearchOpportunityPanel({
     <section aria-labelledby="opportunities-heading" className="dash-card flex h-full flex-col">
       <div className="dash-panel-head justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="dash-ico dash-ico--md dash-ico--gold" aria-hidden="true">
-            <Search className="h-[18px] w-[18px]" />
-          </span>
           <div className="min-w-0">
             <h2 id="opportunities-heading" className="text-sm font-bold text-text-heading">
               {t("title")}
             </h2>
-            <p className="text-xs text-text-muted">{t("subtitle", { range: rangeLabel })}</p>
+            <p className="mt-0.5 text-xs leading-[18px] text-text-muted">{t("subtitle", { range: rangeLabel })}</p>
           </div>
         </div>
         <Link
@@ -59,14 +56,15 @@ export default async function SearchOpportunityPanel({
 
       <div className="dash-panel-body flex flex-1 flex-col">
         {opportunities.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-paper/60 px-3 py-8 text-center">
-            <p className="text-xs font-semibold text-text-heading">{t("emptyTitle")}</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-3 py-8 text-center">
+            <CircleCheck className="size-5 text-[var(--ptec-success)]" aria-hidden="true" />
+            <p className="text-[13px] font-semibold text-text-heading">{t("emptyTitle")}</p>
             <p className="max-w-xs text-xs text-text-muted">{t("emptyHint")}</p>
           </div>
         ) : (
-          <ul className="flex-1 space-y-1.5">
+          <ul className="-mt-1 flex-1 divide-y divide-[var(--dash-line-subtle)]">
             {opportunities.map((o) => (
-              <li key={o.term} className="rounded-xl border border-divider/70 bg-paper/40 p-2.5">
+              <li key={o.term} className="py-3 first:pt-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className={`${KIND_STATUS[o.kind]} dash-chip shrink-0 text-xs font-bold`}>
                     {t(`kind.${o.kind}`)}
@@ -85,7 +83,7 @@ export default async function SearchOpportunityPanel({
                     </span>
                   )}
                   {o.lang && (
-                    <span className="shrink-0 rounded-md bg-paper px-1.5 py-0.5 text-xs font-semibold uppercase text-text-muted">
+                    <span className="shrink-0 text-[11px] font-semibold uppercase text-text-muted">
                       {o.lang}
                     </span>
                   )}
@@ -120,8 +118,7 @@ export default async function SearchOpportunityPanel({
           </ul>
         )}
 
-        <p className="mt-2.5 flex items-center gap-1 border-t border-divider/70 pt-2 text-xs text-text-muted">
-          <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <p className="mt-3 border-t border-[var(--dash-line-subtle)] pt-3 text-xs leading-[18px] text-text-muted">
           {t("methodology")}
         </p>
       </div>

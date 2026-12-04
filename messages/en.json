@@ -2614,7 +2614,8 @@
         "weekend": "Weekends carry {pct}% of detail views.",
         "needsWeek": "Choose a range of at least 7 days to see the weekly rhythm.",
         "empty": "No detail views in this period.",
-        "bar": "{day}: {count}"
+        "bar": "{day}: {count}",
+        "average": "Average {count}"
       }
     },
     "header": {
