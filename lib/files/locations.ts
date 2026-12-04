@@ -11,8 +11,8 @@
 //
 // Server code that DOES need the address — a route that streams the bytes, a
 // cleanup that trashes the object, the indexer that extracts its text, the
-// admin editor showing the current file — reads it here. Step 4 drops the
-// address columns from the parent tables, so nothing may read them from
+// admin editor showing the current file — reads it here. The parent tables
+// no longer have the address columns (0185), so nothing may read them from
 // there; lib/files/locations-boundary.test.ts holds every caller to that.
 //
 // A failed read THROWS. "The database did not answer" must never look like
@@ -152,7 +152,7 @@ export async function getPublicationPdfUrls(
 // ── Writers (option B, step 3) ──────────────────────────────────────────────
 //
 // The ONLY way the app writes a file address. Nothing writes the parent
-// columns any more (step 4 drops them); the locations tables' own triggers
+// columns, which 0185 dropped; the locations tables' own triggers
 // (0184) keep research_reports.has_file / has_supplementary and
 // publications.has_pdf in step.
 
