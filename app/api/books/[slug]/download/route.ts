@@ -19,7 +19,7 @@ import { lockdownResponse } from "@/lib/security/lockdown";
 import { getViewerContext, logAppEvent, logDownloadAttempt } from "@/lib/analytics/events";
 import { decideLifetimeCount } from "@/lib/analytics/counting";
 import { downloadCountedWithinWindow } from "@/lib/analytics/lifetime-counters";
-import { resolveBookDownloadAccess } from "@/lib/books/access";
+import { resolveBookAccess } from "@/lib/books/audience";
 import { canOverrideBookDownloadPolicy } from "@/lib/books/download-authority";
 import { logAdminAction } from "@/app/actions/audit";
 
@@ -76,6 +76,7 @@ export async function GET(
 
   const BASE_COLUMNS = "id, slug, title, book_files(id, file_url, format)";
   const POLICY_COLUMNS = `${BASE_COLUMNS}, file_access, allow_download, download_disabled_reason`;
+  const AUDIENCE_COLUMNS = `${POLICY_COLUMNS}, audience_scope`;
 
   async function loadBook(columns: string) {
     return supabase
@@ -90,7 +91,13 @@ export async function GET(
   // migration has not reached this database yet. A missing column then means
   // "allowed" — the column's own default — rather than a 500 that would take
   // every download down.
-  let { data: book, error } = await loadBook(POLICY_COLUMNS);
+  //
+  // One column dropped per step, and only on a MISSING column: a database
+  // without 0187 has no members-only book, one without 0131/0151 no policy.
+  let { data: book, error } = await loadBook(AUDIENCE_COLUMNS);
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    ({ data: book, error } = await loadBook(POLICY_COLUMNS));
+  }
   if (error && (error.code === "42703" || error.code === "PGRST204")) {
     ({ data: book, error } = await loadBook(BASE_COLUMNS));
   }
@@ -115,10 +122,16 @@ export async function GET(
   // Reading online is deliberately untouched: /api/books/[id]/file still
   // streams a restricted book to the in-app viewer, which is the entire point
   // of the distinction.
-  const access = resolveBookDownloadAccess({
+  //
+  // Resolved for a NEUTRAL viewer on purpose: a members-only book (0187) is
+  // read online by an admitted member and never downloaded by anyone in the
+  // MVP (owner decision Q3), so who is asking cannot change this route's
+  // answer and no membership is read here.
+  const access = resolveBookAccess({
     file_access: row.file_access,
     allow_download: row.allow_download,
     download_disabled_reason: row.download_disabled_reason,
+    audience_scope: row.audience_scope,
     fileUrl: pdfFile?.file_url ?? null,
   });
 
@@ -139,7 +152,9 @@ export async function GET(
   // and is not reachable without books:write.
   //
   // Refused BEFORE any storage call: no Zima request, no presigned URL.
-  if (!access.canServeBytes) {
+  // `audienceDenial === null` is "the FILE layer refused" — a members-only
+  // book is answered below, in its own words.
+  if (!access.canServeBytes && access.audienceDenial === null) {
     logSecurityEvent({
       type: "download_blocked",
       where: "/api/books/[slug]/download",
@@ -161,6 +176,37 @@ export async function GET(
           "This title is held as a catalogue record. The library does not distribute a file for it.",
         reason: "catalogue-only",
         canReadOnline: false,
+      },
+      { status: 403, headers: { "Cache-Control": NO_STORE } },
+    );
+  }
+
+  // ── Members only (0187): no override on this route either ───────────────
+  //
+  // The override below exists so a librarian is not locked out of a
+  // read-online-only file. It must not become a way round the audience: a
+  // members-only file leaves the server through no public route, for any
+  // role. The librarian's copy is /api/admin/books/[id]/file, as above.
+  if (access.membersOnly) {
+    logSecurityEvent({
+      type: "download_blocked",
+      where: "/api/books/[slug]/download",
+      userId: user.id,
+    });
+    await logDownloadAttempt({
+      status: "denied",
+      resourceType: "book",
+      resourceId: row.id as string,
+      userId: user.id,
+      reason: "DOWNLOAD_DISABLED",
+      permissionSource: "library-policy",
+      idempotencyKey: `dl-deny:${user.id}:${row.id}:members:${Math.floor(Date.now() / 60_000)}`,
+    });
+    return NextResponse.json(
+      {
+        error: "This book is available to PTEC members for online reading only. It cannot be downloaded.",
+        reason: "members-only",
+        readUrl: `/books/${row.slug}/read`,
       },
       { status: 403, headers: { "Cache-Control": NO_STORE } },
     );

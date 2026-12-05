@@ -49,16 +49,17 @@ function gitFiles(...globs: string[]): string[] {
 
 describe("every route that can emit book bytes resolves through the one gate", () => {
   // The public routes that read a book's file. Each must ask
-  // resolveBookDownloadAccess() rather than reading a column itself: a
-  // hand-rolled `allow_download !== false` cannot see catalogue_only.
+  // resolveBookAccess() (lib/books/audience.ts — the file policy narrowed by
+  // the audience, 0187) rather than reading a column itself: a hand-rolled
+  // `allow_download !== false` cannot see catalogue_only or members-only.
   const BYTE_ROUTES = [
     "app/api/books/[slug]/file/route.ts",
     "app/api/books/[slug]/download/route.ts",
   ];
 
-  it.each(BYTE_ROUTES)("%s calls resolveBookDownloadAccess", (route) => {
+  it.each(BYTE_ROUTES)("%s calls resolveBookAccess", (route) => {
     const src = stripComments(read(route));
-    expect(src).toContain("resolveBookDownloadAccess");
+    expect(src).toContain("resolveBookAccess(");
   });
 
   it.each(BYTE_ROUTES)("%s refuses BEFORE it fetches from storage", (route) => {
@@ -125,7 +126,7 @@ describe("file_access is the only column any writer sets", () => {
    * reported all four legitimate reader call sites. So the nearest enclosing
    * call before the key decides, which is the same question a reviewer asks.
    */
-  const OPENERS = [".insert(", ".update(", ".upsert(", "resolveBookDownloadAccess(", "bookDownloadAllowed("];
+  const OPENERS = [".insert(", ".update(", ".upsert(", "resolveBookDownloadAccess(", "resolveBookAccess(", "bookDownloadAllowed("];
 
   function nearestOpener(src: string, at: number): string | null {
     let best: string | null = null;

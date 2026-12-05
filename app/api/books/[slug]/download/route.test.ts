@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const {
   maybeSingle,
+  from,
   downloadCountedWithinWindow,
   createServiceClient,
   createClient,
@@ -296,5 +297,66 @@ describe("GET /api/books/[slug]/download — download_count", () => {
       "11111111-2222-3333-4444-555555555555",
       "user-1",
     );
+  });
+});
+
+// ── Institutional Book Access, Phase 4: audience_scope (0187) ───────────────
+//
+// A members-only book is read online by an admitted member and downloaded by
+// nobody in the MVP (Q3). The librarian override exists for read-online-only
+// books and must not become a way round the audience.
+
+describe("GET /api/books/[slug]/download — audience_scope (members-only)", () => {
+  it("asks for the audience column", async () => {
+    await GET(req(), { params: params("a-book") });
+    const select = (from.mock.results[0].value as { select: { mock: { calls: string[][] } } }).select;
+    expect(select.mock.calls[0][0]).toContain("audience_scope");
+  });
+
+  it.each(["ptec_members", "ptec_students", "ptec_staff", "something_new"])(
+    "refuses %s with 403, fetches no bytes and records the refusal",
+    async (audience_scope) => {
+      maybeSingle.mockResolvedValue(bookRow({ file_access: "public", audience_scope }));
+      const res = await GET(req(), { params: params("a-book") });
+      expect(res.status).toBe(403);
+      expect((await res.json()).reason).toBe("members-only");
+      expect(zimaFetch).not.toHaveBeenCalled();
+      expect(logSecurityEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "download_blocked" }));
+      expect(logDownloadAttempt).toHaveBeenCalledWith(expect.objectContaining({ status: "denied" }));
+    },
+  );
+
+  it("the librarian override does NOT bypass the audience — it is never consulted", async () => {
+    maybeSingle.mockResolvedValue(bookRow({ file_access: "public", audience_scope: "ptec_members" }));
+    canOverrideBookDownloadPolicy.mockResolvedValue({ allowed: true, role: "super_admin" });
+    const res = await GET(req(), { params: params("a-book") });
+    expect(res.status).toBe(403);
+    expect(canOverrideBookDownloadPolicy).not.toHaveBeenCalled();
+    expect(logAdminAction).not.toHaveBeenCalled();
+  });
+
+  it("refuses by UUID exactly as by slug — the decision is on the loaded row", async () => {
+    maybeSingle.mockResolvedValue(bookRow({ audience_scope: "ptec_members" }));
+    const res = await GET(req(), { params: params("11111111-2222-3333-4444-555555555555") });
+    expect(res.status).toBe(403);
+  });
+
+  it("a catalogue-only members-only book answers as catalogue-only", async () => {
+    maybeSingle.mockResolvedValue(bookRow({ file_access: "catalogue_only", allow_download: false, audience_scope: "ptec_members" }));
+    const res = await GET(req(), { params: params("a-book") });
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("catalogue-only");
+  });
+
+  it("a public audience changes nothing", async () => {
+    maybeSingle.mockResolvedValue(bookRow({ audience_scope: "public" }));
+    expect((await GET(req(), { params: params("a-book") })).status).toBe(200);
+  });
+
+  it("a database without 0187 still serves (no book can be members-only there)", async () => {
+    maybeSingle
+      .mockResolvedValueOnce({ data: null, error: { code: "42703", message: "column books.audience_scope does not exist" } })
+      .mockResolvedValueOnce(bookRow());
+    expect((await GET(req(), { params: params("a-book") })).status).toBe(200);
   });
 });

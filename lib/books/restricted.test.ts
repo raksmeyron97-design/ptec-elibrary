@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   dropRestrictedRows,
+  readRestrictedIds,
   restrictedIdList,
+  RESTRICTED_FILTER,
   type RestrictedBooks,
 } from "./restricted";
 
@@ -60,5 +62,70 @@ describe("restrictedIdList", () => {
   it("sends nothing when the set is unknown, leaving the row filter to refuse", () => {
     expect(restrictedIdList(unknown)).toEqual([]);
     expect(dropRestrictedRows(rows, unknown).every((r) => r.record_type !== "book")).toBe(true);
+  });
+});
+
+// ── The restricted-set read (0151 + 0187) ─────────────────────────────────────
+//
+// The Gate 1 trap: treating ANY undefined-column error as "nothing is
+// restricted" would, on a database without 0187, switch catalogue_only
+// protection off together with the audience. A missing audience column must
+// fall back to the catalogue-only question — never to the empty set.
+
+type Filter = { or: string } | { eq: [string, string] };
+type Reply = { data: { id: string }[] | null; error: { code?: string; message?: string } | null };
+
+function db(...replies: Reply[]) {
+  const asked: Filter[] = [];
+  const ask = async (f: Filter) => {
+    asked.push(f);
+    const next = replies.shift();
+    if (!next) throw new Error("unexpected query");
+    return next;
+  };
+  return { ask, asked };
+}
+const ok = (...ids: string[]): Reply => ({ data: ids.map((id) => ({ id })), error: null });
+const missingColumn = (column: string): Reply => ({ data: null, error: { code: "42703", message: `column books.${column} does not exist` } });
+
+describe("readRestrictedIds", () => {
+  it("asks for catalogue-only OR a non-public audience, in one read", async () => {
+    const { ask, asked } = db(ok("cat-1", "members-1"));
+    expect(await readRestrictedIds(ask)).toEqual(["cat-1", "members-1"]);
+    expect(asked).toEqual([{ or: RESTRICTED_FILTER }]);
+    expect(RESTRICTED_FILTER).toContain("file_access.eq.catalogue_only");
+    expect(RESTRICTED_FILTER).toContain("audience_scope.neq.public");
+  });
+
+  it("a database without 0187 still restricts catalogue-only books (the trap)", async () => {
+    const { ask, asked } = db(missingColumn("audience_scope"), ok("cat-1"));
+    expect(await readRestrictedIds(ask)).toEqual(["cat-1"]);
+    expect(asked[1]).toEqual({ eq: ["file_access", "catalogue_only"] });
+  });
+
+  it("a database without 0151 has nothing restricted — a certainty, not a guess", async () => {
+    const { ask } = db(missingColumn("file_access"));
+    expect(await readRestrictedIds(ask)).toEqual([]);
+  });
+
+  it("without 0187 AND 0151, the second step resolves to nothing", async () => {
+    const { ask } = db(missingColumn("audience_scope"), missingColumn("file_access"));
+    expect(await readRestrictedIds(ask)).toEqual([]);
+  });
+
+  it("any other failure THROWS, so the cache stores nothing and callers fail closed", async () => {
+    await expect(readRestrictedIds(db({ data: null, error: { code: "57014", message: "statement timeout" } }).ask)).rejects.toThrow();
+  });
+
+  it("a failure on the fallback step throws too — never the empty set", async () => {
+    await expect(
+      readRestrictedIds(db(missingColumn("audience_scope"), { data: null, error: { code: "08006", message: "connection lost" } }).ask),
+    ).rejects.toThrow();
+  });
+
+  it("an error that merely MENTIONS a column without saying it is missing is a failure", async () => {
+    await expect(
+      readRestrictedIds(db({ data: null, error: { code: "XX000", message: "audience_scope index corrupt" } }).ask),
+    ).rejects.toThrow();
   });
 });

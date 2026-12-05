@@ -3,6 +3,8 @@
 // app/admin/books/actions.ts
 import { revalidateLocalizedPath as revalidatePath, revalidateBook, revalidateTaxonomy } from "@/lib/cache/revalidate";
 import { toBookFileAccess, type BookFileAccess } from "@/lib/books/access";
+import { isBookAudience, readBookAudience, type BookAudience } from "@/lib/books/audience";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 import { after } from "next/server";
 import { requirePermission } from "@/lib/auth/requireAdmin";
 import { slugify } from "@/lib/books";
@@ -814,6 +816,21 @@ export async function updateBook(
           : "read_online";
     const downloadReason = formData.get("downloadDisabledReason")?.toString().trim() || null;
 
+    // Audience (0187). Absent → unchanged (the form posts it only when the
+    // librarian changed it). `public` is always accepted, so a restriction can
+    // always be lifted; any other audience only while INSTITUTIONAL_ACCESS is
+    // on — with the switch off a members-only book is closed to everyone, and
+    // nobody should be able to close a book by accident through this form.
+    const audienceRaw = formData.get("audienceScope")?.toString().trim();
+    let audienceScope: BookAudience | null = null;
+    if (audienceRaw) {
+      if (!isBookAudience(audienceRaw)) throw new Error("Unknown audience.");
+      if (audienceRaw !== "public" && !institutionalAccessEnabled()) {
+        throw new Error("Members-only audiences are not available: institutional access is switched off.");
+      }
+      audienceScope = audienceRaw;
+    }
+
     // SEO overrides (migration 0112): blank → null so the builder auto-generates.
     const seoTitle       = formData.get("seo_title")?.toString().trim() || null;
     const seoDescription = formData.get("seo_description")?.toString().trim() || null;
@@ -961,6 +978,17 @@ export async function updateBook(
       previousFileAccess = prev?.file_access ? toBookFileAccess(prev.file_access) : null;
     }
 
+    // Previous audience, for its own audit row. Tolerated like the read above.
+    let previousAudience: string | null = null;
+    if (audienceScope !== null) {
+      const { data: prev } = await supabase
+        .from("books")
+        .select("audience_scope")
+        .eq("id", bookId)
+        .maybeSingle();
+      previousAudience = prev ? readBookAudience((prev as { audience_scope?: string | null }).audience_scope) : null;
+    }
+
     const bookUpdate = {
         title,
         description:  summary,
@@ -988,13 +1016,35 @@ export async function updateBook(
               // The restriction message only exists while the restriction does.
               download_disabled_reason: fileAccess === "public" ? null : downloadReason,
             }),
+        ...(audienceScope === null ? {} : { audience_scope: audienceScope }),
         ...coverUpdate, // only included if cover changed/removed
     };
 
     const runUpdate = (payload: Record<string, unknown>) =>
       supabase.from("books").update(payload).eq("id", bookId).select("id, slug").single();
 
-    let { data: book, error: bookError } = await runUpdate(bookUpdate);
+    let payload: Record<string, unknown> = bookUpdate;
+    let { data: book, error: bookError } = await runUpdate(payload);
+
+    // A database without 0187: refuse a restriction outright (never save the
+    // rest and report success while the book stays public), and drop an
+    // unrestricting `public` — there is nothing to unrestrict there.
+    if (
+      bookError &&
+      (bookError.code === "42703" || bookError.code === "PGRST204") &&
+      audienceScope !== null &&
+      /audience_scope/i.test(bookError.message ?? "")
+    ) {
+      if (audienceScope !== "public") {
+        throw new Error(
+          "Audience could not be saved: this database has not had migration 0187 applied yet. Nothing was changed.",
+        );
+      }
+      const { audience_scope: _dropped, ...rest } = payload;
+      void _dropped;
+      payload = rest;
+      ({ data: book, error: bookError } = await runUpdate(payload));
+    }
 
     // A database that has not received 0131 rejects the whole UPDATE. Retry
     // without the two policy columns so ordinary metadata editing survives — but
@@ -1008,7 +1058,7 @@ export async function updateBook(
             "Nothing was changed — apply the migrations and try again.",
         );
       }
-      const withoutPolicy: Record<string, unknown> = { ...bookUpdate };
+      const withoutPolicy: Record<string, unknown> = { ...payload };
       delete withoutPolicy.file_access;
       delete withoutPolicy.allow_download;
       delete withoutPolicy.download_disabled_reason;
@@ -1029,6 +1079,16 @@ export async function updateBook(
         title,
         from: previousFileAccess,
         to: fileAccess,
+      });
+    }
+
+    // Who a book is for is an access decision, audited on its own row with
+    // the before/after values — `book.audience_changed`.
+    if (audienceScope !== null && previousAudience !== null && audienceScope !== previousAudience) {
+      await logAdminAction(user.id, "book.audience_changed", "books", bookId, {
+        title,
+        from: previousAudience,
+        to: audienceScope,
       });
     }
 

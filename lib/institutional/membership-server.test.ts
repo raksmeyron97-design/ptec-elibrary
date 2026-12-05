@@ -17,6 +17,7 @@ const state = {
   insertError: null as { code?: string; message: string } | null,
   rowAfterConflict: null as Record<string, unknown> | null,
   amr: [] as unknown[],
+  claimsCalls: 0,
 };
 
 function builder(table: string) {
@@ -38,14 +39,14 @@ function builder(table: string) {
 }
 
 const service = { from: (t: string) => builder(t) };
-const session = { auth: { getClaims: async () => ({ data: { claims: { amr: state.amr } }, error: null }) } };
+const session = { auth: { getClaims: async () => { state.claimsCalls++; return { data: { claims: { amr: state.amr } }, error: null }; } } };
 
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: () => service,
   createClient: async () => session,
 }));
 
-const { getMyMembership, requestMembershipFor, refreshMembershipIdentity } = await import("./membership-server");
+const { getMyMembership, getMembershipViewer, requestMembershipFor, refreshMembershipIdentity } = await import("./membership-server");
 
 const ts = (d: Date) => Math.floor(d.getTime() / 1000);
 const ptecIdentity = {
@@ -64,6 +65,7 @@ beforeEach(() => {
   state.readError = null;
   state.insertError = null;
   state.rowAfterConflict = null;
+  state.claimsCalls = 0;
   state.amr = [{ method: "oauth", timestamp: ts(new Date(Date.now() - 60_000)) }];
 });
 
@@ -176,5 +178,47 @@ describe("refreshMembershipIdentity", () => {
   it("never throws", async () => {
     const broken = { auth: { getClaims: async () => { throw new Error("network"); } } };
     await expect(refreshMembershipIdentity(broken as never, user())).resolves.toBeUndefined();
+  });
+});
+
+describe("getMembershipViewer (the book routes' per-request read)", () => {
+  const DAY = 86_400_000;
+  const activeRow = (verifiedDaysAgo: number) => ({
+    google_sub: "sub-1", status: "active", requested_type: "student", membership_type: "student",
+    valid_until: new Date(Date.now() + 30 * DAY).toISOString(),
+    identity_verified_at: new Date(Date.now() - verifiedDaysAgo * DAY).toISOString(),
+    created_at: new Date(Date.now() - 400 * DAY).toISOString(),
+  });
+
+  it("an active, recently verified member costs one query and no second GoTrue call", async () => {
+    state.row = activeRow(10);
+    const v = await getMembershipViewer(user());
+    expect(v).toMatchObject({ kind: "signed_in", standing: { kind: "active", type: "student" } });
+    expect(state.claimsCalls).toBe(0);
+    expect(state.calls.filter((c) => c.table === "institutional_memberships")).toHaveLength(1);
+  });
+
+  it("a stale record is carried by this session's Google sign-in — asked for only then", async () => {
+    state.row = activeRow(200);
+    const v = await getMembershipViewer(user());
+    expect(v).toMatchObject({ kind: "signed_in", standing: { kind: "active" } });
+    expect(state.claimsCalls).toBe(1);
+  });
+
+  it("a stale record with a password session is reverify, never active", async () => {
+    state.row = activeRow(200);
+    state.amr = [{ method: "password", timestamp: ts(new Date()) }];
+    expect(await getMembershipViewer(user())).toMatchObject({ kind: "signed_in", standing: { kind: "reverify" } });
+  });
+
+  it("a suspended row is suspended whatever the session says, without asking GoTrue", async () => {
+    state.row = { ...activeRow(1), status: "suspended" };
+    expect(await getMembershipViewer(user())).toMatchObject({ standing: { kind: "suspended" } });
+    expect(state.claimsCalls).toBe(0);
+  });
+
+  it("a failed read is unavailable — never 'not a member'", async () => {
+    state.readError = { code: "57014", message: "timeout" };
+    expect(await getMembershipViewer(user())).toEqual({ kind: "unavailable" });
   });
 });

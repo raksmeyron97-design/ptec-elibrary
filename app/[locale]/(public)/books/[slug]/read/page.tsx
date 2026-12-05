@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { decodeSlugParam } from "@/lib/slug";
 import { notFound, redirect } from "next/navigation";
-import { resolveBookDownloadAccess } from "@/lib/books/access";
+import { Link } from "@/i18n/navigation";
+import { audienceNotice, resolveBookAccess, type BookAccess } from "@/lib/books/audience";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
+import { getMembershipViewer } from "@/lib/institutional/membership-server";
+import { isMissingColumn } from "@/lib/db/missing-column";
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
@@ -59,8 +63,13 @@ const getReadableBook = unstable_cache(
     // Asked for defensively: on a database without the columns the whole
     // select fails, and losing the reader entirely would be a far worse
     // outcome than falling back to the columns' defaults.
-    let { data } = await load(`${COLUMNS}, allow_download, file_access`);
-    if (!data) ({ data } = await load(COLUMNS));
+    //
+    // audience_scope (0187) says who the reader is for. Each fallback drops
+    // one column, and only when the database says it is MISSING — falling
+    // back on any error would read a members-only book as public.
+    let { data, error } = await load(`${COLUMNS}, allow_download, file_access, audience_scope`);
+    if (isMissingColumn(error)) ({ data, error } = await load(`${COLUMNS}, allow_download, file_access`));
+    if (isMissingColumn(error)) ({ data, error } = await load(COLUMNS));
     if (!data) return null;
     // The column list is built at runtime, so PostgREST's inferred row type is
     // no longer usable here.
@@ -75,7 +84,8 @@ const getReadableBook = unstable_cache(
     const mapped = mapRowToBook({ ...row, book_files: files ?? [], reviews: [] });
     return { ...mapped, dbId: row.id as string };
   },
-  ["book-read"],
+  // v2: audience_scope (0187). An older entry lacks it and would read public.
+  ["book-read-v2"],
   { revalidate: 3600, tags: ["books"] },
 );
 
@@ -108,12 +118,17 @@ export default async function BookReadPage({ params, searchParams }: ReadPagePro
   // page rather than 404'd — that page carries the explanation and the
   // things the reader CAN do (request it, find a physical copy), and a bare
   // 404 on a bookmarked URL explains nothing.
-  const readAccess = resolveBookDownloadAccess({
+  //
+  // Only the FILE layer's refusal redirects here (no audience denial). A
+  // members-only book (0187) is decided below, once we know who is asking.
+  const accessInput = {
     file_access: book.fileAccess,
     allow_download: book.allowDownload,
+    audience_scope: book.audienceScope,
     fileUrl: book.pdfUrl,
-  });
-  if (!readAccess.canReadOnline) {
+  };
+  const neutral = resolveBookAccess(accessInput);
+  if (!neutral.canReadOnline && neutral.audienceDenial === null) {
     redirect(`${locale === "km" ? "/km" : ""}/books/${slug}`);
   }
 
@@ -128,6 +143,21 @@ export default async function BookReadPage({ params, searchParams }: ReadPagePro
     // citation to page 42 must land on page 42, not page 1, after logging in.
     const target = `${prefix}/books/${slug}/read${requestedPage ? `?page=${requestedPage}` : ""}`;
     redirect(`/auth/login?callbackUrl=${encodeURIComponent(target)}`);
+  }
+
+  // Members only (0187): the same question the file route asks on every
+  // request, for this reader, read fresh. This page is UX — the file route is
+  // the boundary — but a viewer whose every fetch would 403 is not a reader.
+  let readAccess: BookAccess = neutral;
+  if (neutral.membersOnly) {
+    const enabled = institutionalAccessEnabled();
+    readAccess = resolveBookAccess(accessInput, {
+      viewer: enabled ? await getMembershipViewer(user) : { kind: "unavailable" },
+      enabled,
+    });
+    if (!readAccess.canReadOnline) {
+      return <MembersOnlyPanel access={readAccess} title={book.title} slug={slug} />;
+    }
   }
 
   const fileSrc = `/api/books/${book.dbId}/file`;
@@ -168,5 +198,38 @@ export default async function BookReadPage({ params, searchParams }: ReadPagePro
         layout="fill"
       />
     </ReaderViewportFill>
+  );
+}
+
+/** What a reader who is not admitted to a members-only book sees instead of the viewer. */
+async function MembersOnlyPanel({
+  access,
+  title,
+  slug,
+}: {
+  access: BookAccess;
+  title: string;
+  slug: string;
+}) {
+  const t = await getTranslations("bookDetail");
+  const notice = audienceNotice(access) ?? "closed";
+  const linkClass =
+    "inline-flex items-center justify-center rounded-xl border border-divider bg-bg-surface px-4 py-2 text-sm font-semibold text-text-body hover:bg-paper";
+  return (
+    <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col justify-center gap-4 px-6 py-16">
+      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("membersOnly.badge")}</p>
+      <h1 className="text-2xl font-bold text-text-heading">{title}</h1>
+      <p className="text-base text-text-body">{t(`membersOnly.${notice}`)}</p>
+      <div className="flex flex-wrap gap-3">
+        {(notice === "membership" || notice === "pending" || notice === "inactive" || notice === "reverify") && (
+          <Link href="/dashboard#institutional-membership-heading" className={linkClass}>
+            {t("membersOnly.dashboardLink")}
+          </Link>
+        )}
+        <Link href={`/books/${slug}`} className={linkClass}>
+          {t("membersOnly.backToBook")}
+        </Link>
+      </div>
+    </main>
   );
 }

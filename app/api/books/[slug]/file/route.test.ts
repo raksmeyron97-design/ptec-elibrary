@@ -42,11 +42,16 @@ vi.mock("@/lib/security/crawler", () => ({ isVerifiedGoogleCrawler }));
 vi.mock("@/lib/client-ip", () => ({ clientIp: () => "203.0.113.9" }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit }));
 vi.mock("@/lib/rate-limit-policy", () => ({ ratePolicy }));
-vi.mock("@/lib/security-log", () => ({ logSecurityEvent: vi.fn() }));
+vi.mock("@/lib/security-log", () => ({ logSecurityEvent }));
 vi.mock("@/lib/security/lockdown", () => ({ lockdownResponse: () => null }));
 // unstable_cache wraps the book lookup. In these tests it must be a
 // pass-through so each case controls the row it gets back.
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+const { getMembershipViewer, logSecurityEvent } = vi.hoisted(() => ({
+  getMembershipViewer: vi.fn(),
+  logSecurityEvent: vi.fn(),
+}));
+vi.mock("@/lib/institutional/membership-server", () => ({ getMembershipViewer }));
 
 import { GET } from "./route";
 
@@ -363,5 +368,150 @@ describe("GET /api/books/[slug]/file — file_access = catalogue_only", () => {
     const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
     expect(res.status).toBe(206);
     expect(zimaFetch).toHaveBeenCalled();
+  });
+});
+
+// ── Institutional Book Access, Phase 4: audience_scope (0187) ───────────────
+//
+// The membership is read on EVERY request, ranged or not, and never cached:
+// suspending a member stops their next range request. Catalogue-only stays
+// closed whatever the audience, and nothing members-only is saved offline.
+
+describe("GET /api/books/[slug]/file — audience_scope (members-only)", () => {
+  const book = (over: Record<string, unknown> = {}) =>
+    maybeSingle.mockResolvedValue({
+      data: {
+        title: "A Book",
+        file_access: "public",
+        audience_scope: "ptec_members",
+        book_files: [{ file_url: "https://cdn.example/a.pdf", format: "pdf" }],
+        ...over,
+      },
+      error: null,
+    });
+  const active = (type = "student") => ({ kind: "signed_in", standing: { kind: "active", type, validUntil: null } });
+  const ranged = (url: string) =>
+    new Request(new URL(url, "http://localhost"), { headers: { range: "bytes=0-1023" } });
+
+  beforeEach(() => {
+    vi.stubEnv("INSTITUTIONAL_ACCESS", "on");
+    getMembershipViewer.mockResolvedValue(active());
+  });
+
+  it("asks the database for the audience in the same cached read as the file", async () => {
+    book();
+    await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    const select = (createServiceClient.mock.results[0].value as { from: (t: string) => { select: { mock: { calls: string[][] } } } }).from("books").select;
+    expect(select.mock.calls[0][0]).toContain("audience_scope");
+  });
+
+  it("serves an active member, and reads the membership on every range request", async () => {
+    book();
+    expect((await GET(ranged("/api/books/abc-123/file"), { params: params("abc-123") })).status).toBe(206);
+    expect((await GET(ranged("/api/books/abc-123/file"), { params: params("abc-123") })).status).toBe(206);
+    expect(getMembershipViewer).toHaveBeenCalledTimes(2);
+  });
+
+  it("a member suspended between two range requests is refused the second", async () => {
+    book();
+    expect((await GET(ranged("/api/books/abc-123/file"), { params: params("abc-123") })).status).toBe(206);
+    getMembershipViewer.mockResolvedValue({ kind: "signed_in", standing: { kind: "suspended" } });
+    zimaFetch.mockClear();
+    const res = await GET(ranged("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ reason: "members-only", denial: "membership_suspended" });
+    expect(zimaFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ kind: "signed_in", standing: { kind: "can_request" } }, "membership_not_found"],
+    [{ kind: "signed_in", standing: { kind: "pending", requestedType: "student", requestedAt: "x" } }, "membership_pending"],
+    [{ kind: "signed_in", standing: { kind: "expired", type: "student", validUntil: "x" } }, "membership_expired"],
+    [{ kind: "signed_in", standing: { kind: "not_workspace", reason: "no_google_identity" } }, "workspace_identity_required"],
+    [{ kind: "unavailable" }, "membership_unavailable"],
+  ])("refuses %o with %s, before any storage call", async (viewer, denial) => {
+    book();
+    getMembershipViewer.mockResolvedValue(viewer);
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect((await res.json()).denial).toBe(denial);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(zimaFetch).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "download_blocked" }));
+  });
+
+  it("a student-only book refuses an active STAFF member", async () => {
+    book({ audience_scope: "ptec_students" });
+    getMembershipViewer.mockResolvedValue(active("staff"));
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect((await res.json()).denial).toBe("student_membership_required");
+  });
+
+  it("an anonymous visitor gets 401 — signing in may help, unlike catalogue-only", async () => {
+    book();
+    getUser.mockResolvedValue({ data: { user: null } });
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(401);
+    expect(getMembershipViewer).not.toHaveBeenCalled();
+  });
+
+  it("with INSTITUTIONAL_ACCESS off the book is closed to everyone, and no membership is read", async () => {
+    vi.stubEnv("INSTITUTIONAL_ACCESS", "off");
+    book();
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect((await res.json()).denial).toBe("institutional_access_off");
+    expect(getMembershipViewer).not.toHaveBeenCalled();
+    expect(zimaFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses ?offline=1 even to an active member — no offline copy of a members-only book", async () => {
+    book();
+    const res = await GET(req("/api/books/abc-123/file?offline=1"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect((await res.json()).denial).toBe("offline_not_allowed");
+    expect(zimaFetch).not.toHaveBeenCalled();
+  });
+
+  it("an unrecognised audience admits nobody", async () => {
+    book({ audience_scope: "everyone_really" });
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect((await res.json()).denial).toBe("audience_unrecognised");
+  });
+
+  it("catalogue-only stays closed to an active member, before the session is even read", async () => {
+    book({ file_access: "catalogue_only" });
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect(getUser).not.toHaveBeenCalled();
+    expect(getMembershipViewer).not.toHaveBeenCalled();
+  });
+
+  it("a public book never reads a membership — the hot path is unchanged", async () => {
+    book({ audience_scope: "public" });
+    expect((await GET(req("/api/books/abc-123/file"), { params: params("abc-123") })).status).toBe(206);
+    expect(getMembershipViewer).not.toHaveBeenCalled();
+  });
+
+  it("falls back only when the audience column is MISSING, not on any error", async () => {
+    // A transient error must not be retried without the column: the retry
+    // would read a members-only book as public.
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { code: "57014", message: "statement timeout" } });
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(404);
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
+  });
+
+  it("a database without 0187 serves as before (no book can be members-only there)", async () => {
+    maybeSingle
+      .mockResolvedValueOnce({ data: null, error: { code: "42703", message: "column books.audience_scope does not exist" } })
+      .mockResolvedValueOnce({
+        data: { title: "A Book", file_access: "public", book_files: [{ file_url: "https://cdn.example/a.pdf", format: "pdf" }] },
+        error: null,
+      });
+    const res = await GET(req("/api/books/abc-123/file"), { params: params("abc-123") });
+    expect(res.status).toBe(206);
   });
 });

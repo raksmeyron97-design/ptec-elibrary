@@ -97,6 +97,7 @@ export function mapRowToBook(row: any): Book & { reviewCount: number } {
                      : null,
     allowDownload: row.allow_download !== false,
     fileAccess:    row.file_access ?? undefined,
+    audienceScope: row.audience_scope ?? undefined,
     publicationDate: row.published_at    ?? undefined,
     createdAt:     row.created_at        ?? undefined,
     downloadCount: row.download_count    ?? 0,

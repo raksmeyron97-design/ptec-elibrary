@@ -5,7 +5,10 @@ import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import Icon from "@/components/ui/core/Icon";
 import PDFReaderLauncher from "@/components/ui/reader/PDFReaderLauncher";
-import { resolveBookDownloadAccess } from "@/lib/books/access";
+import { resolveBookAccess, audienceNotice } from "@/lib/books/audience";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
+import { getMembershipViewer } from "@/lib/institutional/membership-server";
+import { isMissingColumn } from "@/lib/db/missing-column";
 import BookViewPing from "@/components/ui/books/BookViewPing";
 import PDFCover from "@/components/ui/reader/PDFCover";
 import BookCover from "@/components/ui/books/BookCover";
@@ -97,11 +100,13 @@ const getBookMeta = unstable_cache(
     // citation_pdf_url is emitted and whether the markup may claim online
     // access. Read with a fallback so a database without the columns still
     // gets metadata.
-    const first = await load(`${COLUMNS}, allow_download, file_access`);
-    let data = first.data;
-    if (first.error && (first.error.code === "42703" || first.error.code === "PGRST204")) {
-      data = (await load(COLUMNS)).data;
-    }
+    //
+    // audience_scope (0187) rides with them: a members-only book claims no
+    // open access. One column is dropped per step, only on a MISSING column.
+    let read = await load(`${COLUMNS}, allow_download, file_access, audience_scope`);
+    if (isMissingColumn(read.error)) read = await load(`${COLUMNS}, allow_download, file_access`);
+    if (isMissingColumn(read.error)) read = await load(COLUMNS);
+    const data = read.data;
     // An import placeholder date (1 January of the import year) is "unknown"
     // everywhere this page publishes a date (SEO Phase 5.5).
     if (data) {
@@ -112,7 +117,8 @@ const getBookMeta = unstable_cache(
     // degenerates to GenericStringError.
     return data as any;
   },
-  ["book-meta-v3"],
+  // v4: audience_scope (0187). An older entry lacks it and would read public.
+  ["book-meta-v4"],
   { revalidate: 3600, tags: ["books"] }
 );
 
@@ -159,13 +165,15 @@ export async function generateMetadata({
     titleSubject,
     // 0151. generateMetadata reads the RAW row here, not the mapped Book.
     fileAccess: (book as { file_access?: string | null }).file_access,
+    audienceScope: (book as { audience_scope?: string | null }).audience_scope,
     // SEO5-03: the fallback description promised "download the PDF" on every
     // book, including ones the library refuses to hand over. Resolved
     // through the one access rule rather than re-derived in the SEO module —
     // the same rule bookScholarMeta() uses to decide citation_pdf_url.
-    downloadable: resolveBookDownloadAccess({
+    downloadable: resolveBookAccess({
       file_access: (book as { file_access?: string | null }).file_access,
       allow_download: (book as { allow_download?: boolean | null }).allow_download,
+      audience_scope: (book as { audience_scope?: string | null }).audience_scope,
       fileUrl: "present",
     }).canDownload,
   };
@@ -247,10 +255,16 @@ const getBook = unstable_cache(
     // database without the columns answers the whole select with 42703, and
     // a 404 on every book detail page is a far worse failure than falling
     // back to the columns' own defaults.
+    //
+    // audience_scope (0187) decides who the reader is for. Each fallback
+    // drops one column, and only when the database says it is MISSING.
     let { data, error } = await load(
-      `${COLUMNS}, allow_download, download_disabled_reason, file_access`,
+      `${COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope`,
     );
-    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    if (isMissingColumn(error)) {
+      ({ data, error } = await load(`${COLUMNS}, allow_download, download_disabled_reason, file_access`));
+    }
+    if (isMissingColumn(error)) {
       ({ data, error } = await load(COLUMNS));
     }
 
@@ -279,7 +293,8 @@ const getBook = unstable_cache(
 
     return null;
   },
-  ["book-detail-v2"],
+  // v3: audience_scope (0187). An older entry lacks it and would read public.
+  ["book-detail-v3"],
   { revalidate: 3600, tags: ["books"] }
 );
 
@@ -333,9 +348,14 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
     book.fromSupabase &&
     !!book.pdfUrl &&
     !!book.dbId &&
-    resolveBookDownloadAccess({
+    // Resolved for a NEUTRAL viewer: this part of the page is shared by
+    // everyone, so a members-only book (0187) draws no embedded preview, no
+    // quick-nav Read link and no resume banner. A member reads it at /read,
+    // which PrimaryActions links to once it knows who is asking.
+    resolveBookAccess({
       file_access: book.fileAccess,
       allow_download: book.allowDownload,
+      audience_scope: book.audienceScope,
       fileUrl: book.pdfUrl,
     }).canReadOnline;
 
@@ -382,6 +402,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
       tags: book.tags,
       // 0151: a catalogue-only book claims no online access in its markup.
       fileAccess: book.fileAccess,
+      audienceScope: book.audienceScope,
     },
     locale,
     avgRating > 0 ? { ratingValue: avgRating.toFixed(1), reviewCount } : null,
@@ -723,7 +744,7 @@ async function ActionButtons({
   fileSrc: string | null;
   slug: string;
 }) {
-  const [t, tHome] = await Promise.all([getTranslations("bookDetail"), getTranslations("home")]);
+  const [t, tHome, locale] = await Promise.all([getTranslations("bookDetail"), getTranslations("home"), getLocale()]);
   const user = await getSessionUser();
 
   const [savedProgress, isSaved, listIds] = await Promise.all([
@@ -734,13 +755,30 @@ async function ActionButtons({
   const resuming = !!(savedProgress && savedProgress.progressPct > 0);
 
   // One resolution for every control on this page, so a drawn button and a
-  // served byte stream cannot disagree (0131 + 0151).
-  const access = resolveBookDownloadAccess({
+  // served byte stream cannot disagree (0131 + 0151 + 0187).
+  //
+  // This section is per-viewer already (it reads the session), so for a
+  // members-only book it asks the SAME question the file route asks, for
+  // this reader — fresh, never cached. Only a members-only book pays for the
+  // membership read; every other book resolves exactly as before.
+  const accessInput = {
     file_access: book.fileAccess,
     allow_download: book.allowDownload,
     download_disabled_reason: book.downloadDisabledReason,
+    audience_scope: book.audienceScope,
     fileUrl: book.pdfUrl,
-  });
+  };
+  const neutral = resolveBookAccess(accessInput);
+  const enabled = institutionalAccessEnabled();
+  const access =
+    neutral.membersOnly && neutral.audienceDenial !== null
+      ? resolveBookAccess(accessInput, {
+          viewer: !user ? { kind: "anonymous" } : enabled ? await getMembershipViewer(user) : { kind: "unavailable" },
+          enabled,
+        })
+      : neutral;
+  const notice = audienceNotice(access);
+  const prefix = locale === "km" ? "/km" : "";
 
   return (
     <>
@@ -766,7 +804,7 @@ async function ActionButtons({
         </>
       ) : (
         <span className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-paper border border-divider px-6 py-3.5 text-sm font-semibold text-text-muted">
-          {t("pdfNotAvailable")}
+          {notice ? t("membersOnly.badge") : t("pdfNotAvailable")}
         </span>
       )}
       {/* Saving for offline writes the whole PDF into the device's Cache
@@ -821,6 +859,31 @@ async function ActionButtons({
           keep it", but "the library holds the record, not the file". The
           reader is pointed at what they CAN do — request it, or find a
           physical copy — which is why those sections stay on the page. */}
+      {/* Members only (0187). Said in terms of what THIS reader can do next
+          — sign in, request a membership, wait for the librarian — and never
+          as an error. An admitted member is told why there is no download or
+          offline copy, which is the same sentence for every member. */}
+      {notice && (
+        <p className="basis-full text-[12.5px] font-semibold text-text-muted">
+          <Icon name="school" className="mr-1.5 align-[-2px] text-[15px]" aria-hidden="true" />
+          {t(`membersOnly.${notice}`)}{" "}
+          {notice === "signIn" && (
+            // /auth is outside the locale scheme: a plain link, never the
+            // locale-aware one, which would send it to /km/auth/login.
+            <NextLink
+              href={`/auth/login?callbackUrl=${encodeURIComponent(`${prefix}/books/${slug}`)}`}
+              className="text-brand underline underline-offset-2"
+            >
+              {t("membersOnly.signInLink")}
+            </NextLink>
+          )}
+          {(notice === "membership" || notice === "pending" || notice === "inactive") && (
+            <Link href="/dashboard#institutional-membership-heading" className="text-brand underline underline-offset-2">
+              {t("membersOnly.dashboardLink")}
+            </Link>
+          )}
+        </p>
+      )}
       {access.reason === "catalogue-only" && (
         <p className="basis-full text-[12.5px] font-semibold text-text-muted">
           <Icon name="library" className="mr-1.5 align-[-2px] text-[15px]" aria-hidden="true" />
