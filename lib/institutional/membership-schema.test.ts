@@ -5,8 +5,9 @@ import { join } from "node:path";
 /**
  * Phase 1b of Institutional Book Access: the membership table (0179).
  *
- * Schema only — nothing reads or writes it yet. These pin the properties the
- * later phases rely on, so a "small" edit to the migration cannot quietly
+ * The migration is schema only; Phase 2 (identity-boundary.test.ts) reads it
+ * and lets a reader create their own `pending` row. These pin the properties
+ * the later phases rely on, so a "small" edit to the migration cannot quietly
  * remove one: service-role only, no backfill, self-approval impossible, an
  * active student always expires, and `expired` is derived rather than stored.
  */

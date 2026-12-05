@@ -9,6 +9,8 @@ import {
   providerAvatarUrl,
   providerFullName,
 } from "@/lib/auth/oauth-avatar";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
+import { refreshMembershipIdentity } from "@/lib/institutional/membership-server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
@@ -126,6 +128,11 @@ export async function GET(request: Request) {
       }
       const { data: { user: newUser } } = await supabase.auth.getUser();
       if (newUser) await syncProviderProfile(supabase, newUser);
+      // A Google sign-in re-proves a PTEC Workspace identity: move a member's
+      // recorded verification forward (the 180-day rule). Only the code path
+      // can be one; the helper reads the session's own `amr` to be sure, and
+      // never throws. See lib/institutional/membership-server.ts.
+      if (newUser && institutionalAccessEnabled()) await refreshMembershipIdentity(supabase, newUser);
       if (newUser?.email && isFreshSignup(newUser.created_at)) {
         await createAdminNotification("new_user", `New user registered: ${newUser.email}`, undefined, "/admin/users");
       }

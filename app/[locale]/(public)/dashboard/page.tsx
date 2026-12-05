@@ -22,6 +22,8 @@ import UserRequests from "@/components/ui/dashboard/UserRequests";
 import RecentActivity from "@/components/ui/dashboard/RecentActivity";
 import LearningIntent from "@/components/ui/dashboard/LearningIntent";
 import LibraryLoans from "@/components/ui/dashboard/LibraryLoans";
+import InstitutionalMembership from "@/components/ui/dashboard/InstitutionalMembership";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 import { kohaReadsPatrons } from "@/lib/koha/patron-server";
 import { SectionHeading } from "@/components/ui/dashboard/primitives";
 import { LIBRARY_SECTION_ID } from "@/components/ui/dashboard/library-tab";
@@ -237,6 +239,9 @@ export default async function DashboardPage() {
 
         {/* ── Printed books on loan (Koha, read-only; loads after the page) ── */}
         {kohaReadsPatrons() && <LibraryLoans />}
+
+        {/* ── PTEC membership (Institutional Book Access; loads after the page) ── */}
+        {institutionalAccessEnabled() && <InstitutionalMembership />}
 
         <NewForYou alerts={subAlerts} />
 
