@@ -136,6 +136,7 @@ stats, export — and loses only what writes:
 | `/admin/homepage-photos` | the gallery in order, with hero slots marked | add, drag/arrow reorder, show/hide, edit, delete |
 | `/admin/book-requests` | every request, its reason and status | approve / mark added / reject, the admin note, delete |
 | `/admin/users` | the directory, filters, stats, CSV export | invite, import, role assignment, suspend, delete |
+| `/admin/memberships` | every request and membership, its term, staff note and last decision | approve / decline / suspend / reactivate / renew / reconsider — never on your own row |
 | `/admin/team` | members, sections, translation-gap and photo health | add, edit, duplicate, reorder, publish toggle, delete, manage sections |
 
 ## 4. The 403
@@ -239,6 +240,7 @@ of them on `/admin/roles`.
 | `/admin/data-quality` | `insights.dataQuality` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `data-quality/page.tsx` |
 | `/admin/data-quality/descriptions` | `books.descriptions` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `data-quality/descriptions/page.tsx` (SEO Phase 5.2; mutations need `books.description.review` = `books` / **write**) |
 | `/admin/users` | `users.manage` | `users` / **read** | — | — | ✅ | ✅ | `users/page.tsx` |
+| `/admin/memberships` | `memberships.manage` | `memberships` / **read** | — | ✅ | ✅ | ✅ | `memberships/page.tsx` (404 unless `INSTITUTIONAL_ACCESS=on`) |
 | `/admin/team` | `team.manage` | `users` / **read** | — | — | ✅ | ✅ | `team/page.tsx` |
 | `/admin/team/new` | `team.create` | `users` / **write** | — | — | ✅ | ✅ | `team/new/page.tsx` |
 | `/admin/team/sections` | `team.sections` | `users` / **write** | — | — | ✅ | ✅ | `team/sections/page.tsx` |
@@ -306,6 +308,7 @@ of them on `/admin/roles`.
 | `storage.purge` | `storage_manage` / **write** | — | — | — | ✅ |
 | `users.invite` | `users` / **write** | — | — | ✅ | ✅ |
 | `users.update` | `users` / **write** | — | — | ✅ | ✅ |
+| `memberships.decide` | `memberships` / **write** | — | ✅ | ✅ | ✅ |
 | `team.manage` | `users` / **write** | — | — | ✅ | ✅ |
 | `team.create` | `users` / **write** | — | — | ✅ | ✅ |
 | `team.sections` | `users` / **write** | — | — | ✅ | ✅ |

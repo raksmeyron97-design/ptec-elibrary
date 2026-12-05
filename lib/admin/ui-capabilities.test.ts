@@ -154,6 +154,11 @@ const GATED_SURFACES: { file: string; label: string; ids: string[] }[] = [
     ids: ["books.retiredUrls.deleteRedirect", "books.retiredUrls.addRedirect"],
   },
   {
+    label: "PTEC memberships",
+    file: `${ADMIN_ROOT}/memberships/_components/MembershipsClient.tsx`,
+    ids: ["memberships.decide"],
+  },
+  {
     label: "retired URL page",
     file: `${ADMIN_ROOT}/books/retired-urls/page.tsx`,
     ids: ["books.retiredUrls.resolve", "books.retiredUrls.viewRedirects", "books.retiredUrls.deleteRedirect"],

@@ -72,6 +72,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "storage", label: "Storage", description: "Browse and upload files in the media library" },
       { key: "storage_manage", label: "Storage Deletion", description: "Permanently delete files, bypassing the trash" },
       { key: "users", label: "Users", description: "Accounts, team directory, and role assignment" },
+      { key: "memberships", label: "PTEC Memberships", description: "Approve, renew and suspend PTEC institutional memberships" },
       { key: "roles", label: "Roles", description: "This permission matrix itself" },
       { key: "settings", label: "System Settings", description: "Global site configuration: contacts, hours, links, SEO" },
     ],

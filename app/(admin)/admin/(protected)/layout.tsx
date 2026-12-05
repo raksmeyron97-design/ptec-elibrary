@@ -11,6 +11,7 @@ import { getAdminIdentity } from "@/lib/auth/admin-identity";
 import { logSecurityEvent } from "@/lib/security-log";
 import { getSidebarBadges } from "@/lib/admin/sidebar-badges";
 import { AdminCapabilitiesProvider } from "@/components/admin/access/AdminCapabilities";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -88,6 +89,7 @@ export default async function AdminLayout({
           isSuperAdmin={identity.isSuperAdmin}
           userPermissions={identity.perms}
           badges={badges}
+          institutionalAccess={institutionalAccessEnabled()}
         >
           {children}
         </AdminSidebar>

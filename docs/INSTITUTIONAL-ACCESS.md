@@ -8,8 +8,8 @@ file describes what is live in the code and how it decides.
 |---|---|---|
 | 1a | Close anonymous discovery of file addresses (0176, 0177, 0180–0185) | shipped |
 | 1b | `institutional_memberships` table (0179) — service role only | shipped |
-| **2** | **Workspace identity verification + reader's membership request** | **this document** |
-| 3 | Admin approval workflow (`memberships` permission resource) | not started |
+| 2 | Workspace identity verification + reader's membership request | shipped |
+| **3** | **Admin decisions (`memberships` permission resource)** | **this document** |
 | 4 | Book audience (`books.audience_scope`) enforced in reader, file and download routes | not started |
 | 5 | Search and AI exclusion of member-only text | not started |
 | 6 | PWA restrictions, rollout | not started |
@@ -115,13 +115,71 @@ question Phase 4 will ask.
 Phase 2 writes nothing else: no type, status, validity or decision field, no
 delete. Those are Phase 3's, made by a person.
 
+## Phase 3 — a person decides
+
+`/admin/memberships` (route policy `memberships.manage`, `memberships: read`)
+lists every row, with tabs that are views over one read
+(`lib/institutional/queue.ts`, pure): Waiting (oldest request first), Active,
+Ending soon (≤ 30 days), Expired, Suspended, Not approved, All. Expired and
+"ending soon" are derived from the clock on every render, never stored. A row
+whose Google sign-in is older than 180 days is flagged, because the reader
+must sign in again before an approved membership grants access. A failed or
+cut-short read shows an error, never an empty queue. The page is a 404 while
+the switch is off; so is the sidebar entry and its pending-count badge.
+
+**Who decides (Q-B).** `memberships` is its own permission resource
+(`0186_memberships_permission.sql`, mirrored in `DEFAULT_PERMISSIONS`):
+librarian, admin and super_admin `write`; staff and reader `none`. It is not
+`users`, because a librarian holds `users: none`. Every decision is the
+action policy `memberships.decide`.
+
+**One transition table** (`lib/institutional/decision.ts`, pure). The server
+plans from it and the queue draws its buttons from it (`allowedActions`), so a
+control and the action behind it cannot disagree:
+
+| Action | From → to | Writes |
+|---|---|---|
+| approve | pending → active | type (defaults to the requested one), term, `valid_from`, `decided_by/at` |
+| reject | pending → rejected | `decided_by/at` |
+| suspend | active → suspended | `decided_by/at`; type and term are kept |
+| reactivate | suspended → active | a fresh term |
+| renew | active → active (in date or expired) | a fresh term |
+| reopen | rejected → pending | clears type, term and decision (history is in the audit log) |
+
+Rules on every decision:
+
+- **Nobody decides their own membership.** The planner refuses it
+  (`self_decision`), the queue omits the controls on your own row, and 0179's
+  `decided_by <> user_id` CHECK makes it impossible underneath.
+- **A student term ends at most 365 days after the decision (Q-F)** and
+  defaults to exactly that. Staff and "other" may be open-ended; a date given
+  for them must be within 10 years (a typo guard, not a policy). A term is a
+  calendar date, ending 23:59:59 that day in Phnom Penh, and must be tomorrow
+  at the earliest.
+- **Compare-and-set.** Every decision names the `version` the page showed; a
+  row another librarian decided since is refused as `stale` and the list
+  reloads. Nothing is overwritten. (The sign-in refresh of Phase 2 moves only
+  the identity columns and not `version`, so it never makes a decision stale.)
+- **Identity is never written here.** `google_sub`, the institutional address,
+  the domain and `identity_verified_at` come only from GoTrue's verified
+  claims (Phase 2). Nothing inserts or deletes a membership.
+- **Audited.** Each decision writes one `admin_audit_log` row,
+  `membership.<action>`: from, to, requested type, type, term end, and whether
+  the staff note changed — never the note's text, the address or a name.
+- **The staff note is staff-only.** The reader's own view (Phase 2) never
+  selects `internal_note` or `decided_by`.
+
+Not in Phase 3: telling the reader by email or push when they are decided
+(they see it on their dashboard), and bulk decisions.
+
 ## Rollout
 
 1. Merge (CI). Nothing changes: the switch is off.
 2. On the box, set `INSTITUTIONAL_ACCESS=on` in `.env`, restart.
 3. Sign in with a real `@ptec.edu.kh` Google account → the panel offers a
    request. Sign in with Gmail → it explains the PTEC account is needed.
-4. A request appears as a `pending` row (no admin UI until Phase 3 — read it
-   with SQL on the box).
+4. A request appears under **Admin → PTEC memberships → Waiting**. Approve it
+   as another librarian; the reader's dashboard shows the membership as active.
+   Approving your own request is refused.
 
 Turning the switch off hides the panel and the route again; rows stay.

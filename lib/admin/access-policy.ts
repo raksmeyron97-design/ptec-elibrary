@@ -256,6 +256,11 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
      it (assign role, suspend, reset, delete) is `users.update`, checked per
      mutation in ../users/actions.ts, which is the boundary. */
   { id: "users.profile", route: "/admin/users/[id]", requires: perm("users", "read"), backTo: "/admin/users" },
+  /* PTEC institutional memberships (docs/INSTITUTIONAL-ACCESS.md, Phase 3).
+     Its own resource, not `users`: deciding who may read the college's books
+     is a librarian's job (owner decision Q-B), and a librarian holds
+     `users: none`. The queue is READ; every decision is `memberships.decide`. */
+  { id: "memberships.manage", route: "/admin/memberships", requires: perm("memberships", "read"), navKey: "memberships" },
   { id: "team.manage", route: "/admin/team", requires: perm("users", "read"), navKey: "libraryTeam" },
   { id: "team.create", route: "/admin/team/new", requires: perm("users", "write"), backTo: "/admin/team" },
   { id: "team.sections", route: "/admin/team/sections", requires: perm("users", "write"), backTo: "/admin/team" },
@@ -444,6 +449,10 @@ export const ACTION_POLICIES: Readonly<Record<string, Requirement>> = {
   // Administration
   "users.invite": perm("users", "write"),
   "users.update": perm("users", "write"),
+  /* Approve, reject, suspend, reactivate, renew, reopen — one authority over
+     one membership's status and term. "Nobody decides their own" is not a
+     level and lives in lib/institutional/decision.ts, backed by 0179's CHECK. */
+  "memberships.decide": perm("memberships", "write"),
   "team.manage": perm("users", "write"),
   "team.create": perm("users", "write"),
   "team.sections": perm("users", "write"),

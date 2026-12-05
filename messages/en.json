@@ -4119,7 +4119,8 @@
       "homepagePhotos": "Homepage Photos",
       "journals": "Journals",
       "featuredBooks": "Featured Books",
-      "retiredUrls": "Retired URLs"
+      "retiredUrls": "Retired URLs",
+      "memberships": "PTEC memberships"
     },
     "roles": {
       "superAdmin": "Super Admin",
@@ -6615,7 +6616,8 @@
       "settings": "System Settings",
       "homepage_photos": "Homepage Photos",
       "storage": "Storage",
-      "storage_manage": "Storage Deletion"
+      "storage_manage": "Storage Deletion",
+      "memberships": "PTEC Memberships"
     },
     "initials": {
       "reader": "R",
@@ -6639,7 +6641,8 @@
       "settings": "Global site configuration: contacts, hours, links, SEO",
       "homepage_photos": "Photos shown in the homepage “Life at the library” gallery",
       "storage": "Browse and upload files in the media library",
-      "storage_manage": "Permanently delete files, bypassing the trash"
+      "storage_manage": "Permanently delete files, bypassing the trash",
+      "memberships": "Approve, renew and suspend PTEC institutional memberships"
     },
     "actionBar": {
       "saving": "Saving changes…",
@@ -10620,6 +10623,126 @@
       "from": "Old URL",
       "to": "Redirect to",
       "submit": "Add redirect"
+    }
+  },
+  "adminMemberships": {
+    "title": "PTEC memberships",
+    "description": "Requests from PTEC students and staff to read books reserved for the college. Each reader signed in with their PTEC Google account; you decide whether they are a member, and for how long.",
+    "pendingBadge": "{count, plural, one {# request waiting} other {# requests waiting}}",
+    "unavailable": {
+      "title": "Memberships can't be shown right now",
+      "body": "The membership list could not be read. Nothing has been changed — try again in a moment.",
+      "missingTable": "The membership table is not in this database yet (migration 0179)."
+    },
+    "tabsLabel": "Filter memberships",
+    "tabs": {
+      "pending": "Waiting",
+      "active": "Active",
+      "expiring": "Ending soon",
+      "expired": "Expired",
+      "suspended": "Suspended",
+      "rejected": "Not approved",
+      "all": "All"
+    },
+    "search": "Search memberships",
+    "searchPlaceholder": "Search by name or PTEC email",
+    "empty": {
+      "search": "No membership matches that search.",
+      "pending": "No requests are waiting.",
+      "active": "No active memberships.",
+      "expiring": "No memberships end in the next 30 days.",
+      "expired": "No expired memberships.",
+      "suspended": "No suspended memberships.",
+      "rejected": "No requests have been declined.",
+      "all": "No reader has asked for membership yet."
+    },
+    "noName": "No name on the account",
+    "state": {
+      "pending": "Waiting",
+      "active": "Active",
+      "expiring": "Ending soon",
+      "expired": "Expired",
+      "suspended": "Suspended",
+      "rejected": "Not approved",
+      "unknown": "Unreadable"
+    },
+    "identityStale": "Needs to sign in with Google again",
+    "fields": {
+      "requested": "Requested",
+      "type": "Membership type",
+      "validUntil": "Valid until",
+      "identityVerified": "PTEC account confirmed",
+      "decided": "Last decision",
+      "note": "Staff note"
+    },
+    "types": {
+      "student": "Student",
+      "staff": "College staff",
+      "other": "Other"
+    },
+    "openEnded": "No end date",
+    "ownMembership": "Your own membership — another librarian must decide it.",
+    "actions": {
+      "approve": "Approve",
+      "reject": "Decline",
+      "suspend": "Suspend",
+      "reactivate": "Reactivate",
+      "renew": "Renew",
+      "reopen": "Reconsider"
+    },
+    "dialog": {
+      "approve": {
+        "title": "Approve membership",
+        "body": "{name} ({email}) will be able to read books reserved for PTEC until the date below."
+      },
+      "reject": {
+        "title": "Decline this request?",
+        "body": "{name} ({email}) will be told the request was not approved and asked to contact the library. You can reconsider it later."
+      },
+      "suspend": {
+        "title": "Suspend membership?",
+        "body": "{name} ({email}) loses access to books reserved for PTEC straight away. The type and end date are kept, so you can reactivate it later."
+      },
+      "reactivate": {
+        "title": "Reactivate membership",
+        "body": "{name} ({email}) gets access back from today until the date below."
+      },
+      "renew": {
+        "title": "Renew membership",
+        "body": "A new term for {name} ({email}) starts today and runs to the date below."
+      },
+      "reopen": {
+        "title": "Reconsider this request?",
+        "body": "The request from {name} ({email}) goes back to the waiting list. The earlier decision stays in the audit log."
+      }
+    },
+    "hints": {
+      "studentTerm": "A student membership ends at most one year from today ({date}).",
+      "openEnded": "Leave empty for no end date.",
+      "note": "Only staff see this. The reader never does."
+    },
+    "done": {
+      "approve": "{name} is now a member.",
+      "reject": "The request from {name} was declined.",
+      "suspend": "{name}'s membership is suspended.",
+      "reactivate": "{name}'s membership is active again.",
+      "renew": "{name}'s membership was renewed.",
+      "reopen": "The request from {name} is waiting again."
+    },
+    "errors": {
+      "self_decision": "Nobody can decide their own membership. Ask another librarian.",
+      "wrong_status": "This membership has already moved on. Reload to see where it stands.",
+      "type_required": "Choose a membership type.",
+      "invalid_date": "That is not a valid date.",
+      "term_in_past": "Choose a date from tomorrow onwards.",
+      "student_term_too_long": "A student membership can run for at most one year.",
+      "term_too_long": "That end date is too far away — check the year.",
+      "note_too_long": "The staff note can be at most 1,000 characters.",
+      "stale": "Someone else changed this membership a moment ago. The list has been reloaded — check it and try again.",
+      "not_found": "This membership no longer exists. The list has been reloaded.",
+      "invalid": "Something about that request was not valid. Reload and try again.",
+      "disabled": "PTEC memberships are switched off on this site.",
+      "failed": "That couldn't be saved. Nothing was changed — try again."
     }
   }
 }

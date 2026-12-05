@@ -28,6 +28,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   UserCircle,
+  UserCheck,
   Search,
   ChevronDown,
   ChevronRight,
@@ -148,6 +149,7 @@ function getNavTree(
   userPermissions: Record<string, PermLevel>,
   badges: SidebarBadges = EMPTY_SIDEBAR_BADGES,
   t: NavT,
+  institutionalAccess = false,
 ): NavNode[] {
   const viewer: AdminViewer = { role, isSuperAdmin, perms: userPermissions };
 
@@ -195,6 +197,8 @@ function getNavTree(
   const administration: NavChild[] = [];
   if (reach("team.manage"))     administration.push({ name: t("libraryTeam"),    href: "/admin/team",            icon: UserCircle        });
   if (reach("users.manage"))    administration.push({ name: t("users"),          href: "/admin/users",           icon: Users             });
+  // Behind INSTITUTIONAL_ACCESS as well as its policy: off, the page is a 404.
+  if (institutionalAccess && reach("memberships.manage")) administration.push({ name: t("memberships"), href: "/admin/memberships", icon: UserCheck, badge: attn(badges.memberships) });
   if (reach("roles.manage"))    administration.push({ name: t("roles"),          href: "/admin/roles",           icon: ShieldCheck       });
   if (reach("settings.manage")) administration.push({ name: t("systemSettings"), href: "/admin/system-settings", icon: SlidersHorizontal });
   // Two security surfaces, deliberately separate (see lib/admin/security-console.ts):
@@ -511,6 +515,7 @@ export default function AdminSidebar({
   isSuperAdmin = false,
   userPermissions = {},
   badges = EMPTY_SIDEBAR_BADGES,
+  institutionalAccess = false,
 }: {
   children: React.ReactNode;
   email: string | undefined;
@@ -520,6 +525,8 @@ export default function AdminSidebar({
   isSuperAdmin?: boolean;
   userPermissions?: Record<string, PermLevel>;
   badges?: SidebarBadges;
+  /** INSTITUTIONAL_ACCESS, resolved on the server (the flag is server-only). */
+  institutionalAccess?: boolean;
 }) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
@@ -535,7 +542,7 @@ export default function AdminSidebar({
   const profileRef = useRef<HTMLDivElement>(null);
   const paletteRef = useRef<AdminCommandPaletteHandle>(null);
 
-  const navTree = getNavTree(role, isSuperAdmin, userPermissions, badges, tNav);
+  const navTree = getNavTree(role, isSuperAdmin, userPermissions, badges, tNav, institutionalAccess);
   const roleLabel = getRoleLabel(role, isSuperAdmin, tRoles);
 
   const publicSiteUrl = process.env.NEXT_PUBLIC_ROOT_DOMAIN
