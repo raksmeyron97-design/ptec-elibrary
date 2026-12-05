@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/admin/edit/[id]/page.tsx
 import { createServiceClient } from "@/lib/supabase/server";
+import { isMissingColumn } from "@/lib/db/missing-column";
 import { toBookFileAccess } from "@/lib/books/access";
+import { readBookAudience } from "@/lib/books/audience";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 import { notFound } from "next/navigation";
 import EditForm from "./_components/EditForm";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
@@ -33,19 +36,15 @@ export default async function EditBookPage({
       departments(name),
       book_files(file_url, file_size_kb, format)`;
 
-  let { data: book } = await supabase
-    .from("books")
-    .select(`${BOOK_COLUMNS}, allow_download, download_disabled_reason, file_access`)
-    .eq("id", id)
-    .maybeSingle();
-
-  if (!book) {
-    ({ data: book } = await supabase
-      .from("books")
-      .select(BOOK_COLUMNS)
-      .eq("id", id)
-      .maybeSingle());
-  }
+  // audience_scope (0187) is one more step of the same ladder. Each step is
+  // taken only when the database says a column is MISSING.
+  const load = (columns: string) => supabase.from("books").select(columns).eq("id", id).maybeSingle();
+  // The column list is built at runtime, so PostgREST's inferred row type
+  // degenerates; the row is read field by field below as before.
+  let read = await load(`${BOOK_COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope`);
+  if (isMissingColumn(read.error)) read = await load(`${BOOK_COLUMNS}, allow_download, download_disabled_reason, file_access`);
+  if (isMissingColumn(read.error)) read = await load(BOOK_COLUMNS);
+  const book = read.data as any;
 
   if (!book) notFound();
 
@@ -116,6 +115,9 @@ export default async function EditBookPage({
     // with no policy means.
     fileAccess: toBookFileAccess((book as any).file_access),
     downloadDisabledReason: ((book as any).download_disabled_reason as string | null) ?? "",
+    // 0187. Read through the shared reading, so an unknown value shows as
+    // what it is rather than as "public".
+    audienceScope: readBookAudience((book as any).audience_scope),
     status:            (book.status as string | null) ?? "draft",
     verifiedAt:        (book.verified_at as string | null) ?? null,
     verifierName,
@@ -137,6 +139,7 @@ export default async function EditBookPage({
       initial={initial}
       departments={departments}
       categories={categories}
+      institutionalAccess={institutionalAccessEnabled()}
       pageTitle={initial.title.trim() || "Untitled e-book"}
       pageDescription="Metadata, cover image and PDF file for this e-book."
     />

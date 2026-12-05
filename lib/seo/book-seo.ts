@@ -16,7 +16,7 @@ import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/seo/site";
 import { resolveContributorNodes } from "@/lib/seo/contributor";
 import { bookLanguageCode } from "@/lib/books/language";
-import { resolveBookDownloadAccess } from "@/lib/books/access";
+import { resolveBookAccess } from "@/lib/books/audience";
 import type { ResourceContributorView } from "@/lib/resources/contributor-view";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter, OG_FALLBACK_IMAGE } from "@/lib/seo/open-graph";
@@ -51,6 +51,13 @@ export type BookSeoInput = {
    * column keeps today's markup exactly.
    */
   fileAccess?: string | null;
+  /**
+   * Who the file is for (books.audience_scope, 0187). Absent reads as
+   * "public". A members-only book claims no open online access in its
+   * markup: the page is rendered for everyone, so it speaks for a viewer
+   * who is not a member.
+   */
+  audienceScope?: string | null;
   /**
    * Whether the reader may actually be handed the PDF.
    *
@@ -318,8 +325,9 @@ export function bookJsonLd(
   // `fileUrl: "present"` because this builder is asked about a book whose
   // page is being rendered; whether a FILE row exists is the page's question,
   // not the markup's. What is being decided here is the POLICY.
-  const readableOnline = resolveBookDownloadAccess({
+  const readableOnline = resolveBookAccess({
     file_access: book.fileAccess,
+    audience_scope: book.audienceScope,
     fileUrl: "present",
   }).canReadOnline;
 

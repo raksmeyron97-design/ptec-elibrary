@@ -90,6 +90,40 @@ export async function getMyMembership(user: User): Promise<MyMembership> {
   return toView(await observe(user));
 }
 
+/**
+ * The viewer a book-access decision needs (lib/books/audience.ts), read FRESH
+ * for this request — never cached, so suspending a member stops their next
+ * PDF range request, not the next one after a cache window.
+ *
+ * Built for the hot path: the file route calls it on every range request of a
+ * members-only book. The membership row is one indexed read; the session's
+ * Google sign-in time costs a second GoTrue round-trip (`getClaims()` calls
+ * `getUser()` again for an HS256 project), so it is asked for ONLY when the
+ * recorded identity has gone stale and the session's own sign-in might still
+ * carry the reader inside the window. An active, recently verified member
+ * pays one query.
+ *
+ * `user` must come from `getUser()` for this request.
+ */
+export async function getMembershipViewer(user: User): Promise<
+  { kind: "unavailable" } | { kind: "signed_in"; standing: ReturnType<typeof resolveStanding> }
+> {
+  const now = new Date();
+  const read = await readRow(user.id);
+  if (!read.ok) return { kind: "unavailable" };
+  const identity = readWorkspaceIdentity(user.identities);
+  const first = resolveStanding({ identity, googleSignIn: null, row: read.row, now });
+  // Only these two can change with the session's proof. A non-member is
+  // refused on their first request, so the extra round-trip is not paid per
+  // range; an admitted member pays it only once their record has gone stale.
+  if (first.kind !== "reverify" && first.kind !== "google_sign_in_required") {
+    return { kind: "signed_in", standing: first };
+  }
+  const googleSignIn = await sessionGoogleSignIn(await createClient(), now);
+  if (!googleSignIn) return { kind: "signed_in", standing: first };
+  return { kind: "signed_in", standing: resolveStanding({ identity, googleSignIn, row: read.row, now }) };
+}
+
 /** One activity_events row per request attempt: ids and codes only — never an email or a name. */
 async function recordRequest(userId: string, status: "success" | "denied" | "failed", code: string, requestedType: MembershipType): Promise<void> {
   try {

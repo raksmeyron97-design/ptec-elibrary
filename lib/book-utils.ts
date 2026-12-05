@@ -55,9 +55,15 @@ export type Book = {
    * The authoritative file policy (books.file_access, migration 0151).
    * Absent reads as "public" — a partial select must never silently withdraw
    * a book. Presentation only, on the same terms as `allowDownload`: every
-   * route re-decides through resolveBookDownloadAccess().
+   * route re-decides through resolveBookAccess().
    */
   fileAccess?: string;
+  /**
+   * Who the file is for (books.audience_scope, 0187). Absent reads as
+   * "public"; an unknown value admits nobody (lib/books/audience.ts).
+   * Presentation only: the file route re-decides it on every request.
+   */
+  audienceScope?: string;
 };
 
 

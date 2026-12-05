@@ -9,9 +9,9 @@ file describes what is live in the code and how it decides.
 | 1a | Close anonymous discovery of file addresses (0176, 0177, 0180–0185) | shipped |
 | 1b | `institutional_memberships` table (0179) — service role only | shipped |
 | 2 | Workspace identity verification + reader's membership request | shipped |
-| **3** | **Admin decisions (`memberships` permission resource)** | **this document** |
-| 4 | Book audience (`books.audience_scope`) enforced in reader, file and download routes | not started |
-| 5 | Search and AI exclusion of member-only text | not started |
+| 3 | Admin decisions (`memberships` permission resource) | shipped |
+| **4** | **Book audience (`books.audience_scope`, 0187) enforced in reader, file and download routes** | **this document** |
+| **5** | **Search and AI exclusion of member-only text** | **this document (same release as 4)** |
 | 6 | PWA restrictions, rollout | not started |
 
 Everything is behind `INSTITUTIONAL_ACCESS=on` — **off unless set, in every
@@ -172,6 +172,101 @@ Rules on every decision:
 Not in Phase 3: telling the reader by email or push when they are decided
 (they see it on their dashboard), and bulk decisions.
 
+## Phases 4 + 5 — who a book is for
+
+`books.audience_scope` (0187): `public` (default) | `ptec_members` |
+`ptec_students` | `ptec_staff`. It ships with its enforcement in one release
+— the column never exists without it.
+
+**One decision, built on the old one.** `resolveBookAccess()`
+(`lib/books/audience.ts`, pure) takes `resolveBookDownloadAccess()`'s answer
+unchanged and only ever NARROWS it: every `can*` flag is the file policy's
+flag AND the audience rule, and `lib/books/audience.test.ts` checks that over
+every combination of file policy, legacy flag, file presence, audience, viewer
+and switch. Nothing outside `lib/books` may call `resolveBookDownloadAccess()`
+directly (`lib/books/audience-boundary.test.ts`).
+
+| file_access ↓ / audience → | public | members-only, admitted member | members-only, anyone else |
+|---|---|---|---|
+| `public` | as before | read online only | catalogue record + notice |
+| `read_online` | as before | read online | catalogue record + notice |
+| `catalogue_only` | catalogue record | **catalogue record** — membership never unlocks it | catalogue record |
+| no file | catalogue record | catalogue record | catalogue record |
+
+- **Who is admitted.** `ptec_members`: an active membership of any type
+  (student, staff or other). `ptec_students`: student. `ptec_staff`: staff.
+  "Active" is Phase 2's `membershipGrantsAccess()` — in date, and the
+  Workspace identity proven within 180 days.
+- **Members read online, and nothing more** (owner decision Q3): no download,
+  no offline save, no file pointer for Scholar/OAI, and the text is not quoted
+  by search or the assistant — for members too. No DRM is claimed: an admitted
+  member's browser receives the bytes it renders.
+- **Fail closed.** An unknown audience value admits nobody (the opposite of
+  `file_access`, where unknown means public, because an audience is an opt-in
+  restriction). A surface that does not know the viewer (`neutral`: the
+  prerendered parts of the book page, search, exports, JSON-LD) admits nobody.
+  With `INSTITUTIONAL_ACCESS` off, a members-only book is closed to everyone —
+  the switch turns the membership check off, never the restriction.
+- **An absent column is public** — a database before 0187, where no book can
+  be restricted. Every fallback select drops one column only when the database
+  says it is MISSING (42703/PGRST204); falling back on any other error would
+  read a members-only book as public on a bad moment.
+
+### Where it is enforced
+
+- **`/api/books/[id]/file`** — the boundary. Catalogue-only is still refused
+  for everyone before the session is read. Then, for a members-only book, on
+  EVERY request, ranged or not, and before any storage call: the membership is
+  read fresh (`getMembershipViewer()`, never cached), so a member suspended
+  between two range requests is refused the second. `?offline=1` (the Save
+  offline fetch) is refused for a members-only book whoever asks. A public
+  book reads no membership — the hot path is unchanged. Refusals log
+  `download_blocked` (not `auth_forbidden`, which feeds the admin
+  authorization detector).
+- **`/api/books/[slug|id]/download`** — a members-only book is refused for
+  everyone, BEFORE the librarian override is consulted; the override exists
+  for read-online-only books and is not a way round the audience. No
+  membership is read: nobody downloads a members-only book. Staff who need
+  the file use `/api/admin/books/[id]/file`, unchanged.
+- **`/books/[slug]/read`** — an admitted member gets the reader with no
+  Download action; anyone else gets a notice saying what they can do next
+  (sign in, request a membership, wait for a librarian) instead of a viewer.
+- **`/books/[slug]`** — the shared parts stay viewer-neutral: no embedded
+  preview, no quick-nav Read link, no resume banner, no offline button. The
+  per-viewer actions section (already dynamic) asks the file route's question
+  for this reader and shows the Read link to an admitted member, the notice
+  to anyone else.
+- **Search, OAI-PMH/exports, JSON-LD** — neutral: no Read action, no download,
+  no file pointer. The record stays findable by title. (Search labels a
+  members-only book like a catalogue record; it has no per-viewer state.)
+- **Phase 5: the restricted set.** `lib/books/restricted.ts` now restricts
+  `file_access = 'catalogue_only' OR audience_scope <> 'public'`. That one set
+  already gates every assistant evidence leg and every search snippet path
+  before text is fetched, and because it excludes member-only text for
+  EVERYONE it stays viewer-neutral, so the shared search caches stay correct.
+  A database without 0187 falls back to the catalogue-only question — never
+  to "nothing is restricted", which would have switched catalogue-only
+  protection off with it (the trap recorded at Gate 1).
+- **Caches.** Every cached book read that gained the column has a new key
+  (`book-file-record-v2`, `book-read-v2`, `book-meta-v4`, `book-detail-v3`,
+  `ai-restricted-book-ids-v2`): an entry stored before the deploy carries no
+  audience, which would read as public.
+
+### Choosing an audience
+
+Admin → edit a book → **Reader access → Audience**. Offered only while
+`INSTITUTIONAL_ACCESS=on`, or when the book already carries an audience (so it
+can always be set back to Everyone). The server refuses any non-public value
+while the switch is off, refuses a restriction on a database without 0187
+rather than saving the rest, and audits each change as
+`book.audience_changed` (from, to). The form posts the audience only when it
+was changed.
+
+**No book is to be set to a members-only audience in production until
+protected storage for its file is confirmed (owner decision Q-C).** The form
+says so. Copies readers already saved to their devices while the book was
+public cannot be revoked (Phase 6 purges what the app itself stored).
+
 ## Rollout
 
 1. Merge (CI). Nothing changes: the switch is off.
@@ -183,3 +278,11 @@ Not in Phase 3: telling the reader by email or push when they are decided
    Approving your own request is refused.
 
 Turning the switch off hides the panel and the route again; rows stay.
+
+Phases 4 + 5: migration 0187 is applied with the release. Every book reads
+`public`, so nothing changes until a librarian chooses an audience — which
+waits on Q-C (above). To verify on the box with a TEST book only: set its
+audience to PTEC members, then read it as an approved member (reader, no
+Download), as a signed-in non-member (notice), signed out (sign-in notice),
+and confirm `/api/books/<id>/download` answers 403 for both; set it back to
+Everyone.

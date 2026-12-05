@@ -16,6 +16,7 @@ import {
 } from "@/lib/book-utils";
 import { formatFileSize } from "@/lib/admin/ebooks-shared";
 import type { BookFileAccess } from "@/lib/books/access";
+import type { AudienceReading, BookAudience } from "@/lib/books/audience";
 import { EBOOKS_BASE_PATH } from "@/lib/admin/ebooks-url";
 import TagInput from "@/components/ui/core/TagInput";
 import SearchableSelect from "@/components/ui/search/SearchableSelect";
@@ -90,6 +91,8 @@ type Initial = {
   /* Library policy (migration 0131). */
   fileAccess: BookFileAccess;
   downloadDisabledReason: string;
+  /* Who the file is for (migration 0187). */
+  audienceScope: AudienceReading;
   /* Editorial state, for the Review & Verify tab. */
   status: string;
   verifiedAt: string | null;
@@ -230,12 +233,15 @@ export default function EditForm({
   initial,
   departments,
   categories,
+  institutionalAccess,
   pageTitle,
   pageDescription,
 }: {
   initial: Initial;
   departments: string[];
   categories: string[];
+  /** INSTITUTIONAL_ACCESS, resolved on the server: whether a members-only audience may be chosen. */
+  institutionalAccess: boolean;
   /*
     The form owns FormShell rather than the route, because the context sidebar
     is a live view of this component's own state.
@@ -256,6 +262,10 @@ export default function EditForm({
   // the switch is authoritative — see updateBook()'s note on an absent key.
   const [fileAccess, setFileAccess] = useState<BookFileAccess>(initial.fileAccess);
   const [downloadReason, setDownloadReason] = useState(initial.downloadDisabledReason);
+  // Audience (0187). Posted ONLY when changed: an untouched value is left
+  // exactly as stored, so a save with the switch off never trips the
+  // server's refusal of a members-only audience.
+  const [audience, setAudience] = useState<AudienceReading>(initial.audienceScope);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const fileInputRef              = useRef<HTMLInputElement>(null);
   const coverZoneRef              = useRef<HTMLDivElement>(null);
@@ -444,6 +454,9 @@ export default function EditForm({
       setTransfer(null);
       setTransferName(null);
       formData.set("fileAccess", fileAccess);
+      if (audience !== initial.audienceScope && audience !== "unrecognised") {
+        formData.set("audienceScope", audience);
+      }
       formData.set(
         "downloadDisabledReason",
         fileAccess === "public" ? "" : downloadReason.trim(),
@@ -770,6 +783,11 @@ export default function EditForm({
                 {fileAccess === "catalogue_only" ? "Catalogue record only" : "Read online only"}
               </span>
             )}
+            {audience !== "public" && (
+              <span className="shrink-0 rounded-lg border border-info-line bg-info-soft px-2.5 py-1 text-xs font-semibold text-info-text">
+                Members only
+              </span>
+            )}
           </div>
 
           <div className="space-y-4 p-6">
@@ -814,6 +832,63 @@ export default function EditForm({
                 )}
               </ul>
             </div>
+
+            {/* Who the file is for (0187). Shown while the switch is on, or
+                when a book already carries an audience — so a restriction set
+                earlier can always be lifted. Only "Everyone" is offered with
+                the switch off; the server refuses anything else then too. */}
+            {(institutionalAccess || initial.audienceScope !== "public") && (
+              <div className="space-y-1.5">
+                <label htmlFor="audience-scope" className="block text-xs font-bold text-text-heading">
+                  Audience
+                </label>
+                <select
+                  id="audience-scope"
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value as BookAudience)}
+                  disabled={saving}
+                  className={INPUT_CLASS}
+                >
+                  <option value="public">Everyone</option>
+                  {(institutionalAccess || initial.audienceScope === "ptec_members") && (
+                    <option value="ptec_members">PTEC members (any membership)</option>
+                  )}
+                  {(institutionalAccess || initial.audienceScope === "ptec_students") && (
+                    <option value="ptec_students">PTEC student members</option>
+                  )}
+                  {(institutionalAccess || initial.audienceScope === "ptec_staff") && (
+                    <option value="ptec_staff">College staff (membership)</option>
+                  )}
+                  {initial.audienceScope === "unrecognised" && (
+                    <option value="unrecognised" disabled>
+                      Unrecognised value &mdash; nobody can read it
+                    </option>
+                  )}
+                </select>
+                {audience !== "public" && (
+                  <ul className="space-y-1 pt-1 text-[11px] leading-4 text-text-muted">
+                    {fileAccess === "catalogue_only" ? (
+                      <li>&#10007; Catalogue record only wins: members cannot read it either</li>
+                    ) : (
+                      <li>&#10003; Active members of this audience read it online, after signing in</li>
+                    )}
+                    <li>&#10007; No download and no offline save &mdash; for members too</li>
+                    <li>&#10007; The text is not quoted by search or used to answer AI questions, for anyone</li>
+                    <li>&#10003; The catalogue record stays public and searchable by title</li>
+                    <li className="pt-1 text-warning-text">
+                      Confirm with the system administrator that protected storage is in place before restricting a
+                      book. Copies readers already saved to their own devices cannot be revoked.
+                    </li>
+                  </ul>
+                )}
+                {!institutionalAccess && (
+                  <p className="text-[11px] leading-4 text-text-muted">
+                    Institutional access is switched off, so this book is closed to everyone until it is set back to
+                    Everyone.
+                  </p>
+                )}
+              </div>
+            )}
 
             {fileAccess !== "public" && (
               <div className="space-y-1.5">

@@ -649,7 +649,23 @@
     "availabilityBorrowed": "Borrowed",
     "availabilityDigital": "Digital",
     "languageKhmer": "Khmer",
-    "languageEnglish": "English"
+    "languageEnglish": "English",
+    "membersOnly": {
+      "badge": "PTEC members only",
+      "admitted": "You can read this book online as a PTEC member. It cannot be downloaded or saved for offline reading.",
+      "signIn": "This book is for PTEC members. Sign in with your PTEC Google account to read it.",
+      "membership": "This book is for PTEC members. You can request a membership with your PTEC Google account.",
+      "reverify": "This book is for PTEC members. Sign in with your PTEC Google account again to keep reading members-only books.",
+      "pending": "This book is for PTEC members. Your membership request is waiting for a librarian.",
+      "inactive": "This book is for PTEC members, and your membership is not active. Please contact the library.",
+      "studentsOnly": "This book is for PTEC student members only.",
+      "staffOnly": "This book is for PTEC staff members only.",
+      "unavailable": "This book is for PTEC members. We could not check your membership just now. Please try again.",
+      "closed": "This book is for PTEC members and cannot be read online at the moment.",
+      "signInLink": "Sign in",
+      "dashboardLink": "Your membership",
+      "backToBook": "Back to the book"
+    }
   },
   "physical": {
     "available": "Available",

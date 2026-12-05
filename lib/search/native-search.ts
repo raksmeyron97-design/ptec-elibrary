@@ -21,7 +21,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { embedQuery, embeddingsConfigured } from "@/lib/ai/provider";
 import { isExpensiveSearchDisabled } from "@/lib/rate-limit-policy";
 import { scrubLogValue } from "@/lib/log-safe";
-import { resolveBookDownloadAccess } from "@/lib/books/access";
+import { resolveBookAccess } from "@/lib/books/audience";
+import { isMissingColumn } from "@/lib/db/missing-column";
 import { dropRestrictedRows, getRestrictedBookIds } from "@/lib/books/restricted";
 import { matchUnscopedBookChunks } from "@/lib/books/restricted-chunks";
 import { resolveDownloadAccess } from "@/lib/publications/access";
@@ -638,8 +639,17 @@ async function searchBooks(db: DB, rawQ: string, filters: Filters, limit: number
   // the columns PostgREST fails the whole select, and an empty book section
   // is a far worse outcome than a link that the gated route would refuse
   // anyway.
-  let { data, count, error } = await runPools(`${BOOK_COLUMNS}, allow_download, file_access`);
-  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+  //
+  // audience_scope (0187) too: search is shared by every visitor (and cached
+  // publicly), so a members-only book is resolved for a NEUTRAL viewer — no
+  // Read action, no download. Its record is still found by title; the member
+  // reads it from the book page. One column dropped per step, only on a
+  // MISSING column.
+  let { data, count, error } = await runPools(`${BOOK_COLUMNS}, allow_download, file_access, audience_scope`);
+  if (isMissingColumn(error)) {
+    ({ data, count, error } = await runPools(`${BOOK_COLUMNS}, allow_download, file_access`));
+  }
+  if (isMissingColumn(error)) {
     ({ data, count, error } = await runPools(BOOK_COLUMNS));
   }
 
@@ -661,9 +671,10 @@ async function searchBooks(db: DB, rawQ: string, filters: Filters, limit: number
     // the same resolution the detail page and the download route use
     // decides it here too. `allow_download` is absent from the select on a
     // pre-0131 database, which reads as "allowed" — the column's default.
-    const access = resolveBookDownloadAccess({
+    const access = resolveBookAccess({
       file_access: r.file_access,
       allow_download: r.allow_download,
+      audience_scope: r.audience_scope,
       fileUrl: pdf?.file_url ?? null,
     });
     const canDownload = access.canDownload;

@@ -27,7 +27,9 @@ import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { zimaFetch } from "@/lib/zima";
 import { clientIp } from "@/lib/client-ip";
-import { resolveBookDownloadAccess } from "@/lib/books/access";
+import { resolveBookAccess } from "@/lib/books/audience";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
+import { getMembershipViewer } from "@/lib/institutional/membership-server";
 import { placeholderPdfResponse } from "@/lib/dev/placeholder-pdf";
 import { lockdownResponse } from "@/lib/security/lockdown";
 
@@ -59,25 +61,30 @@ function r2ObjectKey(fileUrl: string): string {
 const getBookFileRecord = unstable_cache(
   async (bookId: string) => {
     const supabase = createServiceClient();
-    // file_access (0151) decides whether ANY route may serve these bytes, so
-    // it belongs in the same cached read as the location of the bytes — a
-    // second query would let the policy and the URL come from different
-    // moments. `fallbackSelect` keeps a pre-0151 database working.
-    const SELECT = `title, file_access, book_files ( file_url, format )`;
-    const FALLBACK_SELECT = `title, book_files ( file_url, format )`;
-    let { data, error } = await supabase
-      .from("books")
-      .select(SELECT)
-      .eq("id", bookId)
-      .eq("is_published", true)
-      .maybeSingle();
-    if (error) {
+    // file_access (0151) and audience_scope (0187) decide whether ANY route
+    // may serve these bytes, and to whom, so they belong in the same cached
+    // read as the location of the bytes — a second query would let the
+    // policy and the URL come from different moments.
+    //
+    // Each fallback drops ONE column, and only when the database says that
+    // column does not exist. A missing column is a certainty (no book can be
+    // restricted by it); any other error is not, and falling back on it would
+    // read a members-only or catalogue-only book as public on a bad moment.
+    const SELECTS = [
+      `title, file_access, audience_scope, book_files ( file_url, format )`,
+      `title, file_access, book_files ( file_url, format )`,
+      `title, book_files ( file_url, format )`,
+    ];
+    let data: any = null;
+    let error: { code?: string; message?: string } | null = null;
+    for (const select of SELECTS) {
       ({ data, error } = await supabase
         .from("books")
-        .select(FALLBACK_SELECT)
+        .select(select)
         .eq("id", bookId)
         .eq("is_published", true)
         .maybeSingle());
+      if (!error || !(error.code === "42703" || error.code === "PGRST204")) break;
     }
     if (error || !data) return null;
     const files = Array.isArray(data.book_files) ? data.book_files : [data.book_files];
@@ -85,10 +92,13 @@ const getBookFileRecord = unstable_cache(
     return {
       title: data.title as string,
       fileAccess: (data as { file_access?: string | null }).file_access ?? null,
+      audienceScope: (data as { audience_scope?: string | null }).audience_scope ?? null,
       fileUrl: (pdfFile?.file_url as string | undefined) ?? null,
     };
   },
-  ["book-file-record"],
+  // v2 with audience_scope (0187): an entry cached before it carries no
+  // audience, which reads as public — it must never be served for this shape.
+  ["book-file-record-v2"],
   { revalidate: 3600, tags: ["books"] },
 );
 
@@ -180,11 +190,16 @@ export async function GET(
   // 403 rather than 404: the landing page exists, answers 200 and is indexed,
   // so a 404 from a sibling route about the same resource would be a lie.
   // Enumeration is not a concern — the restriction is stated on that page.
-  const access = resolveBookDownloadAccess({
+  //
+  // Resolved here for a NEUTRAL viewer: a members-only book is refused by
+  // that too, but for a reason that depends on who is asking, so only the
+  // FILE layer's refusal (no audience denial) answers before the session.
+  const policy = resolveBookAccess({
     file_access: book.fileAccess,
+    audience_scope: book.audienceScope,
     fileUrl: book.fileUrl,
   });
-  if (!access.canServeBytes) {
+  if (!policy.canServeBytes && policy.audienceDenial === null) {
     return new NextResponse("This book is available as a catalogue record only.", {
       status: 403,
       headers: { "Cache-Control": "private, no-cache, no-store" },
@@ -202,6 +217,37 @@ export async function GET(
   // every visitor alike, and only when it is open access.
   if (!user) {
     return new NextResponse("Unauthorized", { status: 401 });
+  }
+
+  // ── The audience (0187), decided per request for THIS reader ─────────────
+  //
+  // On EVERY request, ranged or not, and before any storage call: the
+  // membership is read fresh (never cached), so a member suspended between
+  // two range requests is refused the second one. A members-only book is
+  // never saved for offline reading (`?offline=1` is the Save offline
+  // fetch), whoever asks — an offline copy outlives the membership that
+  // admitted it.
+  if (policy.membersOnly) {
+    const enabled = institutionalAccessEnabled();
+    const offline = searchParams.get("offline") === "1";
+    const viewer = enabled && !offline ? await getMembershipViewer(user) : null;
+    const access = viewer
+      ? resolveBookAccess(
+          { file_access: book.fileAccess, audience_scope: book.audienceScope, fileUrl: book.fileUrl },
+          { viewer, enabled },
+        )
+      : policy;
+    if (offline || !access.canServeBytes) {
+      logSecurityEvent({ type: "download_blocked", where: "/api/books/[slug]/file", userId: user.id });
+      return NextResponse.json(
+        {
+          error: "This book is available to PTEC members only.",
+          reason: "members-only",
+          denial: offline ? "offline_not_allowed" : access.audienceDenial,
+        },
+        { status: 403, headers: { "Cache-Control": "private, no-cache, no-store" } },
+      );
+    }
   }
 
   const fileUrl = book.fileUrl;

@@ -20,7 +20,7 @@ import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/seo/site";
-import { resolveBookDownloadAccess } from "@/lib/books/access";
+import { resolveBookAccess } from "@/lib/books/audience";
 import {
   academicTextToPlainText,
   normalizePublicationReferences,
@@ -69,13 +69,18 @@ const BOOK_SELECT_BASE = `id, slug, title, description, language, published_at, 
 // requested as optional extras, because a database without the columns would
 // otherwise fail the whole export — and an OAI-PMH feed that errors is worse
 // than one whose file pointers are stale.
-const BOOK_SELECT = `${BOOK_SELECT_BASE}, allow_download, file_access`;
+//
+// audience_scope (0187) as well: a members-only book advertises no file to
+// any machine. Its fallback steps are below, one column at a time.
+const BOOK_SELECT = `${BOOK_SELECT_BASE}, allow_download, file_access, audience_scope`;
+const BOOK_SELECT_PRE_AUDIENCE = `${BOOK_SELECT_BASE}, allow_download, file_access`;
 
 /** One resolver for the file pointer, so the feed and the route agree. */
 function bookAccess(row: Row) {
-  return resolveBookDownloadAccess({
+  return resolveBookAccess({
     file_access: row.file_access as string | null | undefined,
     allow_download: row.allow_download as boolean | null | undefined,
+    audience_scope: row.audience_scope as string | null | undefined,
     fileUrl: "present",
   });
 }
@@ -223,9 +228,11 @@ function mapPublication(row: Row): ScholarlyWork {
 
 const TABLE_FOR: Record<
   ScholarlyWorkType,
-  { table: string; select: string; fallbackSelect?: string; map: (r: Row) => ScholarlyWork; verifiedColumn: boolean }
+  { table: string; select: string; fallbackSelects?: readonly string[]; map: (r: Row) => ScholarlyWork; verifiedColumn: boolean }
 > = {
-  book: { table: "books", select: BOOK_SELECT, fallbackSelect: BOOK_SELECT_BASE, map: mapBook, verifiedColumn: true },
+  // Each fallback drops one column, tried only while the database says a
+  // column is MISSING (0187, then 0131/0151).
+  book: { table: "books", select: BOOK_SELECT, fallbackSelects: [BOOK_SELECT_PRE_AUDIENCE, BOOK_SELECT_BASE], map: mapBook, verifiedColumn: true },
   thesis: { table: "research_reports", select: THESIS_SELECT, map: mapThesis, verifiedColumn: true },
   publication: { table: "publications", select: PUBLICATION_SELECT, map: mapPublication, verifiedColumn: false },
 };
@@ -264,8 +271,9 @@ export async function fetchExportWorks(
 
   const [first, org] = await Promise.all([build(spec.select), getOrgIdentity()]);
   let { data, error, count } = first;
-  if (error && spec.fallbackSelect && isUnknownColumn(error)) {
-    ({ data, error, count } = await build(spec.fallbackSelect));
+  for (const fallback of spec.fallbackSelects ?? []) {
+    if (!(error && isUnknownColumn(error))) break;
+    ({ data, error, count } = await build(fallback));
   }
   if (error) throw new Error(`[export] ${spec.table} query failed: ${error.message}`);
   const works = (data ?? []).map(spec.map).map((w) => ({ ...w, institution: org.siteName }));
@@ -288,8 +296,9 @@ export async function fetchExportWork(
 
   const [first, org] = await Promise.all([build(spec.select), getOrgIdentity()]);
   let { data, error } = first;
-  if (error && spec.fallbackSelect && isUnknownColumn(error)) {
-    ({ data, error } = await build(spec.fallbackSelect));
+  for (const fallback of spec.fallbackSelects ?? []) {
+    if (!(error && isUnknownColumn(error))) break;
+    ({ data, error } = await build(fallback));
   }
   if (error) throw new Error(`[export] ${spec.table} lookup failed: ${error.message}`);
   return data ? { ...spec.map(data), institution: org.siteName } : null;
