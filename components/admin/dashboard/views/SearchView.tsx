@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { getTranslations, getLocale } from "next-intl/server";
-import { Search, MousePointerClick, SearchX, Languages, Sparkles, Clock, Cpu } from "lucide-react";
+import { Search, MousePointerClick, SearchX, Languages, Clock, Cpu } from "lucide-react";
 import { getSearchAiData, type QueryTableRow } from "@/lib/admin/intelligence";
 import { serializeDashboardFilters, type DashboardFilters } from "@/lib/admin/dashboard-shared";
 import FreshnessLine from "../FreshnessLine";
 import SearchTrendChart from "../SearchTrendChart";
 import OpportunityList from "../OpportunityList";
 import KpiCard from "../KpiCard";
+import DashPanel from "../DashPanel";
 
 const QUERY_VIEWS = ["all", "zero", "noClick", "trending"] as const;
 type QueryView = (typeof QUERY_VIEWS)[number];
@@ -80,7 +81,7 @@ export default async function SearchView({
             "Zero-result rate", "Khmer searches" and their Khmer equivalents. A
             metric whose name is unreadable is not a metric. Five across is now
             reserved for 2xl, where the column genuinely holds five. */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-5">
           <KpiCard
             accent="views"
             title={t("totalSearches")}
@@ -129,63 +130,47 @@ export default async function SearchView({
       </section>
 
       {/* ── Trend (7) + opportunities (5) ── */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        <section aria-labelledby="search-trend-heading" className="dash-card p-5 lg:col-span-7">
-          <div className="flex items-center gap-2.5">
-            <span className="dash-ico dash-ico--views dash-ico--md" aria-hidden="true">
-              <Search className="h-[18px] w-[18px]" />
-            </span>
-            <div>
-              <h3 id="search-trend-heading" className="text-sm font-bold text-text-heading">
-                {t("trendTitle")}
-              </h3>
-              <p className="text-xs text-text-muted">{t("trendSubtitle")}</p>
-            </div>
-          </div>
-          <div className="mt-2">
-            <SearchTrendChart trend={s.trend} granularity={filters.range === "today" ? "hour" : "day"} />
-          </div>
-        </section>
+      <div className="grid items-start gap-4 lg:grid-cols-12 [&>*]:min-w-0">
+        <DashPanel
+          id="search-trend"
+          title={t("trendTitle")}
+          subtitle={t("trendSubtitle")}
+          className="lg:col-span-7"
+        >
+          <SearchTrendChart trend={s.trend} granularity={filters.range === "today" ? "hour" : "day"} />
+        </DashPanel>
 
-        <section aria-labelledby="opportunities-heading" className="dash-insight-panel p-5 lg:col-span-5">
-          <div className="flex items-center gap-2.5">
-            <span className="dash-ico dash-ico--gold dash-ico--md" aria-hidden="true">
-              <Sparkles className="h-[18px] w-[18px]" />
-            </span>
-            <div>
-              <h3 id="opportunities-heading" className="text-sm font-bold text-text-heading">
-                {t("opportunitiesTitle")}
-              </h3>
-              <p className="text-xs text-text-muted">{t("opportunitiesHint")}</p>
-            </div>
-          </div>
+        <DashPanel
+          id="opportunities"
+          title={t("opportunitiesTitle")}
+          subtitle={t("opportunitiesHint")}
+          className="lg:col-span-5"
+          action={
+            <Link href="/admin/search-insights" className="dash-head-action shrink-0">
+              {t("actOnThis")}
+            </Link>
+          }
+        >
           <OpportunityList
             items={data.opportunities.slice(0, 6).map(({ kind, term, count }) => ({ kind, term, count }))}
           />
-          <Link
-            href="/admin/search-insights"
-            className="mt-2.5 inline-block text-xs font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            {t("actOnThis")}
-          </Link>
-        </section>
+        </DashPanel>
       </div>
 
       {/* ── Consolidated query table ── */}
       <section aria-labelledby="query-table-heading" className="dash-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5">
-          <h3 id="query-table-heading" className="text-sm font-bold text-text-heading">
+        <div className="dash-panel-head flex-wrap justify-between gap-y-2">
+          <h2 id="query-table-heading" className="text-sm font-bold leading-5 text-text-heading">
             {t("queryTableTitle")}
-          </h3>
-          <nav aria-label={t("queryViewsLabel")} className="flex items-center gap-1">
+          </h2>
+          <nav aria-label={t("queryViewsLabel")} className="dash-seg">
             {QUERY_VIEWS.map((v) => (
               <Link
                 key={v}
                 href={hrefFor(v)}
+                scroll={false}
                 aria-current={v === queryView ? "page" : undefined}
-                className={`rounded-lg px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                  v === queryView ? "bg-brand text-white shadow-sm" : "text-text-muted hover:bg-paper hover:text-text-heading"
-                }`}
+                className="dash-seg-btn"
               >
                 {t(`queryViews.${v}`)}
               </Link>
@@ -193,10 +178,10 @@ export default async function SearchView({
           </nav>
         </div>
         {filteredRows.length === 0 ? (
-          <p className="px-4 py-8 text-center text-xs text-text-muted">{t("noQueries")}</p>
+          <p className="px-5 py-10 text-center text-[13px] text-text-muted">{t("noQueries")}</p>
         ) : (
           <section
-            className="mt-2.5 overflow-x-auto"
+            className="overflow-x-auto"
             tabIndex={0}
             aria-labelledby="query-table-heading"
           >
@@ -214,49 +199,49 @@ export default async function SearchView({
             <table className="w-full min-w-[640px] text-xs">
               <thead className="dash-thead">
                 <tr className="text-xs font-bold">
-                  <th scope="col" className="px-4 py-2 text-start font-bold">{t("queryCols.query")}</th>
-                  <th scope="col" className="px-2 py-2 text-start font-bold">{t("queryCols.lang")}</th>
-                  <th scope="col" className="px-2 py-2 text-end font-bold">{t("queryCols.searches")}</th>
-                  <th scope="col" className="px-2 py-2 text-end font-bold">{t("queryCols.results")}</th>
-                  <th scope="col" className="px-2 py-2 text-end font-bold">{t("queryCols.clicks")}</th>
-                  <th scope="col" className="px-2 py-2 text-end font-bold">{t("queryCols.ctr")}</th>
-                  <th scope="col" className="px-2 py-2 pe-4 text-end font-bold">{t("queryCols.status")}</th>
+                  <th scope="col" className="px-5 py-2.5 text-start font-semibold">{t("queryCols.query")}</th>
+                  <th scope="col" className="px-2 py-2.5 text-start font-semibold">{t("queryCols.lang")}</th>
+                  <th scope="col" className="px-2 py-2.5 text-end font-semibold">{t("queryCols.searches")}</th>
+                  <th scope="col" className="px-2 py-2.5 text-end font-semibold">{t("queryCols.results")}</th>
+                  <th scope="col" className="px-2 py-2.5 text-end font-semibold">{t("queryCols.clicks")}</th>
+                  <th scope="col" className="px-2 py-2.5 text-end font-semibold">{t("queryCols.ctr")}</th>
+                  <th scope="col" className="px-2 py-2.5 pe-5 text-end font-semibold">{t("queryCols.status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredRows.map((r) => (
                   <tr key={r.term} className="dash-row border-b border-divider/60 last:border-b-0">
-                    <td className="max-w-[280px] px-4 py-1.5">
+                    <td className="max-w-[320px] px-5 py-2.5">
                       <span className="block dash-truncate font-medium text-text-body" dir="auto" title={r.term}>
                         {r.term}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5 text-text-muted">{r.lang ? t(`langNames.${r.lang}`) : "—"}</td>
-                    <td className="px-2 py-1.5 text-end tabular-nums font-semibold text-text-heading">
+                    <td className="px-2 py-2.5 text-text-muted">{r.lang ? t(`langNames.${r.lang}`) : "—"}</td>
+                    <td className="px-2 py-2.5 text-end tabular-nums font-semibold text-text-heading">
                       {nf.format(r.searches)}
                       {filters.compare && r.prevSearches > 0 && (
                         <span className="ms-1 text-xs font-normal text-text-muted">({nf.format(r.prevSearches)})</span>
                       )}
                     </td>
-                    <td className="px-2 py-1.5 text-end tabular-nums">{r.avgResults ?? "—"}</td>
-                    <td className="px-2 py-1.5 text-end tabular-nums">{nf.format(r.clicks)}</td>
-                    <td className="px-2 py-1.5 text-end tabular-nums">{r.ctrPct === null ? "—" : `${r.ctrPct}%`}</td>
-                    <td className="px-2 py-1.5 pe-4 text-end">{statusChip(r)}</td>
+                    <td className="px-2 py-2.5 text-end tabular-nums">{r.avgResults ?? "—"}</td>
+                    <td className="px-2 py-2.5 text-end tabular-nums">{nf.format(r.clicks)}</td>
+                    <td className="px-2 py-2.5 text-end tabular-nums">{r.ctrPct === null ? "—" : `${r.ctrPct}%`}</td>
+                    <td className="px-2 py-2.5 pe-5 text-end">{statusChip(r)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
         )}
-        <p className="border-t border-divider/70 px-4 py-2 text-xs text-text-muted">{t("testQueryNote")}</p>
+        <p className="border-t border-[var(--dash-line-subtle)] px-5 py-3 text-xs leading-[18px] text-text-muted">{t("testQueryNote")}</p>
       </section>
 
       {/* ── AI telemetry — compact strip ── */}
-      <section aria-labelledby="ai-heading" className="dash-card flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
-        <h3 id="ai-heading" className="flex items-center gap-1.5 text-sm font-bold text-text-heading">
-          <Cpu className="h-4 w-4 text-brand" aria-hidden="true" />
+      <section aria-labelledby="ai-heading" className="dash-card flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3.5">
+        <h2 id="ai-heading" className="flex items-center gap-1.5 text-sm font-bold text-text-heading">
+          <Cpu className="size-4 text-[var(--dash-ink-3)]" aria-hidden="true" />
           {t("aiTitle")}
-        </h3>
+        </h2>
         {data.ai.collecting ? (
           <p className="dash-status--info text-xs text-[var(--dash-status-fg)]">{t("aiCollectingShort")}</p>
         ) : (

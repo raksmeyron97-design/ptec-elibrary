@@ -707,6 +707,7 @@ html:lang("en") :is(.dash-shell, .dash-drawer) {
    "selected" at the same volume. The state is still carried by aria-pressed
    and by contrast (ink on white vs muted on grey), never by hue alone. */
 .dash-seg-btn[aria-pressed="true"],
+.dash-seg-btn[aria-current="page"],
 .dash-seg-btn[data-active="true"] {
   color: var(--dash-ink);
   background: var(--dash-surface);
@@ -1738,6 +1739,41 @@ a.dash-stat:focus-visible .dash-stat-go { opacity: 1; transform: none; color: va
   line-height: 1;
   background: color-mix(in srgb, var(--dash-blue) 7%, #fff);
   color: var(--dash-blue);
+}
+
+/* ── Search activity (stacked daily bars) ─────────────────────────────────
+   Each bucket's bar grows from the baseline on load, left to right; the
+   selected bucket gets a column wash and a tooltip, the others step back. */
+.dash-strend-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition: opacity .15s ease;
+  animation: dash-bar-grow .6s cubic-bezier(.2, .8, .2, 1) backwards;
+}
+.dash-strend-key {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.dash-strend-tip {
+  position: absolute;
+  z-index: 2;
+  min-width: 168px;
+  padding: 8px 10px;
+  border-radius: var(--dash-r-sm);
+  border: 1px solid var(--dash-line);
+  background: var(--dash-surface);
+  box-shadow: 0 8px 24px -12px rgba(11, 21, 48, .35);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dash-ink-2);
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-strend-bar { animation-duration: .01ms; animation-delay: 0ms !important; transition: none; }
 }
 
 /* ── Reading rhythm (weekday bars) ─────────────────────────────────────

@@ -48,7 +48,7 @@ export default function OpportunityList({ items: initial }: { items: Opportunity
 
   if (items.length === 0) {
     return (
-      <p className="mt-3 rounded-xl bg-white/60 px-3 py-5 text-center text-xs text-text-muted">
+      <p className="flex min-h-[160px] items-center justify-center px-3 py-6 text-center text-[13px] text-text-muted">
         {t("noOpportunities")}
       </p>
     );
@@ -59,9 +59,9 @@ export default function OpportunityList({ items: initial }: { items: Opportunity
 
   return (
     <>
-      <ul className="mt-2.5 space-y-1.5">
+      <ul className="-mt-1 divide-y divide-[var(--dash-line-subtle)]">
         {items.map((o) => (
-          <li key={`${o.kind}-${o.term}`} className="dash-insight flex flex-wrap items-center gap-2 px-3 py-2">
+          <li key={`${o.kind}-${o.term}`} className="flex flex-wrap items-center gap-2 py-2.5">
             <span className="dash-status--warn dash-chip shrink-0 text-xs font-bold">
               {t(`opportunityKind.${o.kind}`)}
             </span>
