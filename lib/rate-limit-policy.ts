@@ -263,6 +263,16 @@ const POLICIES = {
     limit: strictDiv(envInt("RL_KOHA_HOLD_PER_HOUR", 20)),
     windowMs: 60 * 60_000,
   }),
+  /**
+   * Institutional membership requests (Institutional Book Access, Phase 2) —
+   * per reader. A request is one row per person for life, so a person presses
+   * it once; the bucket exists so a script holding a session cannot turn the
+   * action into a write loop against the membership table and the audit log.
+   */
+  membershipRequest: () => ({
+    limit: strictDiv(envInt("RL_MEMBERSHIP_REQUEST_PER_HOUR", 10)),
+    windowMs: 60 * 60_000,
+  }),
 } as const;
 
 export type PolicyName = keyof typeof POLICIES;
