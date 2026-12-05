@@ -17,6 +17,7 @@
  *   inbox        → /admin/inbox         (new, unread contact messages)
  *   dataQuality  → /admin/data-quality  (files that failed their health check)
  *   securityIncidents → /admin/security  (Sev 1-2 incidents still open)
+ *   memberships  → /admin/memberships   (PTEC membership requests awaiting a decision)
  */
 export type SidebarBadges = {
   review: number;
@@ -29,6 +30,8 @@ export type SidebarBadges = {
    * count of informational events is how a badge stops being read.
    */
   securityIncidents: number;
+  /** 0 while INSTITUTIONAL_ACCESS is off, so the badge never points at a 404. */
+  memberships: number;
 };
 
 export const EMPTY_SIDEBAR_BADGES: SidebarBadges = {
@@ -37,4 +40,5 @@ export const EMPTY_SIDEBAR_BADGES: SidebarBadges = {
   inbox: 0,
   dataQuality: 0,
   securityIncidents: 0,
+  memberships: 0,
 };

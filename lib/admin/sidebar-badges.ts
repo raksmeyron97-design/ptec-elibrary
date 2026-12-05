@@ -2,6 +2,7 @@ import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { PermLevel } from "@/lib/types/roles";
 import { EMPTY_SIDEBAR_BADGES, type SidebarBadges } from "@/lib/admin/sidebar-badges-shared";
+import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 
 export { EMPTY_SIDEBAR_BADGES };
 export type { SidebarBadges };
@@ -34,6 +35,7 @@ export async function getSidebarBadges(
 
   const canBooks = can(perms, "books");
   const canContact = can(perms, "contact");
+  const canMemberships = institutionalAccessEnabled() && can(perms, "memberships");
 
   const count = async (
     gate: boolean,
@@ -48,7 +50,7 @@ export async function getSidebarBadges(
     }
   };
 
-  const [reviewBooks, reviewTheses, bookRequests, inbox, dataQuality, securityIncidents] =
+  const [reviewBooks, reviewTheses, bookRequests, inbox, dataQuality, securityIncidents, memberships] =
     await Promise.all([
     count(canBooks, () =>
       supabase.from("books").select("id", { count: "exact", head: true }).in("status", REVIEW_STATUSES),
@@ -74,6 +76,11 @@ export async function getSidebarBadges(
         .in("status", ["detected", "open", "acknowledged", "investigating", "mitigating"])
         .lte("severity", 2),
     ),
+    // PTEC membership requests waiting for a decision (0179), only while the
+    // switch is on — off, /admin/memberships is a 404 and a badge would point at it.
+    count(canMemberships, () =>
+      supabase.from("institutional_memberships").select("user_id", { count: "exact", head: true }).eq("status", "pending"),
+    ),
   ]);
 
   return {
@@ -82,5 +89,6 @@ export async function getSidebarBadges(
     inbox,
     dataQuality,
     securityIncidents,
+    memberships,
   };
 }
