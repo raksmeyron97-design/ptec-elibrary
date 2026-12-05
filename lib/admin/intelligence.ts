@@ -102,6 +102,37 @@ function completenessOf(fields: Record<string, boolean>): { score: number; missi
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
 
+/**
+ * Every row of `table` whose `tsColumn` falls inside [from, to] — the WHOLE
+ * window, read in pages past PostgREST's 1,000-row response cap.
+ *
+ * Asking for a limit of 10,000 does not do this: the server clips the response at
+ * 1,000 rows whatever the request asks for, and with no order the rows that
+ * survive are the oldest ones. For a query spanning the previous AND current
+ * period that meant the previous period filled the 1,000 and the current one
+ * read as nothing — the Search tab showed "0 searches · 1,000 in the previous
+ * period". Ordered by timestamp then id, so a page boundary can neither skip
+ * nor repeat a row; a failed page throws rather than returning half a window.
+ */
+export function fetchRowsBetween<T>(
+  supabase: ServiceClient,
+  table: string,
+  columns: string,
+  tsColumn: string,
+  from: Date,
+  to: Date,
+  eq: Record<string, string | number> = {},
+): Promise<T[]> {
+  return fetchAllRows<T>((start, end) => {
+    let q = supabase.from(table).select(columns).gte(tsColumn, from.toISOString()).lte(tsColumn, to.toISOString());
+    for (const [column, value] of Object.entries(eq)) q = q.eq(column, value);
+    return q
+      .order(tsColumn, { ascending: true })
+      .order("id", { ascending: true })
+      .range(start, end) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+  });
+}
+
 const INTERNAL_ROLES = ["staff", "librarian", "admin", "super_admin"];
 
 /** Profile ids of admin-panel staff — their events are excluded from
@@ -655,23 +686,16 @@ export async function getOverviewData(filters: DashboardFilters): Promise<Overvi
       fetchViewRows(supabase, win),
       fetchReaderOpenRows(supabase, win),
       fetchDownloadRows(supabase, win),
-      supabase
-        .from("search_queries")
-        .select("searched_at, result_count, query_language, normalized_term")
-        .gte("searched_at", win.prevStart.toISOString())
-        .lte("searched_at", win.end.toISOString())
-        .limit(10000),
-      supabase
-        .from("search_result_clicks")
-        .select("clicked_at, normalized_term")
-        .gte("clicked_at", win.prevStart.toISOString())
-        .lte("clicked_at", win.end.toISOString())
-        .limit(10000),
-      supabase
-        .from("saved_books")
-        .select("created_at, user_id")
-        .gte("created_at", win.prevStart.toISOString())
-        .lte("created_at", win.end.toISOString()),
+      fetchRowsBetween<SearchRow>(
+        supabase, "search_queries", "searched_at, result_count, query_language, normalized_term",
+        "searched_at", win.prevStart, win.end,
+      ),
+      fetchRowsBetween<{ clicked_at: string; normalized_term?: string | null }>(
+        supabase, "search_result_clicks", "clicked_at, normalized_term", "clicked_at", win.prevStart, win.end,
+      ),
+      fetchRowsBetween<{ created_at: string; user_id: string | null }>(
+        supabase, "saved_books", "created_at, user_id", "created_at", win.prevStart, win.end,
+      ),
       supabase
         .from("app_events")
         .select("created_at, status")
@@ -733,21 +757,21 @@ export async function getOverviewData(filters: DashboardFilters): Promise<Overvi
 
   // ── Funnel ──
   type SearchRow = { searched_at: string; result_count: number | null; query_language: string | null; normalized_term: string };
-  const searchRows = ((searchesRes.data ?? []) as SearchRow[]).map((r) => ({
+  const searchRows = searchesRes.map((r) => ({
     ts: r.searched_at,
     current: rowIsCurrent(win, r.searched_at),
     resultCount: r.result_count,
     lang: r.query_language,
     term: r.normalized_term,
   }));
-  const clickRows = ((clicksRes.data ?? []) as { clicked_at: string; normalized_term?: string | null }[]).map(
+  const clickRows = clicksRes.map(
     (r) => ({
       current: rowIsCurrent(win, r.clicked_at),
       term: r.normalized_term ?? null,
     }),
   );
   const saveRows = excludeInternal(
-    ((savesRes.data ?? []) as { created_at: string; user_id: string | null }[]).map((r) => ({
+    savesRes.map((r) => ({
       current: rowIsCurrent(win, r.created_at),
       userId: r.user_id,
     })),
@@ -1400,12 +1424,10 @@ export async function getActionCenter(filters: DashboardFilters): Promise<Action
       .order("created_at", { ascending: true }),
     supabase.from("contact_messages").select("created_at").eq("status", "new").order("created_at", { ascending: true }),
     supabase.from("books").select("created_at", { count: "exact" }).in("status", ["needs_review", "in_review", "pending_review"]),
-    supabase
-      .from("search_queries")
-      .select("normalized_term, searched_at")
-      .eq("result_count", 0)
-      .gte("searched_at", win.start.toISOString())
-      .limit(2000),
+    fetchRowsBetween<{ normalized_term: string }>(
+      supabase, "search_queries", "normalized_term, searched_at", "searched_at", win.start, win.end,
+      { result_count: 0 },
+    ),
     // COUNTED, not scanned: the physical catalogue holds more active titles
     // than one PostgREST response carries, so filtering fetched rows reported
     // low stock among whichever 1,000 came back. A head count is not clipped.
@@ -1592,7 +1614,7 @@ export async function getActionCenter(filters: DashboardFilters): Promise<Action
   });
 
   const zeroTerms = new Map<string, number>();
-  for (const r of (zeroRes.data ?? []) as { normalized_term: string }[]) {
+  for (const r of zeroRes) {
     zeroTerms.set(r.normalized_term, (zeroTerms.get(r.normalized_term) ?? 0) + 1);
   }
   const repeatedZeroTerms = [...zeroTerms.entries()].filter(([, n]) => n >= 3);
@@ -2005,36 +2027,39 @@ export async function getSearchAiData(filters: DashboardFilters): Promise<Search
   const win = buildWindow({ range: filters.range, from: filters.from, to: filters.to }, now);
 
   const [searchesRes, clicksRes, aiEventsRes, aiUsageRes, termActionsRes] = await Promise.all([
-    supabase
-      .from("search_queries")
-      .select("normalized_term, searched_at, result_count, query_language, session_hash")
-      .gte("searched_at", win.prevStart.toISOString())
-      .lte("searched_at", win.end.toISOString())
-      .limit(10000),
-    supabase
-      .from("search_result_clicks")
-      .select("normalized_term, clicked_at")
-      .gte("clicked_at", win.prevStart.toISOString())
-      .lte("clicked_at", win.end.toISOString())
-      .limit(10000),
-    supabase
-      .from("app_events")
-      .select("status, route, latency_ms, created_at")
-      .eq("kind", "ai_request")
-      .gte("created_at", win.start.toISOString())
-      .lte("created_at", win.end.toISOString()),
-    supabase
-      .from("ai_usage")
-      .select("used_on, count")
-      .gte("used_on", dayKey(win.start))
-      .lte("used_on", dayKey(win.end))
-      .limit(2000),
+    fetchRowsBetween<SearchRow>(
+      supabase, "search_queries", "normalized_term, searched_at, result_count, query_language, session_hash",
+      "searched_at", win.prevStart, win.end,
+    ),
+    fetchRowsBetween<ClickRow>(supabase, "search_result_clicks", "normalized_term, clicked_at", "clicked_at", win.prevStart, win.end),
+    fetchRowsBetween<AiRow>(
+      supabase, "app_events", "status, route, latency_ms, created_at", "created_at", win.start, win.end,
+      { kind: "ai_request" },
+    ),
+    // One row per reader per day, so a busy month passes 1,000 rows. No id
+    // column: the primary key (used_on, user_id) is the stable page order.
+    fetchAllRows<{ used_on: string; count: number }>((from, to) =>
+      supabase
+        .from("ai_usage")
+        .select("used_on, count")
+        .gte("used_on", dayKey(win.start))
+        .lte("used_on", dayKey(win.end))
+        .order("used_on", { ascending: true })
+        .order("user_id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: { used_on: string; count: number }[] | null; error: { message: string } | null }>,
+    ).catch((): { used_on: string; count: number }[] => []),
     // Terms a librarian already handled (dismissed/curated/…, migration
     // 0087). Errors (e.g. table not migrated yet) degrade to "none handled".
-    supabase.from("search_term_actions").select("normalized_term").limit(2000),
+    fetchAllRows<{ normalized_term: string }>((from, to) =>
+      supabase
+        .from("search_term_actions")
+        .select("normalized_term")
+        .order("normalized_term", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: { normalized_term: string }[] | null; error: { message: string } | null }>,
+    ).catch((): { normalized_term: string }[] => []),
   ]);
   const handledTerms = new Set(
-    ((termActionsRes.data ?? []) as { normalized_term: string }[]).map((r) => r.normalized_term),
+    termActionsRes.map((r) => r.normalized_term),
   );
 
   type SearchRow = {
@@ -2044,7 +2069,7 @@ export async function getSearchAiData(filters: DashboardFilters): Promise<Search
     query_language: string | null;
     session_hash: string | null;
   };
-  const searches = ((searchesRes.data ?? []) as SearchRow[]).map((r) => ({
+  const searches = searchesRes.map((r) => ({
     ...r,
     current: rowIsCurrent(win, r.searched_at),
   }));
@@ -2057,7 +2082,7 @@ export async function getSearchAiData(filters: DashboardFilters): Promise<Search
   const sessions = new Set(cur.map((s) => s.session_hash).filter(Boolean) as string[]);
 
   type ClickRow = { normalized_term: string; clicked_at: string };
-  const clicks = ((clicksRes.data ?? []) as ClickRow[]).filter((c) => rowIsCurrent(win, c.clicked_at));
+  const clicks = clicksRes.filter((c) => rowIsCurrent(win, c.clicked_at));
   const clicksByTerm = new Map<string, number>();
   for (const c of clicks) {
     clicksByTerm.set(c.normalized_term, (clicksByTerm.get(c.normalized_term) ?? 0) + 1);
@@ -2134,7 +2159,7 @@ export async function getSearchAiData(filters: DashboardFilters): Promise<Search
   const kmCount = cur.filter((s) => s.query_language === "km").length;
 
   type AiRow = { status: string; route: string | null; latency_ms: number | null; created_at: string };
-  const aiRows = (aiEventsRes.data ?? []) as AiRow[];
+  const aiRows = aiEventsRes;
   const aiOk = aiRows.filter((r) => r.status === "ok").length;
   const aiFailures = aiRows.filter((r) => r.status === "error" || r.status === "timeout").length;
   const aiQuota = aiRows.filter((r) => r.status === "quota").length;
@@ -2199,7 +2224,7 @@ export async function getSearchAiData(filters: DashboardFilters): Promise<Search
         .map(([route, v]) => ({ route, count: v.count, okRate: pct(v.ok, v.count) }))
         .sort((a, b) => b.count - a.count),
       collecting: aiRows.length === 0,
-      usageDays: ((aiUsageRes.data ?? []) as { used_on: string; count: number }[])
+      usageDays: aiUsageRes
         .reduce((acc, r) => {
           const existing = acc.find((a) => a.date === r.used_on);
           if (existing) existing.count += r.count;
@@ -2555,19 +2580,13 @@ export async function getDayBreakdown(bucket: string): Promise<DayBreakdown | nu
   const end = new Date(start.getTime() + (isHour ? 3_600_000 : 86_400_000) - 1);
 
   const supabase = createServiceClient();
+  type Row = { content_type: string; content_id: string | null; user_id: string | null };
   const [internalIds, viewsRes] = await Promise.all([
     getInternalUserIds(supabase),
-    supabase
-      .from("view_logs")
-      .select("content_type, content_id, user_id")
-      .gte("viewed_at", start.toISOString())
-      .lte("viewed_at", end.toISOString())
-      .limit(5000),
+    fetchRowsBetween<Row>(supabase, "view_logs", "content_type, content_id, user_id", "viewed_at", start, end),
   ]);
-
-  type Row = { content_type: string; content_id: string | null; user_id: string | null };
   const rows = excludeInternal(
-    ((viewsRes.data ?? []) as Row[]).map((r) => ({ ...r, userId: r.user_id })),
+    viewsRes.map((r) => ({ ...r, userId: r.user_id })),
     internalIds,
   );
 
