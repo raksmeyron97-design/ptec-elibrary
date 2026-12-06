@@ -74,33 +74,59 @@ header's About menu and in `sitemap.xml` but was not part of the About model, so
 it alone had no sub-navigation, no breadcrumb, no pager and no related-pages
 block.
 
-- **One plain institutional layout, shared with `/about/team`**
-  (`components/about/PeopleRoster.tsx`; `.roster-*` in `app/globals.css`).
-  Modelled on the college's own directory pages: a solid navy band names each
-  group (white text, a Lucide glyph, the count at the far end outside the
-  heading), a white panel sits beneath it, and the people are small portrait
-  cards in a grid — 4:5 portrait, bold navy name with the other script beneath,
-  the role in blue, a quiet detail line, and "View staff profile →". Flat on
-  purpose: no stage, no glass, no connectors, no motion — the ORDER of the
-  panels carries the hierarchy. A `leadership` section is first, its cards
-  centred and a little wider, and its band wears the gold rule the header and
-  footer already carry; a `grid` section is the standard roster, two across on
-  a phone and up to five on a wide screen. The band is literal navy
-  (`--color-blue-900`), not the brand token, which flips to a light blue in
-  dark mode where white text would fail. The card's profile link is stretched
-  over the card (its only interactive element) and its accessible name
-  contains the visible label ("View staff profile: <name>"). Measured on the
-  fourteen-person plaque data: 8,339 px → 5,188 px desktop, 14,772 px → 7,113 px
-  phone. Nothing in the page knows the words "Head" or "Deputy Head" — which
-  group leads, what it is called in either language and who is in it are
-  editorial data, and the treatment keys on `layout_variant`, never on the
-  text of a role.
+- **Three sections, in this order**, modelled on the structure (not the
+  colours or fonts) of BTEC's faculty pages, in PTEC's own navy and gold:
+  1. **Intro + Head's message** (`#message`, `components/about/CommitteeMessage.tsx`):
+     a gold eyebrow, a two-tone H2 ("Library **Committee**"; the accent is
+     gold-700 in light mode — the lighter gold-600 is 2.8:1 on white, under
+     even the large-text floor — and gold-300 in dark), the committee's
+     purpose in one sentence, then the Head's message as a signed letter with
+     the signer's portrait. **The letter is never written by the code.** Its
+     paragraphs live in `COMMITTEE_HEAD_MESSAGE` (`lib/about/content.ts`,
+     null until the library supplies them), and `resolveHeadMessage()`
+     (`lib/committee/presentation.ts`) renders it only when there is text in
+     either language AND `signerTeamMemberSlug` resolves to a PUBLISHED seat
+     on this committee — name, role and portrait are read from that seat, so a
+     signer who leaves the committee takes the signature with them.
+  2. **Organisation chart** (`#chart`, `components/about/CommitteeOrgChart.tsx`;
+     `.org-*` in `app/globals.css`): the college's printed poster rebuilt as
+     live HTML from the published seats — a gold double frame on paper, the
+     seal as a 6% watermark, the college name and the chart title in BOTH
+     scripts on either locale (it replicates an official bilingual document),
+     then the people in tiers. `orgChartTiers()` gives each member of a
+     `leadership` section a row of their own and every `grid` section one row;
+     a node is the portrait (a thin red frame, gold in dark mode) over Khmer
+     name, English name, role in both languages and qualification, and the
+     whole node is an overlay link to the staff profile ("View staff profile:
+     <name>"). It is a `<figure>` holding an `<ol>` of tiers, each a `<ul>` of
+     people with the group's name as hidden text, so a screen reader hears the
+     hierarchy as nested lists; every connector is a pseudo-element. From 48rem
+     a tier of 2–5 people hangs from a horizontal bus (a larger group wraps
+     without one — a bus across a wrapped row points at nobody); on a phone the
+     tiers stack, two across, off one vertical line down the left edge. The
+     reference poster image is NOT shipped: it carries a typo and goes stale.
+     **Print** — "Print / save chart as PDF" (`PrintPageAction isolate`) prints
+     the chart alone on one A4 portrait sheet (`@page org-chart`); verified with
+     the poster's own shape, two leadership rows and two rows of five.
+  3. **Committee groups** (`#groups`, `components/about/CommitteeGroupCards.tsx`):
+     one card per group on a full-width muted band — a navy icon tile in a
+     dashed gold ring (glyph by layout and position via `groupCardIcons()`,
+     never by name), the group's name and description, its member count, and
+     "View members". The button goes to `/about/team#members`, the team
+     roster, not to one of its panels: committee groups and team sections are
+     separate tables with nothing joining them.
+
+  Nothing in the page knows the words "Head" or "Deputy Head": which group
+  leads, what it is called in either language and who is in it are editorial
+  data, and every treatment keys on `layout_variant`, never on the text of a
+  role.
 - **Three states, not two.** A failed read renders a "temporarily unavailable"
   notice; an empty committee renders the "being prepared" state with the official
   contact route. Saying "no members are published" when the database did not
   answer is a false statement about the institution.
-- **No fabricated figures.** The only number on the page is the count of
-  published seats, printed once in the section header.
+- **No fabricated figures.** The only numbers on the page are counts of
+  published seats: the total beside the chart's heading, and each group's on
+  its card.
 - **Structured data**: `AboutPage` with the members as `member` of the library
   Organization (not `employee` — sitting on the committee is a role, and some
   holders of it are college staff rather than library staff), plus an `ItemList`
@@ -181,4 +207,5 @@ disagreeing.
 | `lib/committee/schema.test.ts` | source scan: no person field on `committee_members`, the cascade direction, the single-column unique index, RLS + revokes, no contact column in the public view, no `team_members` write in any committee action, a guard before every service client, an audit row per event, both-locale revalidation |
 | `lib/committee/roster.ts` + `lib/team/roster.ts` tests | each adapter keeps its page's order, drops empty groups, picks the right headline (and says which kind), offers no profile link without a slug, carries no contact field |
 | `components/about/PeopleRoster.test.tsx` | groups render in order with `group-<key>` anchors, leadership first, every profile link's accessible name contains its visible label, a missing photo or field draws initials or nothing — never a placeholder face or "N/A" |
-| `e2e/committee.spec.ts` | published seat shown, draft hidden, profile link reaches the canonical staff page, both locales, canonical + hreflang, ItemList counts only published seats, no phone overflow |
+| `lib/committee/presentation.test.ts` | the chart's tiers (one row per leadership office-holder, one per grid group, keyed on layout never role text), the group-card glyphs, and that the Head's message stays hidden without text AND a published signer — including the shipped empty default |
+| `e2e/committee.spec.ts` | one chart node per published seat, leadership tier first, draft hidden, node links reach the canonical staff page, group cards lead to the team roster, the message stays hidden, chart title in both scripts on /km, canonical + hreflang, ItemList counts only published seats, no overflow at 390px in either locale |
