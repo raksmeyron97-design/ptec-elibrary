@@ -10,9 +10,9 @@ file describes what is live in the code and how it decides.
 | 1b | `institutional_memberships` table (0179) — service role only | shipped |
 | 2 | Workspace identity verification + reader's membership request | shipped |
 | 3 | Admin decisions (`memberships` permission resource) | shipped |
-| **4** | **Book audience (`books.audience_scope`, 0187) enforced in reader, file and download routes** | **this document** |
-| **5** | **Search and AI exclusion of member-only text** | **this document (same release as 4)** |
-| 6 | PWA restrictions, rollout | not started |
+| 4 | Book audience (`books.audience_scope`, 0187) enforced in reader, file and download routes | shipped |
+| 5 | Search and AI exclusion of member-only text | shipped (with 4) |
+| **6** | **Offline copies follow the book's current rules; rollout runbook** | **this document** |
 
 Everything is behind `INSTITUTIONAL_ACCESS=on` — **off unless set, in every
 environment** (`lib/institutional/flag.ts`).
@@ -264,8 +264,56 @@ was changed.
 
 **No book is to be set to a members-only audience in production until
 protected storage for its file is confirmed (owner decision Q-C).** The form
-says so. Copies readers already saved to their devices while the book was
-public cannot be revoked (Phase 6 purges what the app itself stored).
+says so. A copy a reader saved to their device while the book was public is
+removed by the app the next time that device opens its offline library or
+offline reader online (Phase 6, below) — bytes already on a device can still
+be copied out of browser storage by anyone who looks; this is not DRM.
+
+## Phase 6 — a saved copy follows the book's current rules
+
+A save is checked once, online, when the reader presses **Save offline**. The
+KEEPING was never checked: the service worker answers `/api/books/<id>/file`
+cache-first, and `/offline-reader` reads Cache Storage directly, so a book
+saved while it was public stayed readable from the device after it became
+members-only, read-online-only or catalogue-only, or was withdrawn.
+
+- **The rule** is `canSaveOffline` from `resolveBookAccess()` for a NEUTRAL
+  viewer (`lib/books/offline-eligibility.ts`, pure). Neutral is exact, not an
+  approximation: no viewer may keep a members-only book offline (Q3), so the
+  answer is a fact about the book.
+- **`GET /api/books/offline-status?ids=…`** (up to 20 book ids — a device's
+  whole library) answers `{ id, keep, reason }` per book. No session, no
+  membership read, no cache (it exists to notice a change the `books` cache
+  may not have caught up with); rate-limited per IP (`RL_OFFLINE_STATUS_PER_MIN`,
+  default 60 — a college lab is many readers behind one address). A book absent
+  from a SUCCESSFUL read of published books is `not-found` and goes; a failed
+  read is a 503 carrying no verdicts, never an empty list. The policy columns
+  are dropped only when the database says they are missing.
+- **The device acts** (`revalidateOfflineBooks()`, `lib/offline.ts`) when
+  `/offline-books` or `/offline-reader` opens online: every copy answered
+  `keep: false` is removed, bytes and record, and the reader is told how many
+  (library) or why (reader, with a link to the book page). **It removes only
+  on an answer**: offline, a 5-second timeout, a 4xx/5xx or a body it does not
+  recognise removes nothing, so an outage cannot empty a reader's library. The
+  reader asks alongside the cache read, so an online open costs one short
+  request and an offline open costs nothing.
+- **`?offline=1` is refused for every book that may not be kept** — members-only
+  (Phase 4) and now read-online-only too. The detail page never offered the
+  button for either; this is the server saying the same thing to a request
+  made by hand. A refused save shows its own message with no "Try again".
+- **What it does not do, stated:** a copy stays readable OFFLINE until the
+  device next opens one of those two pages online — the device cannot be told
+  anything while it has no network. Nothing reaches into Cache Storage from
+  the server. The shared-device rule is unchanged: a different account signing
+  in removes the previous reader's copies; sign-out removes nothing.
+- **Pinned by** `lib/books/offline-eligibility.test.ts` (the rule equals
+  `canSaveOffline` over every file policy × audience × legacy flag),
+  `app/api/books/offline-status/route.test.ts`, `lib/offline.test.ts` (removes
+  only on `keep: false`; nothing on a failure, a timeout, a malformed or
+  self-contradicting answer), the Phase 6 block of
+  `lib/books/audience-boundary.test.ts`, and end to end by
+  `e2e/institutional-offline.spec.ts` against a local stack (seeded member
+  `member@ptec.local` with a Workspace identity and an active membership).
 
 ## Rollout
 
@@ -286,3 +334,27 @@ audience to PTEC members, then read it as an approved member (reader, no
 Download), as a signed-in non-member (notice), signed out (sign-in notice),
 and confirm `/api/books/<id>/download` answers 403 for both; set it back to
 Everyone.
+
+Phase 6 needs no migration and no switch: the status route answers whatever
+`INSTITUTIONAL_ACCESS` says.
+
+### Runbook — from switched off to the first members-only book
+
+Do these in order. Each step can be stopped at, and each has its own way back.
+
+| # | Step | Check before going on | Back out |
+|---|------|------------------------|----------|
+| 1 | Deploy with the switch off | `/api/me/institutional-membership` answers 404; every book page unchanged | — |
+| 2 | Set `INSTITUTIONAL_ACCESS=on`, restart | Dashboard panel shows for a `@ptec.edu.kh` Google sign-in; a Gmail sign-in is told why not | Unset, restart. Rows stay |
+| 3 | Approve one real request (a second librarian) | Reader's dashboard reads "active"; approving your own request is refused | Suspend the membership |
+| 4 | **Q-C: protected storage confirmed for the test book's file** | The file's storage address, fetched with no API key, is refused; the app still serves it to the member | — (blocking) |
+| 5 | Make ONE test book members-only | Member: reader, no Download, no Save offline. Non-member: notice. Signed out: sign-in notice. `/download` → 403 for all. `/api/books/<id>/file?offline=1` → 403 for the member | Set the audience back to Everyone (audited) |
+| 6 | Offline check with that book | On a device that saved it while public: open Downloaded books online → "can no longer be kept offline", the row is gone; offline first → still listed (expected), removed on the next online open | As step 5 |
+| 7 | Suspend the test member | Their next file request → 403 (`membership_suspended`), within the same reading session | Reactivate |
+| 8 | Real books, a few at a time | Each one's file passed step 4 first | Per book: back to Everyone |
+
+**Turning everything off.** Unset `INSTITUTIONAL_ACCESS` and restart: the panel
+and the membership route disappear and every members-only book is closed to
+everyone (the switch never opens a restriction). To reopen a book to everyone,
+set its audience back to Everyone. No migration needs reverting; 0187's column
+defaults every book to `public`.

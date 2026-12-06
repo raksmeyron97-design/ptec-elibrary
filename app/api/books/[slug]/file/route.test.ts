@@ -362,6 +362,28 @@ describe("GET /api/books/[slug]/file — file_access = catalogue_only", () => {
     expect(zimaFetch).toHaveBeenCalled();
   });
 
+  it("refuses ?offline=1 for a read-online-only book — it streams, it is not kept (Phase 6)", async () => {
+    maybeSingle.mockResolvedValue({
+      data: {
+        title: "A Book",
+        file_access: "read_online",
+        book_files: [{ file_url: "https://cdn.example/a.pdf", format: "pdf" }],
+      },
+      error: null,
+    });
+    const res = await GET(req("/api/books/abc-123/file?offline=1"), { params: params("abc-123") });
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("offline-not-allowed");
+    expect(zimaFetch).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "download_blocked" }));
+  });
+
+  it("still answers ?offline=1 for a book that may be kept", async () => {
+    const res = await GET(req("/api/books/abc-123/file?offline=1"), { params: params("abc-123") });
+    expect(res.status).toBe(206);
+    expect(zimaFetch).toHaveBeenCalled();
+  });
+
   it("still serves a book whose file_access is absent", async () => {
     // Already the default fixture, asserted explicitly: a pre-0151 row, or a
     // select that fell back, must never read as restricted.

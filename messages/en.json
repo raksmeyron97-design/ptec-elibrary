@@ -9898,7 +9898,13 @@
     "bannerOnline": "Back online.",
     "bannerAction": "Downloaded books",
     "recentlyViewedTitle": "Recently viewed on this device",
-    "recentlyViewedNote": "Pages you opened recently may still open without a connection."
+    "recentlyViewedNote": "Pages you opened recently may still open without a connection.",
+    "keepRule": "Books that can be read online only, or only by PTEC members, can’t be kept on this device. If a saved book’s access changes, its copy is removed the next time you open this page online.",
+    "removedForAccessChange": "{count, plural, one {# saved book can no longer be kept offline and was removed from this device.} other {# saved books can no longer be kept offline and were removed from this device.}} You may still be able to read them online.",
+    "revokedTitle": "This book can no longer be kept offline",
+    "revokedBody": "Its access has changed, so the copy saved on this device was removed. You may still be able to read it online.",
+    "openBookPage": "Open the book page",
+    "errorForbidden": "This book can’t be saved for offline reading. You may still be able to read it online."
   },
   "errors": {
     "title": "We couldn’t load this page",

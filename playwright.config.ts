@@ -84,6 +84,11 @@ export default defineConfig({
       // Tests run back to back as one user, so every second request lands
       // inside the 5s burst window and is answered "slow down".
       AI_COOLDOWN_MS: process.env.AI_COOLDOWN_MS || '0',
+      // Institutional Book Access: the e2e stack seeds an active member, and
+      // e2e/institutional-offline.spec.ts reads a members-only book as them.
+      // Off in production unless the box sets it; on here so the members-only
+      // paths are exercised against a real stack rather than only in units.
+      INSTITUTIONAL_ACCESS: process.env.INSTITUTIONAL_ACCESS || 'on',
       NEXT_PUBLIC_TURNSTILE_SITE_KEY:
         process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
     },

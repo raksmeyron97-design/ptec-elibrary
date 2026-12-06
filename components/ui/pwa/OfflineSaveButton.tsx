@@ -178,10 +178,19 @@ export default function OfflineSaveButton({
             ? t("errorStorage")
             : errorCode === "unsupported"
               ? t("errorUnsupported")
-              : t("errorGeneric")}{" "}
-          <button type="button" onClick={save} className="focus-field font-semibold underline underline-offset-2">
-            {t("retry")}
-          </button>
+              : errorCode === "forbidden"
+                ? t("errorForbidden")
+                : t("errorGeneric")}
+          {/* A refusal is the library's rule, not a fault: retrying asks the
+              same question and gets the same answer. */}
+          {errorCode !== "forbidden" && (
+            <>
+              {" "}
+              <button type="button" onClick={save} className="focus-field font-semibold underline underline-offset-2">
+                {t("retry")}
+              </button>
+            </>
+          )}
         </p>
       )}
     </div>

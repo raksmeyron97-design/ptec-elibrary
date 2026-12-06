@@ -250,6 +250,23 @@ export async function GET(
     }
   }
 
+  // ── Keeping a copy (Phase 6) ───────────────────────────────────────────────
+  //
+  // `?offline=1` is the Save offline fetch, and only a book that may be KEPT
+  // answers it. A read-online-only book streams to the viewer but is not
+  // saved: a saved copy is served cache-first by the service worker and
+  // outlives the policy that allowed it. The detail page never offers the
+  // button for one; this is the server saying the same thing to a request
+  // made by hand. (Members-only was refused above; catalogue-only and no-file
+  // never get this far.)
+  if (searchParams.get("offline") === "1" && !policy.canSaveOffline) {
+    logSecurityEvent({ type: "download_blocked", where: "/api/books/[slug]/file", userId: user.id });
+    return NextResponse.json(
+      { error: "This book can be read online only.", reason: "offline-not-allowed" },
+      { status: 403, headers: { "Cache-Control": "private, no-cache, no-store" } },
+    );
+  }
+
   const fileUrl = book.fileUrl;
   const safeTitle = encodeURIComponent(`${book.title}.pdf`);
   // Always inline. `attachment` is the gated /download route's business now;
