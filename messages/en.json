@@ -9633,6 +9633,12 @@
         "title": "Profile of the Management Team, Lecturers and Officers — Department of Educational Research and Library",
         "caption": "The committee as the college publishes it: the leadership first, then each group in order. Select a person to open their staff profile.",
         "print": "Print / save chart as PDF"
+      },
+      "groups": {
+        "heading": "Committee groups",
+        "viewMembers": "View members",
+        "viewMembersOf": "View members: {group}",
+        "count": "{count, plural, one {# member} other {# members}}"
       }
     }
   },

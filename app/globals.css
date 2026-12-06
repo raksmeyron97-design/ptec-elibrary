@@ -2017,8 +2017,79 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   }
 }
 
+/* The group cards, on a muted band that runs the full width of the window.
+   The band is drawn with a spread shadow clipped to the section's own height
+   rather than a 100vw box, which would add a horizontal scrollbar wherever
+   the vertical one takes space. */
+.committee-groups {
+  padding-block: 3rem;
+  background: var(--ptec-surface-brand-soft);
+  box-shadow: 0 0 0 100vmax var(--ptec-surface-brand-soft);
+  clip-path: inset(0 -100vmax);
+}
+.committee-group-card {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.75rem 1.5rem 1.5rem;
+  border: 1px solid var(--ptec-divider);
+  border-radius: 0.75rem;
+  background: var(--ptec-bg-surface);
+  box-shadow: 0 1px 2px rgb(11 21 48 / 0.06);
+}
+/* A navy tile with a dashed gold ring held 6px off it. */
+.committee-group-card__icon {
+  position: relative;
+  display: inline-flex;
+  width: 4rem;
+  height: 4rem;
+  margin: 0.5rem 0 0 0.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--color-blue-900);
+  color: #fff;
+}
+.committee-group-card__icon::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 2px dashed var(--color-gold-500);
+  border-radius: 9999px;
+}
+.committee-group-card__count {
+  margin: 1rem 0 1.25rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 9999px;
+  background: var(--ptec-surface-brand-soft);
+  color: var(--ptec-brand);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+/* Brand tokens rather than literal navy: navy on the dark surface would be a
+   button with no visible edge. The token pair holds 4.5:1 in both themes. */
+.committee-group-card__button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  margin-top: auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: 0.5rem;
+  background: var(--ptec-brand);
+  color: var(--ptec-brand-contrast);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 200ms ease-out;
+}
+.committee-group-card__button:hover {
+  background: var(--ptec-brand-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .org-node {
+  .org-node,
+  .committee-group-card__button {
     transition: none !important;
   }
 }
@@ -2110,6 +2181,11 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   .org-chart__caption {
     display: none !important;
   }
+  .committee-groups {
+    box-shadow: none;
+    clip-path: none;
+  }
+
   /* Print ONE element alone: hide everything that is neither the target, inside
      it, nor one of its ancestors, and collapse the ancestors' spacing. */
   html[data-print-isolate]

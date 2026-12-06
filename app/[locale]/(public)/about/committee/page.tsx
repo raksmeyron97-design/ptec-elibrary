@@ -15,6 +15,7 @@ import { resolveHeadMessage } from "@/lib/committee/presentation";
 import AboutPageShell from "@/components/about/AboutPageShell";
 import CommitteeMessage from "@/components/about/CommitteeMessage";
 import CommitteeOrgChart from "@/components/about/CommitteeOrgChart";
+import CommitteeGroupCards from "@/components/about/CommitteeGroupCards";
 import PrintPageAction from "@/components/about/PrintPageAction";
 import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
 import {
@@ -313,6 +314,21 @@ export default async function LibraryCommitteePage({
           </>
         )}
       </AboutSection>
+
+      {/* §3 — one card per group, on a muted full-width band. */}
+      {!unavailable && total > 0 && (
+        <CommitteeGroupCards
+          groups={roster}
+          locale={locale}
+          copy={{
+            heading: tc("groups.heading"),
+            unsectioned: tr("unsectioned"),
+            count: (count) => tc("groups.count", { count }),
+            viewMembers: tc("groups.viewMembers"),
+            viewMembersOf: (group) => tc("groups.viewMembersOf", { group }),
+          }}
+        />
+      )}
 
       <ContentLastUpdated
         reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
