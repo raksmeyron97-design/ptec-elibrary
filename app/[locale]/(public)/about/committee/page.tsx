@@ -13,8 +13,9 @@ import { toAboutLocale, formatDate } from "@/lib/about/format";
 import { ABOUT_CONTENT_REVIEWED_AT, COMMITTEE_HEAD_MESSAGE } from "@/lib/about/content";
 import { resolveHeadMessage } from "@/lib/committee/presentation";
 import AboutPageShell from "@/components/about/AboutPageShell";
-import PeopleRoster from "@/components/about/PeopleRoster";
 import CommitteeMessage from "@/components/about/CommitteeMessage";
+import CommitteeOrgChart from "@/components/about/CommitteeOrgChart";
+import PrintPageAction from "@/components/about/PrintPageAction";
 import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
 import {
   AboutSection,
@@ -79,6 +80,12 @@ export default async function LibraryCommitteePage({
 
   const t = await getTranslations("about");
   const tc = await getTranslations("about.committee");
+  const tr = await getTranslations("about.roster");
+  // The chart's title is printed in BOTH scripts whatever the page locale —
+  // it replicates the college's bilingual poster — so both catalogues are
+  // read explicitly.
+  const tcKm = await getTranslations({ locale: "km", namespace: "about.committee" });
+  const tcEn = await getTranslations({ locale: "en", namespace: "about.committee" });
   const [{ groups, unavailable }, cfg, org] = await Promise.all([
     getPublicCommitteeData(),
     getSiteConfig(),
@@ -254,20 +261,14 @@ export default async function LibraryCommitteePage({
         }}
       />
 
-      {/* ── The roster ───────────────────────────────────────────────────
-          There is deliberately no band of statistics here. The honest figure
-          — how many members are published — is stated once, in the section
-          header where a reader expects it; a card reading "1 Committee
-          members" says nothing except how small the list is. */}
+      {/* §2 — the organisation chart, with the page's three states. There is
+          deliberately no band of statistics: the honest figure — how many
+          seats are published — is stated once, beside the section heading. */}
       <AboutSection
-        id="members"
-        title={tc("roster.heading")}
-        /* The standfirst says what the list IS; the count says how big it is.
-           They were one string before, which made the section's only
-           description read "12 members". */
-        description={total > 0 ? tc("roster.standfirst") : null}
+        id="chart"
+        title={tc("chart.heading")}
         action={
-          total > 0 ? (
+          total > 0 && !unavailable ? (
             <span className="inline-flex items-center rounded-full border border-divider bg-paper px-3 py-1 text-sm font-semibold text-text-body">
               {tc("roster.count", { count: total })}
             </span>
@@ -292,7 +293,24 @@ export default async function LibraryCommitteePage({
             }
           />
         ) : (
-          <PeopleRoster groups={roster} locale={locale} />
+          <>
+            <div className="mb-5 flex justify-end">
+              <PrintPageAction label={tc("chart.print")} isolate="#committee-org-chart" />
+            </div>
+            <CommitteeOrgChart
+              groups={roster}
+              locale={locale}
+              copy={{
+                collegeKm: org.institutionNameKm,
+                collegeEn: org.institutionName,
+                titleKm: tcKm("chart.title"),
+                titleEn: tcEn("chart.title"),
+                caption: tc("chart.caption"),
+                viewProfileOf: (name) => tr("viewProfileOf", { name }),
+                noPhoto: tr("noPhoto"),
+              }}
+            />
+          </>
         )}
       </AboutSection>
 

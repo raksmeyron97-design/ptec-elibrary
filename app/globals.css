@@ -1732,6 +1732,401 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   }
 }
 
+/* The organisation chart — the college's printed poster rebuilt as HTML.
+
+   Frame: gold outside, a navy hairline inside, paper between. Text on the
+   paper uses the theme tokens, so it stays legible when the paper turns dark;
+   the gold frame is the one literal colour that holds in both themes.
+
+   Connectors are pseudo-elements only:
+     • phone   — one vertical line down the left edge of the tier list, with a
+                 short tick into each tier: the tree still reads top-down
+                 without asking five portraits to share a 390 px row;
+     • ≥ 48rem — a vertical line between tiers, and for a tier of 2–5 people
+                 (`.org-tier--bus`) a horizontal bus with a drop to each node.
+                 A larger group wraps without a bus: a bus drawn across a
+                 wrapped row points at nobody.
+   `print` takes the wide layout too — a printed page is narrower than 48rem
+   but is laid out like the poster, five across. */
+.org-chart {
+  --org-paper: #fffdf7;
+  --org-line: var(--color-blue-900);
+  --org-node-frame: #b42318;
+  max-width: 62rem;
+  margin: 0 auto;
+  page: org-chart;
+}
+.dark .org-chart {
+  --org-paper: var(--ptec-bg-surface);
+  --org-line: var(--color-blue-300);
+  --org-node-frame: var(--color-gold-400);
+}
+.org-chart__frame {
+  padding: 0.5rem;
+  border: 6px solid var(--color-gold-500);
+  background: var(--org-paper);
+  box-shadow: 0 10px 30px -18px rgb(11 21 48 / 0.45);
+}
+.org-chart__paper {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 1.25rem 0.875rem 1.75rem;
+  border: 1px solid var(--org-line);
+  background: var(--org-paper);
+}
+.org-chart__watermark {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(80%, 36rem);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0.06;
+  pointer-events: none;
+}
+.org-chart__header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.875rem;
+}
+.org-chart__seal {
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+}
+.org-chart__college-km {
+  margin: 0;
+  color: var(--ptec-text-heading);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.org-chart__college-en {
+  margin: 0;
+  color: var(--ptec-brand);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.org-chart__title-km {
+  margin: 1.25rem 0 0;
+  color: var(--ptec-text-heading);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+.org-chart__title-en {
+  margin: 0.25rem 0 0;
+  color: var(--ptec-text-body);
+  font-family: var(--font-serif);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.org-chart__tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin: 1.75rem 0 0;
+  padding: 0 0 0 0.875rem;
+  border-left: 2px solid var(--org-line);
+  list-style: none;
+}
+.org-tier {
+  position: relative;
+}
+.org-tier::before {
+  content: "";
+  position: absolute;
+  top: 3rem;
+  left: -0.875rem;
+  width: 0.625rem;
+  height: 2px;
+  background: var(--org-line);
+}
+.org-tier__people {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  row-gap: 1rem;
+}
+.org-tier__slot {
+  position: relative;
+  width: 50%;
+  padding: 0 0.375rem;
+}
+.org-node {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.25rem 0.375rem;
+  border-radius: 0.375rem;
+  text-align: center;
+  transition: background-color 200ms ease-out;
+}
+.org-node:has(.org-node__link:hover) {
+  background: color-mix(in oklab, var(--ptec-brand) 7%, transparent);
+}
+.org-node__photo {
+  position: relative;
+  width: 100%;
+  max-width: 8.5rem;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 2px solid var(--org-node-frame);
+  background: var(--ptec-surface-brand-soft);
+}
+.org-node__monogram {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--ptec-brand);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.org-node__name-km {
+  margin: 0.5rem 0 0;
+  color: var(--ptec-text-heading);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.org-node__name-en {
+  margin: 0.125rem 0 0;
+  color: var(--ptec-text-heading);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.org-node__role {
+  margin: 0.375rem 0 0;
+  color: var(--ptec-brand);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.org-node__role--en {
+  margin-top: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.org-node__detail {
+  margin: 0.25rem 0 0;
+  color: var(--ptec-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+/* The overlay link: it covers the node, so its own focus ring wraps the
+   whole card — one indicator, from the shared focus system. */
+.org-node__link {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.org-chart__caption {
+  margin-top: 0.875rem;
+  color: var(--ptec-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+@media print, (min-width: 48rem) {
+  .org-chart__paper {
+    padding: 1.75rem 1.5rem 2.25rem;
+  }
+  .org-chart__seal {
+    width: 4rem;
+    height: 4rem;
+  }
+  .org-chart__college-km {
+    font-size: 1.375rem;
+  }
+  .org-chart__college-en {
+    font-size: 1.125rem;
+  }
+  .org-chart__tiers {
+    gap: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .org-tier {
+    padding-top: 1.75rem;
+  }
+  .org-tier:first-child {
+    padding-top: 0;
+  }
+  /* The line from the tier above. */
+  .org-tier::before {
+    top: 0;
+    left: 50%;
+    width: 2px;
+    height: 1.75rem;
+    margin-left: -1px;
+  }
+  .org-tier:first-child::before {
+    display: none;
+  }
+  .org-tier__people {
+    justify-content: center;
+  }
+  .org-tier__slot {
+    width: 20%;
+    padding: 0 0.5rem;
+  }
+  .org-tier--bus .org-tier__slot {
+    padding-top: 1rem;
+  }
+  /* The drop from the bus to the node… */
+  .org-tier--bus .org-tier__slot::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2px;
+    height: 1rem;
+    margin-left: -1px;
+    background: var(--org-line);
+  }
+  /* …and this node's share of the bus, from the first centre to the last. */
+  .org-tier--bus .org-tier__slot::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 2px;
+    background: var(--org-line);
+  }
+  .org-tier--bus .org-tier__slot:first-child::after {
+    left: 50%;
+  }
+  .org-tier--bus .org-tier__slot:last-child::after {
+    right: 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .org-node {
+    transition: none !important;
+  }
+}
+
+/* Printed on its own (PrintPageAction `isolate`) or with the page, the chart
+   is one A4 portrait sheet: portraits shrink, the watermark and colours are
+   kept, and the links — which print as nothing — are dropped. */
+@page org-chart {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@media print {
+  .org-chart {
+    max-width: none;
+    break-inside: avoid;
+  }
+  .org-chart__frame,
+  .org-chart__paper,
+  .org-chart__watermark,
+  .org-node__photo {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .org-chart__frame {
+    box-shadow: none;
+  }
+  /* Sized so the poster's own shape — two leadership rows and two rows of
+     five — fits one A4 sheet with room for longer names. */
+  .org-chart__paper {
+    padding: 0.875rem 0.75rem 1rem;
+  }
+  .org-chart__seal {
+    width: 3rem;
+    height: 3rem;
+  }
+  .org-chart__college-km {
+    font-size: 1.125rem;
+  }
+  .org-chart__college-en {
+    font-size: 0.9375rem;
+  }
+  .org-chart__title-km {
+    margin-top: 0.625rem;
+    font-size: 0.8125rem;
+  }
+  .org-chart__title-en {
+    font-size: 0.75rem;
+  }
+  .org-chart__tiers {
+    margin-top: 1rem;
+  }
+  .org-tier {
+    padding-top: 1rem;
+    break-inside: avoid;
+  }
+  .org-tier::before {
+    height: 1rem;
+  }
+  .org-tier--bus .org-tier__slot {
+    padding-top: 0.625rem;
+  }
+  .org-tier--bus .org-tier__slot::before {
+    height: 0.625rem;
+  }
+  .org-tier__slot {
+    padding: 0 0.25rem;
+  }
+  .org-node {
+    padding: 0.125rem 0 0.25rem;
+  }
+  .org-node__photo {
+    max-width: 4.25rem;
+    border-width: 1.5px;
+  }
+  .org-node__name-km {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+  }
+  .org-node__name-en,
+  .org-node__role--en,
+  .org-node__detail {
+    font-size: 0.625rem;
+  }
+  .org-node__role {
+    margin-top: 0.125rem;
+    font-size: 0.6875rem;
+  }
+  .org-node__link,
+  .org-chart__caption {
+    display: none !important;
+  }
+  /* Print ONE element alone: hide everything that is neither the target, inside
+     it, nor one of its ancestors, and collapse the ancestors' spacing. */
+  html[data-print-isolate]
+    body
+    *:not(:has([data-print-isolate-target])):not([data-print-isolate-target]):not(
+      [data-print-isolate-target] *
+    ) {
+    display: none !important;
+  }
+  html[data-print-isolate] :has([data-print-isolate-target]) {
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+  }
+}
+
 /* ── Team page (/about/team) ──────────────────────────────────────────────
    The people themselves are drawn by the shared .roster-* system above.
    Only the page's introduction strip is team-specific. */

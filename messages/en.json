@@ -9600,8 +9600,7 @@
       },
       "roster": {
         "heading": "Committee members",
-        "count": "{count, plural, one {# member} other {# members}}",
-        "standfirst": "The management team, lecturers and officers who serve on the committee, grouped as the college publishes them."
+        "count": "{count, plural, one {# member} other {# members}}"
       },
       "empty": {
         "heading": "Committee information is being prepared",
@@ -9628,6 +9627,12 @@
       "message": {
         "heading": "Message from the Head",
         "signoff": "Kind regards,"
+      },
+      "chart": {
+        "heading": "Organisation chart",
+        "title": "Profile of the Management Team, Lecturers and Officers — Department of Educational Research and Library",
+        "caption": "The committee as the college publishes it: the leadership first, then each group in order. Select a person to open their staff profile.",
+        "print": "Print / save chart as PDF"
       }
     }
   },
