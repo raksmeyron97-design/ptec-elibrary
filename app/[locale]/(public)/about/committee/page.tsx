@@ -8,16 +8,20 @@ import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import { getPublicCommitteeData } from "@/lib/committee/data";
 import { publishedCount, type PublicCommitteeMember } from "@/lib/committee/public";
+import { committeeRosterGroups } from "@/lib/committee/roster";
 import { toAboutLocale, formatDate } from "@/lib/about/format";
-import { ABOUT_CONTENT_REVIEWED_AT } from "@/lib/about/content";
+import { ABOUT_CONTENT_REVIEWED_AT, COMMITTEE_HEAD_MESSAGE } from "@/lib/about/content";
+import { resolveHeadMessage } from "@/lib/committee/presentation";
 import AboutPageShell from "@/components/about/AboutPageShell";
-import CommitteeRoster from "@/components/about/CommitteeRoster";
+import CommitteeMessage from "@/components/about/CommitteeMessage";
+import CommitteeOrgChart from "@/components/about/CommitteeOrgChart";
+import CommitteeGroupCards from "@/components/about/CommitteeGroupCards";
+import PrintPageAction from "@/components/about/PrintPageAction";
 import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
 import {
   AboutSection,
   ContentLastUpdated,
   EmptyContentState,
-  InformationCard,
   NoticePanel,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
@@ -77,13 +81,24 @@ export default async function LibraryCommitteePage({
 
   const t = await getTranslations("about");
   const tc = await getTranslations("about.committee");
-  const [{ groups, unavailable }, cfg] = await Promise.all([
+  const tr = await getTranslations("about.roster");
+  // The chart's title is printed in BOTH scripts whatever the page locale —
+  // it replicates the college's bilingual poster — so both catalogues are
+  // read explicitly.
+  const tcKm = await getTranslations({ locale: "km", namespace: "about.committee" });
+  const tcEn = await getTranslations({ locale: "en", namespace: "about.committee" });
+  const [{ groups, unavailable }, cfg, org] = await Promise.all([
     getPublicCommitteeData(),
     getSiteConfig(),
+    getOrgIdentity(),
   ]);
 
   const members = groups.flatMap((group) => group.members);
   const total = publishedCount(groups);
+  // One shape for all three sections, so the message's signer, the chart and
+  // the group cards cannot disagree about who sits where.
+  const roster = committeeRosterGroups(groups);
+  const headMessage = resolveHeadMessage(COMMITTEE_HEAD_MESSAGE, roster, locale);
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
 
   const pageUrl = `${SITE_URL}${locale === "km" ? "/km" : ""}/about/committee`;
@@ -227,29 +242,34 @@ export default async function LibraryCommitteePage({
       }
     >
 
-      {/* ── What the committee is ────────────────────────────────────── */}
-      <AboutSection id="purpose" title={tc("purpose.heading")}>
-        <InformationCard>
-          <p className="about-copy about-measure text-[15px] text-text-body">
-            {tc("purpose.body")}
-          </p>
-        </InformationCard>
-      </AboutSection>
+      {/* §1 — eyebrow, two-tone heading, the committee's purpose, and the
+          Head's message. The message stays hidden until the library supplies
+          its text AND the signer resolves to a published seat (see
+          COMMITTEE_HEAD_MESSAGE); this section renders even when there are no
+          seats, because the purpose is true either way. */}
+      <CommitteeMessage
+        locale={locale}
+        message={headMessage}
+        copy={{
+          eyebrow: tc("category"),
+          headlineLead: tc("headline.lead"),
+          headlineAccent: tc("headline.accent"),
+          purpose: tc("purpose.body"),
+          messageHeading: tc("message.heading"),
+          signoff: tc("message.signoff"),
+          department: tc("department"),
+          college: locale === "km" ? org.institutionNameKm : org.institutionName,
+        }}
+      />
 
-      {/* ── The roster ───────────────────────────────────────────────────
-          There is deliberately no band of statistics here. The honest figure
-          — how many members are published — is stated once, in the section
-          header where a reader expects it; a card reading "1 Committee
-          members" says nothing except how small the list is. */}
+      {/* §2 — the organisation chart, with the page's three states. There is
+          deliberately no band of statistics: the honest figure — how many
+          seats are published — is stated once, beside the section heading. */}
       <AboutSection
-        id="members"
-        title={tc("roster.heading")}
-        /* The standfirst says what the list IS; the count says how big it is.
-           They were one string before, which made the section's only
-           description read "12 members". */
-        description={total > 0 ? tc("roster.standfirst") : null}
+        id="chart"
+        title={tc("chart.heading")}
         action={
-          total > 0 ? (
+          total > 0 && !unavailable ? (
             <span className="inline-flex items-center rounded-full border border-divider bg-paper px-3 py-1 text-sm font-semibold text-text-body">
               {tc("roster.count", { count: total })}
             </span>
@@ -274,9 +294,41 @@ export default async function LibraryCommitteePage({
             }
           />
         ) : (
-          <CommitteeRoster groups={groups} locale={locale} />
+          <>
+            <div className="mb-5 flex justify-end">
+              <PrintPageAction label={tc("chart.print")} isolate="#committee-org-chart" />
+            </div>
+            <CommitteeOrgChart
+              groups={roster}
+              locale={locale}
+              copy={{
+                collegeKm: org.institutionNameKm,
+                collegeEn: org.institutionName,
+                titleKm: tcKm("chart.title"),
+                titleEn: tcEn("chart.title"),
+                caption: tc("chart.caption"),
+                viewProfileOf: (name) => tr("viewProfileOf", { name }),
+                noPhoto: tr("noPhoto"),
+              }}
+            />
+          </>
         )}
       </AboutSection>
+
+      {/* §3 — one card per group, on a muted full-width band. */}
+      {!unavailable && total > 0 && (
+        <CommitteeGroupCards
+          groups={roster}
+          locale={locale}
+          copy={{
+            heading: tc("groups.heading"),
+            unsectioned: tr("unsectioned"),
+            count: (count) => tc("groups.count", { count }),
+            viewMembers: tc("groups.viewMembers"),
+            viewMembersOf: (group) => tc("groups.viewMembersOf", { group }),
+          }}
+        />
+      )}
 
       <ContentLastUpdated
         reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}

@@ -16,6 +16,11 @@
 //
 // Previously-closed sections are restored afterwards so the reader's screen
 // is left exactly as they had it.
+//
+// `isolate` prints ONE element alone (the committee's organisation chart): the
+// button marks it and the document for the duration of the print, and a print
+// rule in app/globals.css hides everything that is neither that element, inside
+// it, nor one of its ancestors. A plain Ctrl+P still prints the whole page.
 
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
@@ -24,10 +29,13 @@ export default function PrintPageAction({
   label,
   hint,
   targetSelector = ".about-page",
+  isolate,
 }: {
   label: string;
   hint?: string;
   targetSelector?: string;
+  /** Selector of the one element to print alone; omit to print the page. */
+  isolate?: string;
 }) {
   const [canPrint, setCanPrint] = useState(false);
 
@@ -46,10 +54,19 @@ export default function PrintPageAction({
       el.open = true;
     });
 
+    const isolated = isolate ? document.querySelector(isolate) : null;
+    if (isolated) {
+      isolated.setAttribute("data-print-isolate-target", "");
+      document.documentElement.setAttribute("data-print-isolate", "");
+    }
+
+    // Idempotent: it runs from `afterprint` AND from the timer below.
     const restore = () => {
       collapsed.forEach((el) => {
         el.open = false;
       });
+      isolated?.removeAttribute("data-print-isolate-target");
+      document.documentElement.removeAttribute("data-print-isolate");
       window.removeEventListener("afterprint", restore);
     };
     window.addEventListener("afterprint", restore);

@@ -838,3 +838,26 @@ export const SPECIAL_COLLECTIONS: SpecialCollection[] = [
     href: JOURNALS_PATH,
   },
 ];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LIBRARY COMMITTEE  (/about/committee)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The Head's message on /about/committee — a signed letter, so its text must
+ * come from the library and its publication must be approved by the person it
+ * is attributed to. Nothing is written here on the library's behalf.
+ *
+ * Paragraphs per language. The block renders only when the reader's language
+ * (or, failing that, the other one) has text AND `signerTeamMemberSlug`
+ * resolves to a published committee seat; the signer's name, role and portrait
+ * are read from that seat (lib/committee/presentation.ts → resolveHeadMessage).
+ *
+ * TODO(library): supply the message in English and Khmer, the Head's approval
+ * to publish it, and the Head's /about/team profile slug.
+ */
+export const COMMITTEE_HEAD_MESSAGE: {
+  en: readonly string[] | null;
+  km: readonly string[] | null;
+  signerTeamMemberSlug: string | null;
+} = { en: null, km: null, signerTeamMemberSlug: null };
