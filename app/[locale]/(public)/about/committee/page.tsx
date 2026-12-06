@@ -8,10 +8,11 @@ import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import { getPublicCommitteeData } from "@/lib/committee/data";
 import { publishedCount, type PublicCommitteeMember } from "@/lib/committee/public";
+import { committeeRosterGroups } from "@/lib/committee/roster";
 import { toAboutLocale, formatDate } from "@/lib/about/format";
 import { ABOUT_CONTENT_REVIEWED_AT } from "@/lib/about/content";
 import AboutPageShell from "@/components/about/AboutPageShell";
-import CommitteeRoster from "@/components/about/CommitteeRoster";
+import PeopleRoster from "@/components/about/PeopleRoster";
 import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
 import {
   AboutSection,
@@ -274,7 +275,7 @@ export default async function LibraryCommitteePage({
             }
           />
         ) : (
-          <CommitteeRoster groups={groups} locale={locale} />
+          <PeopleRoster groups={committeeRosterGroups(groups)} locale={locale} />
         )}
       </AboutSection>
 

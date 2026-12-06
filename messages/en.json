@@ -1924,7 +1924,6 @@
     "badgeBookPdf": "E-book · PDF",
     "actionWhere": "Where to find it",
     "subjectClass": {
-      "000": "000 General works & computing",
       "100": "100 Philosophy & psychology",
       "200": "200 Religion",
       "300": "300 Social sciences",
@@ -1934,7 +1933,8 @@
       "600": "600 Technology & applied science",
       "700": "700 Arts & recreation",
       "800": "800 Literature",
-      "900": "900 History & geography"
+      "900": "900 History & geography",
+      "000": "000 General works & computing"
     },
     "advFieldViews": "Views",
     "advMinViews": "Minimum views",
@@ -9601,6 +9601,17 @@
         "hoursLabel": "Hours"
       }
     },
+    "roster": {
+      "unsectioned": "Other members",
+      "count": "{count, plural, one {# member} other {# members}}",
+      "roleLabel": "Committee role",
+      "positionLabel": "Position",
+      "responsibilityLabel": "Responsibility",
+      "educationLabel": "Qualification",
+      "viewProfile": "View staff profile",
+      "viewProfileOf": "View staff profile: {name}",
+      "noPhoto": "No portrait available"
+    },
     "committee": {
       "title": "Library Committee",
       "metaTitle": "Library Committee",
@@ -9613,18 +9624,8 @@
       },
       "roster": {
         "heading": "Committee members",
-        "unsectioned": "Other members",
         "count": "{count, plural, one {# member} other {# members}}",
         "standfirst": "The management team, lecturers and officers who serve on the committee, grouped as the college publishes them."
-      },
-      "member": {
-        "roleLabel": "Committee role",
-        "positionLabel": "Position",
-        "responsibilityLabel": "Responsibility",
-        "educationLabel": "Qualification",
-        "viewProfile": "View staff profile",
-        "viewProfileOf": "View staff profile: {name}",
-        "noPhoto": "No portrait available"
       },
       "empty": {
         "heading": "Committee information is being prepared",
