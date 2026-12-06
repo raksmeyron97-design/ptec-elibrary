@@ -10,15 +10,16 @@ import { getPublicCommitteeData } from "@/lib/committee/data";
 import { publishedCount, type PublicCommitteeMember } from "@/lib/committee/public";
 import { committeeRosterGroups } from "@/lib/committee/roster";
 import { toAboutLocale, formatDate } from "@/lib/about/format";
-import { ABOUT_CONTENT_REVIEWED_AT } from "@/lib/about/content";
+import { ABOUT_CONTENT_REVIEWED_AT, COMMITTEE_HEAD_MESSAGE } from "@/lib/about/content";
+import { resolveHeadMessage } from "@/lib/committee/presentation";
 import AboutPageShell from "@/components/about/AboutPageShell";
 import PeopleRoster from "@/components/about/PeopleRoster";
+import CommitteeMessage from "@/components/about/CommitteeMessage";
 import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
 import {
   AboutSection,
   ContentLastUpdated,
   EmptyContentState,
-  InformationCard,
   NoticePanel,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
@@ -78,13 +79,18 @@ export default async function LibraryCommitteePage({
 
   const t = await getTranslations("about");
   const tc = await getTranslations("about.committee");
-  const [{ groups, unavailable }, cfg] = await Promise.all([
+  const [{ groups, unavailable }, cfg, org] = await Promise.all([
     getPublicCommitteeData(),
     getSiteConfig(),
+    getOrgIdentity(),
   ]);
 
   const members = groups.flatMap((group) => group.members);
   const total = publishedCount(groups);
+  // One shape for all three sections, so the message's signer, the chart and
+  // the group cards cannot disagree about who sits where.
+  const roster = committeeRosterGroups(groups);
+  const headMessage = resolveHeadMessage(COMMITTEE_HEAD_MESSAGE, roster, locale);
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
 
   const pageUrl = `${SITE_URL}${locale === "km" ? "/km" : ""}/about/committee`;
@@ -228,14 +234,25 @@ export default async function LibraryCommitteePage({
       }
     >
 
-      {/* ── What the committee is ────────────────────────────────────── */}
-      <AboutSection id="purpose" title={tc("purpose.heading")}>
-        <InformationCard>
-          <p className="about-copy about-measure text-[15px] text-text-body">
-            {tc("purpose.body")}
-          </p>
-        </InformationCard>
-      </AboutSection>
+      {/* §1 — eyebrow, two-tone heading, the committee's purpose, and the
+          Head's message. The message stays hidden until the library supplies
+          its text AND the signer resolves to a published seat (see
+          COMMITTEE_HEAD_MESSAGE); this section renders even when there are no
+          seats, because the purpose is true either way. */}
+      <CommitteeMessage
+        locale={locale}
+        message={headMessage}
+        copy={{
+          eyebrow: tc("category"),
+          headlineLead: tc("headline.lead"),
+          headlineAccent: tc("headline.accent"),
+          purpose: tc("purpose.body"),
+          messageHeading: tc("message.heading"),
+          signoff: tc("message.signoff"),
+          department: tc("department"),
+          college: locale === "km" ? org.institutionNameKm : org.institutionName,
+        }}
+      />
 
       {/* ── The roster ───────────────────────────────────────────────────
           There is deliberately no band of statistics here. The honest figure
@@ -275,7 +292,7 @@ export default async function LibraryCommitteePage({
             }
           />
         ) : (
-          <PeopleRoster groups={committeeRosterGroups(groups)} locale={locale} />
+          <PeopleRoster groups={roster} locale={locale} />
         )}
       </AboutSection>
 

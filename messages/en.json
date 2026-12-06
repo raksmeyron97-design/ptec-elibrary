@@ -9596,7 +9596,6 @@
       "category": "Library governance",
       "intro": "The committee that guides library policy and development, with the members who serve on it and what each of them is responsible for.",
       "purpose": {
-        "heading": "About the committee",
         "body": "The Library Committee brings together college leadership, teaching staff and library officers to guide the library's policy, services and development. Members are staff of the college; their full staff profiles are published in the Library Team directory."
       },
       "roster": {
@@ -9621,7 +9620,15 @@
         "hoursLabel": "Hours",
         "addressLabel": "Address"
       },
-      "department": "Department of Educational Research and Library"
+      "department": "Department of Educational Research and Library",
+      "headline": {
+        "lead": "Library",
+        "accent": "Committee"
+      },
+      "message": {
+        "heading": "Message from the Head",
+        "signoff": "Kind regards,"
+      }
     }
   },
   "adminHomepagePhotos": {

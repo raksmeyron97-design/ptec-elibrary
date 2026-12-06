@@ -1701,6 +1701,37 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   inset: 0;
 }
 
+/* ── Committee page (/about/committee) ─────────────────────────────────────
+   Three blocks: the Head's letter (.committee-letter), the organisation chart
+   (.org-*), and the group cards (.committee-group*). */
+
+/* The signer's portrait beside the letter: 4:5, the gold rule the header and
+   footer carry along its foot. */
+.committee-letter__portrait {
+  position: relative;
+  width: 12rem;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-bottom: 4px solid var(--color-gold-500);
+  border-radius: 0.5rem;
+  background: var(--ptec-surface-brand-soft);
+  box-shadow: 0 0 0 1px var(--ptec-divider);
+}
+.committee-letter__initials {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--ptec-brand);
+  font-size: 2rem;
+  font-weight: 700;
+}
+@media (min-width: 64rem) {
+  .committee-letter__portrait {
+    width: 100%;
+  }
+}
+
 /* ── Team page (/about/team) ──────────────────────────────────────────────
    The people themselves are drawn by the shared .roster-* system above.
    Only the page's introduction strip is team-specific. */
