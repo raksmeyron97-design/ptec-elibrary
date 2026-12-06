@@ -75,7 +75,7 @@ it alone had no sub-navigation, no breadcrumb, no pager and no related-pages
 block.
 
 - **One plain institutional layout, shared with `/about/team`**
-  (`components/about/CommitteeRoster.tsx`; `.roster-*` in `app/globals.css`).
+  (`components/about/PeopleRoster.tsx`; `.roster-*` in `app/globals.css`).
   Modelled on the college's own directory pages: a solid navy band names each
   group (white text, a Lucide glyph, the count at the far end outside the
   heading), a white panel sits beneath it, and the people are small portrait
@@ -108,18 +108,28 @@ block.
 
 ## The roster system is shared with `/about/team`
 
-`components/about/TeamDirectory.tsx` draws the team directory in the same
-`.roster-*` layout: a tab bar of service areas (`aria-pressed` buttons with
-counts, an underline on the active one), a search field once the roster has
-eight or more people, and one navy-banded panel per service area holding the
-members as the same portrait cards — name, position in blue, one line of
-summary, a gold "Key contact" tag where set, and two links, "View profile →"
-and "Quick look". Two interactive elements means the team card is never a
-stretched link. Both visible labels are contained in their accessible names
-and the names say whose profile ("View profile Profile of <name>"). The
-quick-look drawer keeps its focus trap, Escape, scroll lock and focus return.
-Measured on the twelve-person plaque data: 8,533 px → 5,583 px desktop,
-15,942 px → 8,478 px phone.
+Both pages draw `components/about/PeopleRoster.tsx` — a server component with
+no client island — from a NEUTRAL shape (`RosterGroup` / `RosterPerson` in
+`lib/about/roster.ts`), never from either page's own rows. Each page has an
+adapter that says what its rows mean on a card:
+
+| Adapter | Headline | Detail line | Leadership note | Which group leads |
+|---|---|---|---|---|
+| `lib/committee/roster.ts` | committee role; the staff position only when no role exists in either language (and the card is told which) | `education` | the seat's responsibility | the section's `layout_variant` |
+| `lib/team/roster.ts` | staff position | `education` | — | the **first** team section with anyone in it, by `display_order` |
+
+`team_sections` has no layout column, and one flag did not earn a migration:
+which section leads is whichever one the admin puts first in
+`/admin/team/sections`. Nothing reads the text of a section name or a
+position.
+
+Every panel carries `id="group-<key>"` (`rosterGroupAnchor()`; the key is the
+section id, or `unsectioned`), so another page can link straight to a group.
+
+The team page used to draw a tab bar of service areas, a search field, a
+featured block and a quick-look drawer — all one client island. They went
+with the move to the grouped roster: grouped by section, the whole team fits on
+a few screens, and the full profile is one click away on `/about/team/<slug>`.
 
 ## Admin
 
@@ -169,4 +179,6 @@ disagreeing.
 |---|---|
 | `lib/committee/public.test.ts` | deterministic public order at the editor's default `display_order`, no heading without a member, the profile link only where one resolves, a committee role and a library position never reported as the same kind of fact |
 | `lib/committee/schema.test.ts` | source scan: no person field on `committee_members`, the cascade direction, the single-column unique index, RLS + revokes, no contact column in the public view, no `team_members` write in any committee action, a guard before every service client, an audit row per event, both-locale revalidation |
+| `lib/committee/roster.ts` + `lib/team/roster.ts` tests | each adapter keeps its page's order, drops empty groups, picks the right headline (and says which kind), offers no profile link without a slug, carries no contact field |
+| `components/about/PeopleRoster.test.tsx` | groups render in order with `group-<key>` anchors, leadership first, every profile link's accessible name contains its visible label, a missing photo or field draws initials or nothing — never a placeholder face or "N/A" |
 | `e2e/committee.spec.ts` | published seat shown, draft hidden, profile link reaches the canonical staff page, both locales, canonical + hreflang, ItemList counts only published seats, no phone overflow |

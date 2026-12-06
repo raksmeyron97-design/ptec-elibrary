@@ -69,6 +69,10 @@ export async function updateOwnTeamMember(formData: FormData) {
     // ISR window lapsed. The admin-side action (app/(admin)/.../team/actions.ts)
     // has always revalidated the slug; this brings the two into line.
     if (member.slug) revalidatePath(`/about/team/${member.slug}`);
+    // The committee page renders the same person (name, portrait,
+    // qualification), so a self-service edit must refresh it too — otherwise
+    // the two About pages disagree about one human for up to 600 s.
+    revalidatePath("/about/committee");
     revalidatePath("/admin/team");
     return { success: true };
   } catch {

@@ -7,12 +7,12 @@ import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import { getPublicTeamData } from "@/lib/team/data";
 import type { PublicTeamMember } from "@/lib/team/public";
-import { splitFeatured } from "@/lib/team/directory";
+import { teamRosterGroups } from "@/lib/team/roster";
 import { groupWeeklySpec } from "@/lib/about/schedule";
 import { toAboutLocale, formatDate, formatNumber } from "@/lib/about/format";
 import { ABOUT_CONTENT_REVIEWED_AT } from "@/lib/about/content";
 import AboutPageShell from "@/components/about/AboutPageShell";
-import TeamDirectory from "@/components/about/TeamDirectory";
+import PeopleRoster from "@/components/about/PeopleRoster";
 import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
 import {
   AboutSection,
@@ -90,8 +90,6 @@ export default async function TeamPage({
     getSiteConfig(),
   ]);
 
-  const sectionsWithMembers = sections.filter((s) => members.some((m) => m.section_id === s.id));
-
   // ── Metrics ───────────────────────────────────────────────────────────
   // Every one is DERIVED from real data. There is no hardcoded "1 team
   // member / 1 service area" here: when the directory is empty the metrics
@@ -110,12 +108,13 @@ export default async function TeamPage({
   );
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
 
-  // ── The featured section ──────────────────────────────────────────────
-  // `is_featured` is the only input — the flag the library itself sets, never
-  // a position string; lib/team/directory.ts states the rules in full. Nobody
-  // is removed from the directory to appear here, and nothing is padded: two
-  // featured members render two cards, never two plus a placeholder.
-  const { featured } = splitFeatured(members);
+  // ── The roster ────────────────────────────────────────────────────────
+  // The same grouped, navy-banded roster /about/committee draws. Groups are
+  // the library's own team sections in their display order; the FIRST one
+  // with anyone in it is the leadership tier (lib/team/roster.ts states the
+  // rule — the team schema has no layout column, and which section leads is
+  // whichever one the admin puts first).
+  const groups = teamRosterGroups(members, sections);
 
   // The strip that replaced four large statistic cards. Same four derived
   // values, one muted line: on a page about people, a row of big numbers is
@@ -124,7 +123,7 @@ export default async function TeamPage({
     { key: "members", value: formatNumber(members.length, locale) ?? "", label: tt("metrics.members") },
     {
       key: "serviceAreas",
-      value: formatNumber(sectionsWithMembers.length, locale) ?? "",
+      value: formatNumber(groups.length, locale) ?? "",
       label: tt("metrics.serviceAreas"),
     },
     { key: "languages", value: formatNumber(languageCount, locale) ?? "", label: tt("metrics.languages") },
@@ -222,7 +221,7 @@ export default async function TeamPage({
         action: (
           <>
             <a
-              href="#featured"
+              href="#members"
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-blue-900 transition-colors hover:bg-gold-100 [--focus-color:#fff]"
             >
               <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -273,24 +272,23 @@ export default async function TeamPage({
     >
 
       {/* ── The people ───────────────────────────────────────────────────
-          One client island owns both the "Meet the Library Team" section and
-          the searchable roster, because they draw the same card and that card
-          opens one shared quick-look panel — see TeamDirectory.
+          A server-rendered roster with no client island: one navy-banded
+          panel per team section, leadership first. There is deliberately no
+          search field, service-area filter or quick-look drawer any more —
+          each needed a client island, and the whole team fits on a few
+          screens once it is grouped.
 
-          `lead` is the page's introduction: the library's own sentence about
-          what the team does, plus the derived figures as one muted line — no
-          boxed panel and no statistic cards. It rides in the first section's
-          header rather than in a block above it, because measured at 390x844
-          a separate lead block put the first face at y=937, below the fold on
-          a phone. The figures disappear entirely below METRICS_MIN_MEMBERS:
-          "1 team member · 1 service area" draws the eye straight to how small
-          the team is, which is the opposite of what a summary is for.
+          The introduction (the library's own sentence about the team, plus
+          the derived figures as one muted line) sits above the first panel.
+          The figures disappear below METRICS_MIN_MEMBERS: "1 team member · 1
+          service area" draws the eye straight to how small the team is,
+          which is the opposite of what a summary is for.
 
           No placeholder people are ever invented to fill the grid: when
           nothing is published the page says so and routes the reader to the
           official desk. */}
-      {members.length === 0 ? (
-        <AboutSection id="directory" title={tt("directory.heading")}>
+      <AboutSection id="members" title={tt("directory.heading")}>
+        {members.length === 0 ? (
           <EmptyContentState
             title={tt("empty.heading")}
             body={tt("empty.body")}
@@ -300,21 +298,10 @@ export default async function TeamPage({
               </AboutExternalAction>
             }
           />
-        </AboutSection>
-      ) : (
-        <TeamDirectory
-          members={members}
-          featured={featured}
-          sections={sectionsWithMembers}
-          locale={locale}
-          desk={{
-            phone: cfg.phoneLibrary,
-            tel: cfg.phoneLibraryTel,
-            hours: locale === "km" ? cfg.hours.km : cfg.hours.en,
-          }}
-          lead={
-            <>
-              <p className="about-copy about-measure mt-2 text-sm text-text-body">
+        ) : (
+          <>
+            <div className="-mt-2 mb-6">
+              <p className="about-copy about-measure text-sm text-text-body">
                 {tt("mission.body")}
               </p>
               {members.length >= METRICS_MIN_MEMBERS && metaItems.length > 0 && (
@@ -327,10 +314,11 @@ export default async function TeamPage({
                   ))}
                 </ul>
               )}
-            </>
-          }
-        />
-      )}
+            </div>
+            <PeopleRoster groups={groups} locale={locale} />
+          </>
+        )}
+      </AboutSection>
 
       <ContentLastUpdated
         reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}

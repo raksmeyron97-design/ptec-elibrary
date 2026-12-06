@@ -82,6 +82,7 @@ describe("team-profile actions", () => {
     }));
     expect(mockRevalidateLocalizedPath).toHaveBeenCalledWith("/about/team/ron-raksmey");
     expect(mockRevalidateLocalizedPath).toHaveBeenCalledWith("/about/team");
+    expect(mockRevalidateLocalizedPath).toHaveBeenCalledWith("/about/committee");
     expect(mockRevalidateLocalizedPath).toHaveBeenCalledWith("/admin/profile");
   });
 
