@@ -10,13 +10,14 @@ import {
   getOfflineBookBlob,
   isOfflineStorageSupported,
   removeOfflineBook,
+  revalidateOfflineBooks,
   type OfflineBook,
 } from "@/lib/offline";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The offline reader.
 //
-// It reads ONE book, from Cache Storage, and talks to nothing:
+// It reads ONE book, from Cache Storage:
 //
 //     record (localStorage) → cache.match → Blob → object URL → pdf.js
 //
@@ -25,6 +26,12 @@ import {
 // reader has to work when there is no network. Authorisation happened once,
 // online, when the reader pressed "Save offline" against an auth-gated
 // endpoint; this surface only re-opens bytes that are already on the device.
+//
+// The ONE question it asks, and only when there is a network: may this copy
+// still stay (Institutional Book Access, Phase 6)? It is asked alongside the
+// cache read, not before it, and answered within a short timeout — offline,
+// or with no answer, the book opens exactly as before. Answered `no`, the
+// copy is removed and the reader is told why instead of shown the book.
 //
 // Download logic deliberately lives in lib/offline.ts, not here. A reader that
 // could also fetch is a reader that can be offline-broken by a network path.
@@ -36,6 +43,7 @@ type State =
   | { kind: "no-id" }
   | { kind: "not-saved" }
   | { kind: "missing-file"; book: OfflineBook }
+  | { kind: "revoked"; book: OfflineBook }
   | { kind: "ready"; book: OfflineBook; objectUrl: string };
 
 export default function OfflineBookReader({ bookId }: { bookId: string | null }) {
@@ -60,8 +68,12 @@ export default function OfflineBookReader({ bookId }: { bookId: string | null })
       const book = getOfflineBook(bookId);
       if (!book) return setState({ kind: "not-saved" });
 
-      const blob = await getOfflineBookBlob(book);
+      const [check, blob] = await Promise.all([
+        revalidateOfflineBooks({ ids: [book.id] }),
+        getOfflineBookBlob(book),
+      ]);
       if (!active) return;
+      if (check.removed.length > 0) return setState({ kind: "revoked", book });
       if (!blob) return setState({ kind: "missing-file", book });
 
       objectUrl = URL.createObjectURL(blob);
@@ -142,6 +154,24 @@ export default function OfflineBookReader({ bookId }: { bookId: string | null })
           layout="fill"
         />
       </ReaderViewportFill>
+    );
+  }
+
+  if (state.kind === "revoked") {
+    return (
+      <div className="min-h-screen bg-bg-body">
+        {header(state.book.title)}
+        <Notice
+          heading={t("revokedTitle")}
+          body={t("revokedBody")}
+          // A document navigation, like every link out of this surface: a
+          // client transition would ask for an RSC payload.
+          action={{
+            label: t("openBookPage"),
+            href: `${locale === "km" ? "/km" : ""}/books/${encodeURIComponent(state.book.slug)}`,
+          }}
+        />
+      </div>
     );
   }
 

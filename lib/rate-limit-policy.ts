@@ -273,6 +273,17 @@ const POLICIES = {
     limit: strictDiv(envInt("RL_MEMBERSHIP_REQUEST_PER_HOUR", 10)),
     windowMs: 60 * 60_000,
   }),
+  /**
+   * "May the books saved on this device stay?" (Institutional Book Access,
+   * Phase 6) — per IP. A device asks when the offline library or the offline
+   * reader opens online: a handful of times a day. Generous because a college
+   * lab is many readers behind one address, and a refusal costs nothing — the
+   * device keeps its copies and asks again next time.
+   */
+  offlineStatus: () => ({
+    limit: strictDiv(envInt("RL_OFFLINE_STATUS_PER_MIN", 60)),
+    windowMs: 60_000,
+  }),
 } as const;
 
 export type PolicyName = keyof typeof POLICIES;

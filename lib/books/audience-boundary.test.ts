@@ -192,3 +192,57 @@ describe("the admin form", () => {
     expect(update).toMatch(/if \(audienceScope !== "public"\) \{\s*throw new Error/);
   });
 });
+
+// ── Phase 6: a saved copy follows the book's CURRENT rules ──────────────────
+//
+// A save is checked once; the device then serves the copy cache-first. These
+// pin that the keeping is re-checked, by the one rule, and that a check that
+// gets no answer removes nothing.
+
+const STATUS_ROUTE = "app/api/books/offline-status/route.ts";
+const OFFLINE_LIB = "lib/offline.ts";
+const OFFLINE_LIBRARY = "app/[locale]/(public)/offline-books/page.tsx";
+const OFFLINE_READER = "components/ui/pwa/OfflineBookReader.tsx";
+
+describe("offline copies (Phase 6)", () => {
+  const status = bodyOnly(read(STATUS_ROUTE));
+  const eligibility = bodyOnly(read("lib/books/offline-eligibility.ts"));
+  const lib = bodyOnly(read(OFFLINE_LIB));
+
+  it("the keep rule is canSaveOffline from resolveBookAccess, and nothing else", () => {
+    expect(eligibility).toContain("resolveBookAccess(");
+    expect(eligibility).toMatch(/access\.canSaveOffline/);
+    expect(eligibility).not.toMatch(/resolveBookDownloadAccess|bookDownloadAllowed/);
+  });
+
+  it("the status route is viewer-neutral, fresh, and asks for every policy column", () => {
+    expect(status).toContain("offlineVerdicts(");
+    expect(status).not.toMatch(/\bcreateClient\s*\(|getMembershipViewer|getUser/);
+    expect(status).not.toMatch(/unstable_cache|"use cache"|revalidate:/);
+    expect(status).toMatch(/"id, file_access, allow_download, audience_scope, book_files/);
+    expect(status).toMatch(/\.eq\("is_published", true\)/);
+  });
+
+  it("the status route falls back only on a MISSING column, and a failed read carries no verdicts", () => {
+    expect(status).toMatch(/if \(!isMissingColumn\(error\)\) break;/);
+    // The 503 is returned BEFORE the verdicts are computed.
+    const fail = status.indexOf("status: 503");
+    const verdicts = status.indexOf("offlineVerdicts(");
+    expect(fail).toBeGreaterThan(-1);
+    expect(fail).toBeLessThan(verdicts);
+  });
+
+  it("the device removes a copy only on an explicit keep:false", () => {
+    expect(lib).toMatch(/if \(!verdict \|\| verdict\.keep\) continue;\s*await removeOfflineBook\(book\.id\);/);
+    expect(lib).toMatch(/if \(!verdicts\) return \{ status: "unavailable", removed \};/);
+    expect(lib).toContain("readOfflineVerdicts(");
+  });
+
+  it.each([OFFLINE_LIBRARY, OFFLINE_READER])("%s re-checks its copies", (file) => {
+    expect(bodyOnly(read(file))).toContain("revalidateOfflineBooks(");
+  });
+
+  it("the file route refuses ?offline=1 for any book that may not be kept, not only members-only", () => {
+    expect(bodyOnly(read(FILE_ROUTE))).toMatch(/searchParams\.get\("offline"\) === "1" && !policy\.canSaveOffline/);
+  });
+});

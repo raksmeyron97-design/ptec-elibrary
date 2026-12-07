@@ -123,6 +123,17 @@ kiosk hardware, clearing `ptec_offline_owner` (and its books) inside
 `clearPrivateBrowserState()` is the one-line change, and it belongs behind a
 deployment setting rather than as the default.
 
+**A book's access can change after it was saved** (Institutional Book Access,
+Phase 6). Only a book whose `canSaveOffline` is true can be saved — the file
+route refuses `?offline=1` for a members-only or read-online-only book — but a
+copy saved while the book was public is served cache-first from then on. So
+`/offline-books` and `/offline-reader`, whenever they open online, ask
+`/api/books/offline-status` and remove (bytes and record) every copy it
+answers `keep: false` for: members-only, read-online-only, catalogue-only, or
+no longer published. They remove nothing when the server does not answer. A
+copy therefore stays readable offline until the device next opens one of
+those pages online. Full picture: `docs/INSTITUTIONAL-ACCESS.md` → Phase 6.
+
 ## 6. Storage
 
 * Bytes live in Cache Storage. Never localStorage (5 MB, synchronous, string

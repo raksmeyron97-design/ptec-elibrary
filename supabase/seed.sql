@@ -27,7 +27,12 @@ VALUES
   -- `user_id = auth.uid()`, and a policy like that is indistinguishable from
   -- no policy at all until two different users ask for the same row.
   -- lib/rls-cross-account.test.ts drives A→B and B→A with these two.
-  ('00000000-0000-0000-0000-000000000000', '55555555-5555-5555-5555-555555555555', 'authenticated', 'authenticated', 'student2@ptec.local', crypt('Password123!', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}', false)
+  ('00000000-0000-0000-0000-000000000000', '55555555-5555-5555-5555-555555555555', 'authenticated', 'authenticated', 'student2@ptec.local', crypt('Password123!', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}', false),
+  -- An ACTIVE PTEC member (Institutional Book Access). Signs in with a
+  -- password like the others; the Google Workspace identity and the
+  -- membership row below are what make them a member. e2e/institutional-
+  -- offline.spec.ts reads members-only books as this account.
+  ('00000000-0000-0000-0000-000000000000', '66666666-6666-6666-6666-666666666666', 'authenticated', 'authenticated', 'member@ptec.local', crypt('Password123!', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email","google"]}', '{}', false)
 ON CONFLICT (id) DO NOTHING;
 
 -- GoTrue scans these token columns into non-nullable Go strings. They have no
@@ -43,7 +48,7 @@ UPDATE auth.users SET
   phone_change               = coalesce(phone_change, ''),
   phone_change_token         = coalesce(phone_change_token, ''),
   reauthentication_token     = coalesce(reauthentication_token, '')
-WHERE email IN ('admin@ptec.local', 'librarian@ptec.local', 'staff@ptec.local', 'student@ptec.local', 'student2@ptec.local');
+WHERE email IN ('admin@ptec.local', 'librarian@ptec.local', 'staff@ptec.local', 'student@ptec.local', 'student2@ptec.local', 'member@ptec.local');
 
 -- GoTrue resolves password logins through auth.identities, so every seeded
 -- account needs a matching email identity or sign-in returns "invalid
@@ -53,7 +58,25 @@ SELECT u.id::text, u.id,
        jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false),
        'email', now(), now(), now()
 FROM auth.users u
-WHERE u.email IN ('admin@ptec.local', 'librarian@ptec.local', 'staff@ptec.local', 'student@ptec.local', 'student2@ptec.local')
+WHERE u.email IN ('admin@ptec.local', 'librarian@ptec.local', 'staff@ptec.local', 'student@ptec.local', 'student2@ptec.local', 'member@ptec.local')
+ON CONFLICT (provider, provider_id) DO NOTHING;
+
+-- The member's Google Workspace identity, shaped as GoTrue stores a verified
+-- Google sign-in: keyed by Google's `sub`, issuer Google, `hd` in
+-- custom_claims. lib/institutional/identity.ts reads exactly these fields
+-- (never user_metadata). A local fixture only — no Google account exists.
+INSERT INTO auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+VALUES (
+  'e2e-member-google-sub', '66666666-6666-6666-6666-666666666666',
+  jsonb_build_object(
+    'sub', 'e2e-member-google-sub',
+    'iss', 'https://accounts.google.com',
+    'email', 'member@ptec.edu.kh',
+    'email_verified', true,
+    'custom_claims', jsonb_build_object('hd', 'ptec.edu.kh')
+  ),
+  'google', now(), now(), now()
+)
 ON CONFLICT (provider, provider_id) DO NOTHING;
 
 -- ============================================================================
@@ -72,12 +95,26 @@ VALUES
   ('22222222-2222-2222-2222-222222222222', 'librarian@ptec.local', 'Head Librarian', 'librarian'::user_role::text,   false),
   ('33333333-3333-3333-3333-333333333333', 'staff@ptec.local',     'Content Staff',  'staff'::user_role::text,       false),
   ('44444444-4444-4444-4444-444444444444', 'student@ptec.local',   'Student Reader', 'reader'::user_role::text,      false),
-  ('55555555-5555-5555-5555-555555555555', 'student2@ptec.local',  'Second Reader',  'reader'::user_role::text,      false)
+  ('55555555-5555-5555-5555-555555555555', 'student2@ptec.local',  'Second Reader',  'reader'::user_role::text,      false),
+  ('66666666-6666-6666-6666-666666666666', 'member@ptec.local',    'Member Reader',  'reader'::user_role::text,      false)
 ON CONFLICT (id) DO UPDATE SET
   role           = EXCLUDED.role,
   email          = EXCLUDED.email,
   full_name      = EXCLUDED.full_name,
   is_super_admin = EXCLUDED.is_super_admin;
+
+-- Their membership: an active STUDENT membership, decided by the librarian
+-- (never by the member — 0179's no-self-decision CHECK), valid for the
+-- 365-day student term, identity verified today so the 180-day
+-- re-verification clock is nowhere near due.
+INSERT INTO public.institutional_memberships
+  (user_id, google_sub, workspace_domain, institutional_email, identity_verified_at,
+   requested_type, membership_type, status, valid_from, valid_until, decided_by, decided_at)
+VALUES
+  ('66666666-6666-6666-6666-666666666666', 'e2e-member-google-sub', 'ptec.edu.kh', 'member@ptec.edu.kh', now(),
+   'student', 'student', 'active', now() - interval '1 day', now() + interval '364 days',
+   '22222222-2222-2222-2222-222222222222', now())
+ON CONFLICT (user_id) DO NOTHING;
 
 
 -- ============================================================================

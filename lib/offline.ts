@@ -22,12 +22,25 @@
 // destroys nothing: the same reader signing back in keeps their books. See
 // docs/PWA-OFFLINE-READING.md §Privacy.
 //
+// ACCESS CHANGES (Institutional Book Access, Phase 6). A save is checked once;
+// keeping a copy is re-checked whenever the offline library or the offline
+// reader opens online. revalidateOfflineBooks() removes every copy the server
+// says may no longer stay (members-only, read-online-only, catalogue-only,
+// withdrawn) — and removes nothing when the server does not answer.
+//
 // This module is browser-only in effect but import-safe on the server: every
 // entry point returns an empty/neutral value when `window` or `caches` is
 // missing, so it can be imported from a component that is server-rendered.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { CACHES } from "@/lib/sw-policy";
+import {
+  OFFLINE_STATUS_MAX_IDS,
+  isBookId,
+  readOfflineVerdicts,
+  type OfflineKeepReason,
+  type OfflineVerdict,
+} from "@/lib/books/offline-eligibility";
 
 /** Bumped when the record shape changes. v1 records (no `version`) are
  *  migrated on read by `normalizeRecord`. */
@@ -107,7 +120,10 @@ export type OfflineSaveErrorCode =
   | "quota"
   | "storage"
   | "verify"
-  | "aborted";
+  | "aborted"
+  /** The server refused to let this book be kept offline (403): it is
+   *  members-only, read-online-only or catalogue-only. Retrying cannot help. */
+  | "forbidden";
 
 export class OfflineSaveError extends Error {
   readonly code: OfflineSaveErrorCode;
@@ -292,6 +308,109 @@ export async function reconcileOfflineOwnership(
   for (const book of foreign) await clearOfflineBookFile(book);
   setDeviceOwnerKey(ownerKey);
   return foreign.length;
+}
+
+/* ── Access changes (Institutional Book Access, Phase 6) ─────────────────── */
+
+/** How long a page waits for the server before treating the device as
+ *  offline. The offline reader opens a book behind this, so it is short. */
+export const OFFLINE_STATUS_TIMEOUT_MS = 5_000;
+
+export type OfflineRemoval = { book: OfflineBook; reason: OfflineKeepReason };
+
+export type OfflineRevalidation = {
+  /**
+   * `checked`     — the server answered for every book asked about.
+   * `unavailable` — it did not (offline, timeout, 4xx/5xx, a body we do not
+   *                 recognise). Nothing it did not answer for was removed.
+   * `skipped`     — nothing to ask: no storage, nothing saved, or the browser
+   *                 says it is offline.
+   */
+  status: "checked" | "unavailable" | "skipped";
+  removed: OfflineRemoval[];
+};
+
+/**
+ * Remove the saved copies the library no longer allows a device to keep.
+ *
+ * A save was checked once, online, when the reader pressed it; the KEEPING
+ * never was. The service worker serves a saved file cache-first and the
+ * offline reader reads Cache Storage directly, so a book saved while it was
+ * public stayed readable here after it became members-only, read-online-only
+ * or catalogue-only, or was withdrawn. This asks /api/books/offline-status and
+ * removes — bytes and record — every copy it answers `keep: false` for.
+ *
+ * It only ever removes on an ANSWER. No network, a timeout or a server error
+ * removes nothing: a reader on a bus keeps their books, and an outage cannot
+ * empty a library. A copy therefore stays readable offline until the device
+ * is next online on /offline-books or /offline-reader — stated, not hidden
+ * (docs/INSTITUTIONAL-ACCESS.md, Phase 6). This is not DRM: it stops the app
+ * serving the copy, nothing more.
+ */
+export async function revalidateOfflineBooks(
+  opts: {
+    /** Only these books; default every book saved on this device. */
+    ids?: readonly string[];
+    signal?: AbortSignal;
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+  } = {},
+): Promise<OfflineRevalidation> {
+  if (!isOfflineStorageSupported()) return { status: "skipped", removed: [] };
+  const wanted = opts.ids ? new Set(opts.ids) : null;
+  const books = readRecords().filter((b) => (wanted ? wanted.has(b.id) : true) && isBookId(b.id));
+  if (books.length === 0) return { status: "skipped", removed: [] };
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { status: "skipped", removed: [] };
+  }
+
+  const doFetch = opts.fetchImpl ?? fetch;
+  const removed: OfflineRemoval[] = [];
+  for (let i = 0; i < books.length; i += OFFLINE_STATUS_MAX_IDS) {
+    const batch = books.slice(i, i + OFFLINE_STATUS_MAX_IDS);
+    const verdicts = await askOfflineStatus(
+      batch.map((b) => b.id),
+      doFetch,
+      opts.signal,
+      opts.timeoutMs ?? OFFLINE_STATUS_TIMEOUT_MS,
+    );
+    if (!verdicts) return { status: "unavailable", removed };
+    for (const book of batch) {
+      const verdict = verdicts.find((v) => v.id.toLowerCase() === book.id.toLowerCase());
+      // No verdict for this id is no answer, and no answer removes nothing.
+      if (!verdict || verdict.keep) continue;
+      await removeOfflineBook(book.id);
+      removed.push({ book, reason: verdict.reason });
+    }
+  }
+  return { status: "checked", removed };
+}
+
+async function askOfflineStatus(
+  ids: string[],
+  doFetch: typeof fetch,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<OfflineVerdict[] | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const forward = () => controller.abort();
+  signal?.addEventListener("abort", forward, { once: true });
+  try {
+    if (signal?.aborted) return null;
+    const res = await doFetch(`/api/books/offline-status?ids=${ids.join(",")}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return readOfflineVerdicts(await res.json());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", forward);
+  }
 }
 
 /* ── Cache Storage access ────────────────────────────────────────────────── */
@@ -532,6 +651,7 @@ export async function downloadOfflineBook(
     throw new OfflineSaveError("network", (err as Error)?.message);
   }
 
+  if (response.status === 403) throw new OfflineSaveError("forbidden", "HTTP 403");
   if (!response.ok) throw new OfflineSaveError("server", `HTTP ${response.status}`);
 
   // An HTML body here means a login page or an error page, not a book. Storing

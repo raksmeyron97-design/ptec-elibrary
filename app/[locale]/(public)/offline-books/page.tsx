@@ -14,6 +14,7 @@ import {
   isOfflineBookAvailable,
   isOfflineStorageSupported,
   reconcileOfflineOwnership,
+  revalidateOfflineBooks,
   removeOfflineBook,
   type OfflineBook,
   type OfflineStorageEstimate,
@@ -32,6 +33,10 @@ import {
 //   2. "Read offline" goes to /offline-reader, never to /books/<slug>. The book
 //      page is a server-rendered, auth-gated route: with no network it cannot
 //      render at all, which is exactly why saved books used to be unreadable.
+//   3. Online, every saved copy is re-checked against the library's CURRENT
+//      rules (Institutional Book Access, Phase 6): a book made members-only,
+//      read-online-only or catalogue-only, or withdrawn, since it was saved
+//      is removed and the reader is told how many. No answer removes nothing.
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Row = { book: OfflineBook; available: boolean | null };
@@ -44,6 +49,7 @@ export default function OfflineBooksPage() {
   const [estimate, setEstimate] = useState<OfflineStorageEstimate | null>(null);
   const [supported, setSupported] = useState(true);
   const [purged, setPurged] = useState(0);
+  const [revoked, setRevoked] = useState(0);
 
   // ClientNavWrapper-style: build the prefix from the active locale rather than
   // hard-coding one. The reader is a plain document navigation on purpose — a
@@ -71,6 +77,18 @@ export default function OfflineBooksPage() {
     // Offline, `/api/me` cannot answer, so the device's last known owner is the
     // only identity available — and the right one: it is who saved these books.
     void load(getDeviceOwnerKey());
+
+    // Then, if there is a network, ask whether every copy may still stay. The
+    // list above is already on screen; this only ever takes rows away.
+    let active = true;
+    void revalidateOfflineBooks().then((result) => {
+      if (!active || result.removed.length === 0) return;
+      setRevoked(result.removed.length);
+      void load(getDeviceOwnerKey());
+    });
+    return () => {
+      active = false;
+    };
   }, [load]);
 
   // Online, the real session settles it. A different account signing in on this
@@ -124,16 +142,25 @@ export default function OfflineBooksPage() {
 
         {/* Storage: what the books actually weigh, plus the browser's own
             estimate when it offers one. Never a made-up total. */}
-        <p className="mb-8 text-[13.5px] text-text-muted">
+        <p className="mb-2 text-[13.5px] text-text-muted">
           {booksBytes > 0 && <>{t("storageUsed", { size: formatBytes(booksBytes) })} · </>}
           {estimate?.supported && estimate.usageBytes !== null
             ? t("storageDevice", { size: formatBytes(estimate.usageBytes) })
             : t("storageUnknown")}
         </p>
+        {/* The same sentence for every reader: what may be kept is a rule
+            about books, and this page has no server to ask who is reading. */}
+        <p className="mb-8 max-w-2xl text-[13.5px] leading-6 text-text-muted">{t("keepRule")}</p>
 
         {purged > 0 && (
           <p role="status" className="mb-6 rounded-[12px] border border-info-line bg-info-soft px-4 py-3 text-[13.5px] text-info-text">
             {t("purgedForAccountSwitch", { count: purged })}
+          </p>
+        )}
+
+        {revoked > 0 && (
+          <p role="status" className="mb-6 rounded-[12px] border border-info-line bg-info-soft px-4 py-3 text-[13.5px] text-info-text">
+            {t("removedForAccessChange", { count: revoked })}
           </p>
         )}
 

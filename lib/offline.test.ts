@@ -18,6 +18,7 @@ import {
   offlineCacheUrl,
   reconcileOfflineOwnership,
   removeOfflineBook,
+  revalidateOfflineBooks,
   type OfflineBook,
 } from "@/lib/offline";
 import { CACHES } from "@/lib/sw-policy";
@@ -400,6 +401,118 @@ describe("shared devices — ownership", () => {
     localStorage.setItem("ptec_offline_books", JSON.stringify([rec("a", "user-a")]));
     expect(await reconcileOfflineOwnership(null)).toBe(0);
     expect(getOfflineBooks()).toHaveLength(1);
+  });
+});
+
+describe("access changes — revalidateOfflineBooks (Phase 6)", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const rec = (id: string): OfflineBook => ({
+    id, slug: `slug-${id.slice(0, 4)}`, title: id, author: "", coverUrl: null,
+    pdfUrl: `/api/books/${id}/file`, cachedPdfUrl: `/api/books/${id}/file?offline=1`,
+    sizeBytes: 10, savedAt: 1, ownerKey: "user-a", version: OFFLINE_SCHEMA_VERSION,
+  });
+
+  async function seed(...ids: string[]) {
+    const cache = (await caches.open(CACHES.offlineBooks)) as unknown as FakeCache;
+    for (const id of ids) cache.entries.set(`/api/books/${id}/file?offline=1`, new Response("pdf"));
+    localStorage.setItem("ptec_offline_books", JSON.stringify(ids.map(rec)));
+    return cache;
+  }
+
+  const answer = (books: unknown, status = 200) =>
+    vi.fn(async () => new Response(JSON.stringify({ books }), { status, headers: { "content-type": "application/json" } }));
+
+  it("removes — bytes and record — exactly the copies the server says may not stay", async () => {
+    const cache = await seed(A, B, C);
+    const fetchImpl = answer([
+      { id: A, keep: true, reason: "allowed" },
+      { id: B, keep: false, reason: "members-only" },
+      { id: C, keep: false, reason: "not-found" },
+    ]);
+
+    const result = await revalidateOfflineBooks({ fetchImpl: fetchImpl as unknown as typeof fetch });
+
+    expect(result.status).toBe("checked");
+    expect(result.removed.map((r) => [r.book.id, r.reason])).toEqual([[B, "members-only"], [C, "not-found"]]);
+    expect(getOfflineBooks().map((b) => b.id)).toEqual([A]);
+    expect([...cache.entries.keys()]).toEqual([`/api/books/${A}/file?offline=1`]);
+    const url = String((fetchImpl.mock.calls[0] as unknown[])[0]);
+    expect(url).toBe(`/api/books/offline-status?ids=${A},${B},${C}`);
+  });
+
+  it("asks only about the books it is given", async () => {
+    await seed(A, B);
+    const fetchImpl = answer([{ id: B, keep: false, reason: "read-online-only" }]);
+    const result = await revalidateOfflineBooks({ ids: [B], fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(String((fetchImpl.mock.calls[0] as unknown[])[0])).toBe(`/api/books/offline-status?ids=${B}`);
+    expect(result.removed.map((r) => r.book.id)).toEqual([B]);
+    expect(getOfflineBooks().map((b) => b.id)).toEqual([A]);
+  });
+
+  it.each([
+    ["a server error", () => answer({ error: "Unavailable." }, 503)],
+    ["a rate limit", () => answer({ error: "Too many requests." }, 429)],
+    ["a network failure", () => vi.fn(async () => { throw new TypeError("Failed to fetch"); })],
+    ["a body it does not recognise", () => answer("everything is gone")],
+    ["a verdict whose halves disagree", () => answer([{ id: A, keep: true, reason: "members-only" }])],
+    ["an unknown reason", () => answer([{ id: A, keep: false, reason: "because" }])],
+  ])("removes NOTHING on %s", async (_label, make) => {
+    const cache = await seed(A, B);
+    const result = await revalidateOfflineBooks({ fetchImpl: make() as unknown as typeof fetch });
+    expect(result.status).toBe("unavailable");
+    expect(result.removed).toEqual([]);
+    expect(getOfflineBooks()).toHaveLength(2);
+    expect(cache.entries.size).toBe(2);
+  });
+
+  it("an id the server did not answer for is kept — no answer is not a verdict", async () => {
+    await seed(A, B);
+    const result = await revalidateOfflineBooks({
+      fetchImpl: answer([{ id: A, keep: true, reason: "allowed" }]) as unknown as typeof fetch,
+    });
+    expect(result.status).toBe("checked");
+    expect(getOfflineBooks().map((b) => b.id).sort()).toEqual([A, B]);
+  });
+
+  it("gives up after the timeout and removes nothing", async () => {
+    await seed(A);
+    const hang = vi.fn((_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      }));
+    const result = await revalidateOfflineBooks({ fetchImpl: hang as unknown as typeof fetch, timeoutMs: 10 });
+    expect(result.status).toBe("unavailable");
+    expect(getOfflineBooks()).toHaveLength(1);
+  });
+
+  it("does not ask when the browser says it is offline, or when nothing is saved", async () => {
+    const fetchImpl = answer([]);
+    expect((await revalidateOfflineBooks({ fetchImpl: fetchImpl as unknown as typeof fetch })).status).toBe("skipped");
+    await seed(A);
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    expect((await revalidateOfflineBooks({ fetchImpl: fetchImpl as unknown as typeof fetch })).status).toBe("skipped");
+    online.mockRestore();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(getOfflineBooks()).toHaveLength(1);
+  });
+
+  it("never sends a record id that is not a book id (and never removes one)", async () => {
+    localStorage.setItem("ptec_offline_books", JSON.stringify([rec(A), { ...rec(A), id: "legacy-slug" }]));
+    const fetchImpl = answer([{ id: A, keep: true, reason: "allowed" }]);
+    await revalidateOfflineBooks({ fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(String((fetchImpl.mock.calls[0] as unknown[])[0])).toBe(`/api/books/offline-status?ids=${A}`);
+    expect(getOfflineBooks().map((b) => b.id).sort()).toEqual([A, "legacy-slug"].sort());
+  });
+});
+
+describe("a refused save", () => {
+  it("is 'forbidden', not a network fault — the server said this book may not be kept", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(JSON.stringify({ reason: "members-only" }), { status: 403, headers: { "content-type": "application/json" } })));
+    await expect(downloadOfflineBook(input())).rejects.toMatchObject({ code: "forbidden" });
+    expect(getOfflineBooks()).toEqual([]);
   });
 });
 

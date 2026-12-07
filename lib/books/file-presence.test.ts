@@ -321,6 +321,7 @@ const SERVICE_ROLE_READERS: Record<string, { why: string; client: "service" } | 
   "app/api/books/[slug]/file/route.ts": { client: "service", why: "streams the bytes — fetching the address IS the job" },
   "app/api/books/[slug]/download/route.ts": { client: "service", why: "streams the bytes for a gated download" },
   "app/api/admin/books/[id]/file/route.ts": { client: "service", why: "the rights-review route (books:write, audited) streams the bytes" },
+  "app/api/books/offline-status/route.ts": { client: "service", why: "whether a file EXISTS decides whether a saved copy may stay (Phase 6); the address never leaves — the answer is keep + reason" },
   "app/[locale]/(public)/books/[slug]/page.tsx": { client: "service", why: "mapRowToBook turns it into the proxy href server-side" },
   "app/[locale]/(public)/books/[slug]/read/page.tsx": { client: "service", why: "mapRowToBook turns it into the proxy href server-side" },
   "app/actions/saved-books.ts": { client: "service", why: "maps to bookFileHref server-side" },
