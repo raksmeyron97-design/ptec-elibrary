@@ -665,7 +665,22 @@
       "signInLink": "Sign in",
       "dashboardLink": "Your membership",
       "backToBook": "Back to the book"
-    }
+    },
+    "onThisPage": "On this page",
+    "overview": "Overview",
+    "aboutTab": "About",
+    "aboutThisBook": "About this book",
+    "preview": "Preview",
+    "citeTab": "Cite",
+    "moreIn": "More in {subject}",
+    "viewAll": "View all",
+    "readMore": "Read more",
+    "readLess": "Show less",
+    "downloadCount": "{count, plural, one {# download} other {# downloads}}",
+    "pageCount": "{count, plural, one {# page} other {# pages}}",
+    "authors": "Authors",
+    "subject": "Subject",
+    "publisher": "Publisher"
   },
   "physical": {
     "available": "Available",
@@ -694,7 +709,8 @@
     "close": "Close",
     "closeAria": "Close citation panel",
     "unverifiedNote": "This record's details have not yet been verified by library staff. Please double-check author, year, and publisher before citing.",
-    "reportMetadata": "Report incorrect details"
+    "reportMetadata": "Report incorrect details",
+    "download": "Download"
   },
   "footer": {
     "information": "Information",
@@ -10077,7 +10093,8 @@
     "revokedTitle": "This book can no longer be kept offline",
     "revokedBody": "Its access has changed, so the copy saved on this device was removed. You may still be able to read it online.",
     "openBookPage": "Open the book page",
-    "errorForbidden": "This book can’t be saved for offline reading. You may still be able to read it online."
+    "errorForbidden": "This book can’t be saved for offline reading. You may still be able to read it online.",
+    "saveOfflineShort": "Offline"
   },
   "errors": {
     "title": "We couldn’t load this page",
@@ -10517,7 +10534,8 @@
     "bookmarkSavePublication": "Save publication",
     "bookmarkRemoveThesis": "Remove from saved theses",
     "bookmarkRemovePublication": "Remove from saved publications",
-    "bookmarkSave": "Save"
+    "bookmarkSave": "Save",
+    "saveBook": "Save"
   },
   "thesisSearch": {
     "heroEyebrow": "PTEC Digital Repository · {collection}",
