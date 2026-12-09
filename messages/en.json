@@ -9508,7 +9508,8 @@
         "label": "Strategic direction",
         "note": "These are stated goals, not completed work.",
         "goalLabel": "The library's stated goal"
-      }
+      },
+      "titleRich": "Our <accent>Journey</accent>"
     },
     "rules": {
       "title": "Library Rules",
@@ -9652,7 +9653,8 @@
         "specialCollectionsHint": "Research groupings held separately",
         "measurementNote": "Titles and copies count different things: one title may be held as many copies.",
         "asOf": "Figures supplied by the library, {date}",
-        "noteLabel": "About these figures"
+        "noteLabel": "About these figures",
+        "short": "In numbers"
       },
       "physical": {
         "heading": "Physical collection",
@@ -9690,7 +9692,9 @@
         "codeConflictHint": "The library's records list this Dewey code for two different subjects; both are shown as supplied.",
         "showTable": "Show as a table",
         "hideTable": "Hide the table",
-        "chartLabel": "Titles per subject class"
+        "chartLabel": "Titles per subject class",
+        "short": "By subject",
+        "conflictFootnote": "The library’s records list code {code} for two different subjects. Both are shown as supplied."
       },
       "languages": {
         "heading": "Languages",
@@ -9708,8 +9712,10 @@
         "body": "Printed items are classified with the Dewey Decimal Classification (000–900). School textbooks are shelved separately as a local grouping."
       },
       "holdings": {
-        "heading": "Physical and digital holdings"
-      }
+        "heading": "Physical and digital holdings",
+        "short": "Physical and digital"
+      },
+      "titleRich": "Library <accent>Collection</accent>"
     },
     "team": {
       "title": "Library Team",
@@ -9779,7 +9785,8 @@
         "deskLabel": "Library desk",
         "emailLabel": "Email",
         "hoursLabel": "Hours"
-      }
+      },
+      "titleRich": "Library <accent>Team</accent>"
     },
     "roster": {
       "unsectioned": "Other members",
@@ -9842,7 +9849,8 @@
         "viewMembers": "View members",
         "viewMembersOf": "View members: {group}",
         "count": "{count, plural, one {# member} other {# members}}"
-      }
+      },
+      "titleRich": "Library <accent>Committee</accent>"
     },
     "onThisPage": "On this page",
     "switcher": {
