@@ -131,7 +131,7 @@ export default function LibraryOpenStatus({
       {/* The live region wraps only the sentence that changes, so a screen
           reader does not re-announce the timezone note every minute. */}
       <p role="status" aria-live="polite" aria-label={t("liveLabel")} className="about-wrap min-w-0">
-        <span aria-hidden="true" className={`mr-2.5 inline-block h-2 w-2 rounded-full align-middle ${style.dot}`} />
+        <span aria-hidden="true" className={`mr-2.5 inline-block size-2 rounded-full align-middle ${style.dot}`} />
         <strong className={`font-semibold ${style.text}`}>{headline}</strong>
         {closureReason && (
           <span lang={closureReason.lang} className="text-text-heading">

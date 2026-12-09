@@ -86,10 +86,12 @@ export default async function LibraryTimingsPage({
   const locale = toAboutLocale(rawLocale);
 
   const otherLocale = locale === "km" ? "en" : "km";
-  const t = await getTranslations("about");
-  const tt = await getTranslations("about.timings");
-  const ttOther = await getTranslations({ locale: otherLocale, namespace: "about.timings" });
-  const cfg = await getSiteConfig();
+  const [t, tt, ttOther, cfg] = await Promise.all([
+    getTranslations("about"),
+    getTranslations("about.timings"),
+    getTranslations({ locale: otherLocale, namespace: "about.timings" }),
+    getSiteConfig(),
+  ]);
 
   const now = new Date();
   const spec = cfg.hours.openingHoursSpec;
@@ -103,12 +105,11 @@ export default async function LibraryTimingsPage({
   const todayLabel =
     today.length > 0
       ? today
-          .map((r) => {
+          .flatMap((r) => {
             const from = formatClock(minutesToHHMM(r.open), locale);
             const to = formatClock(minutesToHHMM(r.close), locale);
-            return from && to ? `${from} – ${to}` : null;
+            return from && to ? [`${from} – ${to}`] : [];
           })
-          .filter(Boolean)
           .join(" · ")
       : tt("weekly.closed");
 
