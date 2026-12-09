@@ -12,8 +12,27 @@
   }
 }
 
+/* ── One content edge for the About section ──────────────────────────
+   Every band of /about and every About sub-page starts its content on the
+   same vertical line and ends it on the same one: 1280px of content,
+   centred, with a fluid gutter that is 20px on a phone and 40px from
+   1000px up. A full-bleed band (the Press band, the committee chart) keeps
+   its background on the outer element and puts .page-container inside it.
+   Only the About pages use it for now; the header, footer and other pages
+   keep their own widths. */
+@utility page-container {
+  width: 100%;
+  max-width: calc(var(--page-max) + 2 * var(--page-gutter));
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+  box-sizing: border-box;
+}
+
 :root {
   color-scheme: light;
+
+  --page-max: 1280px;
+  --page-gutter: clamp(20px, 4vw, 40px);
 
   --ptec-paper: #F3F4F6;
   --ptec-parchment: #FAF8F2;
