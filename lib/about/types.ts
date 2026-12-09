@@ -241,3 +241,46 @@ export type AboutTeamMetric = {
   value: string;
   label: LocalizedText;
 };
+
+/* ────────────────────────────────────────────────────────────────────────────
+   /about (the landing page)
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/** A statement with the words the page sets in gold, per language. An
+ *  emphasis that no longer occurs in its statement highlights nothing. */
+export type EmphasisedText = LocalizedText & {
+  emphasis?: Partial<LocalizedText>;
+};
+
+/** One of the seven services. `link` names an internal page and the message
+ *  key (inside `about.landing.services.links`) of its text link. */
+export type LibraryService = {
+  id: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  link?: { href: string; labelKey: "rules" | "timings" | "eLibrary" };
+};
+
+/** A photograph under public/about/, with alt text in both languages. The
+ *  intrinsic size is what next/image reserves before the bytes arrive. */
+export type AboutPhoto = {
+  src: string;
+  width: number;
+  height: number;
+  alt: LocalizedText;
+};
+
+/** An item in "Latest from DERL". Kept as typed data so it can move to the
+ *  CMS later without touching the page. */
+export type DerlNewsItem = {
+  id: string;
+  /** `YYYY-MM-DD` when the day is known, `YYYY-MM` when only the month is. */
+  date: string;
+  category: LocalizedText;
+  title: LocalizedText;
+  /** A theme or one-line context, when the source gives one. */
+  summary?: LocalizedText;
+  photo: AboutPhoto;
+  /** Where the full story lives. Absent → the item is not a link. */
+  href?: string;
+};

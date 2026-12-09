@@ -87,6 +87,23 @@ export function Accent({ children }: { children: ReactNode }) {
   return <span className={GOLD}>{children}</span>;
 }
 
+/**
+ * A sentence with one phrase in gold, for statements stored as DATA (a goal,
+ * the vision) rather than as a message with an `<accent>` tag. A phrase that
+ * no longer occurs in the text highlights nothing, never a wrong word.
+ */
+export function EmphasisedText({ text, emphasis }: { text: string; emphasis?: string | null }) {
+  const at = emphasis ? text.indexOf(emphasis) : -1;
+  if (!emphasis || at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <Accent>{emphasis}</Accent>
+      {text.slice(at + emphasis.length)}
+    </>
+  );
+}
+
 /** The `accent` tag handler for `t.rich(...)`. */
 export const accent = (chunks: ReactNode) => <Accent>{chunks}</Accent>;
 
@@ -99,21 +116,27 @@ export function Eyebrow({
   children,
   className = "",
   tone = "brand",
+  as: Tag = "p",
+  id,
 }: {
   children: ReactNode;
   className?: string;
   /** `onDark` for the navy Press band on /about. */
   tone?: "brand" | "onDark";
+  /** A heading where the label IS the heading (/about's "Our vision"). */
+  as?: "p" | "h2" | "h3";
+  id?: string;
 }) {
   return (
-    <p
+    <Tag
+      id={id}
       className={`about-wrap flex items-center gap-2.5 text-[13px] font-semibold ${
         tone === "onDark" ? "text-white" : "text-brand"
       } ${className}`}
     >
       <span aria-hidden="true" className="h-0.5 w-5 shrink-0 bg-accent lg:w-6" />
       {children}
-    </p>
+    </Tag>
   );
 }
 

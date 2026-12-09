@@ -3,6 +3,7 @@ import {
   barWidth,
   formatClock,
   formatDate,
+  formatMonth,
   formatNumber,
   formatSourcedNumber,
   localized,
@@ -192,5 +193,19 @@ describe("percentOf / barWidth", () => {
     // impossible to see or point at.
     expect(barWidth(1, 100000)).toBe("0.75%");
     expect(barWidth(50, 100)).toBe("50.00%");
+  });
+});
+
+describe("formatMonth", () => {
+  it("formats a year and month without inventing a day", () => {
+    expect(formatMonth("2026-12", "en")).toBe("December 2026");
+    expect(formatMonth("2026-12", "km")).toContain("2026");
+  });
+
+  it("returns null for anything that is not YYYY-MM", () => {
+    expect(formatMonth("2026-12-07", "en")).toBeNull();
+    expect(formatMonth("2026-13", "en")).toBeNull();
+    expect(formatMonth("", "en")).toBeNull();
+    expect(formatMonth(null, "en")).toBeNull();
   });
 });

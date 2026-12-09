@@ -20,6 +20,7 @@ import JourneyTimeline from "@/components/about/JourneyTimeline";
 import {
   AboutSection,
   ContentLastUpdated,
+  EmphasisedText,
   GOLD,
   SubHeading,
   accent,
@@ -72,21 +73,6 @@ export async function generateMetadata({
       images: openGraph.images,
     }),
   };
-}
-
-/** The goal with its emphasised phrase in gold. The phrase comes from the
- *  content file in the goal's own language; if it no longer occurs in the
- *  goal, the sentence is shown plain rather than half-highlighted. */
-function GoalStatement({ text, emphasis }: { text: string; emphasis: string | null }) {
-  const at = emphasis ? text.indexOf(emphasis) : -1;
-  if (!emphasis || at < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, at)}
-      <span className={GOLD}>{emphasis}</span>
-      {text.slice(at + emphasis.length)}
-    </>
-  );
 }
 
 export default async function OurJourneyPage({
@@ -221,7 +207,7 @@ export default async function OurJourneyPage({
               lang={goal.lang}
               className="about-title about-wrap font-record text-[28px] font-semibold leading-[1.3] text-brand lg:text-[36px]"
             >
-              “<GoalStatement text={goal.text} emphasis={goalEmphasis} />
+              “<EmphasisedText text={goal.text} emphasis={goalEmphasis} />
               {goal.lang === "km" ? "។" : "."}”
             </blockquote>
             <figcaption className="about-copy mt-3 text-[14px] text-text-muted">
