@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { Check, Copy, Download, Quote } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import {
   buildBookCitation,
   bookCitationFile,
@@ -45,78 +45,81 @@ export default function CiteBook({ book }: { book: Book }) {
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="gradient-top-border overflow-hidden rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm">
-      <h3 className="mb-3 inline-flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-text-heading">
-        <Quote className="h-4 w-4 text-brand" /> {t("citeBook")}
-      </h3>
+  const extension = bookCitationFile(format, book).name.split(".").pop();
 
-      {/* Format tabs */}
-      <div className="flex items-center gap-1 rounded-xl bg-bg-app p-1">
-        {FORMATS.map((f) => {
-          const active = f.id === format;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFormat(f.id)}
-              aria-pressed={active}
-              className={`flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-all duration-150 ${
-                active
-                  ? "bg-brand text-brand-contrast shadow-sm"
-                  : "text-text-muted hover:bg-bg-surface hover:text-text-body"
-              }`}
-            >
-              {f.label}
-            </button>
-          );
-        })}
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="text-[18px] font-semibold text-text-heading">{t("citeBook")}</h2>
+        {/* Format tabs — small, segmented, on the heading's line. */}
+        <div className="flex items-center gap-1 text-[13px]">
+          {FORMATS.map((f) => {
+            const active = f.id === format;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFormat(f.id)}
+                aria-pressed={active}
+                className={`focus-field min-h-11 cursor-pointer rounded-md px-3 lg:min-h-8 lg:px-2.5 transition-colors ${
+                  active
+                    ? "bg-brand/8 font-semibold text-brand"
+                    : "text-text-muted hover:text-text-heading"
+                }`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Citation text */}
-      <pre className="mt-3 max-h-52 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-divider bg-bg-app px-3.5 py-3 font-mono text-[11.5px] leading-relaxed text-text-body">
+      {/* Citation text. APA is prose; BibTeX and RIS are records, so they
+          keep a monospaced face. */}
+      <pre
+        className={`mt-3 max-h-52 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-divider bg-bg-surface px-4 py-3.5 text-text-body ${
+          format === "apa" ? "font-sans text-[14px] leading-[1.8]" : "font-mono text-[12px] leading-relaxed"
+        }`}
+      >
         {text}
       </pre>
 
       {/* Records a librarian hasn't verified may carry imported/placeholder
           metadata — warn instead of presenting the citation as authoritative. */}
       {!book.verifiedAt && (
-        <p className="mt-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[11.5px] leading-relaxed text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
-          {t("unverifiedNote")}
-        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-text-muted">{t("unverifiedNote")}</p>
       )}
 
-      {/* Actions */}
-      <div className="mt-3 flex items-center gap-2">
+      {/* Actions, as text links. */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 text-[13px] font-medium">
         <button
           type="button"
           onClick={copy}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-divider bg-paper px-3 py-1.5 text-[12px] font-semibold text-text-body transition-colors hover:border-brand/40 hover:text-brand"
+          className="focus-field inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 text-brand hover:underline"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
           {copied ? t("copied") : t("copy")}
         </button>
         <button
           type="button"
           onClick={download}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-divider bg-paper px-3 py-1.5 text-[12px] font-semibold text-text-body transition-colors hover:border-brand/40 hover:text-brand"
+          className="focus-field inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 text-brand hover:underline"
         >
-          <Download className="h-3.5 w-3.5" />
-          {format === "apa" ? "TXT" : format.toUpperCase()}
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("download")} .{extension}
         </button>
+        {/* Route readers who spot bad metadata to the contact form with the
+            record pre-identified (the form clamps subject to its 200-char max). */}
+        <Link
+          href={{
+            pathname: "/contact",
+            query: { subject: `Incorrect record details: ${book.title}`.slice(0, 200), category: "other" },
+          }}
+          className="focus-field inline-flex min-h-11 lg:min-h-9 items-center text-text-muted hover:text-brand hover:underline"
+        >
+          {t("reportMetadata")}
+        </Link>
       </div>
-
-      {/* Route readers who spot bad metadata to the contact form with the
-          record pre-identified (the form clamps subject to its 200-char max). */}
-      <Link
-        href={{
-          pathname: "/contact",
-          query: { subject: `Incorrect record details: ${book.title}`.slice(0, 200), category: "other" },
-        }}
-        className="mt-3 inline-block text-[11.5px] font-medium text-text-muted underline decoration-dotted underline-offset-2 transition-colors hover:text-brand"
-      >
-        {t("reportMetadata")}
-      </Link>
     </div>
   );
 }

@@ -1,15 +1,24 @@
 import type { CatalogCopy } from "@/app/(admin)/admin/(protected)/catalogs/copy-actions";
 import { getTranslations } from 'next-intl/server';
 
-const STATUS_CLASSES: Record<string, string> = {
-  available:   "text-emerald-700 bg-emerald-50 border-emerald-200",
-  checked_out: "text-amber-700 bg-amber-50 border-amber-200",
-  lost:        "text-red-700 bg-red-50 border-red-200",
-  damaged:     "text-orange-700 bg-orange-50 border-orange-200",
-  on_order:    "text-blue-700 bg-blue-50 border-blue-200",
+// A status is a word and a coloured dot — never colour alone — drawn from the
+// site's status tokens so it holds in both themes.
+const STATUS_DOT: Record<string, string> = {
+  available:   "bg-success",
+  checked_out: "bg-warning",
+  lost:        "bg-danger",
+  damaged:     "bg-danger",
+  on_order:    "bg-info",
 };
 
-export default async function PhysicalCopiesList({ copies }: { copies: CatalogCopy[] }) {
+export default async function PhysicalCopiesList({
+  copies,
+  className = "mt-10 border-t border-divider pt-8",
+}: {
+  copies: CatalogCopy[];
+  /** The section's spacing — the book page draws its sections on hairlines. */
+  className?: string;
+}) {
   const t = await getTranslations('physical');
 
   if (!copies || copies.length === 0) return null;
@@ -23,49 +32,42 @@ export default async function PhysicalCopiesList({ copies }: { copies: CatalogCo
   };
 
   return (
-    <section
-      id="copies"
-      className="mt-5 scroll-mt-24 rounded-[24px] border border-divider bg-bg-surface px-7 py-7 shadow-sm"
-    >
-      <h2 className="font-khmer-serif mb-5 text-[20px] font-bold text-text-heading">
+    <section id="copies" className={`scroll-mt-28 lg:scroll-mt-8 ${className}`}>
+      <h2 className="text-[18px] font-semibold text-text-heading">
         {t('physicalCopies', { count: copies.length })}
       </h2>
 
-      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-4 max-w-[720px]">
         {copies.map((copy) => {
-          const statusClass = STATUS_CLASSES[copy.status] ?? STATUS_CLASSES.available;
+          const dot = STATUS_DOT[copy.status] ?? STATUS_DOT.available;
           const statusLabel = STATUS_LABELS[copy.status] ?? copy.status;
           const location = [copy.holding_library, copy.shelf_location]
             .filter(Boolean)
             .join(' · ');
 
           return (
-            <div
+            <li
               key={copy.id}
-              className="rounded-[14px] border border-divider bg-paper p-4"
+              className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-divider py-3 last:border-0"
             >
-              {copy.barcode && (
-                <p className="mb-1.5 font-mono text-[11.5px] font-bold tracking-[0.05em] text-text-muted">
-                  {copy.barcode}
-                </p>
-              )}
-              {copy.call_number && (
-                <p className="text-[13.5px] font-semibold text-text-heading leading-tight">
-                  {copy.call_number}
-                </p>
-              )}
-              {location && (
-                <p className="mt-0.5 text-[12px] text-text-muted">{location}</p>
-              )}
-              <span
-                className={`mt-2.5 inline-block rounded-[6px] border px-2 py-0.5 text-[11px] font-bold ${statusClass}`}
-              >
+              <div className="min-w-0">
+                {copy.call_number && (
+                  <p className="text-[14px] font-semibold text-text-heading">{copy.call_number}</p>
+                )}
+                {(copy.barcode || location) && (
+                  <p className="mt-0.5 text-[13px] text-text-muted">
+                    {[copy.barcode, location].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </div>
+              <span className="inline-flex items-center gap-2 text-[13px] font-medium text-text-body">
+                <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden="true" />
                 {statusLabel}
               </span>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 }

@@ -1,9 +1,10 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { mapRowToBook } from "@/lib/books";
 import { rankRelated, type RelatedCandidate, type RelatedReason } from "@/lib/discovery/related-score";
-import BookCard from "@/components/ui/books/BookCard";
-import { toBookCardData } from "@/lib/books/card-data";
+import SmartBookCover from "@/components/ui/books/SmartBookCover";
+import { toBookCardData, type BookCardData } from "@/lib/books/card-data";
 import { getTranslations } from 'next-intl/server';
+import { Link } from "@/i18n/navigation";
 
 interface RelatedBooksProps {
   currentSlug: string;
@@ -13,6 +14,9 @@ interface RelatedBooksProps {
   authors?: string[];
   language?: string | null;
   tags?: string[];
+  /** The book's subject hub, when it resolves: names the shelf ("More in …")
+   *  and gives it a View all link. Without one the heading stays generic. */
+  subjectLink?: { label: string; href: string } | null;
 }
 
 const SELECT_COLS = `
@@ -30,7 +34,8 @@ const SELECT_COLS_AUTHOR = SELECT_COLS.replace("authors ( name, bio )", "authors
 
 const POOL_LIMIT = 18;
 const AUTHOR_POOL_LIMIT = 12;
-const SHOWN = 6;
+// One row of five on desktop; the same five scroll sideways on a phone.
+const SHOWN = 5;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -48,6 +53,7 @@ export default async function RelatedBooks({
   authors = [],
   language = null,
   tags = [],
+  subjectLink = null,
 }: RelatedBooksProps) {
   const t = await getTranslations('bookDetail');
   const supabase = createServiceClient();
@@ -94,23 +100,69 @@ export default async function RelatedBooks({
   for (const r of ranked) for (const reason of r.reasons) if (reason !== "type" && reason !== "language") reasons.add(reason);
 
   return (
-    <section className="mt-16">
-      <div className="mb-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h2 className="font-khmer-serif text-[28px] font-bold text-text-heading">
-          {t('relatedBooks')}
+    <section
+      id="related"
+      aria-labelledby="related-heading"
+      className="mt-14 scroll-mt-28 border-t border-divider pt-10 lg:mt-18 lg:scroll-mt-8"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="related-heading" className="text-[20px] font-semibold leading-[1.5] text-text-heading lg:text-[22px]">
+          {subjectLink ? t("moreIn", { subject: subjectLink.label }) : t("relatedBooks")}
         </h2>
-        {reasons.size > 0 && (
-          <p className="text-[12.5px] font-medium" style={{ color: "var(--ptec-text-muted)" }}>
-            {[...reasons].map((reason) => t(`relatedReason.${reason}`)).join(" · ")}
-          </p>
+        {subjectLink && (
+          <Link
+            href={subjectLink.href}
+            className="focus-field inline-flex min-h-11 items-center text-[14px] font-medium text-brand hover:underline lg:min-h-0"
+          >
+            {t("viewAll")}
+          </Link>
         )}
       </div>
-      <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 sm:gap-5">
+      {/* "Related" is a claim the reader can check: the signals that put
+          these books here. */}
+      {reasons.size > 0 && (
+        <p className="mt-1 text-[13px] text-text-muted">
+          {[...reasons].map((reason) => t(`relatedReason.${reason}`)).join(" · ")}
+        </p>
+      )}
+      <ul className="-mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
         {ranked.map(({ item }) => {
           const book = toBookCardData(mapRowToBook(item));
-          return <BookCard key={book.slug} book={book} />;
+          return (
+            <li key={book.slug} className="w-32 shrink-0 snap-start lg:w-auto">
+              <RelatedBookTile book={book} />
+            </li>
+          );
         })}
-      </div>
+      </ul>
     </section>
+  );
+}
+
+/** Cover, title (two lines at most) and author — no counters. */
+function RelatedBookTile({ book }: { book: BookCardData }) {
+  return (
+    <Link href={`/books/${book.slug}`} prefetch={false} className="focus-field group flex flex-col gap-2.5 rounded-md">
+      <span className="relative block aspect-[3/4] w-full overflow-hidden rounded-md bg-paper shadow-[0_1px_2px_rgba(11,21,48,0.06),0_6px_16px_rgba(11,21,48,0.10)]">
+        <SmartBookCover
+          coverUrl={book.coverUrl}
+          title={book.title}
+          author={book.author}
+          category={book.category || book.department}
+          seed={book.slug}
+          variant="card"
+          alt=""
+          // The slot: 128px in the phone's scroll row, a fifth of the
+          // 1136px content column (less four 24px gaps) from `lg`.
+          sizes="(max-width: 1023px) 128px, 208px"
+        />
+      </span>
+      <span className="line-clamp-2 text-[14px] font-semibold leading-[1.6] text-text-heading group-hover:text-brand">
+        {book.title}
+      </span>
+      {book.author && book.author !== "Unknown" && (
+        <span className="-mt-1.5 line-clamp-1 text-[13px] leading-[1.6] text-text-muted">{book.author}</span>
+      )}
+    </Link>
   );
 }

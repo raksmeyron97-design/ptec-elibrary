@@ -43,25 +43,22 @@ export default async function BookLearningPaths({
   return (
     <section
       aria-labelledby="book-learning-paths"
-      className={className ?? "mt-10 border-t border-divider pt-6"}
+      className={className ?? "mt-10 border-t border-divider pt-8"}
     >
       <h2
         id="book-learning-paths"
-        className="text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted"
+        className="text-[18px] font-semibold text-text-heading"
       >
         {t("partOfHeading")}
       </h2>
-      <p className="mt-1 text-[13px] text-text-muted">{t("partOfIntro")}</p>
-      <ul className="mt-3 flex flex-wrap gap-2">
+      <p className="mt-1.5 text-[14px] leading-relaxed text-text-muted">{t("partOfIntro")}</p>
+      <ul className="mt-4 flex flex-wrap gap-2">
         {paths.map((p) => (
           <li key={p.id}>
             <Link
               href={`/paths/${p.slug}`}
-              className="focus-field inline-flex items-center gap-2 rounded-full border border-divider bg-bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-text-body transition-colors hover:border-brand/40 hover:text-brand"
+              className="focus-field inline-flex min-h-9 items-center rounded-full bg-brand/8 px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/15"
             >
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-text-muted">
-                {t("eyebrow")}
-              </span>
               {pathTitle(p, locale)}
             </Link>
           </li>

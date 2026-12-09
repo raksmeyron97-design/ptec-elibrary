@@ -64,23 +64,23 @@ export default async function BookTopics({
   return (
     <section
       aria-labelledby="book-topics-heading"
-      className={className ?? "mt-8 sm:mt-12 rounded-[24px] border border-divider bg-bg-surface p-5 sm:p-6"}
+      className={className ?? "mt-10 border-t border-divider pt-8"}
     >
       <h2
         id="book-topics-heading"
-        className="text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted"
+        className="text-[18px] font-semibold text-text-heading"
       >
         {t("topicsHeading")}
       </h2>
 
-      <ul className="mt-4 flex flex-wrap gap-2.5">
+      <ul className="mt-4 flex flex-wrap gap-2">
         {topics.map((topic) => {
           const href = hrefByKey.get(normalizeSearchText(topic.label));
           const pageCount = topic.pages.length + topic.morePages;
           const label = (
             <>
-              <span className="font-semibold text-text-primary">{topic.label}</span>
-              <span className="ml-2 text-text-muted">{t("topicsPageCount", { count: pageCount })}</span>
+              <span>{topic.label}</span>
+              <span className="ml-1.5 text-text-muted">· {t("topicsPageCount", { count: pageCount })}</span>
             </>
           );
           return (
@@ -88,12 +88,12 @@ export default async function BookTopics({
               {href ? (
                 <Link
                   href={href}
-                  className="focus-field inline-flex items-center rounded-full border border-divider bg-paper px-3.5 py-1.5 text-[13.5px] transition-colors hover:border-brand hover:text-brand"
+                  className="focus-field inline-flex min-h-9 items-center rounded-full bg-brand/8 px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/15"
                 >
                   {label}
                 </Link>
               ) : (
-                <span className="inline-flex items-center rounded-full border border-divider bg-paper px-3.5 py-1.5 text-[13.5px]">
+                <span className="inline-flex min-h-9 items-center rounded-full bg-bg-surface px-3 py-1.5 text-[13px] text-text-body">
                   {label}
                 </span>
               )}

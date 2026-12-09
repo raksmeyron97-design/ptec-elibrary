@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { FileText, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { saveBookNote } from "@/app/actions/book-notes";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -45,29 +45,22 @@ export default function BookNotes({
 
   if (!isLoggedIn) {
     return (
-      <div className="gradient-top-border overflow-hidden rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm">
-        <h3 className="mb-3 inline-flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-text-heading">
-          <FileText className="h-4 w-4 text-brand" aria-hidden="true" /> {t("notesTitle")}
-        </h3>
-        <p className="text-[13px] text-text-muted mb-3">
-          {t("notesSignIn")}
-        </p>
+      <div>
+        <h3 className="text-[15px] font-semibold text-text-heading">{t("notesTitle")}</h3>
         <Link
           href={`/auth/login?callbackUrl=${locale === "km" ? "/km" : ""}/books/${bookSlug}`}
-          className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-brand-contrast hover:bg-brand-hover transition-colors"
+          className="focus-field mt-1 inline-flex min-h-11 items-center text-[14px] font-semibold text-brand hover:underline lg:min-h-9"
         >
-          {t("notesSignInButton")}
+          {t("notesSignIn")}
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="gradient-top-border overflow-hidden rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="inline-flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-text-heading">
-          <FileText className="h-4 w-4 text-brand" aria-hidden="true" /> {t("notesTitle")}
-        </h3>
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-[15px] font-semibold text-text-heading">{t("notesTitle")}</h3>
         <span
           className={`text-[11px] font-medium transition-opacity duration-200 ${
             status === "idle" ? "opacity-0" : "opacity-100"
@@ -75,9 +68,9 @@ export default function BookNotes({
             status === "saving"
               ? "text-text-muted"
               : status === "saved"
-              ? "text-green-500"
+              ? "text-success"
               : status === "error"
-              ? "text-red-400"
+              ? "text-danger"
               : ""
           }`}
         >
@@ -97,10 +90,10 @@ export default function BookNotes({
         placeholder={t("notesPlaceholder")}
         aria-label={t("notesTitle")}
         rows={5}
-        className="w-full resize-none rounded-xl border border-divider bg-bg-app px-3.5 py-3 text-base leading-relaxed sm:text-[13px] text-text-body placeholder:text-text-muted/60 outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/10 transition-all"
+        className="focus-field w-full resize-none rounded-lg border border-border-strong bg-bg-surface px-3.5 py-3 text-base leading-relaxed text-text-body placeholder:text-text-muted lg:text-[14px]"
       />
 
-      <p className="mt-1.5 text-[11px] text-text-muted">
+      <p className="mt-1.5 text-[13px] text-text-muted">
         {t("notesPrivate")}
       </p>
     </div>

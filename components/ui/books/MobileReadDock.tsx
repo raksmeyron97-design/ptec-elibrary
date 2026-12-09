@@ -42,7 +42,7 @@ export default function MobileReadDock({
     <FloatingDock watchId={watchId} className="lg:hidden">
       <Link
         href={href}
-        className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[16px] bg-brand px-4 text-[15px] font-bold text-brand-contrast transition-colors hover:bg-brand-hover"
+        className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-[15px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover"
       >
         <BookOpenText className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className="truncate">{label}</span>
@@ -57,7 +57,7 @@ export default function MobileReadDock({
         onClick={() => openLibraryAssistant()}
         aria-label={askLabel}
         title={askLabel}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-glass-selected text-brand transition-colors hover:bg-brand hover:text-brand-contrast"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-surface text-brand transition-colors hover:bg-brand hover:text-brand-contrast"
       >
         <Sparkles className="h-5 w-5" aria-hidden="true" />
       </button>
