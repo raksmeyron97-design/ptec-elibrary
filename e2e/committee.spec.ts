@@ -108,7 +108,14 @@ test.describe("Library Committee — public page", () => {
   test("belongs to the About section: breadcrumb, sub-nav and pager", async ({ page }) => {
     await page.goto("/about/committee");
 
-    const subnav = page.getByRole("navigation", { name: /About/i }).first();
+    // On a phone the sub-nav lives in the "About / Library Committee ▾"
+    // switcher, collapsed until opened; on a desktop it is the side rail.
+    const summary = page.locator("details summary").filter({ hasText: "Library Committee" }).first();
+    if (await summary.isVisible()) {
+      await summary.click();
+    }
+
+    const subnav = page.getByRole("navigation", { name: /About/i }).filter({ visible: true }).first();
     const current = subnav.getByRole("link", { name: /Library Committee/i }).first();
     await expect(current).toHaveAttribute("aria-current", "page");
 
