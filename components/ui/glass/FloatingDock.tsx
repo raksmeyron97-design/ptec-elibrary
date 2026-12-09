@@ -20,6 +20,7 @@ export default function FloatingDock({
   watchId,
   className = "",
   revealAfterPassed = false,
+  variant = "glass",
   children,
 }: {
   /** id of the in-page control this dock stands in for. */
@@ -34,6 +35,12 @@ export default function FloatingDock({
    * because there the dock IS how "Read online" gets above the fold.
    */
   revealAfterPassed?: boolean;
+  /**
+   * "glass" (the default): a floating glass pill. "bar": a plain, full-width
+   * surface bar with a top hairline, sitting on the tab bar — the thesis
+   * record page's quieter dock.
+   */
+  variant?: "glass" | "bar";
   children: ReactNode;
 }) {
   // Start hidden when there is something to watch: a dock that flashes in on
@@ -91,7 +98,11 @@ export default function FloatingDock({
     <div
       aria-hidden={!shown}
       inert={!shown}
-      className={`glass-surface glass-surface--strong fixed inset-x-2.5 bottom-[calc(var(--ptec-mobile-nav-clearance)+0.5rem)] z-40 mx-auto flex max-w-md items-center gap-1.5 rounded-[22px] p-1.5 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none print:hidden ${className} ${
+      className={`${
+        variant === "bar"
+          ? "fixed inset-x-0 bottom-[var(--ptec-mobile-nav-clearance)] z-40 flex items-center gap-2.5 border-t border-divider bg-bg-surface px-[var(--page-gutter,20px)] py-3"
+          : "glass-surface glass-surface--strong fixed inset-x-2.5 bottom-[calc(var(--ptec-mobile-nav-clearance)+0.5rem)] z-40 mx-auto flex max-w-md items-center gap-1.5 rounded-[22px] p-1.5"
+      } transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none print:hidden ${className} ${
         shown ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
       }`}
     >

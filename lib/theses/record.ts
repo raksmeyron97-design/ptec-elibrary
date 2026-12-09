@@ -101,6 +101,8 @@ export interface ThesisRecord {
   /** The download rank, only while it is inside the protected Top N. */
   rank: number | null;
   lead: string | null;
+  /** The cover image, when the record has one (a public image, like a book's). */
+  coverUrl: string | null;
 
   abstract: string;
   abstractKm: string | null;
@@ -118,6 +120,9 @@ export interface ThesisRecord {
   institution: {
     name: string;
     faculty: string | null;
+    /** The theses listing filtered to this program and faculty — a path
+     *  without the locale, for the locale-aware Link. */
+    facultyHref: string | null;
     cohort: string | null;
     academicYear: string | null;
   };
@@ -336,6 +341,7 @@ export function buildThesisRecord(input: ThesisRecordInput): ThesisRecord {
     degree,
     rank,
     lead: leadFrom(row.seo_description, abstract),
+    coverUrl: trimmed(row.cover_url),
     abstract,
     abstractKm,
     keywords,
@@ -345,6 +351,10 @@ export function buildThesisRecord(input: ThesisRecordInput): ThesisRecord {
     institution: {
       name: input.institution,
       faculty,
+      facultyHref:
+        faculty && trimmed(row.program) && trimmed(row.faculty)
+          ? `/theses?${new URLSearchParams({ program: String(row.program).trim(), faculty: String(row.faculty).trim() }).toString()}`
+          : null,
       cohort,
       academicYear: trimmed(row.academic_year),
     },
