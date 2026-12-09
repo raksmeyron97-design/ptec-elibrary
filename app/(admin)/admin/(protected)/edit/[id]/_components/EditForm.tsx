@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/admin/kit";
@@ -47,7 +48,14 @@ import {
   ContextPanel,
   ButtonBusy,
   UploadProgress,
+  Field,
+  UnsavedPill,
   BTN_PRIMARY,
+  INPUT_CLASS,
+  TEXTAREA_CLASS,
+  INPUT_INVALID_CLASS,
+  focusFirstInvalidAfterPaint,
+  useDirtyGuard,
   type FormTab,
 } from "@/components/admin/kit/form";
 import {
@@ -102,18 +110,20 @@ type Initial = {
 
 type Phase = "idle" | "uploading-pdf" | "uploading-cover" | "saving";
 
-// `focus-field` (app/globals.css) supplies the shared keyboard-weighted
-// focus state. It replaces a hardcoded #4f46e5 indigo that was neither a
-// PTEC token nor the colour any other form in the panel focused with.
-const INPUT_CLASS =
-  "focus-field h-11 w-full rounded-xl border border-divider bg-bg-surface px-4 text-sm " +
-  "disabled:bg-paper disabled:opacity-60 placeholder:text-text-muted/60 text-text-body";
-
-const SELECT_CLASS =
-  "focus-field h-11 w-full rounded-xl border border-divider bg-bg-surface px-4 text-sm " +
-  "disabled:opacity-60 text-text-body";
-
 type TabKey = "files" | "details" | "seo" | "review";
+
+/** The fields this form refuses to save without — the same set `updateBook` requires. */
+type RequiredField = "title" | "author" | "language" | "category" | "department";
+type FieldErrors = Partial<Record<RequiredField, string>>;
+
+/** Which tab holds each validated field, so a failed save can open it. */
+const FIELD_TAB: Record<RequiredField, TabKey> = {
+  title: "details",
+  author: "details",
+  language: "details",
+  category: "details",
+  department: "details",
+};
 
 /*
   Three tabs, replacing a single 800px column that stacked five cards.
@@ -124,11 +134,11 @@ type TabKey = "files" | "details" | "seo" | "review";
   once set, and they are the two things you either replace together or not at
   all.
 */
-const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: "files", label: "Files", icon: FileText },
-  { key: "details", label: "Book Details", icon: BookOpen },
-  { key: "seo", label: "SEO & Metadata Quality", icon: Search },
-  { key: "review", label: "Review & Verify", icon: ShieldCheck },
+const TABS: { key: TabKey; icon: LucideIcon }[] = [
+  { key: "files", icon: FileText },
+  { key: "details", icon: BookOpen },
+  { key: "seo", icon: Search },
+  { key: "review", icon: ShieldCheck },
 ];
 
 function FileStatusRow({
@@ -136,11 +146,13 @@ function FileStatusRow({
   present,
   required,
   detail,
+  words,
 }: {
   label: string;
   present: boolean;
   required?: boolean;
   detail?: string;
+  words: { present: string; required: string; optional: string };
 }) {
   return (
     <li className="flex items-center gap-2">
@@ -154,7 +166,7 @@ function FileStatusRow({
       )}
       <span className="text-text-body">{label}</span>
       <span className="ml-auto text-xs text-text-muted">
-        {detail ?? (present ? "Present" : required ? "Required" : "Optional")}
+        {detail ?? (present ? words.present : required ? words.required : words.optional)}
       </span>
     </li>
   );
@@ -169,30 +181,6 @@ function activatePickerFromKeyboard(
   openPicker();
 }
 
-function FieldLabel({
-  children,
-  required,
-}: {
-  children: React.ReactNode;
-  required?: boolean;
-}) {
-  return (
-    /*
-      Sentence case, not the uppercase micro-caps this form shipped with. The
-      admin form standard calls that style legacy for a reason: "TITLE" and
-      "AUTHOR" at 11px with widened tracking read as decoration rather than as
-      the name of the box under them, and uppercase destroys the word shapes a
-      reader scans a form by.
-    */
-    <span className="mb-1.5 block text-sm font-medium text-text-body">
-      {children}
-      {required && (
-        <span className="ms-0.5 font-normal text-danger" aria-hidden="true">*</span>
-      )}
-    </span>
-  );
-}
-
 /**
  * Upload/save progress.
  *
@@ -204,28 +192,26 @@ function FieldLabel({
  * repeat the active step's label beside a spinner. `info` stays this form's
  * tone, because that is what the panel's own surface already is.
  */
-const PHASE_STEPS = [
-  { id: "uploading-pdf", label: "Uploading PDF" },
+const PHASE_STEP_IDS = [
+  { id: "uploading-pdf", key: "uploadingPdf" },
   // The server's work on a replacement PDF — assembling, hashing, duplicate
   // check, transfer into storage — is its own step for the same reason it is on
   // the upload form: it can take minutes on a large book, and hiding it behind
   // a bar parked at 100% is what makes a working replacement look hung.
-  { id: "finalizing", label: "Finalizing file" },
-  { id: "uploading-cover", label: "Uploading cover" },
-  { id: "saving", label: "Saving record" },
+  { id: "finalizing", key: "finalizing" },
+  { id: "uploading-cover", key: "uploadingCover" },
+  { id: "saving", key: "saving" },
 ] as const;
 
-/** Label under the bar, taken from the stage the server is actually in. */
-function processingLabelFor(stage: Transfer["stage"] | undefined): string {
+/** Message key for the label under the bar, from the stage the server is actually in. */
+function processingKeyFor(stage: Transfer["stage"] | undefined): "storing" | "saving" | "finalizing" | "other" {
   switch (stage) {
     case "storing":
-      return "Storing the file…";
     case "saving":
-      return "Saving the record…";
     case "finalizing":
-      return "Checking the file…";
+      return stage;
     default:
-      return "Processing on the server…";
+      return "other";
   }
 }
 
@@ -251,12 +237,15 @@ export default function EditForm({
 }) {
   const router = useRouter();
   const toast  = useToast();
+  const t      = useTranslations("adminEbooks.edit");
   const [activeTab, setActiveTab] = useState<TabKey>("files");
   const [phase, setPhase]         = useState<Phase>("idle");
   /* Byte progress for whichever file is in flight, plus its name. */
   const [transfer, setTransfer]         = useState<Transfer | null>(null);
   const [transferName, setTransferName] = useState<string | null>(null);
   const [error, setError]         = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const formRef                   = useRef<HTMLFormElement>(null);
   const [preview, setPreview]     = useState<string | null>(initial.coverUrl ?? null);
   // Library policy (migration 0131). Both values are posted on every save, so
   // the switch is authoritative — see updateBook()'s note on an absent key.
@@ -295,6 +284,13 @@ export default function EditForm({
 
   function handleFormInput(e: React.FormEvent<HTMLFormElement>) {
     const fd = new FormData(e.currentTarget);
+    if (Object.keys(fieldErrors).length > 0) {
+      const still = { ...fieldErrors };
+      for (const key of Object.keys(still) as RequiredField[]) {
+        if (String(fd.get(key) ?? "").trim()) delete still[key];
+      }
+      if (Object.keys(still).length !== Object.keys(fieldErrors).length) setFieldErrors(still);
+    }
     const num = (v: FormDataEntryValue | null) => {
       const n = Number(v);
       return Number.isFinite(n) && n > 0 ? n : null;
@@ -312,16 +308,39 @@ export default function EditForm({
       category: String(fd.get("category") ?? ""),
       license: String(fd.get("license") ?? ""),
     });
+    setExtraDirty(
+        String(fd.get("seo_title") ?? initial.seoTitle) !== initial.seoTitle ||
+        String(fd.get("seo_description") ?? initial.seoDescription) !== initial.seoDescription ||
+        String(fd.get("og_image") ?? initial.ogImage) !== initial.ogImage,
+    );
   }
 
   const saving = phase !== "idle";
+
+  /*
+    SearchableSelect writes its value to a hidden input, which fires no input
+    event — so a category or department pick never reached handleFormInput.
+    Its onChange carries the value instead.
+  */
+  const [departmentValue, setDepartmentValue] = useState(initial.department);
+  function handleSelectChange(field: "category" | "department", value: string) {
+    if (field === "category") setSeoState((prev) => ({ ...prev, category: value }));
+    else setDepartmentValue(value);
+    if (value.trim() && fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  }
 
   function handleCoverChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-    if (!allowed.includes(file.type)) { setError("Cover must be JPEG, PNG, WebP, or AVIF"); return; }
-    if (file.size > 5 * 1024 * 1024)  { setError("Cover image must be under 5 MB"); return; }
+    if (!allowed.includes(file.type)) { setError(t("err.coverType")); return; }
+    if (file.size > 5 * 1024 * 1024)  { setError(t("err.coverSize")); return; }
     setError(null);
     setCoverFile(file);
     setPreview(URL.createObjectURL(file));
@@ -336,9 +355,9 @@ export default function EditForm({
   async function handlePdfChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!isPdfFile(file)) { setError("File must be a PDF"); return; }
+    if (!isPdfFile(file)) { setError(t("err.pdfOnly")); return; }
     // MAX_UPLOAD_BYTES, not 100 * 1024 * 1024: storage refuses exactly 100 MiB.
-    if (file.size > MAX_UPLOAD_BYTES)   { setError("PDF must be under 100 MB"); return; }
+    if (file.size > MAX_UPLOAD_BYTES)   { setError(t("err.pdfTooLarge")); return; }
     setError(null);
     setPdfFile(file);
 
@@ -365,11 +384,41 @@ export default function EditForm({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving) return;
     setError(null);
 
     const form     = e.currentTarget;
     const formData = new FormData(form);
-    const title    = (formData.get("title") as string)?.trim() || initial.title;
+
+    /*
+      Check the fields updateBook() requires BEFORE anything is uploaded. The
+      form is noValidate (FormShell), so without this a blank author or
+      category went all the way through a PDF upload and came back as one
+      server banner naming no field — and a blanked title was silently put
+      back to the old one. Every problem is reported at once, the tab holding
+      the first one opens, and the cursor lands in it.
+    */
+    const messages: Record<RequiredField, string> = {
+      title: t("err.titleRequired"),
+      author: t("err.authorRequired"),
+      language: t("err.languageRequired"),
+      category: t("err.categoryRequired"),
+      department: t("err.departmentRequired"),
+    };
+    const missing: FieldErrors = {};
+    for (const key of Object.keys(messages) as RequiredField[]) {
+      if (!String(formData.get(key) ?? "").trim()) missing[key] = messages[key];
+    }
+    const missingKeys = Object.keys(missing) as RequiredField[];
+    setFieldErrors(missing);
+    if (missingKeys.length > 0) {
+      setError(t("err.fixFields", { count: missingKeys.length }));
+      setActiveTab(FIELD_TAB[missingKeys[0]]);
+      focusFirstInvalidAfterPaint(() => formRef.current);
+      return;
+    }
+
+    const title    = String(formData.get("title")).trim();
 
     /*
       Where this book's files go. In priority order:
@@ -404,7 +453,7 @@ export default function EditForm({
           path,
           {
             onProgress: setTransfer,
-            fallbackError: (status) => `PDF upload failed (${status})`,
+            fallbackError: (status) => t("err.pdfUploadFailed", { status }),
             extraFields: {
               target: "private",
               excludeType: "book",
@@ -418,7 +467,7 @@ export default function EditForm({
           fileSizeKb: Math.round(pdfFile.size / 1024),
           contentHash: data.contentHash ?? null,
         });
-        if (!replaceResult.success) throw new Error(replaceResult.error ?? "Failed to save the new PDF");
+        if (!replaceResult.success) throw new Error(replaceResult.error ?? t("err.replaceFailed"));
         removePdf();
       }
 
@@ -441,7 +490,7 @@ export default function EditForm({
           coverPayload,
           {
             onProgress: setTransfer,
-            fallbackError: (status) => `Cover upload failed (${status})`,
+            fallbackError: (status) => t("err.coverUploadFailed", { status }),
           },
         );
         newCoverUrl = url;
@@ -471,23 +520,25 @@ export default function EditForm({
       setPhase("idle");
       setTransfer(null);
       setTransferName(null);
-      toast.success("Book updated successfully");
+      setCoverFile(null);
+      setExtraDirty(false);
+      toast.success(t("toastUpdated"));
       router.refresh();
     } catch (err) {
       setPhase("idle");
       setTransfer(null);
       setTransferName(null);
-      const msg = err instanceof Error ? err.message : "Update failed";
+      const msg = err instanceof Error ? err.message : t("err.updateFailed");
       setError(msg);
       toast.error(msg);
     }
   }
 
   const phaseLabel: Record<Phase, string> = {
-    "idle":            "Save changes",
-    "uploading-pdf":   "Uploading PDF…",
-    "uploading-cover": "Uploading cover…",
-    "saving":          "Saving…",
+    "idle":            t("button.save"),
+    "uploading-pdf":   t("button.uploadingPdf"),
+    "uploading-cover": t("button.uploadingCover"),
+    "saving":          t("button.saving"),
   };
 
   /*
@@ -532,6 +583,25 @@ export default function EditForm({
     seoState.tags.join("\u0000") !== initial.tags.join("\u0000");
 
   /*
+    Unsaved work, for the leave-page guard. The verify flag above plus what
+    does not bear on verification but is still lost on close: the access
+    policy, the audience, the reader message, a removed cover, and the
+    fields the quality snapshot does not track (department, SEO overrides —
+    read straight from the form). This form can be holding a 100 MB PDF the
+    editor picked minutes ago; closing the tab used to drop it without a word.
+  */
+  const [extraDirty, setExtraDirty] = useState(false);
+  const dirty =
+    verifyDirty ||
+    extraDirty ||
+    fileAccess !== initial.fileAccess ||
+    audience !== initial.audienceScope ||
+    downloadReason !== initial.downloadDisabledReason ||
+    departmentValue !== initial.department ||
+    (preview === null && initial.coverUrl !== null);
+  useDirtyGuard(dirty || saving);
+
+  /*
     Context per tab. Files raises "is what a reader downloads actually there";
     Book Details raises "how will this read to someone who has not opened it".
     The SEO tab gets nothing — that tab already *is* the quality panel, and a
@@ -539,31 +609,32 @@ export default function EditForm({
   */
   const context =
     activeTab === "seo" || activeTab === "review" ? null : activeTab === "files" ? (
-      <ContextPanel title="File status" icon={FileText} hint="What a reader can open, and what the listing shows.">
+      <ContextPanel title={t("context.fileStatus")} icon={FileText} hint={t("context.fileStatusHint")}>
         <ul className="space-y-1.5 text-[13px]">
           <FileStatusRow
-            label="Book PDF"
+            label={t("context.bookPdf")}
+            words={{ present: t("fileRow.present"), required: t("fileRow.required"), optional: t("fileRow.optional") }}
             present={initial.hasFile || Boolean(pdfFile)}
             required
             detail={
               pdfFile
-                ? `${formatFileSize(Math.round(pdfFile.size / 1024))} · queued`
+                ? `${formatFileSize(Math.round(pdfFile.size / 1024))} · ${t("fileRow.queued")}`
                 : initial.fileSizeKb
                   ? formatFileSize(initial.fileSizeKb)
                   : undefined
             }
           />
-          <FileStatusRow label="Cover image" present={preview !== null} detail={coverFile ? "queued" : undefined} />
+          <FileStatusRow label={t("context.coverImage")} words={{ present: t("fileRow.present"), required: t("fileRow.required"), optional: t("fileRow.optional") }} present={preview !== null} detail={coverFile ? t("fileRow.queued") : undefined} />
         </ul>
         <p className="mt-3 border-t border-divider pt-3 text-xs leading-[1.6] text-text-muted">
-          Replacing a file takes effect when you save. Nothing is overwritten until then.
+          {t("context.replaceNote")}
         </p>
       </ContextPanel>
     ) : (
       <ContextPanel
-        title="Search result preview"
+        title={t("context.previewTitle")}
         icon={Search}
-        hint="Roughly how this book appears in Google and on shared links."
+        hint={t("context.previewHint")}
       >
         <div className="rounded-lg border border-divider bg-bg-surface p-3">
           <p className="truncate text-[11px] text-success-text">
@@ -572,16 +643,14 @@ export default function EditForm({
           {/* 15px/1.5: Khmer titles are the norm in this collection, and a 13px
               preview of one previews nothing a reader will actually see. */}
           <p className="mt-0.5 line-clamp-2 text-[15px] font-medium leading-[1.5] text-info-text">
-            {seoState.title.trim() || "Untitled book"}
+            {seoState.title.trim() || t("context.untitled")}
           </p>
           <p className="mt-1 line-clamp-3 text-[12.5px] leading-[1.6] text-text-body">
-            {seoState.summary.trim() ||
-              "No summary yet — search engines will invent a snippet from the page."}
+            {seoState.summary.trim() || t("context.noSummary")}
           </p>
         </div>
         <p className="mt-3 text-xs leading-[1.6] text-text-muted">
-          Override the title and description on the SEO tab if the automatic
-          version is not what you want.
+          {t("context.overrideNote")}
         </p>
       </ContextPanel>
     );
@@ -589,22 +658,27 @@ export default function EditForm({
   return (
     <FormShell
       backHref={EBOOKS_BASE_PATH}
-      backLabel="Back to e-books"
+      backLabel={t("back")}
       title={pageTitle}
       description={pageDescription}
       contentKey={activeTab}
       onSubmit={handleSubmit}
       onFormChange={handleFormInput}
+      formRef={formRef}
       tabs={
         <FormTabs
           idPrefix="ebook"
-          ariaLabel="E-book form sections"
+          ariaLabel={t("tabsAria")}
           active={activeTab}
           onChange={setActiveTab}
           tabs={TABS.map<FormTab<TabKey>>((tab) => ({
             key: tab.key,
-            label: tab.label,
+            label: t(`tab.${tab.key}`),
             icon: tab.icon,
+            // A failed save marks the tab holding the problem.
+            state: (Object.keys(fieldErrors) as RequiredField[]).some((f) => FIELD_TAB[f] === tab.key)
+              ? "error"
+              : undefined,
           }))}
         />
       }
@@ -619,8 +693,10 @@ export default function EditForm({
               </span>
             ) : saving ? (
               <span className="text-text-muted">{phaseLabel[phase]}</span>
+            ) : dirty ? (
+              <UnsavedPill label={t("status.unsaved")} />
             ) : (
-              <span className="text-text-muted">Changes are saved to the live record.</span>
+              <span className="text-text-muted">{t("status.live")}</span>
             )
           }
         >
@@ -636,7 +712,7 @@ export default function EditForm({
             ) : (
               <>
                 <Save className="h-4 w-4" aria-hidden="true" />
-                Save changes
+                {t("button.save")}
               </>
             )}
           </button>
@@ -646,7 +722,7 @@ export default function EditForm({
       {/* Upload progress stays above the panels: it is about the whole save,
           not the section that happens to be open. */}
       <UploadProgress
-        steps={PHASE_STEPS}
+        steps={PHASE_STEP_IDS.map((step) => ({ id: step.id, label: t(`step.${step.key}`) }))}
         currentId={
           phase === "idle"
             ? null
@@ -656,7 +732,7 @@ export default function EditForm({
         }
         transfer={transfer}
         fileName={transferName}
-        processingLabel={processingLabelFor(transfer?.stage)}
+        processingLabel={t(`processing.${processingKeyFor(transfer?.stage)}`)}
         tone="info"
         className="mb-6"
       />
@@ -677,8 +753,8 @@ export default function EditForm({
               <FileText className="h-[18px] w-[18px]" />
             </span>
             <div className="flex-1 min-w-0">
-              <h2 className="text-sm font-bold text-text-heading">PDF File</h2>
-              <p className="text-xs text-text-muted">PDF only · max 100 MB · recommended under 25 MB</p>
+              <h2 className="text-sm font-bold text-text-heading">{t("pdf.title")}</h2>
+              <p className="text-xs text-text-muted">{t("pdf.constraints")}</p>
             </div>
             {!pdfFile && (
               <span
@@ -688,14 +764,14 @@ export default function EditForm({
                     : "shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold border-danger-line bg-danger-soft text-danger-text"
                 }
               >
-                {initial.hasFile ? "PDF ready" : "Missing PDF"}
+                {initial.hasFile ? t("pdf.ready") : t("pdf.missing")}
               </span>
             )}
             {pdfFile && (
               <span
                 className="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold border-warning-line bg-warning-soft text-warning-text"
               >
-                New PDF selected
+                {t("pdf.newSelected")}
               </span>
             )}
           </div>
@@ -705,7 +781,12 @@ export default function EditForm({
               <div className="flex items-center justify-between gap-3 rounded-xl border border-divider bg-paper px-4 py-3">
                 <div className="flex min-w-0 items-center gap-2 text-sm text-text-body">
                   <FileText className="h-4 w-4 shrink-0 text-text-muted" />
-                  <span className="truncate">Current file · {(initial.fileFormat ?? "pdf").toUpperCase()} · {formatFileSize(initial.fileSizeKb)}</span>
+                  <span className="truncate">
+                    {t("pdf.current", {
+                      format: (initial.fileFormat ?? "pdf").toUpperCase(),
+                      size: formatFileSize(initial.fileSizeKb),
+                    })}
+                  </span>
                 </div>
                 {/* The gated, audited staff route — not the raw storage
                     URL, which is a permanent uncredentialed link to the PDF
@@ -718,7 +799,7 @@ export default function EditForm({
                   rel="noopener noreferrer"
                   className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
                 >
-                  <Download className="h-3.5 w-3.5" /> Open
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" /> {t("pdf.open")}
                 </a>
               </div>
             )}
@@ -726,23 +807,27 @@ export default function EditForm({
             <div
               role="button"
               tabIndex={saving ? -1 : 0}
-              aria-label={pdfFile ? "Replace PDF file" : initial.hasFile ? "Replace PDF file" : "Upload PDF file"}
+              aria-label={pdfFile || initial.hasFile ? t("pdf.replaceAria") : t("pdf.uploadAria")}
               className="relative flex h-24 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-divider bg-paper px-4 text-center transition-all hover:border-brand hover:bg-bg-surface cursor-pointer"
               onClick={() => !saving && pdfInputRef.current?.click()}
               onKeyDown={(e) => activatePickerFromKeyboard(e, () => !saving && pdfInputRef.current?.click())}
             >
               <UploadCloud className="h-5 w-5 text-text-muted" />
               <p className="text-xs text-text-muted leading-tight">
-                {pdfFile ? `Selected: ${pdfFile.name}` : initial.hasFile ? "Click to replace PDF" : "Click to upload PDF"}
+                {pdfFile
+                  ? t("pdf.selected", { name: pdfFile.name })
+                  : initial.hasFile
+                    ? t("pdf.clickReplace")
+                    : t("pdf.clickUpload")}
               </p>
               <p className="max-w-sm text-[11px] leading-4 text-text-muted">
-                Compress scanned PDFs before uploading so the online reader stays fast.
+                {t("pdf.compressAdvice")}
               </p>
               <input
                 ref={pdfInputRef}
                 type="file"
                 accept="application/pdf"
-                aria-label="PDF file"
+                aria-label={t("pdf.inputLabel")}
                 disabled={saving}
                 onChange={handlePdfChange}
                 className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
@@ -756,7 +841,7 @@ export default function EditForm({
                 disabled={saving}
                 className="focus-field rounded text-xs font-semibold text-text-muted hover:text-danger disabled:opacity-50"
               >
-                Cancel PDF replacement
+                {t("pdf.cancel")}
               </button>
             )}
           </div>
@@ -773,19 +858,17 @@ export default function EditForm({
               <Lock className="h-[18px] w-[18px]" />
             </span>
             <div className="flex-1 min-w-0">
-              <h2 className="text-sm font-bold text-text-heading">Reader access</h2>
-              <p className="text-xs text-text-muted">
-                What the library hands out for this title. The catalogue record stays public either way.
-              </p>
+              <h2 className="text-sm font-bold text-text-heading">{t("access.title")}</h2>
+              <p className="text-xs text-text-muted">{t("access.sub")}</p>
             </div>
             {fileAccess !== "public" && (
               <span className="shrink-0 rounded-lg border border-warning-line bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning-text">
-                {fileAccess === "catalogue_only" ? "Catalogue record only" : "Read online only"}
+                {fileAccess === "catalogue_only" ? t("access.badgeCatalogue") : t("access.badgeReadOnline")}
               </span>
             )}
             {audience !== "public" && (
               <span className="shrink-0 rounded-lg border border-info-line bg-info-soft px-2.5 py-1 text-xs font-semibold text-info-text">
-                Members only
+                {t("access.badgeMembers")}
               </span>
             )}
           </div>
@@ -793,7 +876,7 @@ export default function EditForm({
           <div className="space-y-4 p-6">
             <div className="space-y-1.5">
               <label htmlFor="file-access" className="block text-xs font-bold text-text-heading">
-                File access
+                {t("access.fileAccess")}
               </label>
               <select
                 id="file-access"
@@ -802,32 +885,30 @@ export default function EditForm({
                 disabled={saving}
                 className={INPUT_CLASS}
               >
-                <option value="public">Public &mdash; read online and download</option>
-                <option value="read_online">Read online only &mdash; no download</option>
-                <option value="catalogue_only">Catalogue record only &mdash; no file at all</option>
+                <option value="public">{t("access.optPublic")}</option>
+                <option value="read_online">{t("access.optReadOnline")}</option>
+                <option value="catalogue_only">{t("access.optCatalogue")}</option>
               </select>
               <ul className="space-y-1 pt-1 text-[11px] leading-4 text-text-muted">
                 {fileAccess === "public" && (
                   <>
-                    <li>&#10003; Read online</li>
-                    <li>&#10003; Download PDF, save offline, harvestable by Google Scholar</li>
+                    <li>&#10003; {t("access.readOnline")}</li>
+                    <li>&#10003; {t("access.publicDownload")}</li>
                   </>
                 )}
                 {fileAccess === "read_online" && (
                   <>
-                    <li>&#10003; Read online</li>
-                    <li>&#10007; Download PDF &mdash; the server refuses the file, not just the button</li>
-                    <li>&#10007; Save offline, and no file pointer for Scholar or OAI-PMH</li>
+                    <li>&#10003; {t("access.readOnline")}</li>
+                    <li>&#10007; {t("access.noDownload")}</li>
+                    <li>&#10007; {t("access.noOffline")}</li>
                   </>
                 )}
                 {fileAccess === "catalogue_only" && (
                   <>
-                    <li>&#10003; The catalogue record stays public, indexed and searchable by title</li>
-                    <li>&#10007; No reader, no download, no offline save</li>
-                    <li>&#10007; The text is not quoted by search or used to answer AI questions</li>
-                    <li className="pt-1 text-warning-text">
-                      Copies readers already saved to their own devices cannot be revoked.
-                    </li>
+                    <li>&#10003; {t("access.catRecord")}</li>
+                    <li>&#10007; {t("access.catNoReader")}</li>
+                    <li>&#10007; {t("access.catNoAi")}</li>
+                    <li className="pt-1 text-warning-text">{t("access.catWarn")}</li>
                   </>
                 )}
               </ul>
@@ -840,7 +921,7 @@ export default function EditForm({
             {(institutionalAccess || initial.audienceScope !== "public") && (
               <div className="space-y-1.5">
                 <label htmlFor="audience-scope" className="block text-xs font-bold text-text-heading">
-                  Audience
+                  {t("access.audience")}
                 </label>
                 <select
                   id="audience-scope"
@@ -849,42 +930,38 @@ export default function EditForm({
                   disabled={saving}
                   className={INPUT_CLASS}
                 >
-                  <option value="public">Everyone</option>
+                  <option value="public">{t("access.audPublic")}</option>
                   {(institutionalAccess || initial.audienceScope === "ptec_members") && (
-                    <option value="ptec_members">PTEC members (any membership)</option>
+                    <option value="ptec_members">{t("access.audMembers")}</option>
                   )}
                   {(institutionalAccess || initial.audienceScope === "ptec_students") && (
-                    <option value="ptec_students">PTEC student members</option>
+                    <option value="ptec_students">{t("access.audStudents")}</option>
                   )}
                   {(institutionalAccess || initial.audienceScope === "ptec_staff") && (
-                    <option value="ptec_staff">College staff (membership)</option>
+                    <option value="ptec_staff">{t("access.audStaff")}</option>
                   )}
                   {initial.audienceScope === "unrecognised" && (
                     <option value="unrecognised" disabled>
-                      Unrecognised value &mdash; nobody can read it
+                      {t("access.audUnrecognised")}
                     </option>
                   )}
                 </select>
                 {audience !== "public" && (
                   <ul className="space-y-1 pt-1 text-[11px] leading-4 text-text-muted">
                     {fileAccess === "catalogue_only" ? (
-                      <li>&#10007; Catalogue record only wins: members cannot read it either</li>
+                      <li>&#10007; {t("access.audCatalogueWins")}</li>
                     ) : (
-                      <li>&#10003; Active members of this audience read it online, after signing in</li>
+                      <li>&#10003; {t("access.audMembersRead")}</li>
                     )}
-                    <li>&#10007; No download and no offline save &mdash; for members too</li>
-                    <li>&#10007; The text is not quoted by search or used to answer AI questions, for anyone</li>
-                    <li>&#10003; The catalogue record stays public and searchable by title</li>
-                    <li className="pt-1 text-warning-text">
-                      Confirm with the system administrator that protected storage is in place before restricting a
-                      book. Copies readers already saved to their own devices cannot be revoked.
-                    </li>
+                    <li>&#10007; {t("access.audNoDownload")}</li>
+                    <li>&#10007; {t("access.audNoAi")}</li>
+                    <li>&#10003; {t("access.audRecordPublic")}</li>
+                    <li className="pt-1 text-warning-text">{t("access.audWarn")}</li>
                   </ul>
                 )}
                 {!institutionalAccess && (
                   <p className="text-[11px] leading-4 text-text-muted">
-                    Institutional access is switched off, so this book is closed to everyone until it is set back to
-                    Everyone.
+                    {t("access.audSwitchOff")}
                   </p>
                 )}
               </div>
@@ -893,7 +970,7 @@ export default function EditForm({
             {fileAccess !== "public" && (
               <div className="space-y-1.5">
                 <label htmlFor="download-reason" className="block text-xs font-bold text-text-heading">
-                  Message to readers
+                  {t("access.message")}
                 </label>
                 <input
                   id="download-reason"
@@ -901,11 +978,11 @@ export default function EditForm({
                   onChange={(e) => setDownloadReason(e.target.value)}
                   disabled={saving}
                   maxLength={200}
-                  placeholder="This book is available for online reading only."
+                  placeholder={t("access.messagePlaceholder")}
                   className={INPUT_CLASS}
                 />
                 <p className="text-[11px] leading-4 text-text-muted">
-                  Shown to readers in place of the download action. Leave blank for the standard wording.
+                  {t("access.messageHint")}
                 </p>
               </div>
             )}
@@ -919,21 +996,21 @@ export default function EditForm({
               <ImagePlus className="h-[18px] w-[18px]" />
             </span>
             <div className="flex-1 min-w-0">
-              <h2 className="text-sm font-bold text-text-heading">Cover Image</h2>
-              <p className="text-xs text-text-muted">JPEG, PNG, WebP · max 5 MB</p>
+              <h2 className="text-sm font-bold text-text-heading">{t("cover.title")}</h2>
+              <p className="text-xs text-text-muted">{t("cover.constraints")}</p>
             </div>
             {preview && !coverFile && (
               <span
                 className="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold border-success-line bg-success-soft text-success-text"
               >
-                Current cover
+                {t("cover.current")}
               </span>
             )}
             {coverFile && (
               <span
                 className="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold border-warning-line bg-warning-soft text-warning-text"
               >
-                New cover selected
+                {t("cover.newSelected")}
               </span>
             )}
           </div>
@@ -945,7 +1022,7 @@ export default function EditForm({
                 <div className="relative h-36 w-24 shrink-0 overflow-hidden rounded-xl border border-divider shadow-md">
                   <Image
                     src={preview}
-                    alt="Cover preview"
+                    alt={t("cover.previewAlt")}
                     fill
                     sizes="96px"
                     className="object-cover"
@@ -954,8 +1031,8 @@ export default function EditForm({
                     type="button"
                     onClick={removeCover}
                     disabled={saving}
-                    title="Remove cover"
-                    aria-label="Remove cover"
+                    title={t("cover.remove")}
+                    aria-label={t("cover.remove")}
                     className="absolute right-1 top-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-black/85 disabled:opacity-50"
                   >
                     <X className="h-3 w-3" />
@@ -963,7 +1040,7 @@ export default function EditForm({
                 </div>
               ) : (
                 <div className="flex h-36 w-24 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-divider bg-paper text-[11px] font-medium text-text-muted">
-                  No cover
+                  {t("cover.none")}
                 </div>
               )}
 
@@ -972,7 +1049,7 @@ export default function EditForm({
                 ref={coverZoneRef}
                 role="button"
                 tabIndex={saving ? -1 : 0}
-                aria-label={preview ? "Replace cover image" : "Upload cover image"}
+                aria-label={preview ? t("cover.replaceAria") : t("cover.uploadAria")}
                 className="relative flex h-36 flex-1 flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-divider bg-paper px-4 text-center transition-all hover:border-brand hover:bg-bg-surface cursor-pointer"
                 onClick={() => !saving && fileInputRef.current?.click()}
                 onKeyDown={(e) => activatePickerFromKeyboard(e, () => !saving && fileInputRef.current?.click())}
@@ -981,15 +1058,15 @@ export default function EditForm({
                 <p className="text-xs text-text-muted leading-tight">
                   {preview
                     ? coverFile
-                      ? `Selected: ${coverFile.name}`
-                      : "Click to replace cover"
-                    : "Click to select cover image"}
+                      ? t("cover.selected", { name: coverFile.name })
+                      : t("cover.clickReplace")
+                    : t("cover.clickSelect")}
                 </p>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/avif"
-                  aria-label="Cover image"
+                  aria-label={t("cover.inputLabel")}
                   disabled={saving}
                   onChange={handleCoverChange}
                   className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
@@ -1014,169 +1091,160 @@ export default function EditForm({
               <BookOpen className="h-[18px] w-[18px]" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-text-heading">Book Details</h2>
-              <p className="text-xs text-text-muted">Title, author, category, and more</p>
+              <h2 className="text-sm font-bold text-text-heading">{t("details.title")}</h2>
+              <p className="text-xs text-text-muted">{t("details.sub")}</p>
             </div>
           </div>
 
           <div className="p-6 space-y-5">
             {/* Title — full width */}
-            <label className="block">
-              <FieldLabel required>Title</FieldLabel>
-              <input
-                name="title"
-                required
-                defaultValue={initial.title}
-                placeholder="Book title"
-                disabled={saving}
-                className={INPUT_CLASS}
-              />
-            </label>
+            <Field label={t("details.fieldTitle")} required error={fieldErrors.title}>
+              {(p) => (
+                <input
+                  {...p}
+                  name="title"
+                  defaultValue={initial.title}
+                  placeholder={t("details.titlePlaceholder")}
+                  disabled={saving}
+                />
+              )}
+            </Field>
 
             <div className="grid gap-5 md:grid-cols-2">
-              {/* Author */}
-              <label>
-                <FieldLabel required>Author</FieldLabel>
-                <input
-                  name="author"
-                  required
-                  defaultValue={initial.author}
-                  placeholder="Author or institution"
-                  disabled={saving}
-                  className={INPUT_CLASS}
-                />
-              </label>
+              <Field label={t("details.author")} required error={fieldErrors.author}>
+                {(p) => (
+                  <input
+                    {...p}
+                    name="author"
+                    defaultValue={initial.author}
+                    placeholder={t("details.authorPlaceholder")}
+                    disabled={saving}
+                  />
+                )}
+              </Field>
 
-              {/* Language */}
-              <label>
-                <FieldLabel required>Language</FieldLabel>
-                <input
-                  name="language"
-                  required
-                  defaultValue={initial.language}
-                  disabled={saving}
-                  className={INPUT_CLASS}
-                />
-              </label>
+              <Field label={t("details.language")} required error={fieldErrors.language}>
+                {(p) => (
+                  <input {...p} name="language" defaultValue={initial.language} disabled={saving} />
+                )}
+              </Field>
 
-              {/* ISBN */}
-              <label>
-                <FieldLabel>ISBN</FieldLabel>
-                <input
-                  name="isbn"
-                  defaultValue={initial.isbn}
-                  placeholder="Optional"
-                  disabled={saving}
-                  className={INPUT_CLASS}
-                />
-              </label>
+              <Field label={t("details.isbn")}>
+                {(p) => <input {...p} name="isbn" defaultValue={initial.isbn} disabled={saving} />}
+              </Field>
 
-              {/* Publisher */}
-              <label>
-                <FieldLabel>Publisher</FieldLabel>
-                <input
-                  name="publisher"
-                  defaultValue={initial.publisher}
-                  placeholder="Optional"
-                  disabled={saving}
-                  className={INPUT_CLASS}
-                />
-              </label>
+              <Field label={t("details.publisher")}>
+                {(p) => (
+                  <input {...p} name="publisher" defaultValue={initial.publisher} disabled={saving} />
+                )}
+              </Field>
 
-              {/* License */}
-              <label>
-                <FieldLabel>License</FieldLabel>
-                <select name="license" disabled={saving} defaultValue={initial.license ?? ""} className={SELECT_CLASS}>
-                  {LICENSE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </label>
+              <Field label={t("details.license")}>
+                {(p) => (
+                  <select {...p} name="license" disabled={saving} defaultValue={initial.license ?? ""}>
+                    {LICENSE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                )}
+              </Field>
 
-              {/* Category */}
-              <div>
-                <FieldLabel required>Category</FieldLabel>
-                <SearchableSelect
-                  name="category"
-                  required
-                  options={categories}
-                  defaultValue={initial.category}
-                  disabled={saving}
-                />
-              </div>
-
-              {/* Department */}
-              <div>
-                <FieldLabel required>Department</FieldLabel>
-                <SearchableSelect
-                  name="department"
-                  required
-                  options={departments}
-                  defaultValue={initial.department}
-                  disabled={saving}
-                />
-              </div>
-
-              {/* Year */}
-              <label>
-                <FieldLabel>Year</FieldLabel>
-                <input
-                  name="year"
-                  type="number"
-                  min="1900"
-                  max="2099"
-                  defaultValue={initial.year}
-                  disabled={saving}
-                  className={INPUT_CLASS}
-                />
-              </label>
-
-              {/* Pages */}
-              <label>
-                <div className="flex items-center justify-between">
-                  <FieldLabel>Pages</FieldLabel>
-                  {isDetectingPages && (
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-brand animate-pulse">
-                      <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-brand border-t-transparent" />
-                      Detecting pages…
-                    </span>
-                  )}
-                  {detectedPages && !isDetectingPages && (
-                    <span className="text-[11px] font-medium text-success-text">
-                      ✓ Detected {detectedPages} pages
-                    </span>
-                  )}
+              {/* SearchableSelect is a composite (a button + listbox), so the
+                  wrapper carries data-invalid for focusFirstInvalid, which
+                  focuses the button inside it. */}
+              <Field label={t("details.category")} required error={fieldErrors.category}>
+                <div
+                  data-invalid={fieldErrors.category ? "true" : undefined}
+                  className={fieldErrors.category ? `rounded-lg ring-1 ${INPUT_INVALID_CLASS}` : undefined}
+                >
+                  <SearchableSelect
+                    name="category"
+                    required
+                    options={categories}
+                    defaultValue={initial.category}
+                    disabled={saving}
+                    ariaLabel={t("details.category")}
+                    onChange={(v) => handleSelectChange("category", v)}
+                  />
                 </div>
-                <input
-                  ref={pagesInputRef}
-                  name="pages"
-                  type="number"
-                  min="1"
-                  defaultValue={initial.pages}
+              </Field>
+
+              <Field label={t("details.department")} required error={fieldErrors.department}>
+                <div
+                  data-invalid={fieldErrors.department ? "true" : undefined}
+                  className={fieldErrors.department ? `rounded-lg ring-1 ${INPUT_INVALID_CLASS}` : undefined}
+                >
+                  <SearchableSelect
+                    name="department"
+                    required
+                    options={departments}
+                    defaultValue={initial.department}
+                    disabled={saving}
+                    ariaLabel={t("details.department")}
+                    onChange={(v) => handleSelectChange("department", v)}
+                  />
+                </div>
+              </Field>
+
+              <Field label={t("details.year")}>
+                {(p) => (
+                  <input
+                    {...p}
+                    name="year"
+                    type="number"
+                    min="1900"
+                    max="2099"
+                    defaultValue={initial.year}
+                    disabled={saving}
+                  />
+                )}
+              </Field>
+
+              <Field
+                label={t("details.pages")}
+                labelSuffix={
+                  isDetectingPages ? (
+                    <span className="flex items-center gap-1 text-[11px] font-medium text-brand motion-safe:animate-pulse">
+                      <span className="h-3 w-3 rounded-full border-[1.5px] border-brand border-t-transparent motion-safe:animate-spin" aria-hidden="true" />
+                      {t("details.detecting")}
+                    </span>
+                  ) : detectedPages ? (
+                    <span className="text-[11px] font-medium text-success-text">
+                      ✓ {t("details.detected", { count: detectedPages })}
+                    </span>
+                  ) : null
+                }
+              >
+                {(p) => (
+                  <input
+                    {...p}
+                    ref={pagesInputRef}
+                    name="pages"
+                    type="number"
+                    min="1"
+                    defaultValue={initial.pages}
+                    disabled={saving}
+                  />
+                )}
+              </Field>
+            </div>
+
+            <Field label={t("details.summary")} hint={t("details.summaryHint")}>
+              {(p) => (
+                <textarea
+                  {...p}
+                  className={`${TEXTAREA_CLASS} resize-y`}
+                  name="summary"
+                  rows={4}
+                  defaultValue={initial.summary}
                   disabled={saving}
-                  className={INPUT_CLASS}
                 />
-              </label>
-            </div>
+              )}
+            </Field>
 
-            {/* Summary */}
-            <label className="block">
-              <FieldLabel required>Summary</FieldLabel>
-              <textarea
-                name="summary"
-                required
-                rows={4}
-                defaultValue={initial.summary}
-                disabled={saving}
-                className="focus-field w-full resize-none rounded-xl border border-divider bg-bg-surface p-4 text-sm disabled:bg-paper disabled:opacity-60 placeholder:text-text-muted/60 text-text-body"
-              />
-            </label>
-
-            {/* Tags */}
-            <div>
-              <FieldLabel>Keywords / Tags (ពាក្យគន្លឺះ)</FieldLabel>
+            <Field label={t("details.keywords")}>
               <TagInput name="tags" defaultTags={initial.tags} disabled={saving} placement="top" />
-            </div>
+            </Field>
           </div>
         </div>
       </div>
