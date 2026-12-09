@@ -17,7 +17,7 @@ test.describe("About navigation", () => {
       name: "About PTEC Library",
     });
     await expect(aboutNav.getByText("General")).toBeVisible();
-    await expect(aboutNav.getByText("Library Information")).toBeVisible();
+    await expect(aboutNav.getByText("Library information")).toBeVisible();
 
     const rulesLink = aboutNav.getByRole("link", {
       name: /^Library Rules$/i,
@@ -37,6 +37,20 @@ test.describe("About navigation", () => {
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Tab");
     await expect(aboutNav.getByRole("link", { name: /^Our Journey$/i })).toBeFocused();
+
+    // Arrow keys move between the pages; End and Home jump to the ends.
+    await page.keyboard.press("ArrowDown");
+    await expect(aboutNav.getByRole("link", { name: /^Contact$/i })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(teamLink).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(aboutNav.getByRole("link", { name: /^Our Journey$/i })).toBeFocused();
+
+    // The landing page is offered after the pages, from the feature column.
+    await expect(aboutNav.getByRole("link", { name: /Explore all About pages/i })).toHaveAttribute(
+      "href",
+      /\/about$/,
+    );
 
     await page.mouse.click(8, 8);
     await expect(trigger).toHaveAttribute("aria-expanded", "false");

@@ -1,18 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import {
-  Archive,
-  BookMarked,
-  BookOpenCheck,
-  Globe2,
-  Newspaper,
-  Quote,
-  ScanLine,
-  Sparkles,
-  Target,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { getOrgIdentity } from "@/lib/system-settings/config";
@@ -23,6 +10,7 @@ import {
   FOUNDING_STORY,
   FOUNDING_YEAR,
   FUTURE_GOAL,
+  FUTURE_GOAL_EMPHASIS,
   JOURNEY_ACHIEVEMENTS,
   JOURNEY_MILESTONES,
   ROADMAP_ITEMS,
@@ -32,8 +20,10 @@ import JourneyTimeline from "@/components/about/JourneyTimeline";
 import {
   AboutSection,
   ContentLastUpdated,
-  EmptyContentState,
-  InformationCard,
+  EmphasisedText,
+  GOLD,
+  SubHeading,
+  accent,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
 
@@ -85,19 +75,10 @@ export async function generateMetadata({
   };
 }
 
-const ACHIEVEMENT_ICONS: Record<string, LucideIcon> = {
-  book: BookOpenCheck,
-  press: BookMarked,
-  bulletin: Newspaper,
-  globe: Globe2,
-};
-
-const ROADMAP_ICONS: Record<string, LucideIcon> = {
-  globe: Globe2,
-  scan: ScanLine,
-  books: BookMarked,
-  archive: Archive,
-};
+// An achievement with a confirmed figure leads, so the one number on the grid
+// opens it instead of floating mid-row. Otherwise content order (a stable sort).
+const hasFigure = (a: (typeof JOURNEY_ACHIEVEMENTS)[number]) => a.count?.confidence === "verified";
+const ACHIEVEMENTS = JOURNEY_ACHIEVEMENTS.toSorted((a, b) => Number(hasFigure(b)) - Number(hasFigure(a)));
 
 export default async function OurJourneyPage({
   params,
@@ -107,13 +88,20 @@ export default async function OurJourneyPage({
   const { locale: rawLocale } = await params;
   setRequestLocale(rawLocale);
   const locale = toAboutLocale(rawLocale);
+  const otherLocale = locale === "km" ? "en" : "km";
 
-  const t = await getTranslations("about");
-  const tj = await getTranslations("about.journey");
+  const [t, tj, tjOther] = await Promise.all([
+    getTranslations("about"),
+    getTranslations("about.journey"),
+    getTranslations({ locale: otherLocale, namespace: "about.journey" }),
+  ]);
 
   const foundingStory = localized(FOUNDING_STORY, locale);
   const context = localized(DEPARTMENT_CONTEXT, locale);
   const goal = localized(FUTURE_GOAL, locale);
+  // The emphasis must be read in the language the goal was actually shown in
+  // (`localized` falls back across languages), or it can never match.
+  const goalEmphasis = goal ? (FUTURE_GOAL_EMPHASIS[goal.lang] ?? null) : null;
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
 
   return (
@@ -122,133 +110,75 @@ export default async function OurJourneyPage({
       locale={locale}
       hero={{
         category: tj("category"),
-        title: tj("title"),
-        secondaryTitle: locale === "km" ? "Our Journey" : "ដំណើររបស់យើង",
-        secondaryLang: locale === "km" ? "en" : "km",
+        title: tj.rich("titleRich", { accent }),
+        secondaryTitle: tjOther("title"),
+        secondaryLang: otherLocale,
         intro: tj("intro"),
-        badge: (
-          <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-gold-500/10 px-3 py-1.5 text-sm font-semibold text-gold-200">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {tj("established", { year: FOUNDING_YEAR })}
-          </span>
-        ),
-        image: {
-          src: "/hero/ptec-library-960.jpg",
-          alt: tj("founding.imageAlt"),
-          priority: true,
-        },
+        meta: `${tj("established", { year: FOUNDING_YEAR })} · ${t("committee.department")}`,
       }}
+      sections={[
+        { id: "founding", label: tj("founding.short") },
+        { id: "achievements", label: tj("achievements.short") },
+        { id: "timeline", label: tj("timeline.heading") },
+        { id: "roadmap", label: tj("roadmap.short") },
+      ]}
     >
-      {/* ── Founding story ───────────────────────────────────────────────
-          Two columns on desktop, image FIRST on mobile (source order is
-          image → text, and the desktop grid reorders visually only). */}
+      {/* ── How it began ─────────────────────────────────────────────── */}
       <AboutSection id="founding" title={tj("founding.heading")}>
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-divider bg-paper">
-            <Image
-              src="/hero/ptec-library-640.webp"
-              alt={tj("founding.imageAlt")}
-              fill
-              loading="lazy"
-              sizes="(min-width: 1024px) 22rem, 100vw"
-              className="object-cover"
-            />
-          </div>
-
-          <div className="min-w-0">
-            <p className="inline-flex items-center rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand">
-              {tj("founding.yearBadge", { year: FOUNDING_YEAR })}
+        {foundingStory && (
+          <p lang={foundingStory.lang} className="about-copy about-measure text-[16px] text-text-body">
+            {foundingStory.text}
+          </p>
+        )}
+        {context && (
+          <>
+            <SubHeading className="mt-7">{tj("founding.context")}</SubHeading>
+            <p lang={context.lang} className="about-copy about-measure mt-1.5 text-[16px] text-text-body">
+              {context.text}
             </p>
-            {foundingStory && (
-              <p
-                lang={foundingStory.lang}
-                className="about-copy about-measure mt-4 text-[15px] text-text-body"
-              >
-                {foundingStory.text}
-              </p>
-            )}
-            {context && (
-              <div className="mt-6 border-l-2 border-divider pl-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                  {tj("founding.context")}
-                </p>
-                <p
-                  lang={context.lang}
-                  className="about-copy about-measure mt-2 text-sm text-text-body"
-                >
-                  {context.text}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+          </>
+        )}
       </AboutSection>
 
       {/* ── Achievements ─────────────────────────────────────────────────
-          A card shows a number ONLY when content.ts marks the figure
-          verified. The research-bulletin card deliberately has none: the
-          source states four titles in §1.4 and six volumes in §2.4. */}
+          An item shows a number ONLY when content.ts marks the figure
+          verified. The research bulletin deliberately has none: the source
+          states four titles in §1.4 and six volumes in §2.4. */}
       <AboutSection
         id="achievements"
         title={tj("achievements.heading")}
         description={tj("achievements.intro")}
       >
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {JOURNEY_ACHIEVEMENTS.map((achievement) => {
-            const Icon = ACHIEVEMENT_ICONS[achievement.icon] ?? BookMarked;
+        <ul className="grid gap-x-12 gap-y-8 sm:grid-cols-2">
+          {ACHIEVEMENTS.map((achievement) => {
             const title = localized(achievement.title, locale);
             const description = localized(achievement.description, locale);
-            const showsFigure = achievement.count?.confidence === "verified";
-            const figure = showsFigure ? formatNumber(achievement.count!.value, locale) : null;
+            const figure = hasFigure(achievement) ? formatNumber(achievement.count!.value, locale) : null;
 
             return (
-              <li key={achievement.id}>
-                <InformationCard className="flex h-full gap-4">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10"
-                    aria-hidden="true"
-                  >
-                    <Icon className="h-5 w-5 text-brand" />
-                  </span>
-                  <div className="min-w-0">
-                    {figure && (
-                      <p className="text-3xl font-semibold tabular-nums tracking-tight text-brand">
-                        {achievement.isMinimum && (
-                          <span className="mr-1.5 align-middle text-sm font-medium text-text-muted">
-                            {tj("achievements.minimumPrefix")}
-                          </span>
-                        )}
-                        {figure}
-                        <span className="ml-1.5 align-middle text-sm font-medium text-text-muted">
-                          {tj("achievements.titlesUnit")}
-                        </span>
-                      </p>
+              <li key={achievement.id} className="border-t border-divider pt-4">
+                {figure && (
+                  <p className="mb-1 font-record text-[34px] font-semibold leading-none tabular-nums text-brand lg:text-[40px]">
+                    {figure}
+                    {achievement.isMinimum && (
+                      <>
+                        <span aria-hidden="true">+</span>
+                        <span className="sr-only"> ({tj("achievements.minimumPrefix")})</span>
+                      </>
                     )}
-                    {title && (
-                      <h3
-                        lang={title.lang}
-                        className={`about-wrap font-semibold text-text-heading ${figure ? "mt-1 text-sm" : "text-base"}`}
-                      >
-                        {title.text}
-                      </h3>
-                    )}
-                    {description && (
-                      <p
-                        lang={description.lang}
-                        className="about-copy mt-1.5 text-sm text-text-muted"
-                      >
-                        {description.text}
-                      </p>
-                    )}
-                    {/* Honest, quiet marker where a figure exists in the
-                        source but is self-contradictory. */}
-                    {!figure && achievement.id === "research-bulletin" && (
-                      <p className="mt-2 text-xs font-medium text-text-muted">
-                        {tj("achievements.noFigure")}
-                      </p>
-                    )}
-                  </div>
-                </InformationCard>
+                  </p>
+                )}
+                {title && <SubHeading lang={title.lang}>{title.text}</SubHeading>}
+                {description && (
+                  <p lang={description.lang} className="about-copy mt-1 text-[15px] text-text-muted">
+                    {description.text}
+                  </p>
+                )}
+                {/* Quiet, honest marker where the source states a figure
+                    but contradicts itself. */}
+                {!figure && achievement.id === "research-bulletin" && (
+                  <p className="mt-1.5 text-[13px] text-text-muted">{tj("achievements.noFigure")}</p>
+                )}
               </li>
             );
           })}
@@ -266,83 +196,58 @@ export default async function OurJourneyPage({
         />
       </AboutSection>
 
-      {/* ── Growth ───────────────────────────────────────────────────────
-          Section §2.5 of the source form was submitted blank. It is kept
-          visible with an honest empty state rather than dropped, so the
-          gap is legible to the library when it reviews this page. */}
-      <AboutSection id="growth" title={tj("growth.heading")}>
-        <EmptyContentState title={tj("growth.pending")} body={tj("growth.pendingBody")} />
-      </AboutSection>
+      {/* "Growth and development" (§2.5 of the source form) was submitted
+          blank. It is not rendered: an empty section is not information.
+          Restore it here once the library supplies figures. */}
 
-      {/* ── Roadmap ──────────────────────────────────────────────────── */}
+      {/* ── Where the library is heading ─────────────────────────────── */}
       <AboutSection id="roadmap" title={tj("roadmap.heading")}>
-        {/* The stated goal is the one sentence on this page worth a stage:
-            a navy plate with the gold edge, the same pairing as the hero.
-            The label is text, so the tone is not carried by colour alone. */}
-        <div className="relative mb-6 overflow-hidden rounded-2xl bg-blue-900 p-6 text-white shadow-sm sm:p-8">
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-gold-500 via-gold-300 to-gold-500/30"
-          />
-          <Quote
-            aria-hidden="true"
-            strokeWidth={1}
-            className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 text-white/[0.07]"
-          />
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold-300">
-            <Target className="h-4 w-4" aria-hidden="true" />
-            {tj("roadmap.label")}
-          </p>
-          <p className="mt-4 text-sm text-white/70">{tj("roadmap.goalLabel")}</p>
-          {goal && (
-            <p
+        {goal && (
+          <figure>
+            <blockquote
               lang={goal.lang}
-              className="about-wrap mt-1 max-w-2xl text-2xl font-semibold leading-snug tracking-tight sm:text-3xl"
+              className="about-title about-wrap font-record text-[28px] font-semibold leading-[1.3] text-brand lg:text-[36px]"
             >
-              “{goal.text}”
-            </p>
-          )}
-          <p className="mt-5 text-xs text-white/60">{tj("roadmap.note")}</p>
-        </div>
+              “<EmphasisedText text={goal.text} emphasis={goalEmphasis} />
+              {goal.lang === "km" ? "។" : "."}”
+            </blockquote>
+            <figcaption className="about-copy mt-3 text-[14px] text-text-muted">
+              {tj("roadmap.caption")}
+            </figcaption>
+          </figure>
+        )}
 
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {ROADMAP_ITEMS.map((item) => {
-            const Icon = ROADMAP_ICONS[item.icon] ?? Target;
+        <ol className="mt-8 border-t border-divider">
+          {ROADMAP_ITEMS.map((item, index) => {
             const title = localized(item.title, locale);
             const description = localized(item.description, locale);
             return (
-              <li key={item.id}>
-                <InformationCard className="flex h-full gap-4">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10"
-                    aria-hidden="true"
-                  >
-                    <Icon className="h-5 w-5 text-brand" />
-                  </span>
-                  <div className="min-w-0">
-                    {title && (
-                      <h3 lang={title.lang} className="about-wrap text-sm font-semibold text-text-heading">
-                        {title.text}
-                      </h3>
-                    )}
-                    {description && (
-                      <p lang={description.lang} className="about-copy mt-1 text-sm text-text-muted">
-                        {description.text}
-                      </p>
-                    )}
-                  </div>
-                </InformationCard>
+              <li
+                key={item.id}
+                className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 border-b border-divider/60 py-4 sm:grid-cols-[3rem_minmax(0,1fr)]"
+              >
+                <span aria-hidden="true" className={`font-record text-[18px] font-semibold tabular-nums ${GOLD}`}>
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <div className="min-w-0">
+                  {title && <SubHeading lang={title.lang}>{title.text}</SubHeading>}
+                  {description && (
+                    <p lang={description.lang} className="about-copy mt-1 text-[15px] text-text-muted">
+                      {description.text}
+                    </p>
+                  )}
+                </div>
               </li>
             );
           })}
-        </ul>
-      </AboutSection>
+        </ol>
 
-      <ContentLastUpdated
-        reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
-        note={t("meta.sourceNote")}
-        className="border-t border-divider pt-6"
-      />
+        <ContentLastUpdated
+          reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
+          note={t("meta.sourceNote")}
+          className="mt-8"
+        />
+      </AboutSection>
     </AboutPageShell>
   );
 }

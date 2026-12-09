@@ -107,6 +107,22 @@ export function formatDate(
   }).format(date);
 }
 
+/** "YYYY-MM" → "December 2026" — for a date the library gives only to the
+ *  month. Never "Invalid Date". */
+export function formatMonth(
+  isoMonth: string | null | undefined,
+  locale: AboutLocale,
+): string | null {
+  if (!isoMonth || !/^\d{4}-\d{2}$/.test(isoMonth)) return null;
+  const date = new Date(`${isoMonth}-01T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(locale === "km" ? "km-u-nu-latn" : "en-GB", {
+    year: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 /**
  * "HH:MM" (24-hour, Cambodia local) → a clock label.
  * English uses 12-hour with a period; Khmer keeps 24-hour, matching

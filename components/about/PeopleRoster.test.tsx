@@ -84,14 +84,15 @@ const groups = [
 ];
 
 describe("PeopleRosterView", () => {
+  // Each group is a page section of its own (an <h2>, a hairline above it),
+  // so the group headings are level 2 and the people's names level 3.
   it("renders groups in the order given, leadership first, each with a group-<key> anchor", () => {
     const { container } = render(<PeopleRosterView groups={groups} locale="en" labels={labels} />);
-    const panels = [...container.querySelectorAll("section.roster-panel")];
+    const panels = [...container.querySelectorAll("section[data-roster-layout]")];
     expect(panels.map((p) => p.id)).toEqual(["group-lead", "group-staff", "group-unsectioned"]);
-    expect(panels[0].className).toContain("roster-panel--leadership");
-    expect(panels[1].className).not.toContain("roster-panel--leadership");
+    expect(panels.map((p) => p.getAttribute("data-roster-layout"))).toEqual(["leadership", "grid", "grid"]);
 
-    const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Leadership", "Library Officers", "Other members"]);
   });
 
@@ -123,7 +124,7 @@ describe("PeopleRosterView", () => {
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.textContent).not.toMatch(/N\/A|undefined|null/);
     // The honorific is not the monogram: "Mr. Dara Sok" → "DS".
-    const marks = [...container.querySelectorAll(".roster-monogram__mark")].map((m) => m.textContent);
+    const marks = [...container.querySelectorAll("[data-roster-initials]")].map((m) => m.textContent);
     expect(marks).toEqual(["DS", "BC", "CL", "VK"]);
   });
 
@@ -146,11 +147,13 @@ describe("PeopleRosterView", () => {
 
   it("leads with the reader's script and tags each run with its own language", () => {
     render(<PeopleRosterView groups={[groups[0]]} locale="km" labels={labels} />);
-    const name = screen.getByRole("heading", { level: 4 });
-    const [primary, secondary] = [...name.querySelectorAll("span")];
-    expect(primary).toHaveProperty("lang", "km");
-    expect(primary.textContent).toBe("ដារា");
+    // The name is the <h3> in the reader's script; the other script sits
+    // directly under it, outside the heading.
+    const name = screen.getByRole("heading", { level: 3 });
+    expect(name).toHaveProperty("lang", "km");
+    expect(name.textContent).toBe("ដារា");
+    const secondary = name.nextElementSibling;
     expect(secondary).toHaveProperty("lang", "en");
-    expect(secondary.textContent).toBe("Mr. Dara Sok");
+    expect(secondary?.textContent).toBe("Mr. Dara Sok");
   });
 });

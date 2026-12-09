@@ -2,7 +2,7 @@
 
 // components/about/LibraryOpenStatus.tsx
 //
-// The "Open now / Closed now" card on /about/timings.
+// The "Open now / Closed now" status line on /about/timings.
 //
 // ── Why this is a client component, and how it avoids a hydration mismatch ──
 //
@@ -31,8 +31,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CircleHelp, Clock, DoorOpen, Info } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { formatTimeLabel } from "@/lib/library-hours";
 import { dayName } from "@/lib/system-settings/hours";
 import type { HoursClosure } from "@/lib/system-settings/types";
@@ -55,34 +53,14 @@ import { localized } from "@/lib/about/format";
 //   notice  amber, for a holiday or unscheduled closure — an exception worth
 //           noticing, still not a fault.
 //   unknown neutral, for "we could not load the schedule".
-const TONE_STYLES: Record<
-  ReturnType<typeof statusTone>,
-  { wrapper: string; dot: string; icon: LucideIcon; text: string }
-> = {
-  open: {
-    wrapper: "border-success-line bg-success-soft",
-    dot: "bg-success",
-    icon: DoorOpen,
-    text: "text-success-text",
-  },
-  closed: {
-    wrapper: "border-divider bg-paper",
-    dot: "bg-text-muted",
-    icon: Clock,
-    text: "text-text-heading",
-  },
-  notice: {
-    wrapper: "border-warning-line bg-warning-soft",
-    dot: "bg-warning",
-    icon: Info,
-    text: "text-warning-text",
-  },
-  unknown: {
-    wrapper: "border-divider bg-paper",
-    dot: "bg-text-muted",
-    icon: CircleHelp,
-    text: "text-text-heading",
-  },
+// Colour is never the only signal: the word says Open / Closed, the 8px dot
+// only repeats it. Green and red are spent on the live state of the building
+// and nothing else on the page.
+const TONE_STYLES: Record<ReturnType<typeof statusTone>, { dot: string; text: string }> = {
+  open: { dot: "bg-success", text: "text-success" },
+  closed: { dot: "bg-danger", text: "text-danger" },
+  notice: { dot: "bg-warning", text: "text-warning-text" },
+  unknown: { dot: "bg-text-muted", text: "text-text-heading" },
 };
 
 export default function LibraryOpenStatus({
@@ -90,11 +68,15 @@ export default function LibraryOpenStatus({
   spec,
   closures,
   locale,
+  showTimezone = true,
 }: {
   initialStatus: AboutLibraryStatus;
   spec: string[];
   closures: HoursClosure[];
   locale: AboutLocale;
+  /** The "Phnom Penh time (UTC+7)" note at the line's end. The phone layout
+   *  hides it here (`lg` only) and shows it under the hours table instead. */
+  showTimezone?: boolean;
 }) {
   const t = useTranslations("about.timings.status");
   const [status, setStatus] = useState<AboutLibraryStatus>(initialStatus);
@@ -115,7 +97,6 @@ export default function LibraryOpenStatus({
 
   const tone = statusTone(status);
   const style = TONE_STYLES[tone];
-  const Icon = style.icon;
 
   let headline: string;
   let detail: string | null = null;
@@ -146,49 +127,23 @@ export default function LibraryOpenStatus({
   }
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-6 ${style.wrapper}`}>
-      <Icon
-        aria-hidden="true"
-        strokeWidth={1}
-        className={`pointer-events-none absolute -bottom-6 -right-6 h-32 w-32 opacity-[0.07] ${style.text}`}
-      />
-      {/* The live region wraps only the sentence that changes. Wrapping the
-          whole card would make a screen reader re-announce the heading and
-          the timezone note every time the minute rolls over. */}
-      <div role="status" aria-live="polite" aria-label={t("liveLabel")}>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="inline-flex items-center gap-2">
-            {/* Colour is never alone: a dot, an icon AND the word. The dot
-                pulses only while open — a "live" cue for the one state that
-                is live — and holds still under reduced motion. */}
-            <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-              {tone === "open" && (
-                <span
-                  className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 motion-reduce:hidden ${style.dot}`}
-                />
-              )}
-              <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${style.dot}`} />
-            </span>
-            <Icon className={`h-5 w-5 ${style.text}`} aria-hidden="true" />
-            <span className={`text-2xl font-semibold tracking-tight sm:text-3xl ${style.text}`}>
-              {headline}
-            </span>
-          </span>
-        </p>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px]">
+      {/* The live region wraps only the sentence that changes, so a screen
+          reader does not re-announce the timezone note every minute. */}
+      <p role="status" aria-live="polite" aria-label={t("liveLabel")} className="about-wrap min-w-0">
+        <span aria-hidden="true" className={`mr-2.5 inline-block size-2 rounded-full align-middle ${style.dot}`} />
+        <strong className={`font-semibold ${style.text}`}>{headline}</strong>
         {closureReason && (
-          <p
-            lang={closureReason.lang}
-            className="about-copy about-wrap mt-1.5 text-sm font-medium text-text-heading"
-          >
+          <span lang={closureReason.lang} className="text-text-heading">
+            {" · "}
             {closureReason.text}
-          </p>
+          </span>
         )}
-        {detail && <p className="about-copy mt-1.5 text-sm text-text-body">{detail}</p>}
-      </div>
-
-      <p className="mt-4 border-t border-current/10 pt-3 text-xs text-text-muted">
-        {t("timezoneNote")}
+        {detail && <span className="text-text-muted"> · {detail}</span>}
       </p>
+      {showTimezone && (
+        <p className="hidden text-[13px] text-text-muted lg:ml-auto lg:block">{t("timezoneNote")}</p>
+      )}
     </div>
   );
 }

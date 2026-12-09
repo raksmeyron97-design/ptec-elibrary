@@ -83,9 +83,9 @@ export default function PrintPageAction({
       onClick={handlePrint}
       title={hint}
       data-about-print="hide"
-      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-divider bg-bg-surface px-4 py-2.5 text-sm font-medium text-text-body shadow-sm transition-colors hover:border-brand/40 hover:text-brand"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded text-[14px] font-semibold text-brand transition-colors hover:underline hover:underline-offset-4"
     >
-      <Printer className="h-4 w-4" aria-hidden="true" />
+      <Printer className="size-4" aria-hidden="true" />
       {label}
     </button>
   );

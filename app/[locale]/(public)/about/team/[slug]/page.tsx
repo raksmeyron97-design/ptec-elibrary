@@ -297,7 +297,7 @@ export default async function TeamMemberPage({
               "radial-gradient(120% 90% at 15% 0%, rgba(58,95,196,0.55) 0%, rgba(11,21,48,0) 60%)",
           }}
         />
-        <div className="relative mx-auto max-w-[1240px] px-4 py-8 sm:px-6 sm:py-10 lg:py-14">
+        <div className="page-container relative py-8 sm:py-10 lg:py-14">
           {/* Four-level breadcrumb — the member sits under the directory, and
               the shared AboutBreadcrumbs only renders the three-crumb About
               trail, so this page carries its own in the same style. */}
@@ -421,7 +421,7 @@ export default async function TeamMemberPage({
         </div>
       </section>
 
-      <div className="mx-auto max-w-[1240px] px-4 pb-20 sm:px-6">
+      <div className="page-container pb-20">
         {/* ── Facts band ─────────────────────────────────────────────── */}
         {facts.length > 0 && (
           <dl className="grid border border-divider bg-bg-surface sm:grid-cols-2 lg:grid-cols-4">

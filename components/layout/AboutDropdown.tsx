@@ -2,9 +2,11 @@
 
 // components/layout/AboutDropdown.tsx
 //
-// The header's "About" popover. Visual language is the PTEC pair — navy
-// surface, gold accent — and the same one-line page descriptions the About
-// section's related-pages cards use (about-nav.ts → `descriptionKey`).
+// The header's "About" menu: one 820px panel under its trigger, with a
+// feature column (the library building, a line about the section, and the
+// way to the About landing page) and the seven pages beside it as plain
+// titles with a one-line description each, in two columns. No icon tiles,
+// no uppercase labels — the same quiet language as the About pages.
 //
 // Accessibility notes that are load-bearing:
 //
@@ -12,13 +14,25 @@
 //     by its blurb (`aria-describedby`). Putting both inside the accessible
 //     name would turn "Library Rules" into a two-sentence link name for a
 //     screen reader — and break every `{ name: /^Library Rules$/ }` locator.
-//   • The active rail, icon tile and chevron are all `aria-hidden`; the
-//     state itself is `aria-current="page"`.
-//   • The panel is `inert` while closed, so nothing in it is reachable by Tab
-//     and the first Tab after opening lands on the first item.
+//   • The item list comes FIRST in the DOM and the feature column is placed
+//     to its left by the grid, so the first Tab after opening lands on the
+//     first page, and "Explore all About pages" comes after the pages.
+//   • Arrow keys move between the pages (Home / End jump to the ends);
+//     Escape closes and returns focus to the trigger.
+//   • The panel is `inert` while closed, so nothing in it is reachable by Tab.
+//   • The photo is requested only once the reader shows interest in the
+//     menu (hover or focus on the trigger), never on page load.
 
-import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, Info, Landmark } from "lucide-react";
+import Image from "next/image";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { ArrowRight, ChevronDown, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { NAV_TRIGGER_CLASS, NAV_TRIGGER_FOCUS_CLASS } from "./nav-chrome";
@@ -37,6 +51,10 @@ function cx(...classes: Array<string | false | null | undefined>) {
 const ITEM_FOCUS_CLASS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface";
 
+/** The panel's width, and the space it keeps from the viewport's edges. */
+const PANEL_WIDTH = 820;
+const VIEWPORT_MARGIN = 16;
+
 type AboutMenuItemProps = {
   item: AboutNavItem;
   active: boolean;
@@ -48,73 +66,33 @@ function AboutMenuItem({ item, active, onNavigate }: AboutMenuItemProps) {
   const tAbout = useTranslations("about");
   const labelId = useId();
   const descriptionId = useId();
-  const ItemIcon = item.icon;
 
   return (
     <Link
       href={item.href}
+      data-about-menu-item
       aria-current={active ? "page" : undefined}
       aria-labelledby={labelId}
       aria-describedby={descriptionId}
       onClick={onNavigate}
       className={cx(
-        "group relative flex min-h-12 items-center gap-3 rounded-[10px] py-2 pl-3 pr-2.5 transition-colors duration-150 motion-reduce:transition-none",
+        "block h-full rounded-lg px-3 py-2.5 transition-colors duration-150 hover:bg-surface-brand-soft motion-reduce:transition-none",
         ITEM_FOCUS_CLASS,
-        active
-          ? "bg-brand/[0.08] ring-1 ring-brand/15 dark:bg-brand/15 dark:ring-brand/25"
-          : "hover:bg-paper dark:hover:bg-white/[0.06]",
+        active && "bg-surface-brand-soft",
       )}
     >
-      {/* Gold rail: the accent that marks "you are here" everywhere in the
-          header (the trigger's underline uses the same token). */}
       <span
-        aria-hidden="true"
-        className={cx(
-          "absolute left-0 top-1/2 w-[3px] -translate-y-1/2 rounded-r-full transition-[height,background-color] duration-150 motion-reduce:transition-none",
-          active ? "h-7 bg-accent" : "h-0 bg-brand/30 group-hover:h-5",
-        )}
-      />
-
-      <span
-        aria-hidden="true"
-        className={cx(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] transition-colors duration-150 motion-reduce:transition-none",
-          active
-            ? "bg-brand text-brand-contrast shadow-[0_6px_14px_-6px_rgba(30,58,138,0.55)]"
-            : "bg-paper text-text-muted group-hover:bg-brand/10 group-hover:text-brand dark:bg-white/[0.06]",
-        )}
+        id={labelId}
+        className="block break-words text-[15px] font-semibold leading-normal text-brand"
       >
-        <ItemIcon className="h-[18px] w-[18px]" strokeWidth={2} />
+        {t(item.labelKey)}
       </span>
-
-      <span className="min-w-0 flex-1">
-        <span
-          id={labelId}
-          className={cx(
-            "block break-words text-[14.5px] font-semibold leading-5 transition-colors duration-150 motion-reduce:transition-none",
-            active ? "text-brand" : "text-text-heading group-hover:text-brand",
-          )}
-        >
-          {t(item.labelKey)}
-        </span>
-        <span
-          id={descriptionId}
-          className="mt-0.5 line-clamp-2 block text-[12px] leading-[1.4] text-text-muted"
-        >
-          {tAbout(item.descriptionKey)}
-        </span>
+      <span
+        id={descriptionId}
+        className="mt-0.5 block text-[13px] leading-normal text-text-muted"
+      >
+        {tAbout(item.descriptionKey)}
       </span>
-
-      <ChevronRight
-        aria-hidden="true"
-        className={cx(
-          "h-4 w-4 shrink-0 transition-[opacity,transform] duration-150 motion-reduce:transition-none",
-          active
-            ? "translate-x-0 text-brand opacity-100"
-            : "-translate-x-1 text-text-muted opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100",
-        )}
-        strokeWidth={2}
-      />
     </Link>
   );
 }
@@ -128,9 +106,71 @@ export default function AboutDropdown() {
   const menuId = useId();
   const headingId = useId();
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  // How far the panel moves left of the trigger so it stays on screen: it
+  // is wider than the space to the right of a trigger near the end of the
+  // nav. Measured when the menu opens and when the window resizes.
+  const [shift, setShift] = useState(0);
+  // The photo is mounted from the first sign of interest in the menu.
+  const [warm, setWarm] = useState(false);
+
   const open = openPath === pathname;
   const active = isAboutSectionActive(pathname);
   const close = () => setOpenPath(null);
+
+  const measureShift = () => {
+    const root = rootRef.current;
+    if (!root) return;
+    const left = root.getBoundingClientRect().left;
+    const width = Math.min(PANEL_WIDTH, window.innerWidth - 2 * VIEWPORT_MARGIN);
+    const maxLeft = window.innerWidth - VIEWPORT_MARGIN - width;
+    const target = Math.max(VIEWPORT_MARGIN, Math.min(left, maxLeft));
+    setShift(target - left);
+  };
+
+  const toggle = () => {
+    if (!open) {
+      measureShift();
+      setWarm(true);
+    }
+    setOpenPath((value) => (value === pathname ? null : pathname));
+  };
+
+  const items = () =>
+    Array.from(panelRef.current?.querySelectorAll<HTMLElement>("[data-about-menu-item]") ?? []);
+
+  // Arrow keys between the pages, while focus is inside the open panel.
+  const moveFocus = (event: KeyboardEvent) => {
+    const list = items();
+    if (list.length === 0) return;
+    const index = list.indexOf(document.activeElement as HTMLElement);
+    let next: number | null = null;
+    if (event.key === "ArrowDown") next = index < 0 ? 0 : (index + 1) % list.length;
+    else if (event.key === "ArrowUp") next = index < 0 ? list.length - 1 : (index - 1 + list.length) % list.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = list.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    list[next].focus();
+  };
+
+  // An Effect Event, so the key listener always calls the current one.
+  const onArrowKey = useEffectEvent(moveFocus);
+
+  // ArrowDown on the trigger opens the menu on its first page.
+  const onTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowDown") return;
+    event.preventDefault();
+    if (!open) toggle();
+    // The panel is inert until this render commits.
+    requestAnimationFrame(() => items()[0]?.focus());
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("resize", measureShift);
+    return () => window.removeEventListener("resize", measureShift);
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -149,9 +189,12 @@ export default function AboutDropdown() {
     if (!open) return;
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpenPath(null);
-      triggerRef.current?.focus();
+      if (event.key === "Escape") {
+        setOpenPath(null);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (panelRef.current?.contains(document.activeElement)) onArrowKey(event);
     }
 
     document.addEventListener("keydown", onKeyDown);
@@ -166,9 +209,10 @@ export default function AboutDropdown() {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
-        onClick={() =>
-          setOpenPath((value) => (value === pathname ? null : pathname))
-        }
+        onClick={toggle}
+        onKeyDown={onTriggerKeyDown}
+        onPointerEnter={() => setWarm(true)}
+        onFocus={() => setWarm(true)}
         className={cx(
           // NAV_TRIGGER_CLASS keeps this box in sync with PriorityNav's
           // measuring clones — don't add width-affecting classes here.
@@ -207,82 +251,74 @@ export default function AboutDropdown() {
       )}
 
       <div
+        ref={panelRef}
         id={menuId}
         inert={!open}
         aria-hidden={!open}
+        style={{ left: shift }}
         className={cx(
-          "absolute left-0 top-[calc(100%+7px)] z-[100] w-[344px] max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-2xl border border-divider bg-bg-surface shadow-[0_14px_36px_rgba(15,23,42,0.12),0_2px_8px_rgba(15,23,42,0.06)] ring-1 ring-black/5",
-          "transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none dark:shadow-[0_18px_42px_rgba(0,0,0,0.36)]",
+          "absolute top-[calc(100%+7px)] z-[100] w-[820px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[14px] border border-divider bg-bg-surface shadow-[0_24px_48px_rgba(11,21,48,0.14)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.4)]",
+          "transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
           open
-            ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-1.5 scale-[0.98] opacity-0",
+            ? "pointer-events-auto translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-1.5 opacity-0",
         )}
       >
-        {/* Header: navy tile + gold edge, the same pairing as the About hero. */}
-        <div className="relative flex items-center gap-3 border-b border-divider bg-brand/[0.05] px-4 py-3.5 dark:bg-white/[0.04]">
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-0.5 bg-accent"
-          />
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-contrast shadow-[0_8px_18px_-8px_rgba(30,58,138,0.7)]"
-          >
-            <Landmark className="h-5 w-5" strokeWidth={2} />
-          </span>
-          <div className="min-w-0">
-            <p
-              id={headingId}
-              className="break-words text-[14px] font-bold leading-5 text-text-heading"
-            >
-              {t("aboutDropdownTitle")}
-            </p>
-            <p className="mt-0.5 text-[12.5px] leading-5 text-text-muted">
-              {t("aboutDropdownSubtitle")}
-            </p>
-          </div>
-        </div>
-
-        <nav aria-labelledby={headingId}>
-          <div className="p-2">
-            {ABOUT_NAV_GROUPS.map((group, index) => (
-              <div key={group.id} className={index === 0 ? "" : "mt-1.5"}>
-                <p className="flex items-center gap-2.5 px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+        <nav aria-labelledby={headingId} className="grid grid-cols-[260px_minmax(0,1fr)]">
+          {/* The pages. First in the DOM, second on screen. */}
+          <div className="col-start-2 row-start-1 flex flex-col gap-4 px-5 pb-[18px] pt-5">
+            {ABOUT_NAV_GROUPS.map((group) => (
+              <div key={group.id}>
+                <p className="mb-1.5 ml-3 flex items-center gap-2.5 text-[12px] font-semibold leading-normal text-text-muted">
                   <span>{t(group.labelKey)}</span>
                   <span aria-hidden="true" className="h-px flex-1 bg-divider" />
                 </p>
-                <ul className="space-y-0.5">
-                  {ABOUT_NAV_ITEMS.filter((item) => item.group === group.id).map(
-                    (item) => (
-                      <li key={item.href}>
-                        <AboutMenuItem
-                          item={item}
-                          active={isAboutItemActive(pathname, item)}
-                          onNavigate={close}
-                        />
-                      </li>
-                    ),
-                  )}
+                <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+                  {ABOUT_NAV_ITEMS.filter((item) => item.group === group.id).map((item) => (
+                    <li key={item.href}>
+                      <AboutMenuItem
+                        item={item}
+                        active={isAboutItemActive(pathname, item)}
+                        onNavigate={close}
+                      />
+                    </li>
+                  ))}
                 </ul>
               </div>
             ))}
           </div>
 
-          <div className="border-t border-divider bg-paper/70 p-2 dark:bg-white/[0.03]">
+          {/* The feature column: the building, what the section is, and the
+              way to all of it. */}
+          <div className="col-start-1 row-start-1 flex flex-col border-r border-divider bg-bg-body p-5">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-[10px] bg-surface-brand-soft">
+              {warm && (
+                <Image
+                  src="/about/library-building.webp"
+                  alt={t("aboutPhotoAlt")}
+                  fill
+                  sizes="220px"
+                  className="object-cover"
+                />
+              )}
+            </div>
+            <p
+              id={headingId}
+              className="mt-3.5 font-serif text-[20px] font-bold leading-snug text-brand [&:lang(km)]:leading-normal"
+            >
+              {t("aboutDropdownTitle")}
+            </p>
+            <p className="mt-1 text-[13px] leading-[1.6] text-text-muted">{t("aboutFeatureBody")}</p>
             <Link
               href="/about"
               onClick={close}
               className={cx(
-                "group flex min-h-10 items-center justify-between gap-3 rounded-[10px] px-3 text-[13px] font-semibold text-brand transition-colors duration-150 hover:bg-brand/[0.07] motion-reduce:transition-none dark:hover:bg-white/[0.06]",
+                "mt-3 inline-flex min-h-11 items-center gap-1.5 self-start rounded-md text-[14px] font-semibold text-brand hover:underline hover:underline-offset-4",
                 ITEM_FOCUS_CLASS,
               )}
             >
-              <span className="min-w-0 break-words">{t("aboutViewAll")}</span>
-              <ArrowRight
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                strokeWidth={2}
-              />
+              {t("aboutViewAll")}
+              <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
             </Link>
           </div>
         </nav>

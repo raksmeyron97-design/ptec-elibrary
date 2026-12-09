@@ -24,17 +24,23 @@
 //   • digital resource counts  → getCollectionStats() (live, exact)
 
 import type {
+  AboutPhoto,
   BorrowingAllowance,
   CollectionLanguage,
   ConductRule,
   DdcCategory,
+  DerlNewsItem,
+  EmphasisedText,
   JourneyAchievement,
   JourneyMilestone,
+  LibraryService,
+  LocalizedText,
   Penalty,
   PhysicalCollectionSnapshot,
   RoadmapItem,
   RuleCategory,
   SpecialCollection,
+  SourcedNumber,
   SpecialScheduleRow,
 } from "./types";
 import { JOURNALS_PATH } from "@/lib/journals/urls";
@@ -211,6 +217,14 @@ export const JOURNEY_ACHIEVEMENTS: JourneyAchievement[] = [
 export const FUTURE_GOAL = {
   km: "ជាបណ្ណាល័យអនឡាញពេញលេញ",
   en: "To become a fully online library",
+};
+
+/** The words of FUTURE_GOAL the page sets in gold — a substring of the goal
+ *  in the same language. A phrase that no longer occurs in its goal (the
+ *  goal was reworded) simply highlights nothing. */
+export const FUTURE_GOAL_EMPHASIS = {
+  km: "អនឡាញពេញលេញ",
+  en: "fully online",
 };
 
 export const ROADMAP_ITEMS: RoadmapItem[] = [
@@ -861,3 +875,287 @@ export const COMMITTEE_HEAD_MESSAGE: {
   km: readonly string[] | null;
   signerTeamMemberSlug: string | null;
 } = { en: null, km: null, signerTeamMemberSlug: null };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ABOUT THE LIBRARY  (/about — source form §1)
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Moved out of the page's JSX in the About redesign: the vision, mission,
+// values and services were hard-coded Khmer in app/[locale]/(public)/about.
+// The Khmer and the official English (vision, mission) are the form's own
+// words, unchanged. The service DESCRIPTIONS are new one-line summaries of
+// §1.6's single services sentence; their Khmer is a draft —
+// TODO(km-review), listed in docs/seo/KM-REVIEW.md.
+
+/** §1.2 — vision. Official English, verbatim. */
+export const LIBRARY_VISION: EmphasisedText = {
+  km:
+    "ក្លាយជាបណ្ណាល័យគរុកោសល្យឈានមុខគេ ដែលជាមជ្ឈមណ្ឌលចំណេះដឹង ការស្រាវជ្រាវ " +
+    "និងនវានុវត្តន៍ សម្រាប់ការបណ្តុះបណ្តាលគ្រូបង្រៀនប្រកបដោយឧត្តមភាពក្នុងសតវត្សទី២១",
+  en:
+    "To become a leading teacher education library and a center of knowledge, research, " +
+    "and innovation that advances excellence in teaching, learning, and educational " +
+    "development in the 21st century.",
+  emphasis: { km: "នវានុវត្តន៍", en: "innovation" },
+};
+
+/** §1.3 — mission. Official English, verbatim. */
+export const LIBRARY_MISSION: LocalizedText = {
+  km:
+    "បណ្ណាល័យវិទ្យាស្ថានគរុកោសល្យរាជធានីភ្នំពេញ ប្តេជ្ញាផ្តល់ធនធានព័ត៌មាន " +
+    "សេវាកម្មបណ្ណាល័យ និងបរិយាកាសសិក្សាប្រកបដោយគុណភាព ដើម្បីគាំទ្រការបង្រៀន " +
+    "និងរៀន ការស្រាវជ្រាវ និងនវានុវត្តន៍ សំដៅអភិវឌ្ឍគ្រូបង្រៀន " +
+    "និងអ្នកអប់រំប្រកបដោយសមត្ថភាព សីលធម៌ និងភាពជាអ្នកដឹកនាំក្នុងសតវត្សទី២១។",
+  en:
+    "The Library of Phnom Penh Teacher Education College is committed to providing " +
+    "quality information resources, library services, and learning spaces that support " +
+    "teaching, learning, research, and innovation, with the goal of developing " +
+    "competent, ethical, and innovative educators and educational leaders for the " +
+    "21st century.",
+};
+
+/** §1.3 — the mission's motto. The form gives it in Khmer only. */
+export const LIBRARY_MOTTO: LocalizedText = {
+  km:
+    "ផ្តល់ប្រភពចំណេះដឹង សេវាកម្មព័ត៌មាន និងការគាំទ្រការស្រាវជ្រាវ " +
+    "ដើម្បីជំរុញឧត្តមភាពគរុកោសល្យក្នុងសតវត្សទី២១",
+  en: "",
+};
+
+/** §1.5 — core values, in the form's order. */
+export const CORE_VALUES: readonly LocalizedText[] = [
+  { km: "គុណភាព", en: "Quality" },
+  { km: "ចំណេះដឹង", en: "Knowledge" },
+  { km: "សុចរិតភាព", en: "Integrity" },
+  { km: "កិច្ចសហការ", en: "Collaboration" },
+  { km: "នវានុវត្តន៍", en: "Innovation" },
+  { km: "បរិយាបន្ន", en: "Inclusion" },
+];
+
+/** §1.6 — the seven services, in the form's order. The borrowing line
+ *  restates BORROWING_ALLOWANCES (five items for every audience). */
+export const LIBRARY_SERVICES: readonly LibraryService[] = [
+  {
+    id: "borrowing",
+    title: { km: "ខ្ចី-សងឯកសារ", en: "Borrowing and returns" },
+    description: {
+      km: "ខ្ចីឯកសារបានដល់ទៅ ៥ ក្បាលក្នុងពេលតែមួយ ដោយប្រើកាតសមាជិកបណ្ណាល័យ។",
+      en: "Up to five items at a time with a library membership card.",
+    },
+    link: { href: "/about/rules", labelKey: "rules" },
+  },
+  {
+    id: "reading",
+    title: { km: "ការអាន និងសិក្សា", en: "Reading and study spaces" },
+    description: {
+      km: "បន្ទប់អានស្ងាត់ៗ នៅបរិវេណទួលគោក។",
+      en: "Quiet reading rooms on the Toul Kork campus.",
+    },
+    link: { href: "/about/timings", labelKey: "timings" },
+  },
+  {
+    id: "reference",
+    title: { km: "សេវាព័ត៌មាន និងឯកសារយោង", en: "Information and reference" },
+    description: {
+      km: "ជំនួយក្នុងការស្វែងរកប្រភព និងឯកសារយោងសម្រាប់អានក្នុងបណ្ណាល័យ។",
+      en: "Help finding sources, plus reference-only collections.",
+    },
+  },
+  {
+    id: "research",
+    title: { km: "សេវាគាំទ្រការស្រាវជ្រាវ", en: "Research support" },
+    description: {
+      km: "គាំទ្របុគ្គលិក និងគរុនិស្សិត គ្រប់ដំណាក់កាលនៃការស្រាវជ្រាវ។",
+      en: "Support for staff and student teachers at every stage of their research.",
+    },
+  },
+  {
+    id: "digital",
+    title: { km: "បណ្ណាល័យឌីជីថល", en: "Digital library" },
+    description: {
+      km: "សៀវភៅអេឡិចត្រូនិក និក្ខេបបទ និងអត្ថបទ ដែលអាចអានតាមអនឡាញគ្រប់ពេល។",
+      en: "E-books, theses and articles you can read online at any hour.",
+    },
+    link: { href: "/books", labelKey: "eLibrary" },
+  },
+  {
+    id: "training",
+    title: { km: "បណ្តុះបណ្តាលជំនាញព័ត៌មាន", en: "Information-skills training" },
+    description: {
+      km: "រៀនស្វែងរក វាយតម្លៃ និងប្រើប្រាស់ព័ត៌មានឱ្យបានត្រឹមត្រូវ។",
+      en: "Learn to find, judge and use information well.",
+    },
+  },
+  {
+    id: "meeting",
+    title: { km: "បន្ទប់ប្រជុំ", en: "Meeting room" },
+    description: {
+      km: "បន្ទប់សម្រាប់កិច្ចប្រជុំ និងការងារជាក្រុម។",
+      en: "A room for meetings and group work.",
+    },
+  },
+];
+
+/**
+ * §1.4 — PTEC Library Press. The instructor-title count is the one already
+ * on /about/our-journey (JOURNEY_ACHIEVEMENTS → press-titles), read from there
+ * so the two pages cannot disagree. The bulletin count is DISPUTED (§1.4 says
+ * four titles, §2.4 six volumes): the page shows the "4" only once the library
+ * confirms it and this is flipped to `verified`.
+ */
+export const PRESS_BULLETIN_TITLES: SourcedNumber = {
+  value: 4,
+  confidence: "disputed",
+  sourceSection: "1.4 / 2.4",
+};
+
+/** The Press's own description, §1.4 in summary. */
+export const PRESS_DESCRIPTION: LocalizedText = {
+  km:
+    "ដើម្បីឱ្យសមស្របទៅតាមស្តង់ដាសាលាគរុកោសល្យគំរូ PTEC Library Press " +
+    "គាំទ្រជំនាញរៀបចំឯកសារ និងបោះពុម្ពព្រឹត្តិបត្រស្រាវជ្រាវអប់រំរបស់វិទ្យាស្ថាន " +
+    "ព្រមទាំងផ្សព្វផ្សាយឯកសារឌីជីថលតាមអនឡាញ បន្ថែមលើឯកសារបោះពុម្ព។",
+  en:
+    "Founded to meet the model teacher-education college standard, the Press supports " +
+    "documentation skills and prints the college’s educational research bulletin. It also " +
+    "shares digital documents online, alongside the printed catalogue.",
+};
+
+/** Hero collage: one wide photograph above two. */
+export const ABOUT_HERO_PHOTOS: readonly [AboutPhoto, AboutPhoto, AboutPhoto] = [
+  {
+    src: "/about/fair-team.webp",
+    width: 1600,
+    height: 1067,
+    alt: {
+      en: "The library team at its booth, 6th Annual Education Conference and Fair",
+      km: "ក្រុមការងារបណ្ណាល័យនៅស្តង់ពិព័រណ៍ សន្និសីទស្រាវជ្រាវ និងពិព័រណ៍អប់រំប្រចាំឆ្នាំលើកទី៦",
+    },
+  },
+  {
+    src: "/about/fair-booth.webp",
+    width: 1280,
+    height: 853,
+    alt: {
+      en: "Library staff at the PTEC Library Press booth",
+      km: "បុគ្គលិកបណ្ណាល័យនៅស្តង់ PTEC Library Press",
+    },
+  },
+  {
+    src: "/about/fair-visitor.webp",
+    width: 1280,
+    height: 960,
+    alt: {
+      en: "A student teacher shows a visitor the e-Library on a phone",
+      km: "គរុនិស្សិតម្នាក់បង្ហាញបណ្ណាល័យអេឡិចត្រូនិកលើទូរសព្ទដល់ភ្ញៀវ",
+    },
+  },
+];
+
+/** The photograph behind the Press band. Decorative there (alt=""), but the
+ *  description is kept for the day it is used as content. */
+export const PRESS_BACKGROUND_PHOTO: AboutPhoto = {
+  src: "/about/students.webp",
+  width: 1222,
+  height: 826,
+  alt: { en: "Student teachers outside the library", km: "គរុនិស្សិតនៅមុខបណ្ណាល័យ" },
+};
+
+/** The Press band's photo group: one tall, two small. */
+export const PRESS_PHOTOS: readonly [AboutPhoto, AboutPhoto, AboutPhoto] = [
+  {
+    src: "/about/policy-books.webp",
+    width: 1200,
+    height: 1600,
+    alt: {
+      en: "Library staff holding Action Research Series Volumes 4 and 5",
+      km: "បុគ្គលិកបណ្ណាល័យកាន់សៀវភៅស៊េរីស្រាវជ្រាវសកម្មភាព ភាគ៤ និងភាគ៥",
+    },
+  },
+  {
+    src: "/about/action.webp",
+    width: 952,
+    height: 1274,
+    alt: {
+      en: "Action Research Series, Volume 3, published December 2023",
+      km: "ស៊េរីស្រាវជ្រាវសកម្មភាព ភាគ៣ បោះពុម្ពខែធ្នូ ឆ្នាំ២០២៣",
+    },
+  },
+  {
+    src: "/about/books.webp",
+    width: 1268,
+    height: 882,
+    alt: {
+      en: "A table of PTEC Library Press books at the 9th National Reading Day",
+      km: "តុតាំងសៀវភៅ PTEC Library Press ក្នុងទិវាអំណានជាតិលើកទី៩",
+    },
+  },
+];
+
+/** "Latest from DERL", newest first. TODO(cms): move to the posts table. */
+export const DERL_NEWS: readonly DerlNewsItem[] = [
+  {
+    id: "conference-2026",
+    date: "2026-12-07",
+    category: { en: "Conference and fair", km: "សន្និសីទ និងពិព័រណ៍" },
+    title: {
+      en: "The 6th Annual Education Conference and Fair",
+      km: "កម្មវិធីសន្និសីទស្រាវជ្រាវ និងពិព័រណ៍អប់រំ ប្រចាំឆ្នាំលើកទី៦",
+    },
+    summary: {
+      en: "“Transforming Teaching and Learning in Response to the 21st-Century Education Context.”",
+      km: "“បរិវត្តកម្មការបង្រៀននិងរៀន ឆ្លើយតបការអប់រំក្នុងសតវត្សទី២១”",
+    },
+    photo: {
+      src: "/about/conference-2026.webp",
+      width: 1280,
+      height: 902,
+      alt: {
+        en: "The 6th Annual Education Conference and Fair",
+        km: "កម្មវិធីសន្និសីទស្រាវជ្រាវ និងពិព័រណ៍អប់រំ ប្រចាំឆ្នាំលើកទី៦",
+      },
+    },
+  },
+  {
+    id: "elibrary-kruplan",
+    date: "2026-12",
+    category: { en: "At the library booth", km: "នៅស្តង់បណ្ណាល័យ" },
+    title: {
+      en: "Presenting the PTEC e-Library and the KruPlan AI lesson planner",
+      km: "ការបង្ហាញបណ្ណាល័យអេឡិចត្រូនិក PTEC និងកម្មវិធីរៀបចំផែនការបង្រៀន KruPlan AI",
+    },
+    photo: {
+      src: "/about/fair-elibrary.webp",
+      width: 960,
+      height: 1280,
+      alt: {
+        en: "Presenting the PTEC e-Library and the KruPlan AI lesson planner",
+        km: "ការបង្ហាញបណ្ណាល័យអេឡិចត្រូនិក PTEC និងកម្មវិធី KruPlan AI",
+      },
+    },
+  },
+  {
+    id: "teacher-policy-2026",
+    date: "2026-11-13",
+    category: { en: "Policy launch", km: "ការប្រកាសគោលនយោបាយ" },
+    title: {
+      en: "PTEC Library at the launch of Cambodia’s Teacher Policy 2026",
+      km:
+        "ប្រកាសដាក់ឱ្យអនុវត្តគោលនយោបាយស្ដីពីគ្រូបង្រៀនឆ្នាំ២០២៦ " +
+        "និងផ្សព្វផ្សាយរបាយការណ៍កំណែទម្រង់គ្រូបង្រៀន នៅវិទ្យាស្ថានជាតិអប់រំ",
+    },
+    summary: {
+      en: "At the National Institute of Education, with the Teacher Reform Journey Report.",
+      km: "",
+    },
+    photo: {
+      src: "/about/policy-visitors.webp",
+      width: 1600,
+      height: 900,
+      alt: {
+        en: "Student teachers reading at the PTEC Library table, Teacher Policy 2026 launch",
+        km: "គរុនិស្សិតអានឯកសារនៅតុបណ្ណាល័យ PTEC ក្នុងពិធីប្រកាសគោលនយោបាយស្ដីពីគ្រូបង្រៀនឆ្នាំ២០២៦",
+      },
+    },
+  },
+];

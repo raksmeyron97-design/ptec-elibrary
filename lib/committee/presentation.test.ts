@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { RosterGroup, RosterPerson } from "@/lib/about/roster";
 import { COMMITTEE_HEAD_MESSAGE } from "@/lib/about/content";
 import {
-  groupCardIcons,
   orgChartTiers,
   resolveHeadMessage,
   TEAM_ROSTER_HREF,
@@ -77,21 +76,7 @@ describe("orgChartTiers", () => {
   });
 });
 
-describe("groupCardIcons", () => {
-  it("chooses by layout and position, never by name", () => {
-    expect(groupCardIcons(poster)).toEqual(["landmark", "graduation", "book"]);
-  });
-
-  it("falls back to the people glyph past the named ones, and for the unsectioned group", () => {
-    const groups = [
-      group("a", "grid", [person("1")]),
-      group("b", "grid", [person("2")]),
-      group("c", "grid", [person("3")]),
-      group("unsectioned", "grid", [person("4")]),
-    ];
-    expect(groupCardIcons(groups)).toEqual(["graduation", "book", "users", "users"]);
-  });
-
+describe("group links", () => {
   it("sends the button to the team roster, not to a team panel it cannot know", () => {
     expect(TEAM_ROSTER_HREF).toBe("/about/team#members");
   });

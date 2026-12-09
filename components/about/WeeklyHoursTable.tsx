@@ -18,11 +18,11 @@
 // component stays pure and the highlighted row can never follow the reader's
 // device timezone.
 
-import { Globe2 } from "lucide-react";
 import { dayName } from "@/lib/system-settings/hours";
 import { groupWeeklySpec, minutesToHHMM } from "@/lib/about/schedule";
 import { formatClock, localized, type AboutLocale } from "@/lib/about/format";
 import type { SpecialScheduleRow } from "@/lib/about/types";
+import { tableClass } from "./primitives";
 
 type Row = {
   id: string;
@@ -57,6 +57,8 @@ export default function WeeklyHoursTable({
     today: string;
     alwaysOpen: string;
     unavailable: string;
+    /** Heading over the editorial rows (exam period). */
+    special: string;
   };
 }) {
   const { open, closedDays } = groupWeeklySpec(spec);
@@ -71,12 +73,11 @@ export default function WeeklyHoursTable({
       lang: locale,
       days: group.days,
       hours: group.intervals
-        .map((r) => {
+        .flatMap((r) => {
           const from = formatClock(minutesToHHMM(r.open), locale);
           const to = formatClock(minutesToHHMM(r.close), locale);
-          return from && to ? `${from} – ${to}` : null;
+          return from && to ? [`${from} – ${to}`] : [];
         })
-        .filter(Boolean)
         .join(" · "),
       closed: false,
     });
@@ -112,80 +113,90 @@ export default function WeeklyHoursTable({
 
   if (rows.length === 0) {
     return (
-      <p role="status" className="rounded-2xl border border-divider bg-paper p-5 text-sm text-text-muted">
+      <p role="status" className="text-[15px] text-text-muted">
         {labels.unavailable}
       </p>
     );
   }
 
+  const weekly = rows.filter((row) => row.days.length > 0);
+  const special = rows.filter((row) => row.days.length === 0);
+
   return (
-    // The wrapper scrolls rather than the page: `overflow-x-auto` here is what
-    // keeps a long Khmer day label from pushing the whole document sideways at
-    // 320px. tabIndex+role make the scrollable region keyboard-reachable,
-    // which is a WCAG 2.1.1 requirement for scrollable content.
-    <div
-      className="overflow-x-auto rounded-2xl border border-divider bg-bg-surface shadow-sm"
-      tabIndex={0}
-      role="region"
-      aria-label={labels.caption}
-    >
-      <table className="w-full min-w-[20rem] border-collapse text-left">
-        <caption className="sr-only">{labels.caption}</caption>
-        <thead>
-          <tr className="border-b border-divider bg-paper">
-            <th
-              scope="col"
-              className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-muted sm:px-5"
-            >
+    <>
+      {weekly.length > 0 && (
+        <HoursTable rows={weekly} labels={labels} todayWeekday={todayWeekday} caption={labels.caption} />
+      )}
+      {special.length > 0 && (
+        <>
+          <h3 className="about-title mt-7 text-[14px] font-semibold text-text-heading">
+            {labels.special}
+          </h3>
+          <div className="mt-1">
+            <HoursTable rows={special} labels={labels} todayWeekday={todayWeekday} caption={labels.special} quietHead />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function HoursTable({
+  rows,
+  labels,
+  todayWeekday,
+  caption,
+  quietHead = false,
+}: {
+  rows: Row[];
+  labels: { day: string; hours: string; closed: string; today: string };
+  todayWeekday: number;
+  caption: string;
+  /** Visually drop the column heads (the second table repeats the first's
+   *  columns); they stay for screen readers. */
+  quietHead?: boolean;
+}) {
+  return (
+    <div className={tableClass.wrap}>
+      <table className={tableClass.table}>
+        <caption className="sr-only">{caption}</caption>
+        <colgroup>
+          <col className="w-[55%]" />
+          <col className="w-[45%]" />
+        </colgroup>
+        <thead className={quietHead ? "sr-only" : undefined}>
+          <tr>
+            <th scope="col" className={tableClass.thCol}>
               {labels.day}
             </th>
-            <th
-              scope="col"
-              className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-text-muted sm:px-5"
-            >
+            <th scope="col" className={tableClass.thCol}>
               {labels.hours}
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-divider">
+        <tbody className={quietHead ? "[&>tr:first-child>*]:border-t [&>tr:first-child>*]:border-divider" : undefined}>
           {rows.map((row) => {
             const isToday = row.days.includes(todayWeekday);
             return (
-              <tr key={row.id} className={isToday ? "bg-surface-brand-soft" : undefined}>
+              <tr key={row.id}>
                 {/* scope="row" makes the day the header for its hours cell. */}
-                {/* A transparent rail on every row keeps the column aligned;
-                    today's turns gold, beside the text badge below. */}
-                <th
-                  scope="row"
-                  className={`border-l-[3px] px-4 py-3.5 text-sm font-medium text-text-heading sm:px-5 ${
-                    isToday ? "border-l-gold-500" : "border-l-transparent"
-                  }`}
-                >
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span lang={row.lang} className="about-wrap">
-                      {row.label}
-                    </span>
-                    {/* "Today" is a text badge, not just a background tint —
-                        the tint alone would be colour-only information. */}
-                    {isToday && (
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-contrast">
-                        {labels.today}
-                      </span>
-                    )}
-                    {row.alwaysOpen && (
-                      <Globe2 className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
-                    )}
+                <th scope="row" className={tableClass.thRow}>
+                  <span lang={row.lang} className="about-wrap">
+                    {row.label}
                   </span>
+                  {/* "Today" is a word, not a tint: colour alone would be
+                      colour-only information. */}
+                  {isToday && (
+                    <span className="ml-2.5 text-[12px] font-semibold text-brand">{labels.today}</span>
+                  )}
                 </th>
-                <td className="px-4 py-3.5 text-right sm:px-5">
+                <td className={`${tableClass.td} tabular-nums`}>
                   {row.closed ? (
-                    <span className="inline-flex items-center rounded-full border border-divider bg-paper px-2.5 py-0.5 text-xs font-semibold text-text-muted">
-                      {labels.closed}
-                    </span>
+                    <span className="text-text-muted">{labels.closed}</span>
+                  ) : isToday ? (
+                    <strong className="font-semibold">{row.hours}</strong>
                   ) : (
-                    <span className="whitespace-nowrap text-sm font-medium tabular-nums text-text-heading">
-                      {row.hours}
-                    </span>
+                    row.hours
                   )}
                 </td>
               </tr>

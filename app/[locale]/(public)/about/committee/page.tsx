@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Clock, Landmark, MessageCircle, Phone } from "lucide-react";
+import { MessageCircle, Phone } from "lucide-react";
 
 import { SITE_URL } from "@/lib/seo/site";
 import { localeAlternates } from "@/lib/seo/alternates";
@@ -9,7 +9,7 @@ import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import { getPublicCommitteeData } from "@/lib/committee/data";
 import { publishedCount, type PublicCommitteeMember } from "@/lib/committee/public";
 import { committeeRosterGroups } from "@/lib/committee/roster";
-import { toAboutLocale, formatDate } from "@/lib/about/format";
+import { toAboutLocale, formatDate, formatNumber } from "@/lib/about/format";
 import { ABOUT_CONTENT_REVIEWED_AT, COMMITTEE_HEAD_MESSAGE } from "@/lib/about/content";
 import { resolveHeadMessage } from "@/lib/committee/presentation";
 import AboutPageShell from "@/components/about/AboutPageShell";
@@ -17,12 +17,18 @@ import CommitteeMessage from "@/components/about/CommitteeMessage";
 import CommitteeOrgChart from "@/components/about/CommitteeOrgChart";
 import CommitteeGroupCards from "@/components/about/CommitteeGroupCards";
 import PrintPageAction from "@/components/about/PrintPageAction";
-import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
+import {
+  AboutArrowLink,
+  AboutExternalAction,
+  AboutLinkAction,
+  OfficialContactDetails,
+} from "@/components/about/actions";
 import {
   AboutSection,
   ContentLastUpdated,
   EmptyContentState,
-  NoticePanel,
+  StatRow,
+  accent,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
 import { LIBRARY_ID } from "@/lib/seo/entity-ids";
@@ -79,19 +85,21 @@ export default async function LibraryCommitteePage({
   setRequestLocale(rawLocale);
   const locale = toAboutLocale(rawLocale);
 
-  const t = await getTranslations("about");
-  const tc = await getTranslations("about.committee");
-  const tr = await getTranslations("about.roster");
+  const otherLocale = locale === "km" ? "en" : "km";
   // The chart's title is printed in BOTH scripts whatever the page locale —
-  // it replicates the college's bilingual poster — so both catalogues are
+  // it replicates the college's bilingual document — so both catalogues are
   // read explicitly.
-  const tcKm = await getTranslations({ locale: "km", namespace: "about.committee" });
-  const tcEn = await getTranslations({ locale: "en", namespace: "about.committee" });
-  const [{ groups, unavailable }, cfg, org] = await Promise.all([
+  const [t, tc, tr, tcKm, tcEn, { groups, unavailable }, cfg, org] = await Promise.all([
+    getTranslations("about"),
+    getTranslations("about.committee"),
+    getTranslations("about.roster"),
+    getTranslations({ locale: "km", namespace: "about.committee" }),
+    getTranslations({ locale: "en", namespace: "about.committee" }),
     getPublicCommitteeData(),
     getSiteConfig(),
     getOrgIdentity(),
   ]);
+  const tcOther = otherLocale === "km" ? tcKm : tcEn;
 
   const members = groups.flatMap((group) => group.members);
   const total = publishedCount(groups);
@@ -100,6 +108,10 @@ export default async function LibraryCommitteePage({
   const roster = committeeRosterGroups(groups);
   const headMessage = resolveHeadMessage(COMMITTEE_HEAD_MESSAGE, roster, locale);
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
+  const leadershipRoles = roster
+    .filter((group) => group.layout === "leadership")
+    .reduce((sum, group) => sum + group.people.length, 0);
+  const published = !unavailable && total > 0;
 
   const pageUrl = `${SITE_URL}${locale === "km" ? "/km" : ""}/about/committee`;
   const profileUrl = (slug: string) =>
@@ -170,6 +182,13 @@ export default async function LibraryCommitteePage({
         }
       : null;
 
+  const sectionNav = [
+    { id: "about", label: tc("about.short") },
+    { id: "chart", label: tc("chart.heading") },
+    ...(published ? [{ id: "groups", label: tc("groups.short") }] : []),
+    { id: "contact", label: tc("contact.short") },
+  ];
+
   return (
     <AboutPageShell
       page="committee"
@@ -177,163 +196,150 @@ export default async function LibraryCommitteePage({
       jsonLd={[jsonLd, itemListJsonLd]}
       hero={{
         category: tc("category"),
-        title: tc("title"),
-        secondaryTitle: locale === "km" ? "Library Committee" : "គណៈកម្មការបណ្ណាល័យ",
-        secondaryLang: locale === "km" ? "en" : "km",
+        title: tc.rich("titleRich", { accent }),
+        secondaryTitle: tcOther("title"),
+        secondaryLang: otherLocale,
         intro: tc("intro"),
-        /* The committee is a body OF a named department, and the board on the
-           library wall says so before it says anything else. Stating it here
-           is what tells a reader which committee this is — the college has
-           more than one. */
-        badge: (
-          <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-gold-500/10 px-3 py-1.5 text-sm font-semibold text-gold-200">
-            <Landmark className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span lang={locale} className="about-wrap">
-              {tc("department")}
-            </span>
+        action: (
+          <>
+            <AboutLinkAction href="/contact" icon={Phone} variant="primary">
+              {t("actions.contactLibrary")}
+            </AboutLinkAction>
+            <AboutExternalAction
+              href={cfg.links.telegram}
+              icon={MessageCircle}
+              newTab
+              newTabLabel={t("meta.newTab")}
+            >
+              {t("actions.askLibrarian")}
+            </AboutExternalAction>
+          </>
+        ),
+        /* The committee is a body OF a named department — that is what tells
+           a reader which committee this is; the college has more than one. */
+        meta: (
+          <span lang={locale}>
+            {tc("department")} · {locale === "km" ? org.institutionNameKm : org.institutionName}
           </span>
         ),
-        action: (
-          <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone} variant="onDark">
-            {t("actions.contactLibrary")}
-          </AboutExternalAction>
-        ),
       }}
-      footer={
-        <div className="mt-14">
-          <OfficialContactCard
-            heading={tc("contact.heading")}
-            body={tc("contact.body")}
-            privacyNote={tc("contact.officialOnly")}
-            deskLabel={tc("contact.deskLabel")}
-            desk={cfg.phoneLibrary}
-            deskHref={cfg.phoneLibraryTel}
-            emailLabel={tc("contact.emailLabel")}
-            email={cfg.email}
-            hoursLabel={tc("contact.hoursLabel")}
-            hours={locale === "km" ? cfg.hours.km : cfg.hours.en}
-            /* The board on the library wall carries the department's street
-               address, and a reader who has just read a governance page is the
-               one most likely to want to visit in person. The card already
-               knows how to draw the row (MapPin); this page simply never
-               passed it. */
-            addressLabel={tc("contact.addressLabel")}
-            address={locale === "km" ? cfg.address.km : cfg.address.en}
-            actions={
-              <>
-                <AboutLinkAction href="/contact" icon={Phone} variant="primary">
-                  {t("actions.contactLibrary")}
-                </AboutLinkAction>
-                <AboutLinkAction href="/about/timings" icon={Clock}>
-                  {t("actions.viewTimings")}
-                </AboutLinkAction>
-                <AboutExternalAction
-                  href={cfg.links.telegram}
-                  icon={MessageCircle}
-                  newTab
-                  newTabLabel={t("meta.printHint")}
-                >
-                  {t("actions.askLibrarian")}
-                </AboutExternalAction>
-              </>
-            }
-          />
-        </div>
-      }
+      sections={sectionNav}
     >
+      {/* ── About the committee ──────────────────────────────────────────
+          The purpose is true whether or not any seat is published, so it
+          always renders. The Head's message stays hidden until the library
+          supplies its text AND the signer resolves to a published seat. */}
+      <AboutSection id="about" title={tc("about.heading")}>
+        <p className="about-copy about-measure text-[16px] text-text-body">{tc("purpose.body")}</p>
+        {published && (
+          <StatRow
+            className="mt-7"
+            items={[
+              { key: "members", value: formatNumber(total, locale), label: tc("stats.members") },
+              { key: "groups", value: formatNumber(roster.length, locale), label: tc("stats.groups") },
+              {
+                key: "leadership",
+                value: formatNumber(leadershipRoles, locale),
+                label: tc("stats.leadershipRoles"),
+              },
+            ]}
+          />
+        )}
+        {headMessage && (
+          <CommitteeMessage
+            locale={locale}
+            message={headMessage}
+            copy={{
+              messageHeading: tc("message.heading"),
+              signoff: tc("message.signoff"),
+              department: tc("department"),
+              college: locale === "km" ? org.institutionNameKm : org.institutionName,
+            }}
+          />
+        )}
+      </AboutSection>
 
-      {/* §1 — eyebrow, two-tone heading, the committee's purpose, and the
-          Head's message. The message stays hidden until the library supplies
-          its text AND the signer resolves to a published seat (see
-          COMMITTEE_HEAD_MESSAGE); this section renders even when there are no
-          seats, because the purpose is true either way. */}
-      <CommitteeMessage
-        locale={locale}
-        message={headMessage}
-        copy={{
-          eyebrow: tc("category"),
-          headlineLead: tc("headline.lead"),
-          headlineAccent: tc("headline.accent"),
-          purpose: tc("purpose.body"),
-          messageHeading: tc("message.heading"),
-          signoff: tc("message.signoff"),
-          department: tc("department"),
-          college: locale === "km" ? org.institutionNameKm : org.institutionName,
-        }}
-      />
-
-      {/* §2 — the organisation chart, with the page's three states. There is
-          deliberately no band of statistics: the honest figure — how many
-          seats are published — is stated once, beside the section heading. */}
-      <AboutSection
-        id="chart"
-        title={tc("chart.heading")}
-        action={
-          total > 0 && !unavailable ? (
-            <span className="inline-flex items-center rounded-full border border-divider bg-paper px-3 py-1 text-sm font-semibold text-text-body">
-              {tc("roster.count", { count: total })}
-            </span>
-          ) : null
-        }
-      >
+      {/* ── Organisation chart, with the page's three states ───────────── */}
+      <AboutSection id="chart" title={tc("chart.heading")}>
         {unavailable ? (
           /* A failed read is NOT an empty committee. Saying "no members are
              published" when the database did not answer is a false statement
              about the institution, so the two are told apart. */
-          <NoticePanel tone="caution" label={tc("unavailable.label")} role="status">
-            {tc("unavailable.body")}
-          </NoticePanel>
+          <EmptyContentState title={tc("unavailable.label")} body={tc("unavailable.body")} />
         ) : total === 0 ? (
           <EmptyContentState
             title={tc("empty.heading")}
             body={tc("empty.body")}
             action={
-              <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone} variant="primary">
+              <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone}>
                 {t("actions.callLibrary")}
               </AboutExternalAction>
             }
           />
         ) : (
           <>
-            <div className="mb-5 flex justify-end">
-              <PrintPageAction label={tc("chart.print")} isolate="#committee-org-chart" />
-            </div>
             <CommitteeOrgChart
               groups={roster}
               locale={locale}
               copy={{
-                collegeKm: org.institutionNameKm,
-                collegeEn: org.institutionName,
                 titleKm: tcKm("chart.title"),
                 titleEn: tcEn("chart.title"),
                 caption: tc("chart.caption"),
+                count: (count) => tc("roster.count", { count }),
                 viewProfileOf: (name) => tr("viewProfileOf", { name }),
                 noPhoto: tr("noPhoto"),
               }}
             />
+            <div className="mt-4">
+              <PrintPageAction label={tc("chart.print")} isolate="#committee-org-chart" />
+            </div>
           </>
         )}
       </AboutSection>
 
-      {/* §3 — one card per group, on a muted full-width band. */}
-      {!unavailable && total > 0 && (
-        <CommitteeGroupCards
-          groups={roster}
-          locale={locale}
-          copy={{
-            heading: tc("groups.heading"),
-            unsectioned: tr("unsectioned"),
-            count: (count) => tc("groups.count", { count }),
-            viewMembers: tc("groups.viewMembers"),
-            viewMembersOf: (group) => tc("groups.viewMembersOf", { group }),
-          }}
-        />
+      {/* ── Committee groups ─────────────────────────────────────────── */}
+      {published && (
+        <AboutSection id="groups" title={tc("groups.heading")}>
+          <CommitteeGroupCards
+            groups={roster}
+            locale={locale}
+            copy={{
+              unsectioned: tr("unsectioned"),
+              count: (count) => tc("groups.count", { count }),
+              viewMembers: tc("groups.viewMembers"),
+              viewMembersOf: (group) => tc("groups.viewMembersOf", { group }),
+            }}
+          />
+        </AboutSection>
       )}
 
-      <ContentLastUpdated
-        reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
-        className="border-t border-divider pt-6"
-      />
+      {/* ── Questions about governance ───────────────────────────────── */}
+      <AboutSection id="contact" title={tc("contact.heading")} description={tc("contact.body")}>
+        <OfficialContactDetails
+          deskLabel={tc("contact.deskLabel")}
+          desk={cfg.phoneLibrary}
+          deskHref={cfg.phoneLibraryTel}
+          emailLabel={tc("contact.emailLabel")}
+          email={cfg.email}
+          addressLabel={tc("contact.addressLabel")}
+          address={locale === "km" ? cfg.address.km : cfg.address.en}
+          hoursLabel={tc("contact.hoursLabel")}
+          hours={locale === "km" ? cfg.hours.km : cfg.hours.en}
+          privacyNote={tc("contact.officialOnly")}
+          actions={
+            <>
+              <AboutLinkAction href="/contact" icon={Phone}>
+                {t("actions.contactLibrary")}
+              </AboutLinkAction>
+              <AboutArrowLink href="/about/timings">{t("actions.viewTimings")}</AboutArrowLink>
+            </>
+          }
+        />
+        <ContentLastUpdated
+          reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
+          className="mt-8"
+        />
+      </AboutSection>
     </AboutPageShell>
   );
 }

@@ -1,32 +1,26 @@
 // components/about/primitives.tsx
 //
-// The small, shared building blocks of the About page system. Every one is a
-// SERVER component — none of them holds state, so none of them costs a
-// hydration bundle. The three genuinely interactive pieces live in their own
-// "use client" files (AboutSubNavigation, PrintPageAction, and the per-page
-// explorers).
+// The small, shared building blocks of the About pages. Every one is a SERVER
+// component — none holds state, so none costs a hydration bundle. The
+// interactive pieces live in their own "use client" files (OnThisPage,
+// LibraryOpenStatus, PrintPageAction).
 //
-// Design constraints these encode, so the five pages can't drift apart again:
+// The visual language these encode, so the seven pages cannot drift apart:
 //
-//   • ONE heading treatment (<SectionHeading>) — the four hand-rolled copies
-//     that used to live in the page files are gone.
-//   • Bilingual titles are STACKED, never concatenated on one line. The
-//     active locale leads at full size; the other language follows as a
-//     smaller secondary line with its own `lang` attribute.
-//   • Colour is never the only signal. <NoticePanel> pairs every tone with an
-//     icon and a visible text label.
-//   • Radius/border/shadow come from the shared tokens, not per-page inline
-//     gradients.
+//   • ONE background. Sections are separated by hairlines (`border-divider`),
+//     never by cards, tinted panels or shadows.
+//   • Navy for titles, section headings and item names; gold
+//     (`GOLD`: `text-accent-text`, which passes on white, switched to the
+//     brighter `--ptec-accent` in dark mode, where `accent-text` is a pale
+//     cream that no longer reads as gold) for the key word of a page title,
+//     item numbers and small role labels. The 24×2px gold rule
+//     before an eyebrow is the only decorative shape.
+//   • Bilingual titles are STACKED, never concatenated on one line. Each run
+//     carries its own `lang`, so Khmer gets Hanuman and Khmer leading.
+//   • No `uppercase tracking-*` labels anywhere: uppercase does nothing for
+//     Khmer and the tracking breaks its clusters.
 
 import type { ReactNode } from "react";
-import {
-  AlertTriangle,
-  BadgeCheck,
-  Ban,
-  CircleHelp,
-  Info,
-  type LucideIcon,
-} from "lucide-react";
 import type { AboutLocale } from "@/lib/about/format";
 import { localized } from "@/lib/about/format";
 import type { LocalizedText } from "@/lib/about/types";
@@ -49,7 +43,7 @@ export function LanguageAwareText({
 }: {
   value: LocalizedText | null | undefined;
   locale: AboutLocale;
-  as?: "span" | "p" | "div" | "li" | "dd" | "dt";
+  as?: "span" | "p" | "div" | "li" | "dd" | "dt" | "h3";
   className?: string;
 }) {
   const resolved = localized(value, locale);
@@ -62,47 +56,87 @@ export function LanguageAwareText({
 }
 
 /**
- * A title in both languages, STACKED — the active locale first at full size,
- * the other language beneath it, quieter and smaller.
- *
- * This is the one rule the old pages broke: they rendered
- * `Library Rules<span>បទបញ្ជាបណ្ណាល័យ</span>` on a single line, so the two
- * scripts collided with no separator and neither read as the primary title.
+ * The OTHER language's copy of a bilingual value, for the quiet second line
+ * under a name or title. Null when the source has no text in that language or
+ * when it is identical to the lead (a Latin name with no Khmer spelling).
  */
-export function BilingualTitle({
-  primary,
-  locale,
-  level = "h2",
-  className = "",
-  secondaryClassName = "",
-}: {
-  primary: LocalizedText;
-  locale: AboutLocale;
-  level?: "h1" | "h2" | "h3";
-  className?: string;
-  secondaryClassName?: string;
-}) {
-  const Heading = level;
-  const lead = localized(primary, locale);
-  const otherLocale: AboutLocale = locale === "km" ? "en" : "km";
-  const secondaryRaw = otherLocale === "km" ? primary.km : primary.en;
-  const secondary = secondaryRaw?.trim() ? secondaryRaw.trim() : null;
+export function secondaryText(
+  value: LocalizedText,
+  locale: AboutLocale,
+): { text: string; lang: AboutLocale } | null {
+  const lead = localized(value, locale);
   if (!lead) return null;
+  const otherLang: AboutLocale = lead.lang === "km" ? "en" : "km";
+  const raw = (otherLang === "km" ? value.km : value.en)?.trim() ?? "";
+  return raw && raw !== lead.text ? { text: raw, lang: otherLang } : null;
+}
 
+/**
+ * Gold TEXT. Light mode needs `accent-text` (the raw accent is ~2:1 on
+ * white); dark mode's `accent-text` is near-white cream, so the gold would
+ * vanish beside the light-blue brand — there the raw accent is ≥ 10:1.
+ */
+export const GOLD = "text-accent-text dark:text-accent";
+
+/**
+ * The gold key word of a title. Pages build titles with
+ * `t.rich("titleRich", { accent })`, so WHICH word is gold is decided by the
+ * message catalogue in each language — never by slicing a string.
+ */
+export function Accent({ children }: { children: ReactNode }) {
+  return <span className={GOLD}>{children}</span>;
+}
+
+/**
+ * A sentence with one phrase in gold, for statements stored as DATA (a goal,
+ * the vision) rather than as a message with an `<accent>` tag. A phrase that
+ * no longer occurs in the text highlights nothing, never a wrong word.
+ */
+export function EmphasisedText({ text, emphasis }: { text: string; emphasis?: string | null }) {
+  const at = emphasis ? text.indexOf(emphasis) : -1;
+  if (!emphasis || at < 0) return <>{text}</>;
   return (
-    <Heading className={className}>
-      <span lang={lead.lang} className="about-wrap block">
-        {lead.text}
-      </span>
-      {secondary && secondary !== lead.text && (
-        <span
-          lang={otherLocale}
-          className={`about-wrap mt-1 block font-normal ${secondaryClassName}`}
-        >
-          {secondary}
-        </span>
-      )}
-    </Heading>
+    <>
+      {text.slice(0, at)}
+      <Accent>{emphasis}</Accent>
+      {text.slice(at + emphasis.length)}
+    </>
+  );
+}
+
+/** The `accent` tag handler for `t.rich(...)`. */
+export const accent = (chunks: ReactNode) => <Accent>{chunks}</Accent>;
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Eyebrow
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/** The 24×2px gold rule plus a short brand label. */
+export function Eyebrow({
+  children,
+  className = "",
+  tone = "brand",
+  as: Tag = "p",
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** `onDark` for the navy Press band on /about. */
+  tone?: "brand" | "onDark";
+  /** A heading where the label IS the heading (/about's "Our vision"). */
+  as?: "p" | "h2" | "h3";
+  id?: string;
+}) {
+  return (
+    <Tag
+      id={id}
+      className={`about-wrap flex items-center gap-2.5 text-[13px] font-semibold ${
+        tone === "onDark" ? "text-white" : "text-brand"
+      } ${className}`}
+    >
+      <span aria-hidden="true" className="h-0.5 w-5 shrink-0 bg-accent lg:w-6" />
+      {children}
+    </Tag>
   );
 }
 
@@ -111,61 +145,13 @@ export function BilingualTitle({
    ──────────────────────────────────────────────────────────────────────────── */
 
 /**
- * The single section-heading treatment for all five pages: an accent rule,
- * the heading, and an optional lead paragraph.
+ * A titled region of a sub-page. Always a real <section> named by its <h2>, so
+ * a screen-reader user gets a list of the page's regions. Consecutive sections
+ * are divided by a hairline — the first one in a page's content column is not,
+ * because the shell already draws the rule above it.
  *
- * `id` is required — it is what the parent <AboutSection> points
- * `aria-labelledby` at, which is how a screen-reader user gets a list of the
- * page's regions instead of five anonymous "region" landmarks.
- */
-export function SectionHeading({
-  id,
-  title,
-  description,
-  level = "h2",
-  action,
-}: {
-  id: string;
-  title: string;
-  description?: string | null;
-  level?: "h2" | "h3";
-  action?: ReactNode;
-}) {
-  const Heading = level;
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-3">
-          {/* Navy-to-gold: the page's one recurring brand signature. */}
-          <span
-            className="mt-1.5 h-6 w-1 shrink-0 rounded-full bg-gradient-to-b from-brand via-brand to-gold-500"
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <Heading
-              id={id}
-              className={`about-wrap font-semibold tracking-tight text-text-heading ${
-                level === "h2" ? "text-xl sm:text-2xl" : "text-lg"
-              }`}
-            >
-              {title}
-            </Heading>
-            {description && (
-              <p className="about-copy about-measure mt-2 text-sm text-text-body">
-                {description}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </div>
-  );
-}
-
-/**
- * A titled region of a page. Always a real <section> with an accessible name,
- * so the page's structure is navigable rather than a flat run of divs.
+ * `id` is also the "On this page" anchor, so the rail and the section cannot
+ * disagree about where a link goes.
  */
 export function AboutSection({
   id,
@@ -173,213 +159,202 @@ export function AboutSection({
   description,
   children,
   className = "",
-  headingLevel = "h2",
   action,
+  ...data
 }: {
   id: string;
-  title: string;
-  description?: string | null;
-  children: ReactNode;
+  title: ReactNode;
+  description?: ReactNode;
+  children?: ReactNode;
   className?: string;
-  headingLevel?: "h2" | "h3";
+  /** A small control beside the heading (a print link, a count). */
   action?: ReactNode;
+  /** `data-*` hooks for tests and print rules. */
+  [dataAttribute: `data-${string}`]: string | undefined;
 }) {
   const headingId = `${id}-heading`;
   return (
     <section
+      {...data}
       id={id}
       aria-labelledby={headingId}
-      className={`scroll-mt-24 ${className}`}
+      className={`about-section scroll-mt-28 lg:scroll-mt-6 ${className}`}
     >
-      <SectionHeading
-        id={headingId}
-        title={title}
-        description={description}
-        level={headingLevel}
-        action={action}
-      />
-      {children}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <h2
+          id={headingId}
+          className="about-title about-wrap min-w-0 font-record text-[23px] font-semibold leading-[1.25] text-brand lg:text-[28px]"
+        >
+          {title}
+        </h2>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      {description ? (
+        <p className="about-copy about-measure mt-1.5 text-[14px] text-text-muted lg:text-[15px]">
+          {description}
+        </p>
+      ) : null}
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
 
-/* ────────────────────────────────────────────────────────────────────────────
-   Surfaces
-   ──────────────────────────────────────────────────────────────────────────── */
-
-/** The shared card surface — soft border, restrained shadow, 16px radius. */
-export function InformationCard({
+/** A heading inside a section: item names, sub-groups. Navy, 16–17px. */
+export function SubHeading({
   children,
+  as: Tag = "h3",
   className = "",
-  as: Tag = "div",
+  lang,
+  id,
 }: {
   children: ReactNode;
+  as?: "h3" | "h4" | "p";
   className?: string;
-  as?: "div" | "li" | "article";
+  lang?: string;
+  id?: string;
 }) {
   return (
     <Tag
-      className={`rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm sm:p-6 ${className}`}
+      id={id}
+      lang={lang}
+      className={`about-title about-wrap text-[16px] font-semibold leading-[1.5] text-brand lg:text-[17px] ${className}`}
     >
       {children}
     </Tag>
   );
 }
 
-/**
- * A single figure. The number is always plain text in the DOM — never an
- * animated count-up, which delays the real value and reads as a changing
- * string to assistive tech.
- *
- * `value` may be null: that is the honest state for a figure the library has
- * not supplied, and the card renders `fallback` instead of "0" or "NaN".
- */
-export function StatCard({
-  value,
-  label,
-  hint,
-  fallback,
-  emphasis = false,
-  icon: Icon,
-}: {
+/* ────────────────────────────────────────────────────────────────────────────
+   Figures
+   ──────────────────────────────────────────────────────────────────────────── */
+
+export type StatItem = {
+  key: string;
+  /** Null renders `fallback` (default "—"): the honest state for a figure the
+   *  library has not supplied — never "0". */
   value: string | null;
   label: string;
   hint?: string | null;
+};
+
+/**
+ * A row of serif navy figures separated by vertical hairlines. Two columns
+ * below `sm`, one row from `lg`. The number is plain text — never an animated
+ * count-up, which delays the real value and reads as a changing string.
+ */
+export function StatRow({
+  items,
+  fallback = "—",
+  className = "",
+  tone = "brand",
+}: {
+  items: StatItem[];
   fallback?: string;
-  emphasis?: boolean;
-  icon?: LucideIcon;
+  className?: string;
+  tone?: "brand" | "onDark";
 }) {
-  const hasValue = value !== null && value !== "";
+  const cols =
+    items.length >= 4 ? "lg:grid-cols-4" : items.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2";
   return (
-    <InformationCard
-      className={`relative flex h-full flex-col overflow-hidden ${
-        emphasis ? "border-surface-brand-line bg-surface-brand-soft" : ""
-      }`}
-    >
-      {emphasis && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-brand to-gold-500"
-        />
-      )}
-      {Icon && (
-        <span
-          aria-hidden="true"
-          className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${
-            emphasis ? "bg-brand text-brand-contrast" : "bg-brand/10 text-brand"
-          }`}
-        >
-          <Icon className="h-5 w-5" />
-        </span>
-      )}
-      <p
-        className={`about-wrap text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl ${
-          hasValue ? (emphasis ? "text-brand" : "text-text-heading") : "text-text-muted"
-        }`}
-      >
-        {hasValue ? value : (fallback ?? "—")}
-      </p>
-      <p className="about-wrap mt-1.5 text-sm font-medium text-text-body">{label}</p>
-      {hint && <p className="about-wrap mt-1 text-xs text-text-muted">{hint}</p>}
-    </InformationCard>
+    <dl className={`grid grid-cols-2 gap-y-6 ${cols} ${className}`}>
+      {items.map((item, index) => {
+        const hasValue = item.value !== null && item.value !== "";
+        // Vertical hairlines between neighbours on the same row: the second
+        // of each pair below `lg`, every item but the first from `lg`.
+        const rule = [
+          index % 2 === 1 ? "border-l pl-5" : "",
+          index > 0 ? "lg:border-l lg:pl-7" : "",
+        ].join(" ");
+        return (
+          <div
+            key={item.key}
+            className={`flex min-w-0 flex-col pr-3 ${tone === "onDark" ? "border-white/20" : "border-divider"} ${rule}`}
+          >
+            <dt
+              className={`about-wrap order-2 mt-1.5 text-[14px] font-medium ${
+                tone === "onDark" ? "text-white/85" : "text-text-body"
+              }`}
+            >
+              {item.label}
+            </dt>
+            <dd
+              className={`order-1 font-record text-[34px] font-semibold leading-none tabular-nums lg:text-[40px] ${
+                hasValue ? (tone === "onDark" ? "text-accent" : "text-brand") : "text-text-muted"
+              }`}
+            >
+              {hasValue ? item.value : fallback}
+            </dd>
+            {item.hint && (
+              <dd
+                className={`about-wrap order-3 mt-0.5 text-[13px] ${
+                  tone === "onDark" ? "text-white/70" : "text-text-muted"
+                }`}
+              >
+                {item.hint}
+              </dd>
+            )}
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
-   Notices
+   Definition lists and tables
    ──────────────────────────────────────────────────────────────────────────── */
 
-export type NoticeTone = "info" | "caution" | "prohibited" | "positive" | "neutral";
-
-// Each tone maps to ONE status token family (soft / line / text). No `dark:`
-// variants: the tokens already resolve per theme, so a tone can never drift
-// between the two the way four hand-written light/dark triplets did.
-const NOTICE_STYLES: Record<
-  NoticeTone,
-  { icon: LucideIcon; wrapper: string; iconClass: string; labelClass: string }
-> = {
-  // PTEC blue: neutral institutional information. The `info` tokens use the
-  // brand ramp, so this reads as part of the brand rather than a second blue.
-  info: {
-    icon: Info,
-    wrapper: "border-info-line bg-info-soft",
-    iconClass: "text-info-text",
-    labelClass: "text-info-text",
-  },
-  // Amber: a policy the reader must not miss, but nothing punitive.
-  caution: {
-    icon: AlertTriangle,
-    wrapper: "border-warning-line bg-warning-soft",
-    iconClass: "text-warning-text",
-    labelClass: "text-warning-text",
-  },
-  // Red is reserved for prohibited/destructive conduct — never for
-  // "closed today" or an ordinary late fee.
-  prohibited: {
-    icon: Ban,
-    wrapper: "border-danger-line bg-danger-soft",
-    iconClass: "text-danger-text",
-    labelClass: "text-danger-text",
-  },
-  // Green is reserved for open/available states.
-  positive: {
-    icon: BadgeCheck,
-    wrapper: "border-success-line bg-success-soft",
-    iconClass: "text-success-text",
-    labelClass: "text-success-text",
-  },
-  neutral: {
-    icon: CircleHelp,
-    wrapper: "border-divider bg-paper",
-    iconClass: "text-text-muted",
-    labelClass: "text-text-heading",
-  },
-};
+export type Fact = { key: string; label: string; value: ReactNode; lang?: string };
 
 /**
- * A callout whose tone is carried by THREE signals at once: colour, an icon,
- * and a visible text label. WCAG 1.4.1 forbids colour alone, and a printed or
- * high-contrast rendering keeps the meaning either way.
+ * Label / value rows between hairlines — address, phone, hours. One level of
+ * <div> per pair, which is the only grouping a <dl> allows (axe
+ * definition-list / dlitem).
  */
-export function NoticePanel({
-  tone = "info",
-  label,
-  children,
-  className = "",
-  role,
-}: {
-  tone?: NoticeTone;
-  /** Visible category label, e.g. "Policy notice". Required — this is the
-   *  non-colour signal. */
-  label: string;
-  children: ReactNode;
-  className?: string;
-  role?: "status" | "note";
-}) {
-  const style = NOTICE_STYLES[tone];
-  const Icon = style.icon;
+export function FactList({ facts, className = "" }: { facts: Fact[]; className?: string }) {
+  if (facts.length === 0) return null;
   return (
-    <div
-      role={role}
-      className={`rounded-2xl border p-4 sm:p-5 ${style.wrapper} ${className}`}
-    >
-      <div className="flex gap-3">
-        <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${style.iconClass}`} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className={`text-xs font-semibold uppercase tracking-wide ${style.labelClass}`}>
-            {label}
-          </p>
-          <div className="about-copy mt-1.5 text-sm text-text-body">{children}</div>
+    <dl className={`border-t border-divider ${className}`}>
+      {facts.map((fact) => (
+        <div
+          key={fact.key}
+          className="grid gap-x-6 gap-y-0.5 border-b border-divider/60 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+        >
+          <dt className="about-wrap text-[13px] text-text-muted sm:pt-0.5">{fact.label}</dt>
+          <dd lang={fact.lang} className="about-wrap text-[15px] text-text-heading">
+            {fact.value}
+          </dd>
         </div>
-      </div>
-    </div>
+      ))}
+    </dl>
   );
 }
 
+/** Shared class strings for the About pages' data tables. Real <table>s with
+ *  <th scope>, hairline rows, muted 13px column heads. */
+export const tableClass = {
+  wrap: "overflow-x-auto",
+  table: "w-full border-collapse text-left text-[15px] leading-[1.6] text-text-heading",
+  thCol:
+    "border-b border-divider pb-2.5 pr-4 text-left align-bottom text-[13px] font-medium text-text-muted last:pr-0",
+  thRow: "border-b border-divider/60 py-3.5 pr-4 text-left align-top font-medium",
+  td: "border-b border-divider/60 py-3.5 pr-4 align-top last:pr-0",
+  sub: "about-wrap block text-[13px] font-normal text-text-muted",
+} as const;
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Quiet text states
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/** A muted note under a table or figure row. */
+export function Note({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <p className={`about-copy about-measure mt-3 text-[13px] text-text-muted ${className}`}>{children}</p>;
+}
+
 /**
- * The state for content the library has not supplied yet. Deliberately calm
- * and specific: it says what is missing and what to do instead, rather than
- * showing a shrugging illustration or, worse, invented filler.
+ * The state for content the library has not supplied yet. Plain text: it says
+ * what is missing and what to do instead, rather than showing a placeholder
+ * or invented filler.
  */
 export function EmptyContentState({
   title,
@@ -393,27 +368,18 @@ export function EmptyContentState({
   className?: string;
 }) {
   return (
-    <div
-      role="status"
-      className={`rounded-2xl border border-dashed border-border-strong bg-paper px-6 py-10 text-center ${className}`}
-    >
-      <p className="about-wrap text-sm font-semibold text-text-heading">{title}</p>
-      {body && (
-        <p className="about-copy mx-auto mt-2 max-w-prose text-sm text-text-muted">{body}</p>
-      )}
-      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    <div role="status" className={className}>
+      <p className="about-wrap text-[16px] text-text-heading">{title}</p>
+      {body && <p className="about-copy about-measure mt-1 text-[14px] text-text-muted">{body}</p>}
+      {action && <div className="mt-4 flex flex-wrap gap-3">{action}</div>}
     </div>
   );
 }
 
-/* ────────────────────────────────────────────────────────────────────────────
-   Provenance
-   ──────────────────────────────────────────────────────────────────────────── */
-
 /**
- * "Information last reviewed <date>", plus an optional policy version. Public
- * institutional information without a review date is hard to trust, and this
- * is the one place the date is formatted so it can't drift between pages.
+ * "Last reviewed <date> · Policy version 1.0", plus an optional source note.
+ * Public institutional information without a review date is hard to trust,
+ * and this is the one place it is laid out so it cannot drift between pages.
  */
 export function ContentLastUpdated({
   reviewedLabel,
@@ -427,17 +393,11 @@ export function ContentLastUpdated({
   className?: string;
 }) {
   if (!reviewedLabel && !versionLabel) return null;
+  const line = [reviewedLabel, versionLabel].filter(Boolean).join(" · ");
   return (
-    <div className={`text-xs text-text-muted ${className}`}>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {reviewedLabel && <span>{reviewedLabel}</span>}
-        {versionLabel && (
-          <span className="inline-flex items-center rounded-full border border-divider px-2 py-0.5 font-medium">
-            {versionLabel}
-          </span>
-        )}
-      </p>
-      {note && <p className="about-copy mt-1.5 max-w-prose">{note}</p>}
-    </div>
+    <p className={`about-copy text-[13px] text-text-muted ${className}`}>
+      {line}
+      {note ? `. ${note}` : ""}
+    </p>
   );
 }

@@ -219,9 +219,8 @@
     "about": "About",
     "more": "More",
     "aboutDropdownTitle": "About PTEC Library",
-    "aboutDropdownSubtitle": "Learn about our library",
     "aboutGroupGeneral": "General",
-    "aboutGroupLibraryInfo": "Library Information",
+    "aboutGroupLibraryInfo": "Library information",
     "aboutViewAll": "Explore all About pages",
     "contact": "Contact",
     "libraryRules": "Library Rules",
@@ -285,7 +284,9 @@
     "scrollLeft": "Scroll left",
     "scrollRight": "Scroll right",
     "breadcrumbLabel": "Breadcrumb",
-    "primaryLabel": "Primary"
+    "primaryLabel": "Primary",
+    "aboutFeatureBody": "Who we are, how the library works and the people behind it.",
+    "aboutPhotoAlt": "The PTEC Library building on the Toul Kork campus"
   },
   "bookCard": {
     "view": "View",
@@ -9423,8 +9424,7 @@
   "about": {
     "eyebrow": "About the library",
     "subnav": {
-      "label": "About the library",
-      "sectionLabel": "About section"
+      "label": "About the library"
     },
     "breadcrumb": {
       "label": "Breadcrumb",
@@ -9445,20 +9445,13 @@
       "previous": "Previous",
       "next": "Next"
     },
-    "related": {
-      "heading": "More about the library",
-      "intro": "Other pages in this section."
-    },
     "meta": {
       "reviewed": "Information last reviewed {date}",
       "sourceNote": "Figures are supplied by the library and updated when it reviews this page.",
       "policyVersion": "Policy version {version}",
       "print": "Print this page",
-      "printHint": "Opens your browser's print dialog"
-    },
-    "empty": {
-      "generic": "This information is being updated.",
-      "contactPrompt": "For assistance, contact the library desk."
+      "printHint": "Opens your browser's print dialog",
+      "newTab": "(opens in a new tab)"
     },
     "actions": {
       "contactLibrary": "Contact the library",
@@ -9479,16 +9472,15 @@
       "established": "Established in {year}",
       "founding": {
         "heading": "How the library began",
-        "yearBadge": "Founded {year}",
         "context": "Institutional context",
-        "imageAlt": "The PTEC Library reading room"
+        "short": "How it began"
       },
       "achievements": {
         "heading": "What the library has achieved",
         "intro": "Milestones the library reports in its own records.",
         "minimumPrefix": "More than",
-        "titlesUnit": "titles",
-        "noFigure": "Figure awaiting confirmation"
+        "noFigure": "Figure awaiting confirmation",
+        "short": "Achievements"
       },
       "timeline": {
         "heading": "Timeline",
@@ -9497,17 +9489,12 @@
         "moreComing": "More milestones will be added",
         "moreComingBody": "The library is still compiling its full institutional history. This timeline shows only events it has confirmed."
       },
-      "growth": {
-        "heading": "Growth and development",
-        "pending": "The library has not yet supplied growth figures for this section.",
-        "pendingBody": "Rather than estimate, this page leaves the section open until the library provides the data."
-      },
       "roadmap": {
         "heading": "Where the library is heading",
-        "label": "Strategic direction",
-        "note": "These are stated goals, not completed work.",
-        "goalLabel": "The library's stated goal"
-      }
+        "short": "Where we are heading",
+        "caption": "The library’s stated goal. The steps below are plans, not completed work."
+      },
+      "titleRich": "Our <accent>Journey</accent>"
     },
     "rules": {
       "title": "Library Rules",
@@ -9524,26 +9511,19 @@
         "allBooks": "All books",
         "days": "{count} days",
         "forStudents": "Student teachers",
-        "forStaff": "Instructors and staff"
+        "forStaff": "Instructors and staff",
+        "intro": "How many items you can take out, and for how long.",
+        "reader": "Reader",
+        "noLimit": "No limit"
       },
       "audience": {
-        "heading": "Rules that apply to you",
-        "intro": "Choose who you are to see the rules that apply.",
-        "label": "Choose an audience",
-        "students": "Students",
-        "staff": "Lecturers and staff",
         "visitors": "Visitors",
         "online": "Online users",
-        "noBorrowing": "No borrowing privileges",
         "noBorrowingBody": "This group can use the library and its digital resources, but does not borrow items.",
-        "onlineBody": "The e-Library is open to everyone, at any hour, with no borrowing limits.",
-        "empty": "No specific rules are recorded for this group."
+        "onlineBody": "The e-Library is open to everyone, at any hour, with no borrowing limits."
       },
       "categories": {
-        "heading": "The rules in full",
-        "intro": "Each section expands to the full wording supplied by the library.",
-        "expandAll": "Expand all",
-        "collapseAll": "Collapse all"
+        "heading": "The rules in full"
       },
       "conduct": {
         "heading": "In the library",
@@ -9556,18 +9536,17 @@
         "intro": "What happens when items come back late, damaged or not at all.",
         "trigger": "Situation",
         "consequence": "Consequence",
-        "noticeLabel": "Policy notice",
         "prohibitedLabel": "Serious breach"
       },
       "official": {
-        "heading": "About this policy",
         "body": "This page reproduces the library's own regulations. Where the wording is legally or institutionally significant it has not been rewritten.",
         "questions": "Questions about a rule?",
         "questionsBody": "The library desk can explain how a rule applies to your situation."
       },
       "online": {
         "heading": "E-Library online terms"
-      }
+      },
+      "titleRich": "Library <accent>Rules</accent>"
     },
     "timings": {
       "title": "Library Timings",
@@ -9576,7 +9555,6 @@
       "category": "Visiting the library",
       "intro": "When you can visit the physical library in Toul Kork — and what stays available online when it is closed.",
       "status": {
-        "heading": "Right now",
         "open": "Open now",
         "closed": "Closed now",
         "closesToday": "Closes today at {time}",
@@ -9589,25 +9567,25 @@
         "liveLabel": "Current library status"
       },
       "physical": {
-        "heading": "Physical library",
         "body": "Reading rooms, borrowing and the printed collection, on campus in Toul Kork.",
         "todayLabel": "Today"
       },
       "digital": {
         "heading": "E-Library",
         "alwaysOpen": "Available 24/7",
-        "body": "Books, theses and journal articles you can read online at any hour, from anywhere."
+        "closedHeading": "When the library is closed",
+        "closedBody": "The e-Library is open 24/7. Books, theses and journal articles can be read online at any hour, from anywhere."
       },
       "weekly": {
-        "heading": "Weekly schedule",
+        "heading": "Opening hours",
         "caption": "Standard opening hours for the physical library, in Phnom Penh time",
         "day": "Day",
         "hours": "Hours",
         "closed": "Closed",
         "today": "Today",
-        "todayLabel": "Today's hours",
         "alwaysOpen": "24/7",
-        "unavailable": "The weekly schedule is unavailable."
+        "unavailable": "The weekly schedule is unavailable.",
+        "special": "Special hours"
       },
       "exceptions": {
         "heading": "Holidays and closures",
@@ -9618,11 +9596,10 @@
       },
       "visit": {
         "heading": "Plan your visit",
-        "addressLabel": "Address"
+        "addressLabel": "Address",
+        "phoneLabel": "Phone"
       },
-      "availability": {
-        "heading": "Physical and digital access"
-      }
+      "titleRich": "Library <accent>Timings</accent>"
     },
     "collection": {
       "title": "Library Collection",
@@ -9642,7 +9619,7 @@
         "specialCollectionsHint": "Research groupings held separately",
         "measurementNote": "Titles and copies count different things: one title may be held as many copies.",
         "asOf": "Figures supplied by the library, {date}",
-        "noteLabel": "About these figures"
+        "short": "In numbers"
       },
       "physical": {
         "heading": "Physical collection",
@@ -9663,11 +9640,6 @@
       },
       "ddc": {
         "heading": "Browse by subject",
-        "intro": "The printed collection is classified with the Dewey Decimal Classification. Select a subject to see what it covers.",
-        "selectLabel": "Select a subject class",
-        "titlesCount": "{count} titles",
-        "shareOfCollection": "{percent}% of titles",
-        "tableHeading": "All subject classes",
         "tableCaption": "Dewey classes held by the library, with the number of titles in each",
         "colCode": "Class",
         "colCategory": "Subject",
@@ -9675,12 +9647,8 @@
         "colShare": "Share",
         "total": "Total",
         "localGrouping": "Local grouping",
-        "localGroupingHint": "Shelved outside the Dewey sequence.",
-        "codeConflict": "Code recorded twice",
-        "codeConflictHint": "The library's records list this Dewey code for two different subjects; both are shown as supplied.",
-        "showTable": "Show as a table",
-        "hideTable": "Hide the table",
-        "chartLabel": "Titles per subject class"
+        "short": "By subject",
+        "conflictFootnote": "The library’s records list code {code} for two different subjects. Both are shown as supplied."
       },
       "languages": {
         "heading": "Languages",
@@ -9694,49 +9662,30 @@
         "notOnline": "Available at the library desk"
       },
       "classification": {
-        "heading": "How the collection is organised",
         "body": "Printed items are classified with the Dewey Decimal Classification (000–900). School textbooks are shelved separately as a local grouping."
       },
       "holdings": {
-        "heading": "Physical and digital holdings"
-      }
+        "heading": "Physical and digital holdings",
+        "short": "Physical and digital"
+      },
+      "titleRich": "Library <accent>Collection</accent>"
     },
     "team": {
       "title": "Library Team",
       "metaTitle": "Library Team",
       "metaDescription": "The people behind the PTEC Library — supporting teaching, research, the physical collection and digital access for the PTEC community.",
       "category": "The people behind the library",
-      "intro": "Supporting teaching, research, the physical collection and digital access for the PTEC community.",
-      "heroHeading": "Meet the people behind PTEC Library",
-      "hero": {
-        "meetTheTeam": "Meet the team"
-      },
       "mission": {
-        "heading": "What the team does",
         "body": "The library team manages the collection, keeps the e-Library running, supports research, and helps students and teachers find what they need."
       },
       "metrics": {
-        "heading": "The team at a glance",
         "members": "Team members",
         "serviceAreas": "Service areas",
-        "languages": "Service languages",
         "daysOpen": "Days open each week"
       },
       "directory": {
         "heading": "Our Team",
-        "memberCount": "{count, plural, one {# member} other {# members}}",
-        "fullProfile": "Full profile",
-        "quickLook": "Quick look",
-        "serviceDesk": "Service desk",
-        "moreResponsibilities": "+{count} more",
-        "otherMembers": "Other members",
-        "noPhoto": "No portrait available",
-        "askMeAbout": "Ask me about",
-        "availability": "Availability",
-        "meetTheTeam": "Meet the team",
-        "viewLabel": "Directory layout",
-        "viewGrid": "Grid view",
-        "viewList": "List view"
+        "serviceDesk": "Service desk"
       },
       "profile": {
         "education": "Education",
@@ -9749,7 +9698,6 @@
         "metaFallback": "{name} is a member of the PTEC Library team.",
         "backToDirectory": "Back to directory",
         "callDesk": "Call the desk",
-        "onThisPage": "On this page",
         "requestHelp": "Request help",
         "colleaguesIn": "Also in {area}",
         "pagerLabel": "Other team members",
@@ -9768,7 +9716,14 @@
         "officialOnly": "These are the library's official channels. Personal staff contact details are not published.",
         "deskLabel": "Library desk",
         "emailLabel": "Email",
-        "hoursLabel": "Hours"
+        "hoursLabel": "Hours",
+        "short": "Contact"
+      },
+      "titleRich": "Library <accent>Team</accent>",
+      "introLead": "Meet the people behind PTEC Library. They support teaching, research, the physical collection and digital access for the PTEC community.",
+      "overview": {
+        "heading": "Our team",
+        "short": "Our team"
       }
     },
     "roster": {
@@ -9810,13 +9765,10 @@
         "deskLabel": "Library desk",
         "emailLabel": "Email",
         "hoursLabel": "Hours",
-        "addressLabel": "Address"
+        "addressLabel": "Address",
+        "short": "Contact"
       },
       "department": "Department of Educational Research and Library",
-      "headline": {
-        "lead": "Library",
-        "accent": "Committee"
-      },
       "message": {
         "heading": "Message from the Head",
         "signoff": "Kind regards,"
@@ -9824,14 +9776,83 @@
       "chart": {
         "heading": "Organisation chart",
         "title": "Profile of the Management Team, Lecturers and Officers — Department of Educational Research and Library",
-        "caption": "The committee as the college publishes it: the leadership first, then each group in order. Select a person to open their staff profile.",
-        "print": "Print / save chart as PDF"
+        "caption": "The committee as the college publishes it: the leadership first, then each group. Select a person to open their staff profile.",
+        "print": "Print or save the chart as PDF"
       },
       "groups": {
         "heading": "Committee groups",
         "viewMembers": "View members",
         "viewMembersOf": "View members: {group}",
-        "count": "{count, plural, one {# member} other {# members}}"
+        "count": "{count, plural, one {# member} other {# members}}",
+        "short": "Groups"
+      },
+      "titleRich": "Library <accent>Committee</accent>",
+      "about": {
+        "heading": "About the committee",
+        "short": "About"
+      },
+      "stats": {
+        "members": "Members",
+        "groups": "Groups",
+        "leadershipRoles": "Leadership roles"
+      }
+    },
+    "onThisPage": "On this page",
+    "landing": {
+      "libraryName": "Library, Phnom Penh Teacher Education College",
+      "titleRich": "The heart of learning and research for <accent>teacher education</accent>",
+      "intro": "The library of Phnom Penh Teacher Education College, run by the Department of Educational Research and Library (DERL). We build a research and reading culture for the future.",
+      "planVisit": "Plan your visit",
+      "campus": "Toul Kork campus",
+      "heroCaption": "The library team at the 6th Annual Education Conference and Fair, December 2026.",
+      "figures": {
+        "heading": "The library in numbers",
+        "titles": "Titles in the printed collection",
+        "copies": "Physical copies on the shelves",
+        "digital": "Digital resources online",
+        "press": "Titles from PTEC Library Press"
+      },
+      "purpose": {
+        "heading": "Vision and mission",
+        "vision": "Our vision",
+        "mission": "Our mission"
+      },
+      "values": {
+        "eyebrow": "Core values",
+        "heading": "What we stand for",
+        "intro": "Six values guide how the library serves staff, student teachers and the public."
+      },
+      "services": {
+        "eyebrow": "Services",
+        "heading": "How the library can help",
+        "intro": "Everything we offer supports teaching, learning, research and the professional growth of educators.",
+        "links": {
+          "rules": "Borrowing rules",
+          "timings": "Opening hours",
+          "eLibrary": "Browse the e-Library"
+        }
+      },
+      "press": {
+        "eyebrow": "PTEC Library Press",
+        "heading": "Publishing the college’s own research",
+        "instructorTitles": "Instructor titles by 2025",
+        "bulletinTitles": "Educational bulletin titles",
+        "bulletinPending": "Figure awaiting confirmation",
+        "more": "The Press in the library’s journey"
+      },
+      "news": {
+        "eyebrow": "Latest from DERL",
+        "heading": "Research and reading culture",
+        "follow": "Follow DERL on Facebook"
+      },
+      "explore": {
+        "eyebrow": "Explore",
+        "heading": "More about the library"
+      },
+      "visit": {
+        "eyebrow": "Visit us",
+        "heading": "Come and read with us",
+        "intro": "The physical library is on campus in Toul Kork. The e-Library is open around the clock."
       }
     }
   },

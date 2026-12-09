@@ -4,7 +4,6 @@
 // components so they can be tested offline:
 //
 //   orgChartTiers()      how the organisation chart breaks groups into rows
-//   groupCardIcons()     which glyph each group card wears
 //   resolveHeadMessage() whether the Head's message may render, and as whom
 //
 // All of them take the neutral roster shape (lib/about/roster.ts) that the
@@ -64,31 +63,11 @@ export function orgChartTiers(groups: RosterGroup[]): OrgTier[] {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
-   Group cards
+   Committee groups
    ──────────────────────────────────────────────────────────────────────────── */
 
-export type GroupIcon = "landmark" | "graduation" | "book" | "users";
-
-/** The glyphs given to the `grid` groups, in order; past these, `users`. */
-const GRID_ICONS: readonly GroupIcon[] = ["graduation", "book"];
-
 /**
- * One glyph per group, chosen by LAYOUT and POSITION — never by heading text.
- * Leadership groups wear the landmark; the grid groups take the graduation cap
- * then the book (the poster's order is lecturers, then librarians), and any
- * further group — or the unsectioned remainder — the neutral people glyph.
- */
-export function groupCardIcons(groups: RosterGroup[]): GroupIcon[] {
-  let gridIndex = 0;
-  return groups.map((group) => {
-    if (group.layout === "leadership") return "landmark";
-    if (group.key === "unsectioned") return "users";
-    return GRID_ICONS[gridIndex++] ?? "users";
-  });
-}
-
-/**
- * Where a group card's "View members" button goes.
+ * Where a committee group's "View members" link goes.
  *
  * The roster on /about/team, not a particular panel on it: committee groups
  * (`committee_sections`) and team sections (`team_sections`) are separate
