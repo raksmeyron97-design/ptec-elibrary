@@ -1,19 +1,27 @@
 // components/about/DdcTable.tsx
 //
-// The accessible data-table equivalent of <DdcExplorer>'s bar chart. Both are
-// rendered on /about/collection; this one is the canonical, copy-pasteable,
-// screen-reader-friendly view of the same numbers, and it is a SERVER
-// component so the table costs nothing in the client bundle.
+// The library's Dewey classes on /about/collection — ONE table. It replaces
+// the old pair of a clickable bar "explorer" and a separate data table, which
+// showed the same twelve numbers twice. Everything the explorer revealed on
+// click (a class's scope, its share) is now simply in the row, so nothing
+// needs a button and the whole table is readable with JavaScript off. It is a
+// server component, so it costs nothing in the client bundle.
 //
-// It also carries the honest reporting the source data requires:
+// Honest reporting the source data requires:
 //   • DDC 800 appears TWICE in the library's records (literature/rhetoric and
-//     fiction). Both rows are shown exactly as supplied, each flagged in a
-//     text column, rather than one being silently renumbered.
-//   • School textbooks are not a Dewey class at all; the row is marked as a
-//     local grouping so the "Total" is not read as a total of Dewey classes.
+//     fiction). Both rows are shown as supplied, the code marked with an
+//     asterisk and explained in a footnote under the table, rather than one
+//     being silently renumbered.
+//   • School textbooks are not a Dewey class at all; the row says it is a
+//     local grouping, so the total is not read as a total of Dewey classes.
+//
+// The share bar is decoration (`aria-hidden`): its value is the percentage
+// printed beside it. Bars are scaled to the LARGEST class, not to 100%, so the
+// differences between classes are visible rather than twelve slivers.
 
-import { formatNumber, localized, percentOf, type AboutLocale } from "@/lib/about/format";
+import { barWidth, formatNumber, localized, percentOf, type AboutLocale } from "@/lib/about/format";
 import type { DdcCategory } from "@/lib/about/types";
+import { Note, tableClass } from "./primitives";
 
 export default function DdcTable({
   categories,
@@ -30,92 +38,94 @@ export default function DdcTable({
     share: string;
     total: string;
     localGrouping: string;
-    codeConflict: string;
+    /** Footnote for the duplicated code, with `{code}` already filled in.
+     *  Null when no class carries a conflict. */
+    conflictNote: string | null;
   };
 }) {
   const total = categories.reduce((sum, c) => sum + c.titles, 0);
+  const max = categories.reduce((peak, c) => Math.max(peak, c.titles), 0);
+  const share = (titles: number) => `${percentOf(titles, total).toFixed(1)}%`;
 
   return (
-    <div
-      className="overflow-x-auto rounded-2xl border border-divider bg-bg-surface shadow-sm"
-      tabIndex={0}
-      role="region"
-      aria-label={labels.caption}
-    >
-      <table className="w-full min-w-[34rem] border-collapse text-left">
-        <caption className="sr-only">{labels.caption}</caption>
-        <thead>
-          <tr className="border-b border-divider bg-paper">
-            <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-muted">
-              {labels.code}
-            </th>
-            <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-muted">
-              {labels.category}
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-text-muted">
-              {labels.titles}
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-text-muted">
-              {labels.share}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-divider">
-          {categories.map((category) => {
-            const title = localized(category.title, locale);
-            return (
-              <tr key={category.id}>
-                <td className="px-4 py-3 align-top">
-                  <span className="text-sm font-semibold tabular-nums text-text-heading">
+    <>
+      <div className={tableClass.wrap}>
+        <table className={tableClass.table}>
+          <caption className="sr-only">{labels.caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={`${tableClass.thCol} w-[3.5rem] sm:w-20`}>
+                {labels.code}
+              </th>
+              <th scope="col" className={tableClass.thCol}>
+                {labels.category}
+              </th>
+              <th scope="col" className={`${tableClass.thCol} text-right`}>
+                {labels.titles}
+              </th>
+              <th scope="col" className={`${tableClass.thCol} w-[4.5rem] sm:w-36`}>
+                {labels.share}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map((category) => {
+              const title = localized(category.title, locale);
+              const scope = localized(category.scope, locale);
+              return (
+                <tr key={category.id}>
+                  <td className={`${tableClass.td} font-record text-[17px] font-semibold tabular-nums text-brand`}>
                     {category.code}
-                  </span>
-                </td>
-                {/* The subject is the row's header cell — screen readers then
-                    announce it with each figure in the row. */}
-                <th scope="row" className="px-4 py-3 text-left align-top font-normal">
-                  {title && (
-                    <span lang={title.lang} className="about-wrap text-sm font-medium text-text-heading">
-                      {title.text}
+                    {category.hasCodeConflict && <span aria-hidden="true">*</span>}
+                  </td>
+                  {/* The subject is the row's header cell — screen readers then
+                      announce it with each figure in the row. */}
+                  <th scope="row" className={tableClass.thRow}>
+                    {title && (
+                      <span lang={title.lang} className="about-wrap">
+                        {title.text}
+                      </span>
+                    )}
+                    {category.isLocalGrouping && (
+                      <span className="text-[13px] font-normal text-text-muted"> · {labels.localGrouping}</span>
+                    )}
+                    {scope && (
+                      <span lang={scope.lang} className={`${tableClass.sub} mt-0.5`}>
+                        {scope.text}
+                      </span>
+                    )}
+                  </th>
+                  <td className={`${tableClass.td} text-right tabular-nums`}>
+                    {formatNumber(category.titles, locale)}
+                  </td>
+                  <td className={tableClass.td}>
+                    <span className="block text-[14px] tabular-nums text-text-muted">
+                      {share(category.titles)}
                     </span>
-                  )}
-                  {(category.isLocalGrouping || category.hasCodeConflict) && (
-                    <span className="mt-1 flex flex-wrap gap-1.5">
-                      {category.isLocalGrouping && (
-                        <span className="inline-flex rounded-full border border-divider bg-paper px-2 py-0.5 text-[10px] font-medium text-text-muted">
-                          {labels.localGrouping}
-                        </span>
-                      )}
-                      {category.hasCodeConflict && (
-                        <span className="inline-flex rounded-full border border-warning-line bg-warning-soft px-2 py-0.5 text-[10px] font-medium text-warning-text">
-                          {labels.codeConflict}
-                        </span>
-                      )}
+                    <span aria-hidden="true" className="mt-1.5 block h-1 w-full rounded-full bg-divider/50">
+                      <span
+                        className="block h-full rounded-full bg-brand"
+                        style={{ width: barWidth(category.titles, max) }}
+                      />
                     </span>
-                  )}
-                </th>
-                <td className="px-4 py-3 text-right align-top text-sm font-medium tabular-nums text-text-heading">
-                  {formatNumber(category.titles, locale)}
-                </td>
-                <td className="px-4 py-3 text-right align-top text-sm tabular-nums text-text-muted">
-                  {percentOf(category.titles, total).toFixed(1)}%
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr className="border-t-2 border-divider bg-paper">
-            <td className="px-4 py-3" />
-            <th scope="row" className="px-4 py-3 text-left text-sm font-semibold text-text-heading">
-              {labels.total}
-            </th>
-            <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums text-text-heading">
-              {formatNumber(total, locale)}
-            </td>
-            <td className="px-4 py-3 text-right text-sm tabular-nums text-text-muted">100%</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="font-semibold">
+              <td className="py-3.5 pr-4" />
+              <th scope="row" className="py-3.5 pr-4 text-left">
+                {labels.total}
+              </th>
+              <td className="py-3.5 pr-4 text-right tabular-nums">{formatNumber(total, locale)}</td>
+              <td className="py-3.5 text-[14px] tabular-nums">100%</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {labels.conflictNote && <Note>* {labels.conflictNote}</Note>}
+    </>
   );
 }
