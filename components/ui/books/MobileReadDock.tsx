@@ -11,7 +11,8 @@
 //
 // It also carries the assistant's entry point on phone book pages, where the
 // floating assistant button steps aside (lib/nav/shell-routes.ts) — one
-// floating control per corner. The assistant opens scoped to THIS book: it
+// floating control per corner. While the action row is on screen the row
+// carries that entry point itself (AskAboutBookButton, below). The assistant opens scoped to THIS book: it
 // derives the record from the URL and offers book-specific starters, so
 // nothing needs to be pre-filled.
 
@@ -52,15 +53,28 @@ export default function MobileReadDock({
           </span>
         )}
       </Link>
-      <button
-        type="button"
-        onClick={() => openLibraryAssistant()}
-        aria-label={askLabel}
-        title={askLabel}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-surface text-brand transition-colors hover:bg-brand hover:text-brand-contrast"
-      >
-        <Sparkles className="h-5 w-5" aria-hidden="true" />
-      </button>
+      <AskAboutBookButton label={askLabel} />
     </FloatingDock>
+  );
+}
+
+/**
+ * The assistant's entry point on a phone book page, where the floating
+ * assistant button steps aside. The dock carries it once the action row has
+ * scrolled away; the action row carries the SAME button while it is on
+ * screen — otherwise, with the row in the first screen, the dock stays hidden
+ * and the assistant is unreachable until the reader scrolls.
+ */
+export function AskAboutBookButton({ label, className = "" }: { label: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => openLibraryAssistant()}
+      aria-label={label}
+      title={label}
+      className={`focus-field flex size-12 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-surface text-brand transition-colors hover:bg-brand hover:text-brand-contrast ${className}`}
+    >
+      <Sparkles className="size-5" aria-hidden="true" />
+    </button>
   );
 }

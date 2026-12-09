@@ -159,7 +159,9 @@ export default function OfflineSaveButton({
         ) : status === "saved" ? (
           <>
             <Icon name="check" className="text-[18px] text-success" />
-            <span className={labelClassName}>{t("saveOfflineShort")}</span>
+            {/* The saved state SAYS it is saved: the check's colour alone
+                would be the only difference from the unsaved button. */}
+            <span className={labelClassName}>{t("savedOffline")}</span>
           </>
         ) : (
           <>

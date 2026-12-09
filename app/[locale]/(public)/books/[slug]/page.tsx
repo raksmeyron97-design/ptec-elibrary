@@ -44,7 +44,7 @@ import ResourceConnections from "@/components/seo/ResourceConnections";
 import BookTopics from "@/components/ui/books/BookTopics";
 import { hubLinkLabel, resolveAuthorLinks, resolveSubjectLinks } from "@/lib/resources/connections";
 import RelatedBooks from "@/components/ui/books/RelatedBooks";
-import MobileReadDock from "@/components/ui/books/MobileReadDock";
+import MobileReadDock, { AskAboutBookButton } from "@/components/ui/books/MobileReadDock";
 import CiteBook from "@/components/ui/books/CiteBook";
 import BookNotes from "@/components/ui/books/BookNotes";
 import ReadingListButton from "@/components/ui/books/ReadingListButton";
@@ -947,8 +947,14 @@ async function ActionButtons({
 
   return (
     <>
-      {/* Below `lg` only — from `lg` the aside carries the primary action. */}
-      <PrimaryAction book={book} slug={slug} className="lg:hidden" />
+      {/* Below `lg` only — from `lg` the aside carries the primary action and
+          the floating assistant button is back. On a phone that button steps
+          aside for the dock, and the dock hides while this row is on screen,
+          so the row carries the assistant's entry point itself. */}
+      <div className="flex gap-2.5 lg:hidden">
+        <PrimaryAction book={book} slug={slug} className="min-w-0 flex-1" />
+        <AskAboutBookButton label={t("askAboutBook")} />
+      </div>
       {book.pdfUrl && access.canReadOnline && (
         // Phones only (lg:hidden inside). Fixed-position, so where it sits
         // in this row does not affect the row's layout.
