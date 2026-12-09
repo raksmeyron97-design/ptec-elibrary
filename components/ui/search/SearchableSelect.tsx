@@ -204,8 +204,11 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
   }
 
   function selectOption(v: string) {
-    if (isControlled) onChange?.(v);
-    else setInternalSelected(v);
+    // onChange fires in both modes: an uncontrolled caller still needs to
+    // hear about a choice, because the hidden input below changes on the next
+    // render and fires no input event the surrounding form could observe.
+    if (!isControlled) setInternalSelected(v);
+    onChange?.(v);
     closeMenu();
   }
 

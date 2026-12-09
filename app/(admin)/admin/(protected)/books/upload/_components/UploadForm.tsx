@@ -32,6 +32,7 @@ import {
   TEXTAREA_CLASS,
   HINT_CLASS,
   Switch,
+  useDirtyGuard,
 } from "@/components/admin/kit/form";
 import {
   uploadWithProgress,
@@ -290,6 +291,15 @@ export default function UploadForm({
   }, [coverPreview]);
 
   const busy = phase !== "idle";
+
+  /*
+    Leave-page guard. This form can hold a 100 MB PDF picked minutes ago and
+    a page of typed metadata; closing the tab or reloading used to drop all
+    of it without a word. Anything typed or picked counts, and so does an
+    upload in flight. Once the book is saved ("done") there is nothing to lose.
+  */
+  const [touched, setTouched] = useState(false);
+  useDirtyGuard(phase !== "done" && (busy || touched || Boolean(pdfMeta) || Boolean(coverMeta)));
 
   /* ── The duplicate gate ────────────────────────────────────────────────
      Debounced, server-side, and advisory: `saveBookRecord` re-runs the same
@@ -818,7 +828,14 @@ export default function UploadForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+    <form
+      onSubmit={handleSubmit}
+      onInput={() => {
+        if (!touched) setTouched(true);
+      }}
+      noValidate
+      className="space-y-6"
+    >
       <UploadProgress
         steps={PHASE_STEPS.map((id) => ({ id, label: t(`phaseStep.${id}`) }))}
         /* "done" is impossible here — the success screen returns above.

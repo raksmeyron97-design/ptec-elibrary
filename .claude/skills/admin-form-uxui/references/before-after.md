@@ -322,3 +322,29 @@ override model; upload routes and the `reports/` folder; the four cohort CRUD
 Server Actions; permissions, routing and revalidation. Four message keys that
 existed only for the removed inline prompts were deleted; nine were added,
 in both `en` and `km`.
+
+## E-books: upload + edit — `books/upload/_components/UploadForm.tsx`, `edit/[id]/_components/EditForm.tsx`
+
+### Before
+Neither form warned before the page was closed or reloaded, though both can hold
+a 100 MB PDF. EditForm validated nothing client-side (the shell is `noValidate`),
+so a blank author or category went through the PDF upload and came back as one
+server banner; a blanked title was silently restored to the old one. Category and
+department picks never reached the form's change handler. Every string in
+EditForm was hard-coded English.
+
+### PTEC implementation
+`useDirtyGuard(active)` added to the kit (`use-dirty-guard.ts`, tested). EditForm
+derives `dirty` from the quality snapshot plus access, audience, reader message,
+removed cover, department and SEO overrides, shows `UnsavedPill` in the action
+bar, and validates the five fields `updateBook` requires before any upload —
+per-field errors through `Field`, the tab marked, focus sent to the first one.
+UploadForm guards on any input, a picked file, or an upload in flight.
+`SearchableSelect` now calls `onChange` in uncontrolled mode too. EditForm's
+strings moved to `adminEbooks.edit` (en + km); its local `FieldLabel` and input
+classes gave way to the kit's.
+
+### Preserved
+`updateBook`, `replaceBookFile`, upload routes, storage folder resolution, the
+access/audience posting rules and the verify panel contract are unchanged.
+Summary stays optional, as on the server and the upload form.
