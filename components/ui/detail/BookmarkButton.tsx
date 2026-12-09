@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { isThesisBookmarked, toggleThesisBookmark } from "@/lib/theses/local-bookmarks";
 import { isPublicationBookmarked, togglePublicationBookmark } from "@/lib/publications/local-bookmarks";
 
+const BOOKMARK_CHANGE_EVENT = "ptec:local-bookmark-change";
+
 /**
  * Saves a thesis or publication locally (this browser only — see
  * lib/theses/local-bookmarks.ts / lib/publications/local-bookmarks.ts).
@@ -44,6 +46,11 @@ export default function BookmarkButton({
   useEffect(() => {
     setSaved(isBookmarked(id));
     setMounted(true);
+    // Another button for the same record on this page (a detail page's rail
+    // and its phone dock) toggled it: follow, so the two never disagree.
+    const sync = () => setSaved(isBookmarked(id));
+    window.addEventListener(BOOKMARK_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(BOOKMARK_CHANGE_EVENT, sync);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, contentType]);
 
@@ -54,6 +61,7 @@ export default function BookmarkButton({
         e.preventDefault();
         e.stopPropagation();
         setSaved(toggleBookmark(id));
+        window.dispatchEvent(new CustomEvent(BOOKMARK_CHANGE_EVENT));
       }}
       aria-pressed={saved}
       aria-label={
