@@ -11,12 +11,15 @@ type Props = {
   initialSubscribed:  boolean;
   tooltipSubscribed?:   string;
   tooltipUnsubscribed?: string;
+  /** Replaces the pill's box classes (state colours are kept). */
+  className?: string;
 };
 
 export default function SubscribeButton({
   filterType, filterValue, displayLabel, initialSubscribed,
   tooltipSubscribed = "ឈប់ទទួលការជូនដំណឹងពីផ្នែកនេះ",
   tooltipUnsubscribed = "ទទួលបានការជូនដំណឹងពេលមានសៀវភៅថ្មីៗក្នុងផ្នែកនេះ",
+  className,
 }: Props) {
   const [subscribed, setSubscribed] = useState(initialSubscribed);
   const [flash, setFlash]           = useState<string | null>(null);
@@ -36,8 +39,12 @@ export default function SubscribeButton({
       <button
         onClick={handleClick}
         disabled={pending}
-        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-all duration-150 cursor-pointer disabled:opacity-50 ${
-          subscribed
+        className={`${className ?? "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border"} transition-all duration-150 cursor-pointer disabled:opacity-50 ${
+          className
+            ? subscribed
+              ? "text-brand"
+              : "text-text-muted hover:text-brand"
+            : subscribed
             ? "border-brand/30 bg-brand/10 text-brand hover:bg-red-50 hover:text-red-600 hover:border-red-300"
             : "border-divider bg-paper text-text-muted hover:border-brand/30 hover:text-brand hover:bg-brand/5"
         }`}

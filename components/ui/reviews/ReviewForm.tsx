@@ -50,7 +50,7 @@ export default function ReviewForm({
   };
 
   return (
-    <div className="rounded-xl border border-divider bg-bg-surface p-6 shadow-sm">
+    <div className="mt-4 rounded-lg border border-divider bg-bg-surface p-5">
       <h3 className="mb-1 text-base font-bold text-text-heading">
         {isEdit ? "Update your review" : "Write a review"}
       </h3>

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Link } from "@/i18n/navigation";
 import { usePathname } from "next/navigation";
-import { BookOpen, ExternalLink, Loader2 } from "lucide-react";
+import { BookOpen, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import PDFViewer from "@/components/ui/reader/PDFViewerClient";
 import { recordReaderOpen } from "@/app/actions/reader-events";
@@ -91,49 +90,38 @@ export default function PDFReaderLauncher({
     );
   }
 
+  // The book page's section header carries "Open full-screen reader", so the
+  // panel holds one action: open the reader here, or sign in to.
   return (
-    <div className="rounded-lg border border-dashed border-divider bg-bg-surface px-5 py-8 text-center shadow-sm sm:px-8 sm:py-10">
-      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand/8 text-brand">
-        <BookOpen className="h-7 w-7" />
-      </span>
-      <h2 className="mt-4 text-base font-bold text-text-heading">{t("readOnline")}</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-text-muted">
+    <div className="flex min-h-[240px] flex-col items-center justify-center rounded-lg border border-divider bg-bg-surface px-6 py-10 text-center">
+      <h3 className="text-[16px] font-semibold text-text-heading">
+        {gated ? t("signInToRead") : t("readOnline")}
+      </h3>
+      <p className="mx-auto mt-2 max-w-[400px] text-[14px] leading-relaxed text-text-muted">
         {gated
           ? t("signInToReadHint")
           : initialProgressPct > 0
             ? `${initialProgressPct}% ${bookT("complete")}`
             : t("readerLoadHint")}
       </p>
-      <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">
-        {gated ? (
-          <a
-            href={`/auth/login?callbackUrl=${encodeURIComponent(pathname)}`}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-bold text-brand-contrast transition hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-auto"
-          >
-            <BookOpen className="h-4 w-4" />
-            {t("signInToRead")}
-          </a>
-        ) : (
-          <button
-            type="button"
-            onClick={openReader}
-            disabled={!pdfUrl}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-bold text-brand-contrast transition hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          >
-            {pdfUrl ? <BookOpen className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
-            {t("openReader")}
-          </button>
-        )}
-        {fullReaderHref && (
-          <Link
-            href={fullReaderHref}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-divider bg-paper px-5 text-sm font-semibold text-text-heading transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-auto"
-          >
-            <ExternalLink className="h-4 w-4" />
-            {bookT("openFullReader")}
-          </Link>
-        )}
-      </div>
+      {gated ? (
+        <a
+          href={`/auth/login?callbackUrl=${encodeURIComponent(pathname)}`}
+          className="focus-field mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover"
+        >
+          {t("signInToRead")}
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={openReader}
+          disabled={!pdfUrl}
+          className="focus-field mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pdfUrl ? <BookOpen className="h-4 w-4" aria-hidden="true" /> : <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {t("openReader")}
+        </button>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/ui/core/Icon";
 import { useTranslations } from 'next-intl';
@@ -9,8 +9,11 @@ interface ShareButtonProps {
   url: string;
   title?: string;
   className?: string;
-  /** When set, renders "Share" text next to the icon instead of icon-only. */
-  label?: string;
+  /** When set, renders "Share" text next to the icon instead of icon-only.
+   *  A node, so a caller can keep the text for small screens only. */
+  label?: ReactNode;
+  /** Overrides the icon's size/colour classes. */
+  iconClassName?: string;
 }
 
 /* ── Brand glyphs (inline — Icon component has no brand logos) ─────────────── */
@@ -78,7 +81,7 @@ async function shareNatively(data: { title: string; url: string }): Promise<bool
   }
 }
 
-export default function ShareButton({ url, title = "PTEC Library", className, label }: ShareButtonProps) {
+export default function ShareButton({ url, title = "PTEC Library", className, label, iconClassName }: ShareButtonProps) {
   const t = useTranslations('share');
   const tNav = useTranslations('nav');
   const [open, setOpen] = useState(false);
@@ -132,7 +135,10 @@ export default function ShareButton({ url, title = "PTEC Library", className, la
           "inline-flex h-full min-h-[46px] items-center justify-center gap-2 rounded-[14px] border border-divider bg-bg-surface px-4 py-2 font-bold text-text-heading transition-colors duration-150 hover:border-brand/30 hover:bg-brand/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
         }
       >
-        <Icon name="share" className={className ? "text-[15px] text-text-muted" : "text-[20px] text-text-muted"} />
+        <Icon
+          name="share"
+          className={iconClassName ?? (className ? "text-[15px] text-text-muted" : "text-[20px] text-text-muted")}
+        />
         {label}
       </button>
 

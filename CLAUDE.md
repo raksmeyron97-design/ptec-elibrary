@@ -526,7 +526,7 @@ A dozen unit tests enforce architecture rules by scanning files. When one fails,
 | `lib/seo/description-review-boundary.test.ts` | description drafts are never public (own table, RLS on, revoked from anon/authenticated); every queue mutation goes through one registry action; only approval writes `books.description`, and it refuses a draft carrying a review marker first |
 | `lib/seo/description-gate.test.ts` | the description gate is off unless `SEO_DESCRIPTION_GATE=on`, never withholds a book with a file, and the book page's robots and the books sitemap read ONE withheld set |
 | `lib/seo/listing-js.test.ts` | `/books` and `/catalogs` never reach the Supabase browser client through their static import graph (negative-controlled against the post page, which does) |
-| `components/ui/reader/pdf-cover-sizes.test.ts` | the record cover's `sizes` describes its 220px phone slot and holds no bare `NNvw` (next/image's own regex) |
+| `components/ui/reader/pdf-cover-sizes.test.ts` | the record cover's `sizes` describes its 168px slot below `lg` and holds no bare `NNvw` (next/image's own regex) |
 | `lib/seo/indexnow.test.ts` | IndexNow sends nothing without a key, from a non-indexable environment, or while the settings switch is off; the key file answers only the configured key, through an `afterFiles` rewrite |
 | `lib/seo/breadcrumbs.test.ts` | breadcrumb items are locale-correct, carry no query string and no redirecting path; call sites pass locale-less paths and a `locale` |
 | `lib/seo/institution.test.ts` | PTEC's real faculty/department vocabulary; `research_faculties` is never labelled a bare "Faculty"; public filter chips are translated |
