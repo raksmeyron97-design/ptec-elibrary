@@ -74,11 +74,11 @@ export default function CommitteeGroupCards({
               )}
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="flex -space-x-2">
+                  <span aria-hidden="true" className="flex">
                     {group.people.slice(0, STACK_MAX).map((person) => (
                       <span
                         key={person.id}
-                        className="relative block size-8 overflow-hidden rounded-full bg-surface-brand-soft ring-2 ring-bg-body"
+                        className="relative -ml-2 block size-8 overflow-hidden rounded-full bg-surface-brand-soft ring-2 ring-bg-body first:ml-0"
                       >
                         {person.photo_url ? (
                           <Image src={person.photo_url} alt="" fill sizes="32px" className="object-cover object-top" />
