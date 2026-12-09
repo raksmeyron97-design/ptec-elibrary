@@ -9454,7 +9454,8 @@
       "sourceNote": "Figures are supplied by the library and updated when it reviews this page.",
       "policyVersion": "Policy version {version}",
       "print": "Print this page",
-      "printHint": "Opens your browser's print dialog"
+      "printHint": "Opens your browser's print dialog",
+      "newTab": "(opens in a new tab)"
     },
     "empty": {
       "generic": "This information is being updated.",
@@ -9600,10 +9601,12 @@
       "digital": {
         "heading": "E-Library",
         "alwaysOpen": "Available 24/7",
-        "body": "Books, theses and journal articles you can read online at any hour, from anywhere."
+        "body": "Books, theses and journal articles you can read online at any hour, from anywhere.",
+        "closedHeading": "When the library is closed",
+        "closedBody": "The e-Library is open 24/7. Books, theses and journal articles can be read online at any hour, from anywhere."
       },
       "weekly": {
-        "heading": "Weekly schedule",
+        "heading": "Opening hours",
         "caption": "Standard opening hours for the physical library, in Phnom Penh time",
         "day": "Day",
         "hours": "Hours",
@@ -9611,7 +9614,8 @@
         "today": "Today",
         "todayLabel": "Today's hours",
         "alwaysOpen": "24/7",
-        "unavailable": "The weekly schedule is unavailable."
+        "unavailable": "The weekly schedule is unavailable.",
+        "special": "Special hours"
       },
       "exceptions": {
         "heading": "Holidays and closures",
@@ -9622,11 +9626,13 @@
       },
       "visit": {
         "heading": "Plan your visit",
-        "addressLabel": "Address"
+        "addressLabel": "Address",
+        "phoneLabel": "Phone"
       },
       "availability": {
         "heading": "Physical and digital access"
-      }
+      },
+      "titleRich": "Library <accent>Timings</accent>"
     },
     "collection": {
       "title": "Library Collection",

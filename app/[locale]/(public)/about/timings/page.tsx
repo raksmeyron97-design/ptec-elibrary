@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { BookOpen, Building2, CalendarOff, Globe2, MapPin, Phone, Scale } from "lucide-react";
+import { MapPin, Phone } from "lucide-react";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
@@ -12,13 +12,19 @@ import { ABOUT_CONTENT_REVIEWED_AT, SPECIAL_SCHEDULE_ROWS } from "@/lib/about/co
 import AboutPageShell from "@/components/about/AboutPageShell";
 import LibraryOpenStatus from "@/components/about/LibraryOpenStatus";
 import WeeklyHoursTable from "@/components/about/WeeklyHoursTable";
-import { AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
+import {
+  ActionRow,
+  AboutArrowLink,
+  AboutExternalAction,
+  AboutLinkAction,
+} from "@/components/about/actions";
 import {
   AboutSection,
   ContentLastUpdated,
   EmptyContentState,
-  InformationCard,
-  NoticePanel,
+  FactList,
+  Note,
+  accent,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
 
@@ -79,8 +85,10 @@ export default async function LibraryTimingsPage({
   setRequestLocale(rawLocale);
   const locale = toAboutLocale(rawLocale);
 
+  const otherLocale = locale === "km" ? "en" : "km";
   const t = await getTranslations("about");
   const tt = await getTranslations("about.timings");
+  const ttOther = await getTranslations({ locale: otherLocale, namespace: "about.timings" });
   const cfg = await getSiteConfig();
 
   const now = new Date();
@@ -109,116 +117,52 @@ export default async function LibraryTimingsPage({
   const mapUrl = cfg.links.mapPlace?.trim() || null;
   const address = locale === "km" ? cfg.address.km : cfg.address.en;
 
+  const sections = [
+    { id: "hours", label: tt("weekly.heading") },
+    { id: "closures", label: tt("exceptions.heading") },
+    { id: "visit", label: tt("visit.heading") },
+    { id: "online", label: tt("digital.closedHeading") },
+  ];
+  const link = "rounded font-medium text-brand hover:underline";
+
   return (
     <AboutPageShell
       page="timings"
       locale={locale}
+      sections={sections}
       hero={{
         category: tt("category"),
-        title: tt("title"),
-        secondaryTitle: locale === "km" ? "Library Timings" : "ម៉ោងបម្រើសេវាកម្ម",
-        secondaryLang: locale === "km" ? "en" : "km",
+        title: tt.rich("titleRich", { accent }),
+        secondaryTitle: ttOther("title"),
+        secondaryLang: otherLocale,
         intro: tt("intro"),
         action: (
           <>
-            <AboutExternalAction href={mapUrl} icon={MapPin} variant="onDark" newTab>
+            <AboutExternalAction href={mapUrl} icon={MapPin} variant="primary" newTab newTabLabel={t("meta.newTab")}>
               {t("actions.getDirections")}
             </AboutExternalAction>
-            <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone} variant="onDark">
+            <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone}>
               {t("actions.callLibrary")}
             </AboutExternalAction>
           </>
         ),
       }}
-    >
-      {/* ── Live status ──────────────────────────────────────────────── */}
-      <AboutSection id="status" title={tt("status.heading")}>
+      banner={
         <LibraryOpenStatus
           initialStatus={status}
           spec={[...spec]}
           closures={[...closures]}
           locale={locale}
         />
-      </AboutSection>
-
-      {/* ── Physical vs digital ──────────────────────────────────────────
-          Two visually distinct cards, because "the library is closed" and
-          "you can't read anything" are different statements and conflating
-          them is the single most common misreading of this page. */}
-      <AboutSection id="availability" title={tt("availability.heading")}>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <InformationCard className="flex h-full flex-col">
-            <div className="flex items-center gap-3">
-              <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10"
-                aria-hidden="true"
-              >
-                <Building2 className="h-5 w-5 text-brand" />
-              </span>
-              <h3 className="about-wrap text-base font-semibold text-text-heading">
-                {tt("physical.heading")}
-              </h3>
-            </div>
-            <p className="about-copy mt-3 text-sm text-text-body">{tt("physical.body")}</p>
-
-            <dl className="mt-4 rounded-xl border border-divider bg-paper p-4">
-              <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">
-                {tt("physical.todayLabel")}
-              </dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums text-text-heading">
-                {todayLabel}
-              </dd>
-            </dl>
-
-            <div className="mt-auto flex flex-wrap gap-3 pt-5" data-about-print="hide">
-              <AboutExternalAction href={mapUrl} icon={MapPin} newTab>
-                {t("actions.getDirections")}
-              </AboutExternalAction>
-              <AboutLinkAction href="/about/rules" icon={Scale}>
-                {t("actions.viewRules")}
-              </AboutLinkAction>
-            </div>
-          </InformationCard>
-
-          {/* The e-Library card is BRAND-tinted, not green. Green is spent
-              on one thing on this page — the live "Open now" state of the
-              physical building. "Available 24/7" is a permanent property of a
-              service, not a live status, and giving it the same green made
-              two unrelated things look like the same signal. The brand tint
-              also says "this is ours" about the service the site itself is. */}
-          <InformationCard className="flex h-full flex-col border-surface-brand-line bg-surface-brand-soft">
-            <div className="flex items-center gap-3">
-              <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10"
-                aria-hidden="true"
-              >
-                <Globe2 className="h-5 w-5 text-brand" />
-              </span>
-              <h3 className="about-wrap text-base font-semibold text-text-heading">
-                {tt("digital.heading")}
-              </h3>
-            </div>
-            <p className="about-copy mt-3 text-sm text-text-body">{tt("digital.body")}</p>
-
-            <p className="mt-4 inline-flex w-fit items-center gap-2 rounded-xl border border-brand/30 bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">
-              <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
-              {tt("digital.alwaysOpen")}
-            </p>
-
-            <div className="mt-auto flex flex-wrap gap-3 pt-5" data-about-print="hide">
-              <AboutLinkAction href="/books" icon={BookOpen} variant="primary">
-                {t("actions.browseELibrary")}
-              </AboutLinkAction>
-            </div>
-          </InformationCard>
-        </div>
-      </AboutSection>
-
-      {/* ── Weekly schedule ──────────────────────────────────────────── */}
-      <AboutSection id="weekly" title={tt("weekly.heading")}>
+      }
+    >
+      {/* ── Opening hours ────────────────────────────────────────────── */}
+      <AboutSection id="hours" title={tt("weekly.heading")} description={tt("weekly.caption")}>
         <WeeklyHoursTable
           spec={spec}
-          specialRows={SPECIAL_SCHEDULE_ROWS}
+          // The 24/7 e-Library row is the subject of the last section; listing
+          // it here as well would say the same thing twice on one page.
+          specialRows={SPECIAL_SCHEDULE_ROWS.filter((row) => !row.alwaysOpen)}
           locale={locale}
           todayWeekday={todayWeekday}
           labels={{
@@ -229,43 +173,41 @@ export default async function LibraryTimingsPage({
             today: tt("weekly.today"),
             alwaysOpen: tt("weekly.alwaysOpen"),
             unavailable: tt("weekly.unavailable"),
+            special: tt("weekly.special"),
           }}
         />
-        {/* No timezone note repeated here — the status card above already
-            states it, and saying it twice on one screen reads as noise. */}
+        {/* On a phone the status line has no room for the timezone note. */}
+        <Note className="lg:hidden">{tt("status.timezoneNote")}</Note>
       </AboutSection>
 
       {/* ── Holidays and closures ────────────────────────────────────────
-          Dated exceptions are kept entirely separate from the weekly grid:
-          they come from a different field, they expire, and merging them
-          into the table would make a one-off closure look permanent. */}
-      <AboutSection
-        id="closures"
-        title={tt("exceptions.heading")}
-        description={tt("exceptions.intro")}
-      >
+          Dated exceptions are kept apart from the weekly table: they come
+          from a different field, they expire, and merging them into the
+          table would make a one-off closure look permanent. */}
+      <AboutSection id="closures" title={tt("exceptions.heading")} description={tt("exceptions.intro")}>
         {upcoming.length === 0 ? (
           <EmptyContentState title={tt("exceptions.none")} body={tt("exceptions.noneBody")} />
         ) : (
-          <ul className="space-y-3">
+          <ul className="border-t border-divider">
             {upcoming.map((closure) => {
               const reason = localized(closure.reason, locale);
               const from = formatDate(closure.from, locale);
               const to = formatDate(closure.to, locale);
               return (
-                <li key={`${closure.from}-${closure.to}`}>
-                  <NoticePanel tone="caution" label={tt("exceptions.heading")}>
-                    <p className="font-semibold text-text-heading">
-                      {from && to && from !== to
-                        ? tt("exceptions.dateRange", { from, to })
-                        : (from ?? closure.from)}
+                <li
+                  key={`${closure.from}-${closure.to}`}
+                  className="border-b border-divider/60 py-3.5 text-[15px]"
+                >
+                  <p className="font-semibold text-text-heading">
+                    {from && to && from !== to
+                      ? tt("exceptions.dateRange", { from, to })
+                      : (from ?? closure.from)}
+                  </p>
+                  {reason && (
+                    <p lang={reason.lang} className="about-wrap mt-0.5 text-text-body">
+                      {reason.text}
                     </p>
-                    {reason && (
-                      <p lang={reason.lang} className="about-wrap mt-1">
-                        {reason.text}
-                      </p>
-                    )}
-                  </NoticePanel>
+                  )}
                 </li>
               );
             })}
@@ -274,73 +216,56 @@ export default async function LibraryTimingsPage({
       </AboutSection>
 
       {/* ── Plan your visit ──────────────────────────────────────────── */}
-      <AboutSection id="visit" title={tt("visit.heading")}>
-        <InformationCard>
-          <dl className="grid gap-4 sm:grid-cols-2">
-            <div className="flex gap-3">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-              <div className="min-w-0">
-                <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">
-                  {tt("visit.addressLabel")}
-                </dt>
-                <dd className="about-wrap mt-0.5 text-sm text-text-heading">{address}</dd>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <Phone className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-              <div className="min-w-0">
-                <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">
-                  {t("actions.callLibrary")}
-                </dt>
-                <dd className="about-wrap mt-0.5 text-sm">
-                  <a
-                    href={cfg.phoneLibraryTel}
-                    className="rounded font-medium text-brand hover:underline"
-                  >
-                    {cfg.phoneLibrary}
-                  </a>
-                </dd>
-              </div>
-            </div>
-          </dl>
-
-          <div className="mt-6 flex flex-wrap gap-3" data-about-print="hide">
-            <AboutExternalAction href={mapUrl} icon={MapPin} variant="primary" newTab>
-              {t("actions.getDirections")}
-            </AboutExternalAction>
-            <AboutLinkAction href="/contact" icon={Phone}>
-              {t("actions.contactLibrary")}
-            </AboutLinkAction>
-            <AboutLinkAction href="/about/rules" icon={Scale}>
-              {t("actions.viewRules")}
-            </AboutLinkAction>
-            <AboutLinkAction href="/books" icon={BookOpen}>
-              {t("actions.browseELibrary")}
-            </AboutLinkAction>
-          </div>
-        </InformationCard>
-
-        {/* The next scheduled closure, surfaced where someone planning a
-            visit will actually see it. */}
+      <AboutSection id="visit" title={tt("visit.heading")} description={tt("physical.body")}>
+        <FactList
+          facts={[
+            { key: "address", label: tt("visit.addressLabel"), value: address },
+            {
+              key: "phone",
+              label: tt("visit.phoneLabel"),
+              value: cfg.phoneLibrary ? (
+                <a href={cfg.phoneLibraryTel} className={link}>
+                  {cfg.phoneLibrary}
+                </a>
+              ) : null,
+            },
+            { key: "today", label: tt("physical.todayLabel"), value: todayLabel },
+          ].filter((fact) => fact.value)}
+        />
+        {/* The next scheduled closure, where someone planning a visit sees it. */}
         {upcoming.length > 0 && (
-          <p className="mt-4 flex items-center gap-2 text-sm text-text-muted">
-            <CalendarOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Note>
             {tt("exceptions.heading")}:{" "}
-            <a
-              href="#closures"
-              className="rounded font-medium text-brand hover:underline"
-            >
+            <a href="#closures" className={link}>
               {formatDate(upcoming[0].from, locale) ?? upcoming[0].from}
             </a>
-          </p>
+          </Note>
         )}
+        <ActionRow className="mt-6">
+          <AboutExternalAction href={mapUrl} icon={MapPin} newTab newTabLabel={t("meta.newTab")}>
+            {t("actions.getDirections")}
+          </AboutExternalAction>
+          <AboutLinkAction href="/contact">{t("actions.contactLibrary")}</AboutLinkAction>
+          <AboutArrowLink href="/about/rules">{t("actions.viewRules")}</AboutArrowLink>
+        </ActionRow>
       </AboutSection>
 
-      <ContentLastUpdated
-        reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
-        note={t("meta.sourceNote")}
-        className="border-t border-divider pt-6"
-      />
+      {/* ── When the library is closed ───────────────────────────────────
+          "The building is closed" and "you can't read anything" are
+          different statements; this section is why. */}
+      <AboutSection id="online" title={tt("digital.closedHeading")}>
+        <p className="about-copy about-measure text-[15px] text-text-body lg:text-[16px]">
+          {tt("digital.closedBody")}
+        </p>
+        <div className="mt-2" data-about-print="hide">
+          <AboutArrowLink href="/books">{t("actions.browseELibrary")}</AboutArrowLink>
+        </div>
+        <ContentLastUpdated
+          reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
+          note={t("meta.sourceNote")}
+          className="mt-8"
+        />
+      </AboutSection>
     </AboutPageShell>
   );
 }

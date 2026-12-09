@@ -28,6 +28,7 @@ import {
   Note,
   SubHeading,
   accent,
+  GOLD,
   tableClass,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
@@ -287,7 +288,7 @@ export default async function LibraryRulesPage({
               >
                 <span
                   aria-hidden="true"
-                  className="text-[14px] font-semibold leading-[1.6] tabular-nums text-accent-text lg:text-[15px]"
+                  className={`text-[14px] font-semibold leading-[1.6] tabular-nums lg:text-[15px] ${GOLD}`}
                 >
                   {formatNumber(index + 1, locale)}.
                 </span>
