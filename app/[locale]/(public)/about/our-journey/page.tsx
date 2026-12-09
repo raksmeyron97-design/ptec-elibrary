@@ -75,6 +75,11 @@ export async function generateMetadata({
   };
 }
 
+// An achievement with a confirmed figure leads, so the one number on the grid
+// opens it instead of floating mid-row. Otherwise content order (a stable sort).
+const hasFigure = (a: (typeof JOURNEY_ACHIEVEMENTS)[number]) => a.count?.confidence === "verified";
+const ACHIEVEMENTS = JOURNEY_ACHIEVEMENTS.toSorted((a, b) => Number(hasFigure(b)) - Number(hasFigure(a)));
+
 export default async function OurJourneyPage({
   params,
 }: {
@@ -98,10 +103,6 @@ export default async function OurJourneyPage({
   // (`localized` falls back across languages), or it can never match.
   const goalEmphasis = goal ? (FUTURE_GOAL_EMPHASIS[goal.lang] ?? null) : null;
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
-  // An achievement with a confirmed figure leads, so the one number on the
-  // grid opens it instead of floating mid-row. Otherwise content order.
-  const hasFigure = (a: (typeof JOURNEY_ACHIEVEMENTS)[number]) => a.count?.confidence === "verified";
-  const achievements = [...JOURNEY_ACHIEVEMENTS].sort((a, b) => Number(hasFigure(b)) - Number(hasFigure(a)));
 
   return (
     <AboutPageShell
@@ -149,7 +150,7 @@ export default async function OurJourneyPage({
         description={tj("achievements.intro")}
       >
         <ul className="grid gap-x-12 gap-y-8 sm:grid-cols-2">
-          {achievements.map((achievement) => {
+          {ACHIEVEMENTS.map((achievement) => {
             const title = localized(achievement.title, locale);
             const description = localized(achievement.description, locale);
             const figure = hasFigure(achievement) ? formatNumber(achievement.count!.value, locale) : null;
