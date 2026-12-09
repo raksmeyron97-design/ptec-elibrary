@@ -1,34 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
+import { useRouter } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  Check, ChevronDown, GraduationCap, BookOpen, ScrollText, Library, ExternalLink,
-  Clock, PlayCircle, ChevronUp, ArrowRight, ArrowLeft, CheckCircle2, AlertTriangle, Circle,
-  ChevronsDownUp, ChevronsUpDown,
-} from "lucide-react";
-import type { LearningPathDetail, StepResourceType } from "@/app/actions/learning-paths";
+import { ChevronDown, Circle, CheckCircle2, PlayCircle, ExternalLink } from "lucide-react";
+import type { LearningPathDetail } from "@/app/actions/learning-paths";
 import { enrollInPath, setStepComplete } from "@/app/actions/learning-paths";
 import { progressPercent } from "@/lib/learning-paths/format";
 import { LangText } from "@/components/ui/core/LangText";
-import FloatingDock from "@/components/ui/glass/FloatingDock";
 import { formatDuration } from "./format-duration";
-
-const RESOURCE_ICON: Record<StepResourceType, typeof BookOpen> = {
-  book: BookOpen,
-  research: GraduationCap,
-  catalog: Library,
-  publication: ScrollText,
-  external: ExternalLink,
-};
-const RESOURCE_TYPE_KEY: Record<StepResourceType, string> = {
-  book: "typeEbook",
-  research: "typeThesis",
-  catalog: "typePhysical",
-  publication: "typePublication",
-  external: "typeLink",
-};
+import { RESOURCE_TYPE_KEY } from "./resource-types";
 
 /** Anchor id for a module, so `#module-3` in a shared link lands open on it. */
 function moduleAnchor(index: number): string {
@@ -37,26 +19,44 @@ function moduleAnchor(index: number): string {
 
 type FlatStep = LearningPathDetail["modules"][number]["steps"][number] & { moduleId: string; globalIndex: number };
 
+/**
+ * The interactive half of a path page: the sticky progress panel, the
+ * curriculum accordion and the phone action bar, which all read one set of
+ * completed steps.
+ *
+ * Layout is one grid. From `lg` the server-rendered `intro` and the
+ * curriculum share the left eight columns and the panel spans both rows on
+ * the right, so it can stay pinned for the whole page. Below `lg` the order
+ * is intro → progress → curriculum, and the primary action moves to a bar
+ * fixed above the tab bar.
+ */
 export default function PathExperience({
   path,
   initialCompletedStepIds,
   initialEnrolled,
   isLoggedIn,
+  intro,
+  details,
 }: {
   path: LearningPathDetail;
   initialCompletedStepIds: string[];
   initialEnrolled: boolean;
   isLoggedIn: boolean;
+  /** Server-rendered header, key facts, outcomes and audience. */
+  intro: ReactNode;
+  /** Server-rendered definition list for the panel (level, language, subject, format). */
+  details: ReactNode;
 }) {
   const t = useTranslations("paths");
   const locale = useLocale();
+  const router = useRouter();
   const [, startTransition] = useTransition();
 
   const [completed, setCompleted] = useState<Set<string>>(() => new Set(initialCompletedStepIds));
   const [enrolled, setEnrolled] = useState(initialEnrolled);
   const [announce, setAnnounce] = useState("");
 
-  // Flatten steps in curriculum order for current/next/prev logic.
+  // Flatten steps in curriculum order for current/next logic.
   const flatSteps = useMemo<FlatStep[]>(() => {
     let idx = 0;
     return path.modules.flatMap((m) => m.steps.map((s) => ({ ...s, moduleId: m.id, globalIndex: idx++ })));
@@ -65,6 +65,7 @@ export default function PathExperience({
   const completedCount = flatSteps.filter((s) => completed.has(s.id)).length;
   const pct = progressPercent(completedCount, flatSteps.length);
   const isComplete = flatSteps.length > 0 && completedCount === flatSteps.length;
+  const started = completedCount > 0;
 
   // "Current" step = first uncompleted step in order.
   const currentStep = useMemo(() => flatSteps.find((s) => !completed.has(s.id)) ?? null, [flatSteps, completed]);
@@ -75,7 +76,10 @@ export default function PathExperience({
     let currentModuleId: string | undefined;
     outer: for (const m of path.modules) {
       for (const s of m.steps) {
-        if (!done.has(s.id)) { currentModuleId = m.id; break outer; }
+        if (!done.has(s.id)) {
+          currentModuleId = m.id;
+          break outer;
+        }
       }
     }
     const target = currentModuleId ?? path.modules[0]?.id;
@@ -120,17 +124,31 @@ export default function PathExperience({
     setOpenModules((prev) => new Set(prev).add(step.moduleId));
     // Wait a frame for the module to expand before scrolling.
     requestAnimationFrame(() => {
-      const el = stepRefs.current.get(step.id);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      stepRefs.current.get(step.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   }, []);
 
+  // Auth routes are not locale-routed; the callback returns to this page in
+  // the reader's own language.
+  const loginHref = `/auth/login?callbackUrl=${encodeURIComponent(
+    `${locale === "km" ? "/km" : ""}/paths/${path.slug}`,
+  )}`;
+
   function requireAuth(): boolean {
     if (!isLoggedIn) {
-      window.location.assign(`/auth/login?callbackUrl=/paths/${path.slug}`);
+      router.push(loginHref);
       return false;
     }
     return true;
+  }
+
+  function enroll() {
+    if (enrolled) return;
+    setEnrolled(true);
+    startTransition(async () => {
+      const res = await enrollInPath(path.id);
+      if ("error" in res) setEnrolled(false);
+    });
   }
 
   function toggleStep(stepId: string) {
@@ -138,9 +156,11 @@ export default function PathExperience({
     const next = !completed.has(stepId);
     setCompleted((prev) => {
       const s = new Set(prev);
-      if (next) s.add(stepId); else s.delete(stepId);
+      if (next) s.add(stepId);
+      else s.delete(stepId);
       return s;
     });
+    // Completing a step enrols server-side too; mirror that locally.
     if (!enrolled) setEnrolled(true);
     setAnnounce(next ? t("markComplete") : t("markIncomplete"));
     startTransition(async () => {
@@ -149,7 +169,8 @@ export default function PathExperience({
         // Roll back the optimistic toggle on failure.
         setCompleted((prev) => {
           const s = new Set(prev);
-          if (next) s.delete(stepId); else s.add(stepId);
+          if (next) s.delete(stepId);
+          else s.add(stepId);
           return s;
         });
         setAnnounce("");
@@ -157,347 +178,369 @@ export default function PathExperience({
     });
   }
 
-  function handleStart() {
+  function handlePrimary() {
     if (!requireAuth()) return;
-    if (!enrolled) {
-      setEnrolled(true);
-      startTransition(async () => { await enrollInPath(path.id); });
-    }
-    if (currentStep) scrollToStep(currentStep);
+    enroll();
+    const target = currentStep ?? flatSteps[0];
+    if (target) scrollToStep(target);
   }
 
-  // Prev/next relative to the current step (falls back to first).
-  const activeIndex = currentStep?.globalIndex ?? 0;
-  const gotoRelative = (delta: number) => {
-    const target = flatSteps[Math.min(flatSteps.length - 1, Math.max(0, activeIndex + delta))];
-    if (target) scrollToStep(target);
-  };
+  function handleSave() {
+    if (!requireAuth()) return;
+    enroll();
+    setAnnounce(t("savedToMyPaths"));
+  }
 
-  const startLabel = isComplete ? t("cardReview") : completedCount > 0 ? t("resumeCta") : t("startLearning");
-  const progressText = t("progressComplete", { completed: completedCount, total: flatSteps.length });
-  // The docked phone action names the step it will open, so "Continue" is a
-  // promise about somewhere specific rather than a verb.
-  const dockLabel =
-    isComplete
-      ? t("cardReview")
-      : completedCount > 0 && currentStep?.resource_title
-        ? t("continueWith", { step: currentStep.resource_title })
-        : startLabel;
+  const primaryLabel = isComplete
+    ? t("reviewPath")
+    : started && currentStep?.resource_title
+      ? t("continueWith", { step: currentStep.resource_title })
+      : started
+        ? t("resumeCta")
+        : t("startLearning");
+  const stepsText = t("stepsOf", { done: completedCount, total: flatSteps.length });
+  const hasSteps = flatSteps.length > 0;
 
   return (
-    <div>
-      <p aria-live="polite" className="sr-only">{announce}</p>
+    <>
+      <p aria-live="polite" className="sr-only">
+        {announce}
+      </p>
 
-      {/* ── Sticky progress card ──
-          Stacks on a phone (label row, then a full-width action) and sits in
-          one row from sm. The bar is a real progressbar for assistive tech;
-          before, it existed only visually. Prev / next appear once there is
-          progress to navigate — at 0% they were two 36px targets that did
-          nothing, beside the one control that mattered. */}
-      {flatSteps.length > 0 && (
-        <div id="path-progress-card" className="sticky top-[calc(var(--ptec-sticky-top)+0.5rem)] z-20mb-6 rounded-2xl border border-divider bg-bg-surface/95 p-3.5 shadow-sm backdrop-blur max-lg:bg-bg-surface max-lg:backdrop-blur-none sm:p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-between gap-3 text-[12.5px] font-semibold tabular-nums text-text-body">
-                <span>{progressText}</span>
-                <span>{pct}%</span>
-              </div>
-              <div
-                role="progressbar"
-                aria-valuenow={completedCount}
-                aria-valuemin={0}
-                aria-valuemax={flatSteps.length}
-                aria-valuetext={progressText}
-                aria-label={t("yourProgress")}
-                className="h-2 w-full overflow-hidden rounded-full bg-paper"
-              >
+      <div className="grid grid-cols-1 gap-y-10 lg:grid-cols-12 lg:gap-x-14 lg:gap-y-0">
+        <div className="min-w-0 lg:col-span-8">{intro}</div>
+
+        {/* ── Panel ── plain stacked content: no card, border or cover. */}
+        <aside
+          aria-label={t("pathActions")}
+          className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1"
+        >
+          <div className="lg:sticky lg:top-24">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="text-label text-text-heading">{t("yourProgress")}</h2>
+              {isLoggedIn && hasSteps && (
+                <span className="text-small tabular-nums text-text-muted">{stepsText}</span>
+              )}
+            </div>
+            {isLoggedIn ? (
+              hasSteps && (
                 <div
-                  className={`h-full rounded-full transition-all duration-300 ${isComplete ? "bg-emerald-500" : "bg-brand"}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              {!isLoggedIn && (
-                <p className="mt-1.5 text-[12.5px] leading-snug text-text-body">{t("progressSignInHint")}</p>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {completedCount > 0 && !isComplete && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => gotoRelative(-1)}
-                    aria-label={t("prevStep")}
-                    className="focus-field flex h-11 w-11 items-center justify-center rounded-lg border border-divider text-text-body transition hover:border-brand/40 hover:text-brand"
-                  >
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => gotoRelative(1)}
-                    aria-label={t("nextStep")}
-                    className="focus-field flex h-11 w-11 items-center justify-center rounded-lg border border-divider text-text-body transition hover:border-brand/40 hover:text-brand"
-                  >
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </>
-              )}
-              {!isComplete && (
-                <button
-                  type="button"
-                  onClick={handleStart}
-                  className="btn-brand-gradient focus-field inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 text-[13.5px] font-bold text-white sm:flex-none"
+                  role="progressbar"
+                  aria-valuenow={completedCount}
+                  aria-valuemin={0}
+                  aria-valuemax={flatSteps.length}
+                  aria-valuetext={t("progressComplete", { completed: completedCount, total: flatSteps.length })}
+                  aria-label={t("yourProgress")}
+                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-paper"
                 >
-                  <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                  {startLabel}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Completion banner ── */}
-      {isComplete && (
-        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800/40 dark:bg-emerald-900/10">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          <div>
-            <p className="text-[14px] font-bold text-emerald-800 dark:text-emerald-300">{t("completedTitle")}</p>
-            <p className="mt-0.5 text-[13px] text-emerald-700/90 dark:text-emerald-400/80">{t("completedBody")}</p>
-          </div>
-        </div>
-      )}
-
-      {/* ── Curriculum accordion ── */}
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-bold text-text-heading">{t("curriculumHeading")}</h2>
-        {path.modules.length > 1 && (
-          <button
-            type="button"
-            onClick={toggleAll}
-            aria-expanded={allOpen}
-            className="focus-field inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-semibold text-text-body transition-colors hover:text-brand"
-          >
-            {allOpen ? <ChevronsDownUp className="h-4 w-4" aria-hidden="true" /> : <ChevronsUpDown className="h-4 w-4" aria-hidden="true" />}
-            {allOpen ? t("collapseAll") : t("expandAll")}
-          </button>
-        )}
-      </div>
-      <div className="space-y-3">
-        {path.modules.map((mod, mi) => {
-          const isOpen = openModules.has(mod.id);
-          const moduleTitle = (locale === "km" && mod.title_km) || mod.title;
-          const moduleDesc = (locale === "km" && mod.description_km) || mod.description;
-          const modDone = mod.steps.filter((s) => completed.has(s.id)).length;
-          const panelId = `module-panel-${mod.id}`;
-          const modMinutes = mod.steps.reduce((sum, s) => sum + (s.est_minutes ?? 0), 0);
-          const modDuration = formatDuration(modMinutes, t);
-
-          return (
-            <section key={mod.id} id={moduleAnchor(mi)} className="scroll-mt-24 overflow-hidden rounded-2xl border border-divider bg-bg-surface">
-              <h3>
-                <button
-                  type="button"
-                  onClick={() => toggleModule(mod.id)}
-                  aria-expanded={isOpen}
-                  aria-controls={panelId}
-                  className="focus-field flex w-full items-center gap-3 p-4 text-left transition hover:bg-paper/40 sm:p-5"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[13px] font-bold text-brand tabular-nums">
-                    {mi + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="paths-eyebrow block text-[11px] font-bold text-text-body">
-                      {t("moduleLabel", { index: mi + 1 })}
-                      {modDuration && <span className="font-semibold text-text-muted"> · {t("steps", { count: mod.steps.length })} · {modDuration}</span>}
-                    </span>
-                    {/* Wraps to two lines rather than truncating: the words
-                        that distinguish "Part 1: Grade 1 Early Reading…" from
-                        its neighbours are at the END. */}
-                    <span className="line-clamp-2 text-[15px] font-bold leading-snug text-text-heading">
-                      <LangText text={moduleTitle} locale={locale} />
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-[12.5px] font-semibold text-text-body tabular-nums">
-                    {modDone}/{mod.steps.length}
-                  </span>
-                  {isOpen ? (
-                    <ChevronUp className="h-4.5 w-4.5 shrink-0 text-text-muted" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-4.5 w-4.5 shrink-0 text-text-muted" aria-hidden="true" />
-                  )}
-                </button>
-              </h3>
-
-              {isOpen && (
-                <div id={panelId} className="border-t border-divider px-4 pb-4 pt-1 sm:px-5">
-                  {moduleDesc && (
-                    <LangText as="p" text={moduleDesc} locale={locale} className="mb-3 mt-3 text-[13px] leading-relaxed text-text-body" />
-                  )}
-                  <ol className="space-y-2.5">
-                    {mod.steps.map((step, stepIndex) => {
-                      const Icon = RESOURCE_ICON[step.resource_type];
-                      const isDone = completed.has(step.id);
-                      const isCurrent = currentStep?.id === step.id;
-                      const stepTitle = step.resource_title ?? "—";
-                      const instruction = (locale === "km" && step.instruction_km) || step.instruction;
-                      const duration = formatDuration(step.est_minutes, t);
-                      const isExternal = step.resource_type === "external";
-                      const titleClass = `text-[14.5px] font-semibold leading-snug ${isDone ? "text-text-muted line-through" : "text-text-heading"}`;
-
-                      /* The whole row is the link (stretched `after:` pseudo on
-                         the title anchor), and the completion toggle is lifted
-                         above it with z-10 — so a 90px row is a 90px target,
-                         not the 20px title line it used to be. The toggle's
-                         visible circle stays 24px inside a 44px hit area. */
-                      return (
-                        <li
-                          key={step.id}
-                          ref={(el) => { if (el) stepRefs.current.set(step.id, el); }}
-                          className={`relative flex items-start gap-2.5 rounded-xl border p-3 pl-2 transition sm:p-3.5 sm:pl-2.5 ${
-                            isCurrent
-                              ? "border-brand/50 bg-brand/[0.04] ring-1 ring-brand/20"
-                              : "border-divider bg-paper/50"
-                          } ${step.url && !step.missing ? "hover:border-brand/40" : ""}`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleStep(step.id)}
-                            aria-pressed={isDone}
-                            aria-label={isDone ? t("markNotDone", { title: stepTitle }) : t("markDone", { title: stepTitle })}
-                            className="focus-field relative z-10 -my-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${
-                                isDone
-                                  ? "border-emerald-500 bg-emerald-500 text-white"
-                                  : "border-divider bg-bg-surface text-transparent hover:border-brand/50"
-                              }`}
-                            >
-                              <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                            </span>
-                          </button>
-
-                          <div className="min-w-0 flex-1 pt-1">
-                            <div className="paths-eyebrow flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-text-body">
-                              {/* Step Number (01, 02…) */}
-                              <span className="font-mono text-[11px] font-bold text-text-muted tabular-nums">
-                                {String(step.position || stepIndex + 1).padStart(2, "0")}
-                              </span>
-                              <span className="inline-flex items-center gap-1">
-                                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                                {t(RESOURCE_TYPE_KEY[step.resource_type])}
-                              </span>
-                              {duration && (
-                                <span className="inline-flex items-center gap-1">
-                                  <Clock className="h-3 w-3" aria-hidden="true" />
-                                  {duration}
-                                </span>
-                              )}
-                              {step.is_required ? (
-                                <span className="rounded bg-brand/10 px-1.5 py-0.5 text-[10.5px] font-bold text-brand">
-                                  {t("requiredLabel")}
-                                </span>
-                              ) : (
-                                <span className="rounded bg-paper px-1.5 py-0.5 text-[10.5px] font-bold text-text-muted">
-                                  {t("optionalLabel")}
-                                </span>
-                              )}
-                              {isCurrent && (
-                                <span className="inline-flex items-center gap-1 rounded bg-brand px-1.5 py-0.5 text-[11px] font-bold text-white">
-                                  <Circle className="h-2 w-2 fill-current" aria-hidden="true" />
-                                  {t("nextStep")}
-                                </span>
-                              )}
-                            </div>
-
-                            {step.missing ? (
-                              <p className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-text-muted">
-                                <AlertTriangle className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                                <LangText text={stepTitle} locale={locale} className={isDone ? "line-through" : ""} />
-                                <span className="text-[11px] font-normal text-amber-600">({t("unavailableResource")})</span>
-                              </p>
-                            ) : step.url ? (
-                              <h4 className="mt-0.5">
-                                <Link
-                                  href={step.url}
-                                  target={isExternal ? "_blank" : undefined}
-                                  rel={isExternal ? "noopener noreferrer" : undefined}
-                                  className={`${titleClass} focus-field inline-flex items-center gap-1 hover:text-brand after:absolute after:inset-0 after:rounded-xl`}
-                                >
-                                  <LangText text={stepTitle} locale={locale} />
-                                  {isExternal && <ExternalLink className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-label={t("opensInNewTab")} />}
-                                </Link>
-                              </h4>
-                            ) : (
-                              <p className={`mt-0.5 ${titleClass}`}>
-                                <LangText text={stepTitle} locale={locale} />
-                              </p>
-                            )}
-
-                            {/* Curator Rationale / Note */}
-                            {instruction && (
-                              <div className="mt-2 rounded-lg border border-brand/15 bg-brand/[0.03] px-3 py-2 text-[12.5px] leading-relaxed">
-                                <span className="mr-1.5 font-bold text-brand">
-                                  {t("rationaleLabel")}
-                                </span>
-                                <LangText text={instruction} locale={locale} className="text-text-body" />
-                              </div>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ${isComplete ? "bg-success" : "bg-brand"}`}
+                    style={{ width: `${pct}%` }}
+                  />
                 </div>
-              )}
-            </section>
-          );
-        })}
+              )
+            ) : (
+              <p className="mt-2 text-small text-text-muted">
+                {t.rich("signInToSave", {
+                  link: (chunks) => (
+                    <a href={loginHref} className="focus-field rounded-md font-medium text-brand underline-offset-4 hover:underline">
+                      {chunks}
+                    </a>
+                  ),
+                })}
+              </p>
+            )}
+
+            {hasSteps && (
+              <div className="mt-6 hidden flex-col gap-2 lg:flex">
+                <button
+                  type="button"
+                  onClick={handlePrimary}
+                  className="focus-field flex min-h-11 w-full items-center justify-center rounded-md bg-brand px-4 text-label text-brand-contrast transition-colors duration-150 hover:bg-brand-hover"
+                >
+                  <LangText text={primaryLabel} locale={locale} className="line-clamp-2 text-center" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={enrolled}
+                  className="focus-field min-h-11 rounded-md px-4 text-label text-brand transition-colors duration-150 hover:underline disabled:cursor-default disabled:text-text-muted disabled:no-underline"
+                >
+                  {enrolled ? t("savedToMyPaths") : t("saveToMyPaths")}
+                </button>
+              </div>
+            )}
+
+            <div className="mt-6 hidden lg:block">{details}</div>
+          </div>
+        </aside>
+
+        {/* ── Curriculum ── */}
+        <section
+          aria-labelledby="curriculum-heading"
+          className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-start-2 lg:mt-12"
+        >
+          <div className="mb-5 flex items-start justify-between gap-4">
+            <div>
+              <h2 id="curriculum-heading" className="text-h2 font-semibold text-text-heading">
+                {t("curriculumHeading")}
+              </h2>
+              <p className="mt-1 text-body-md text-text-muted">{t("curriculumSubtitle")}</p>
+            </div>
+            {path.modules.length > 1 && (
+              <button
+                type="button"
+                onClick={toggleAll}
+                aria-expanded={allOpen}
+                className="focus-field min-h-11 shrink-0 rounded-md px-2 text-small font-medium text-brand hover:underline"
+              >
+                {allOpen ? t("collapseAll") : t("expandAll")}
+              </button>
+            )}
+          </div>
+
+          {path.modules.length === 0 ? (
+            <p className="rounded-card border border-divider px-5 py-10 text-center text-body-md text-text-muted">
+              {t("noContent")}
+            </p>
+          ) : (
+            <div className="divide-y divide-divider overflow-hidden rounded-card border border-divider bg-bg-surface">
+              {path.modules.map((mod, mi) => (
+                <ModuleRow
+                  key={mod.id}
+                  mod={mod}
+                  index={mi}
+                  isOpen={openModules.has(mod.id)}
+                  onToggle={toggleModule}
+                  completed={completed}
+                  currentStepId={currentStep?.id ?? null}
+                  onToggleStep={toggleStep}
+                  stepRefs={stepRefs}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
-      {!isLoggedIn && flatSteps.length > 0 && (
-        <div className="mt-6 flex flex-col items-start gap-3 rounded-2xl border border-brand/20 bg-brand/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[14px] font-bold text-text-heading">{t("loginPromptTitle")}</p>
-            <p className="mt-0.5 text-[13px] text-text-body">{t("loginPromptBody")}</p>
-          </div>
-          <a
-            href={`/auth/login?callbackUrl=/paths/${path.slug}`}
-            className="btn-brand-gradient inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-[13.5px] font-bold text-white"
-          >
-            <GraduationCap className="h-4 w-4" aria-hidden="true" />
-            {t("signIn")}
-          </a>
-        </div>
-      )}
-
-      {/* ── Docked phone action ──
-          The one control a teacher arriving from a shared link needs, always
-          reachable: without it the first action sat ~1,900px down a 375px
-          screen. A FloatingDock — the same one the book page uses — so the two
-          read as one pattern. It watches the sticky progress card: while that
-          card (with its own Start button) is pinned on screen the dock stays
-          away, where before both were drawn at once through the whole steps
-          list; it also steps away at the footer. The assistant FAB steps aside
-          on this route (lib/nav/shell-routes.ts). The spacer keeps the last
-          content from hiding behind it. `md:hidden` because from md the sticky
-          card's action is always on screen. */}
-      {flatSteps.length > 0 && (
-        <>
-          <div aria-hidden="true" className="h-20 md:hidden" />
-          <FloatingDock watchId="path-progress-card" className="md:hidden">
+      {/* ── Phone action bar ── fixed above the tab bar, whose clearance
+          already carries the safe-area inset. The page reserves room for it
+          (`pb-24` on the page container). */}
+      {hasSteps && (
+        <div className="fixed inset-x-0 bottom-[var(--ptec-mobile-nav-clearance)] z-30 border-t border-divider bg-bg-surface px-5 py-3 lg:hidden print:hidden">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
             <button
               type="button"
-              onClick={handleStart}
-              className="btn-brand-gradient flex min-h-12 w-full items-center justify-center gap-2 rounded-[16px] px-4 text-[15px] font-bold text-white"
+              onClick={handleSave}
+              disabled={enrolled}
+              className="focus-field min-h-11 shrink-0 rounded-md px-3 text-label text-brand disabled:text-text-muted"
             >
-              <PlayCircle className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{dockLabel}</span>
+              {enrolled ? t("savedShort") : t("saveShort")}
             </button>
-          </FloatingDock>
-        </>
+            <button
+              type="button"
+              onClick={handlePrimary}
+              className="focus-field flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-md bg-brand px-4 text-label text-brand-contrast transition-colors duration-150 hover:bg-brand-hover"
+            >
+              <LangText text={primaryLabel} locale={locale} className="truncate" />
+            </button>
+          </div>
+        </div>
       )}
-    </div>
+    </>
+  );
+}
+
+function ModuleRow({
+  mod,
+  index,
+  isOpen,
+  onToggle,
+  completed,
+  currentStepId,
+  onToggleStep,
+  stepRefs,
+}: {
+  mod: LearningPathDetail["modules"][number];
+  index: number;
+  isOpen: boolean;
+  onToggle: (id: string) => void;
+  completed: Set<string>;
+  currentStepId: string | null;
+  onToggleStep: (id: string) => void;
+  stepRefs: RefObject<Map<string, HTMLLIElement>>;
+}) {
+  const t = useTranslations("paths");
+  const locale = useLocale();
+
+  const moduleTitle = (locale === "km" && mod.title_km) || mod.title;
+  const moduleDesc = (locale === "km" && mod.description_km) || mod.description;
+  const modDone = mod.steps.filter((s) => completed.has(s.id)).length;
+  const panelId = `module-panel-${mod.id}`;
+  const modDuration = formatDuration(
+    mod.steps.reduce((sum, s) => sum + (s.est_minutes ?? 0), 0),
+    t,
+  );
+  const number = String(index + 1).padStart(2, "0");
+
+  return (
+    <section id={moduleAnchor(index)} className="scroll-mt-24">
+      <h3>
+        <button
+          type="button"
+          onClick={() => onToggle(mod.id)}
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          className="focus-field flex w-full items-start gap-4 px-5 py-4 text-left transition-colors duration-150 hover:bg-paper"
+        >
+          <span className="w-6 shrink-0 text-body-md tabular-nums text-text-muted" aria-hidden="true">
+            {number}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="sr-only">{t("moduleLabel", { index: index + 1 })}: </span>
+            <LangText text={moduleTitle} locale={locale} className="block text-body-md font-medium text-text-heading" />
+            <span className="mt-1 block text-small text-text-muted">
+              {t("steps", { count: mod.steps.length })}
+              {modDuration && ` · ${modDuration}`}
+            </span>
+          </span>
+          <span
+            className="shrink-0 text-small tabular-nums text-text-muted"
+            aria-label={t("progressComplete", { completed: modDone, total: mod.steps.length })}
+          >
+            {modDone} / {mod.steps.length}
+          </span>
+          <ChevronDown
+            className={`mt-0.5 size-5 shrink-0 text-text-muted transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
+      </h3>
+
+      {isOpen && (
+        <div id={panelId} className="border-t border-divider">
+          {moduleDesc && (
+            <div className="flex gap-4 px-5 pt-4">
+              <span className="w-6 shrink-0" aria-hidden="true" />
+              <LangText as="p" text={moduleDesc} locale={locale} className="text-small text-text-body" />
+            </div>
+          )}
+          <ol className="divide-y divide-divider">
+            {mod.steps.map((step) => (
+              <StepRow
+                key={step.id}
+                step={step}
+                isDone={completed.has(step.id)}
+                isCurrent={currentStepId === step.id}
+                onToggle={onToggleStep}
+                registerRef={(el) => {
+                  if (el) stepRefs.current.set(step.id, el);
+                  else stepRefs.current.delete(step.id);
+                }}
+              />
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function StepRow({
+  step,
+  isDone,
+  isCurrent,
+  onToggle,
+  registerRef,
+}: {
+  step: LearningPathDetail["modules"][number]["steps"][number];
+  isDone: boolean;
+  isCurrent: boolean;
+  onToggle: (id: string) => void;
+  registerRef: (el: HTMLLIElement | null) => void;
+}) {
+  const t = useTranslations("paths");
+  const locale = useLocale();
+
+  const stepTitle = step.resource_title ?? "—";
+  const instruction = (locale === "km" && step.instruction_km) || step.instruction;
+  const duration = formatDuration(step.est_minutes, t);
+  const isExternal = step.resource_type === "external";
+  const linkable = !!step.url && !step.missing;
+  const meta = [
+    t(RESOURCE_TYPE_KEY[step.resource_type]),
+    duration,
+    step.is_required ? t("requiredLabel") : t("optionalLabel"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const action = isDone ? t("cardReview") : isCurrent ? t("cardContinue") : t("openStep");
+
+  const StatusIcon = isDone ? CheckCircle2 : isCurrent ? PlayCircle : Circle;
+  const statusColor = isDone ? "text-success" : isCurrent ? "text-brand" : "text-text-muted";
+
+  /* The whole row is the link (a stretched `after:` on the title anchor);
+     the status toggle sits above it with z-10 inside a 44px hit area. */
+  return (
+    <li
+      ref={registerRef}
+      className={`relative flex items-start gap-4 px-5 py-4 ${isCurrent ? "bg-info-soft" : ""} ${
+        linkable ? "transition-colors duration-150 hover:bg-paper" : ""
+      }`}
+    >
+      <span className="w-6 shrink-0" aria-hidden="true" />
+      <button
+        type="button"
+        onClick={() => onToggle(step.id)}
+        aria-pressed={isDone}
+        aria-label={isDone ? t("markNotDone", { title: stepTitle }) : t("markDone", { title: stepTitle })}
+        className="focus-field relative z-10 -m-2.5 grid size-11 shrink-0 place-items-center rounded-md"
+      >
+        <StatusIcon className={`size-5 ${statusColor}`} aria-hidden="true" />
+      </button>
+
+      <div className="min-w-0 flex-1">
+        {linkable ? (
+          <h4>
+            <Link
+              href={step.url!}
+              target={isExternal ? "_blank" : undefined}
+              rel={isExternal ? "noopener noreferrer" : undefined}
+              className="focus-field rounded-md text-body-md font-medium text-text-heading after:absolute after:inset-0 hover:text-brand"
+            >
+              <LangText text={stepTitle} locale={locale} />
+              {isExternal && (
+                <ExternalLink
+                  className="ml-1 inline size-4 align-[-2px] text-text-muted"
+                  aria-label={t("opensInNewTab")}
+                />
+              )}
+            </Link>
+          </h4>
+        ) : (
+          <h4 className="text-body-md font-medium text-text-muted">
+            <LangText text={stepTitle} locale={locale} />
+          </h4>
+        )}
+
+        <p className="mt-1 text-small text-text-muted">
+          {meta}
+          {step.missing && ` · ${t("unavailableResource")}`}
+        </p>
+
+        {instruction && (
+          <p className="mt-2 text-small text-text-body">
+            <span className="font-medium text-text-heading">{t("rationaleLabel")}</span>{" "}
+            <LangText text={instruction} locale={locale} />
+          </p>
+        )}
+      </div>
+
+      {linkable && (
+        <span className="shrink-0 self-center text-small font-medium text-brand" aria-hidden="true">
+          {action}
+        </span>
+      )}
+    </li>
   );
 }

@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { GraduationCap, Layers, Clock, ChevronRight } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { getPublishedPaths, getFeaturedPath, getPathBySlug } from "@/app/actions/learning-paths";
+import { getPublishedPaths, getFeaturedPath } from "@/app/actions/learning-paths";
 import { getCollectionStats } from "@/lib/collection-stats";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import { breadcrumbSchema } from "@/lib/seo/schema";
 import PathsCatalogueClient from "./_components/PathsCatalogueClient";
-import PathJourneyVisual from "./_components/PathJourneyVisual";
 import PathCardSkeleton from "./_components/PathCardSkeleton";
-import { parsePathsFilterParams, filterAndSortPaths } from "@/lib/learning-paths/filter";
+import { parsePathsFilterParams, filterAndSortPaths, pathSubjects } from "@/lib/learning-paths/filter";
 import {
   buildPathsListingMetadata,
   pathsCollectionJsonLd,
@@ -34,7 +32,7 @@ export async function generateMetadata({
   const { locale } = await params;
   // Any filter, search or sort parameter makes this a permutation of the hub.
   const raw = searchParams ? await searchParams : undefined;
-  const hasFilters = ["level", "q", "sort"].some((key) => {
+  const hasFilters = ["level", "q", "sort", "subject"].some((key) => {
     const v = raw?.[key];
     return Array.isArray(v) ? v.some(Boolean) : Boolean(v);
   });
@@ -74,9 +72,6 @@ export default async function LearningPathsPage({
   // Execute pure filter and sort on the server so initial HTML is fully filtered
   const filteredPaths = filterAndSortPaths(paths, filterParams);
 
-  // Featured path needs its outcomes + curriculum shape for the hero card.
-  const featured = featuredSummary ? await getPathBySlug(featuredSummary.slug) : null;
-
   const pathTotal = stats?.learningPaths ?? paths.length;
   const distinct = new Map<string, number>();
   for (const p of paths) {
@@ -115,75 +110,58 @@ export default async function LearningPathsPage({
   );
 
   const heroStats = [
-    { icon: <GraduationCap className="h-4 w-4" aria-hidden="true" />, value: pathTotal, label: t("statPaths") },
-    { icon: <Layers className="h-4 w-4" aria-hidden="true" />, value: totalResources, label: t("statResources") },
-    { icon: <Clock className="h-4 w-4" aria-hidden="true" />, value: totalHours, label: t("statHours") },
+    { value: pathTotal, label: t("statPaths") },
+    { value: totalResources, label: t("statResources") },
+    { value: totalHours, label: t("statHours") },
   ].filter((s) => s.value > 0);
 
   return (
     <div className="paths-page min-h-screen bg-bg-body">
       <PageJsonLd nodes={[paths.length > 0 ? collectionSchema : null, breadcrumbs]} />
-      <div className="mx-auto max-w-[1200px] px-4 py-8 md:px-8 md:py-10">
-        {/* Semantic Breadcrumb */}
-        <BreadcrumbNav
-          className="mb-5 flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-text-muted"
-        >
-          <Link href="/" className="focus-field rounded-sm transition-colors hover:text-brand">
-            {t("breadcrumbHome")}
-          </Link>
-          <ChevronRight className="h-3.5 w-3.5 text-divider" aria-hidden="true" />
-          <span className="font-semibold text-text-heading">{t("breadcrumbPaths")}</span>
+      <div className="mx-auto w-full max-w-[1240px] px-5 py-8 lg:py-12">
+        <BreadcrumbNav className="mb-6">
+          <ol className="flex flex-wrap items-center gap-2 text-small text-text-muted">
+            <li>
+              <Link href="/" className="focus-field rounded-md transition-colors hover:text-brand">
+                {t("breadcrumbHome")}
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" className="text-text-heading">
+              {t("breadcrumbPaths")}
+            </li>
+          </ol>
         </BreadcrumbNav>
 
-        {/* ── Hero ── */}
-        <header className="mb-8 border-b border-divider pb-7">
-          <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:gap-12">
-            <div>
-              {/* The H1 is the pill: it names the page ("Teacher Learning
-                  Paths", the same words as the <title>), while the slogan
-                  below keeps its display size as a paragraph (SEO N5). Same
-                  look as before; only the elements swapped. */}
-              <h1 className="m-0 inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/8 px-3.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.16em] text-brand">
-                <GraduationCap className="h-4 w-4" aria-hidden="true" />
-                {t("eyebrow")}
-              </h1>
-
-              <p className="mt-4 font-khmer-serif text-[clamp(26px,4.2vw,38px)] font-bold leading-[1.18] text-text-heading">
-                {t("h1")}
-              </p>
-
-              <p className="mt-3 max-w-[58ch] text-[15.5px] leading-[1.7] text-text-body">
-                {t("heroValueProp")}
-              </p>
-            </div>
-
-            <div className="hidden lg:block">
-              <PathJourneyVisual />
-            </div>
+        {/* ── Header ──
+            The H1 is the page's name, "Teacher Learning Paths" — the same
+            words as the <title> (SEO N5); it must keep matching it. One
+            supporting line, then the collection's three figures as plain
+            key facts: no icons, no illustration. */}
+        <header className="mb-10 flex flex-col gap-8 border-b border-divider pb-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+          <div className="max-w-[640px]">
+            <h1 className="text-h1 font-semibold text-text-heading lg:text-display">{t("eyebrow")}</h1>
+            <p className="mt-4 text-body-lg text-text-body">{t("heroValueProp")}</p>
           </div>
 
           {heroStats.length > 0 && (
-            <ul className="mt-7 flex list-none flex-wrap items-center gap-x-7 gap-y-3">
+            <dl className="flex shrink-0 flex-wrap gap-x-10 gap-y-4">
               {heroStats.map((s) => (
-                <li key={s.label} className="inline-flex items-baseline gap-2">
-                  <span className="translate-y-[2px] text-brand" aria-hidden="true">
-                    {s.icon}
-                  </span>
-                  <span className="text-[20px] font-bold leading-none tabular-nums text-text-heading">
+                <div key={s.label} className="flex flex-col-reverse">
+                  <dt className="text-small text-text-muted">{s.label}</dt>
+                  <dd className="text-h2 font-semibold tabular-nums text-text-heading">
                     {s.value.toLocaleString()}
-                  </span>
-                  <span className="text-[12.5px] leading-none text-text-muted">{s.label}</span>
-                </li>
+                  </dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           )}
         </header>
 
         {paths.length === 0 ? (
-          <div className="rounded-2xl border border-divider bg-bg-surface py-16 text-center">
-            <GraduationCap className="mx-auto mb-3 h-10 w-10 text-text-muted/40" aria-hidden="true" />
-            <p className="text-[14px] font-semibold text-text-heading">{t("emptyTitle")}</p>
-            <p className="mt-1 text-[12.5px] text-text-muted">{t("emptyHint")}</p>
+          <div className="rounded-card border border-divider bg-bg-surface px-5 py-12 text-center">
+            <p className="text-h3 font-semibold text-text-heading">{t("emptyTitle")}</p>
+            <p className="mt-2 text-body-md text-text-muted">{t("emptyHint")}</p>
           </div>
         ) : (
           <div id="paths-catalogue" className="scroll-mt-24">
@@ -192,33 +170,61 @@ export default async function LearningPathsPage({
                 paths={filteredPaths}
                 totalCount={paths.length}
                 filterParams={filterParams}
-                featured={featured}
+                subjects={pathSubjects(paths)}
+                featuredId={featuredSummary?.id ?? null}
               />
             </Suspense>
           </div>
         )}
+
+        {/* ── Help ── */}
+        <section
+          aria-labelledby="paths-help-heading"
+          className="mt-16 flex flex-col gap-5 rounded-card border border-divider p-6 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="max-w-[640px]">
+            <h2 id="paths-help-heading" className="text-h3 font-semibold text-text-heading">
+              {t("helpTitle")}
+            </h2>
+            <p className="mt-1 text-body-md text-text-body">{t("helpBody")}</p>
+          </div>
+          <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
+            {/* Same deep link as the footer: opens the request dialog in the
+                homepage's "Grow the collection" band. */}
+            <Link
+              href="/?action=request#contribute"
+              className="focus-field inline-flex min-h-11 items-center justify-center rounded-md border border-divider bg-bg-surface px-4 text-label text-text-heading transition-colors duration-150 hover:border-brand/40"
+            >
+              {t("helpRequestBook")}
+            </Link>
+            <Link
+              href="/contact"
+              className="focus-field inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-label text-brand-contrast transition-colors duration-150 hover:bg-brand-hover"
+            >
+              {t("helpAskLibrarian")}
+            </Link>
+          </div>
+        </section>
       </div>
     </div>
   );
 }
 
 /**
- * Shaped like what actually arrives: the goal pills, then the one filter bar,
- * then the grid. It must not reserve a "Continue learning" panel — that band
- * only exists for a signed-in learner, and the explorer decides whether to
- * show it from a device-local hint.
+ * Shaped like what actually arrives: the toolbar (search, level control,
+ * selects), the count line, then the grid. It must not reserve the
+ * "Continue" strip — that only exists for a signed-in learner.
  */
 function CatalogueSkeleton() {
   return (
     <div aria-hidden="true">
-      <div className="mb-5 flex gap-2">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="paths-skeleton h-9 w-28 rounded-full" />
-        ))}
+      <div className="mb-6 flex flex-col gap-3 lg:flex-row">
+        <div className="paths-skeleton h-11 w-full rounded-md lg:max-w-xs" />
+        <div className="paths-skeleton h-11 w-full rounded-md lg:w-96" />
+        <div className="paths-skeleton h-11 w-full rounded-md lg:ml-auto lg:w-44" />
       </div>
-      <div className="paths-skeleton mb-5 h-[68px] w-full rounded-2xl lg:h-[60px]" />
-      <div className="paths-skeleton mb-4 h-4 w-40 rounded" />
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="paths-skeleton mb-6 h-4 w-40 rounded-md" />
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <PathCardSkeleton key={i} />
         ))}

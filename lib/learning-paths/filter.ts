@@ -18,6 +18,8 @@ export interface PathsFilterParams {
   level: PathLevelFilter;
   q: string;
   sort: PathSortOption;
+  /** Exact `subject` value, or "" for every subject. */
+  subject: string;
 }
 
 /**
@@ -46,8 +48,23 @@ export function parsePathsFilterParams(
     : "popular";
 
   const rawQ = getParam("q").trim().slice(0, 100);
+  // Matched by exact equality against the path's own subject, so an unknown
+  // value can only narrow the list to nothing — never widen or inject.
+  const subject = getParam("subject").trim().slice(0, 100);
 
-  return { level, q: rawQ, sort };
+  return { level, q: rawQ, sort, subject };
+}
+
+/** Distinct non-empty subjects across the collection, sorted — the Subject select's options. */
+export function pathSubjects(paths: readonly LearningPathSummary[]): string[] {
+  return [...new Set(paths.map((p) => (p.subject ?? "").trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
+/** True when any filter, search or non-default sort is applied. */
+export function hasActivePathFilters(params: PathsFilterParams): boolean {
+  return params.level !== "all" || params.q !== "" || params.sort !== "popular" || params.subject !== "";
 }
 
 /**
@@ -63,6 +80,7 @@ export function filterAndSortPaths(
   enrollmentCounts?: ReadonlyMap<string, number>,
 ): LearningPathSummary[] {
   const { level, q, sort } = params;
+  const subject = params.subject ?? "";
   const needle = q.toLowerCase();
 
   const filtered = paths.filter((p) => {
@@ -71,7 +89,10 @@ export function filterAndSortPaths(
       if ((p.difficulty ?? "").toLowerCase() !== level) return false;
     }
 
-    // 2. Query search
+    // 2. Subject filter (exact)
+    if (subject && (p.subject ?? "").trim() !== subject) return false;
+
+    // 3. Query search
     if (needle) {
       const haystack = [
         p.title,

@@ -1,7 +1,12 @@
 // lib/learning-paths/filter.test.ts
 
 import { describe, it, expect } from "vitest";
-import { parsePathsFilterParams, filterAndSortPaths } from "./filter";
+import {
+  parsePathsFilterParams,
+  filterAndSortPaths,
+  pathSubjects,
+  hasActivePathFilters,
+} from "./filter";
 import type { LearningPathSummary } from "@/app/actions/learning-paths";
 
 function createMockPath(overrides: Partial<LearningPathSummary>): LearningPathSummary {
@@ -34,12 +39,13 @@ function createMockPath(overrides: Partial<LearningPathSummary>): LearningPathSu
 
 describe("parsePathsFilterParams", () => {
   it("defaults unknown or missing values to safe defaults", () => {
-    expect(parsePathsFilterParams(undefined)).toEqual({ level: "all", q: "", sort: "popular" });
-    expect(parsePathsFilterParams({})).toEqual({ level: "all", q: "", sort: "popular" });
+    expect(parsePathsFilterParams(undefined)).toEqual({ level: "all", q: "", sort: "popular", subject: "" });
+    expect(parsePathsFilterParams({})).toEqual({ level: "all", q: "", sort: "popular", subject: "" });
     expect(parsePathsFilterParams({ level: "invalid", sort: "unknown" })).toEqual({
       level: "all",
       q: "",
       sort: "popular",
+      subject: "",
     });
   });
 
@@ -68,6 +74,7 @@ describe("parsePathsFilterParams", () => {
       level: "intermediate",
       sort: "shortest",
       q: "science",
+      subject: "",
     });
   });
 });
@@ -106,35 +113,35 @@ describe("filterAndSortPaths", () => {
   const all = [p1, p2, p3];
 
   it("filters by level", () => {
-    const beginners = filterAndSortPaths(all, { level: "beginner", q: "", sort: "popular" });
+    const beginners = filterAndSortPaths(all, { level: "beginner", q: "", sort: "popular", subject: "" });
     expect(beginners.map((p) => p.id)).toEqual(["p1"]);
 
-    const advanced = filterAndSortPaths(all, { level: "advanced", q: "", sort: "popular" });
+    const advanced = filterAndSortPaths(all, { level: "advanced", q: "", sort: "popular", subject: "" });
     expect(advanced.map((p) => p.id)).toEqual(["p3"]);
 
-    const allLevels = filterAndSortPaths(all, { level: "all", q: "", sort: "popular" });
+    const allLevels = filterAndSortPaths(all, { level: "all", q: "", sort: "popular", subject: "" });
     expect(allLevels.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
   });
 
   it("filters by search query in English and Khmer", () => {
-    const mathMatch = filterAndSortPaths(all, { level: "all", q: "math", sort: "popular" });
+    const mathMatch = filterAndSortPaths(all, { level: "all", q: "math", sort: "popular", subject: "" });
     expect(mathMatch.map((p) => p.id)).toEqual(["p1"]);
 
-    const khmerMatch = filterAndSortPaths(all, { level: "all", q: "វិទ្យាសាស្ត្រ", sort: "popular" });
+    const khmerMatch = filterAndSortPaths(all, { level: "all", q: "វិទ្យាសាស្ត្រ", sort: "popular", subject: "" });
     expect(khmerMatch.map((p) => p.id)).toEqual(["p2"]);
 
-    const tagMatch = filterAndSortPaths(all, { level: "all", q: "biology", sort: "popular" });
+    const tagMatch = filterAndSortPaths(all, { level: "all", q: "biology", sort: "popular", subject: "" });
     expect(tagMatch.map((p) => p.id)).toEqual(["p2"]);
 
-    const noMatch = filterAndSortPaths(all, { level: "all", q: "nonexistent", sort: "popular" });
+    const noMatch = filterAndSortPaths(all, { level: "all", q: "nonexistent", sort: "popular", subject: "" });
     expect(noMatch).toEqual([]);
   });
 
   it("sorts by shortest and longest duration", () => {
-    const shortest = filterAndSortPaths(all, { level: "all", q: "", sort: "shortest" });
+    const shortest = filterAndSortPaths(all, { level: "all", q: "", sort: "shortest", subject: "" });
     expect(shortest.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
 
-    const longest = filterAndSortPaths(all, { level: "all", q: "", sort: "longest" });
+    const longest = filterAndSortPaths(all, { level: "all", q: "", sort: "longest", subject: "" });
     expect(longest.map((p) => p.id)).toEqual(["p3", "p2", "p1"]);
   });
 
@@ -144,7 +151,40 @@ describe("filterAndSortPaths", () => {
       ["p2", 20],
       ["p3", 12],
     ]);
-    const popular = filterAndSortPaths(all, { level: "all", q: "", sort: "popular" }, counts);
+    const popular = filterAndSortPaths(all, { level: "all", q: "", sort: "popular", subject: "" }, counts);
     expect(popular.map((p) => p.id)).toEqual(["p2", "p3", "p1"]);
+  });
+
+  it("filters by exact subject", () => {
+    const science = filterAndSortPaths(all, { level: "all", q: "", sort: "popular", subject: "Science" });
+    expect(science.map((p) => p.id)).toEqual(["p2"]);
+    // Exact match only: a fragment of a subject is not that subject.
+    const partial = filterAndSortPaths(all, { level: "all", q: "", sort: "popular", subject: "Sci" });
+    expect(partial).toEqual([]);
+  });
+});
+
+describe("subject param + helpers", () => {
+  it("parses and clamps the subject param, defaulting to every subject", () => {
+    expect(parsePathsFilterParams({ subject: "  គណិតវិទ្យា " }).subject).toBe("គណិតវិទ្យា");
+    expect(parsePathsFilterParams({ subject: "x".repeat(150) }).subject.length).toBe(100);
+    expect(parsePathsFilterParams({}).subject).toBe("");
+  });
+
+  it("lists distinct non-empty subjects in order", () => {
+    const paths = [
+      createMockPath({ id: "a", subject: "Science" }),
+      createMockPath({ id: "b", subject: "Mathematics" }),
+      createMockPath({ id: "c", subject: "Science" }),
+      createMockPath({ id: "d", subject: null }),
+      createMockPath({ id: "e", subject: "  " }),
+    ];
+    expect(pathSubjects(paths)).toEqual(["Mathematics", "Science"]);
+  });
+
+  it("treats a subject as an active filter", () => {
+    expect(hasActivePathFilters(parsePathsFilterParams({}))).toBe(false);
+    expect(hasActivePathFilters(parsePathsFilterParams({ subject: "Science" }))).toBe(true);
+    expect(hasActivePathFilters(parsePathsFilterParams({ level: "beginner" }))).toBe(true);
   });
 });
