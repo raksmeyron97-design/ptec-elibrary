@@ -9837,7 +9837,8 @@
         "deskLabel": "Library desk",
         "emailLabel": "Email",
         "hoursLabel": "Hours",
-        "addressLabel": "Address"
+        "addressLabel": "Address",
+        "short": "Contact"
       },
       "department": "Department of Educational Research and Library",
       "headline": {
@@ -9851,16 +9852,26 @@
       "chart": {
         "heading": "Organisation chart",
         "title": "Profile of the Management Team, Lecturers and Officers — Department of Educational Research and Library",
-        "caption": "The committee as the college publishes it: the leadership first, then each group in order. Select a person to open their staff profile.",
-        "print": "Print / save chart as PDF"
+        "caption": "The committee as the college publishes it: the leadership first, then each group. Select a person to open their staff profile.",
+        "print": "Print or save the chart as PDF"
       },
       "groups": {
         "heading": "Committee groups",
         "viewMembers": "View members",
         "viewMembersOf": "View members: {group}",
-        "count": "{count, plural, one {# member} other {# members}}"
+        "count": "{count, plural, one {# member} other {# members}}",
+        "short": "Groups"
       },
-      "titleRich": "Library <accent>Committee</accent>"
+      "titleRich": "Library <accent>Committee</accent>",
+      "about": {
+        "heading": "About the committee",
+        "short": "About"
+      },
+      "stats": {
+        "members": "Members",
+        "groups": "Groups",
+        "leadershipRoles": "Leadership roles"
+      }
     },
     "onThisPage": "On this page",
     "switcher": {
