@@ -8,9 +8,15 @@
 // Both are off under reduced motion.
 //
 // ── Accessibility contract (WAI-ARIA APG, Tabs pattern) ──────────────────────
-// Matches components/about/RulesAudienceTabs.tsx, which is this codebase's
-// reference implementation — read that file's header for the reasoning behind
-// roving tabIndex and automatic activation. Three things are specific here:
+//   • ONE tab in the tab order at a time (`tabIndex` -1 on the inactive
+//     ones); Arrow keys move between tabs, Home/End jump to the ends. Without
+//     this a keyboard user has to tab through every tab to reach the panel.
+//   • Activation is automatic (selection follows focus), the recommended
+//     behaviour when switching panels is instant and cheap.
+//
+// (The About section's audience tabs were the reference implementation of
+// this pattern until the About redesign replaced them with a table.) Three
+// things are specific here:
 //
 //   • ONE PANEL, not one per tab. The panel's content is a slice of book cards
 //     that BrowseBooksSection deliberately caps server-side ("only the shown

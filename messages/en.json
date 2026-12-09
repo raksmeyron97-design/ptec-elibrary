@@ -9423,8 +9423,7 @@
   "about": {
     "eyebrow": "About the library",
     "subnav": {
-      "label": "About the library",
-      "sectionLabel": "About section"
+      "label": "About the library"
     },
     "breadcrumb": {
       "label": "Breadcrumb",
@@ -9445,10 +9444,6 @@
       "previous": "Previous",
       "next": "Next"
     },
-    "related": {
-      "heading": "More about the library",
-      "intro": "Other pages in this section."
-    },
     "meta": {
       "reviewed": "Information last reviewed {date}",
       "sourceNote": "Figures are supplied by the library and updated when it reviews this page.",
@@ -9456,10 +9451,6 @@
       "print": "Print this page",
       "printHint": "Opens your browser's print dialog",
       "newTab": "(opens in a new tab)"
-    },
-    "empty": {
-      "generic": "This information is being updated.",
-      "contactPrompt": "For assistance, contact the library desk."
     },
     "actions": {
       "contactLibrary": "Contact the library",
@@ -9480,16 +9471,13 @@
       "established": "Established in {year}",
       "founding": {
         "heading": "How the library began",
-        "yearBadge": "Founded {year}",
         "context": "Institutional context",
-        "imageAlt": "The PTEC Library reading room",
         "short": "How it began"
       },
       "achievements": {
         "heading": "What the library has achieved",
         "intro": "Milestones the library reports in its own records.",
         "minimumPrefix": "More than",
-        "titlesUnit": "titles",
         "noFigure": "Figure awaiting confirmation",
         "short": "Achievements"
       },
@@ -9500,16 +9488,8 @@
         "moreComing": "More milestones will be added",
         "moreComingBody": "The library is still compiling its full institutional history. This timeline shows only events it has confirmed."
       },
-      "growth": {
-        "heading": "Growth and development",
-        "pending": "The library has not yet supplied growth figures for this section.",
-        "pendingBody": "Rather than estimate, this page leaves the section open until the library provides the data."
-      },
       "roadmap": {
         "heading": "Where the library is heading",
-        "label": "Strategic direction",
-        "note": "These are stated goals, not completed work.",
-        "goalLabel": "The library's stated goal",
         "short": "Where we are heading",
         "caption": "The library’s stated goal. The steps below are plans, not completed work."
       },
@@ -9536,23 +9516,13 @@
         "noLimit": "No limit"
       },
       "audience": {
-        "heading": "Rules that apply to you",
-        "intro": "Choose who you are to see the rules that apply.",
-        "label": "Choose an audience",
-        "students": "Students",
-        "staff": "Lecturers and staff",
         "visitors": "Visitors",
         "online": "Online users",
-        "noBorrowing": "No borrowing privileges",
         "noBorrowingBody": "This group can use the library and its digital resources, but does not borrow items.",
-        "onlineBody": "The e-Library is open to everyone, at any hour, with no borrowing limits.",
-        "empty": "No specific rules are recorded for this group."
+        "onlineBody": "The e-Library is open to everyone, at any hour, with no borrowing limits."
       },
       "categories": {
-        "heading": "The rules in full",
-        "intro": "Each section expands to the full wording supplied by the library.",
-        "expandAll": "Expand all",
-        "collapseAll": "Collapse all"
+        "heading": "The rules in full"
       },
       "conduct": {
         "heading": "In the library",
@@ -9565,11 +9535,9 @@
         "intro": "What happens when items come back late, damaged or not at all.",
         "trigger": "Situation",
         "consequence": "Consequence",
-        "noticeLabel": "Policy notice",
         "prohibitedLabel": "Serious breach"
       },
       "official": {
-        "heading": "About this policy",
         "body": "This page reproduces the library's own regulations. Where the wording is legally or institutionally significant it has not been rewritten.",
         "questions": "Questions about a rule?",
         "questionsBody": "The library desk can explain how a rule applies to your situation."
@@ -9586,7 +9554,6 @@
       "category": "Visiting the library",
       "intro": "When you can visit the physical library in Toul Kork — and what stays available online when it is closed.",
       "status": {
-        "heading": "Right now",
         "open": "Open now",
         "closed": "Closed now",
         "closesToday": "Closes today at {time}",
@@ -9599,14 +9566,12 @@
         "liveLabel": "Current library status"
       },
       "physical": {
-        "heading": "Physical library",
         "body": "Reading rooms, borrowing and the printed collection, on campus in Toul Kork.",
         "todayLabel": "Today"
       },
       "digital": {
         "heading": "E-Library",
         "alwaysOpen": "Available 24/7",
-        "body": "Books, theses and journal articles you can read online at any hour, from anywhere.",
         "closedHeading": "When the library is closed",
         "closedBody": "The e-Library is open 24/7. Books, theses and journal articles can be read online at any hour, from anywhere."
       },
@@ -9617,7 +9582,6 @@
         "hours": "Hours",
         "closed": "Closed",
         "today": "Today",
-        "todayLabel": "Today's hours",
         "alwaysOpen": "24/7",
         "unavailable": "The weekly schedule is unavailable.",
         "special": "Special hours"
@@ -9633,9 +9597,6 @@
         "heading": "Plan your visit",
         "addressLabel": "Address",
         "phoneLabel": "Phone"
-      },
-      "availability": {
-        "heading": "Physical and digital access"
       },
       "titleRich": "Library <accent>Timings</accent>"
     },
@@ -9657,7 +9618,6 @@
         "specialCollectionsHint": "Research groupings held separately",
         "measurementNote": "Titles and copies count different things: one title may be held as many copies.",
         "asOf": "Figures supplied by the library, {date}",
-        "noteLabel": "About these figures",
         "short": "In numbers"
       },
       "physical": {
@@ -9679,11 +9639,6 @@
       },
       "ddc": {
         "heading": "Browse by subject",
-        "intro": "The printed collection is classified with the Dewey Decimal Classification. Select a subject to see what it covers.",
-        "selectLabel": "Select a subject class",
-        "titlesCount": "{count} titles",
-        "shareOfCollection": "{percent}% of titles",
-        "tableHeading": "All subject classes",
         "tableCaption": "Dewey classes held by the library, with the number of titles in each",
         "colCode": "Class",
         "colCategory": "Subject",
@@ -9691,12 +9646,6 @@
         "colShare": "Share",
         "total": "Total",
         "localGrouping": "Local grouping",
-        "localGroupingHint": "Shelved outside the Dewey sequence.",
-        "codeConflict": "Code recorded twice",
-        "codeConflictHint": "The library's records list this Dewey code for two different subjects; both are shown as supplied.",
-        "showTable": "Show as a table",
-        "hideTable": "Hide the table",
-        "chartLabel": "Titles per subject class",
         "short": "By subject",
         "conflictFootnote": "The library’s records list code {code} for two different subjects. Both are shown as supplied."
       },
@@ -9712,7 +9661,6 @@
         "notOnline": "Available at the library desk"
       },
       "classification": {
-        "heading": "How the collection is organised",
         "body": "Printed items are classified with the Dewey Decimal Classification (000–900). School textbooks are shelved separately as a local grouping."
       },
       "holdings": {
@@ -9726,37 +9674,17 @@
       "metaTitle": "Library Team",
       "metaDescription": "The people behind the PTEC Library — supporting teaching, research, the physical collection and digital access for the PTEC community.",
       "category": "The people behind the library",
-      "intro": "Supporting teaching, research, the physical collection and digital access for the PTEC community.",
-      "heroHeading": "Meet the people behind PTEC Library",
-      "hero": {
-        "meetTheTeam": "Meet the team"
-      },
       "mission": {
-        "heading": "What the team does",
         "body": "The library team manages the collection, keeps the e-Library running, supports research, and helps students and teachers find what they need."
       },
       "metrics": {
-        "heading": "The team at a glance",
         "members": "Team members",
         "serviceAreas": "Service areas",
-        "languages": "Service languages",
         "daysOpen": "Days open each week"
       },
       "directory": {
         "heading": "Our Team",
-        "memberCount": "{count, plural, one {# member} other {# members}}",
-        "fullProfile": "Full profile",
-        "quickLook": "Quick look",
-        "serviceDesk": "Service desk",
-        "moreResponsibilities": "+{count} more",
-        "otherMembers": "Other members",
-        "noPhoto": "No portrait available",
-        "askMeAbout": "Ask me about",
-        "availability": "Availability",
-        "meetTheTeam": "Meet the team",
-        "viewLabel": "Directory layout",
-        "viewGrid": "Grid view",
-        "viewList": "List view"
+        "serviceDesk": "Service desk"
       },
       "profile": {
         "education": "Education",
@@ -9769,7 +9697,6 @@
         "metaFallback": "{name} is a member of the PTEC Library team.",
         "backToDirectory": "Back to directory",
         "callDesk": "Call the desk",
-        "onThisPage": "On this page",
         "requestHelp": "Request help",
         "colleaguesIn": "Also in {area}",
         "pagerLabel": "Other team members",
@@ -9841,10 +9768,6 @@
         "short": "Contact"
       },
       "department": "Department of Educational Research and Library",
-      "headline": {
-        "lead": "Library",
-        "accent": "Committee"
-      },
       "message": {
         "heading": "Message from the Head",
         "signoff": "Kind regards,"
