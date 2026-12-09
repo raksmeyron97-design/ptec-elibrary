@@ -4,7 +4,13 @@ import { Ban, Check, Phone } from "lucide-react";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
-import { toAboutLocale, formatDate, formatNumber, localized } from "@/lib/about/format";
+import {
+  toAboutLocale,
+  formatDate,
+  formatNumber,
+  localized,
+  type AboutLocale,
+} from "@/lib/about/format";
 import {
   ABOUT_CONTENT_REVIEWED_AT,
   BORROWING_ALLOWANCES,
@@ -88,27 +94,17 @@ function loanFor(allowance: BorrowingAllowance | undefined, key: "khmer" | "engl
   );
 }
 
-export default async function LibraryRulesPage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale: rawLocale } = await params;
-  setRequestLocale(rawLocale);
-  const locale = toAboutLocale(rawLocale);
-  const otherLocale = locale === "km" ? "en" : "km";
-
-  const [t, tr, trOther, tt, cfg] = await Promise.all([
-    getTranslations("about"),
+/**
+ * Borrowing at a glance. One table answers the three questions people
+ * arrive with. On a phone it becomes one definition block per audience,
+ * because a four-column table there is a horizontal scroll. Both are
+ * rendered from the same rows; only one is shown at a time.
+ */
+async function BorrowingSection({ locale }: { locale: AboutLocale }) {
+  const [tr, tt] = await Promise.all([
     getTranslations("about.rules"),
-    getTranslations({ locale: otherLocale, namespace: "about.rules" }),
     getTranslations("about.timings"),
-    getSiteConfig(),
   ]);
-
-  const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
-  const reviewedLabel = reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null;
-  const versionLabel = t("meta.policyVersion", { version: RULES_POLICY_VERSION });
   const students = BORROWING_ALLOWANCES.find((a) => a.audience === "students");
   const staff = BORROWING_ALLOWANCES.find((a) => a.audience === "staff");
 
@@ -152,6 +148,113 @@ export default async function LibraryRulesPage({
     { key: "english", label: tr("quick.englishBooks") },
   ] as const;
 
+  return (
+    <AboutSection id="borrowing" title={tr("quick.heading")} description={tr("quick.intro")}>
+      <div className={`${tableClass.wrap} hidden sm:block`}>
+        <table className={tableClass.table}>
+          <caption className="sr-only">{tr("quick.heading")}</caption>
+          <colgroup>
+            <col className="w-[32%]" />
+            <col className="w-[20%]" />
+            <col className="w-[24%]" />
+            <col className="w-[24%]" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className={tableClass.thCol}>
+                <span className="sr-only">{tr("quick.reader")}</span>
+              </th>
+              {columns.map((col) => (
+                <th key={col.key} scope="col" className={tableClass.thCol}>
+                  {col.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {borrowingRows.map((row) => (
+              <tr key={row.id}>
+                <th scope="row" className={tableClass.thRow}>
+                  <span className="about-wrap">{row.label}</span>
+                  {row.sub && <span className={tableClass.sub}>{row.sub}</span>}
+                </th>
+                <td className={tableClass.td}>{row.items}</td>
+                {([["km", row.khmer], ["en", row.english]] as const).map(([lang, cell]) => (
+                  <td key={lang} className={tableClass.td}>
+                    {cell.value}
+                    {cell.sub && (
+                      <span lang={cell.sub.lang} className={tableClass.sub}>
+                        {cell.sub.text}
+                      </span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="border-t border-divider sm:hidden">
+        {borrowingRows.map((row) => (
+          <div key={row.id} className="border-b border-divider/60 py-4">
+            <p className="about-wrap mb-2 text-[15px] font-semibold text-text-heading">
+              {row.label}
+              {row.sub && <span className="font-normal text-text-muted"> · {row.sub}</span>}
+            </p>
+            <dl>
+              {columns.map((col) => {
+                const cell =
+                  col.key === "items"
+                    ? { value: row.items, sub: null }
+                    : col.key === "khmer"
+                      ? row.khmer
+                      : row.english;
+                return (
+                  <div key={col.key} className="flex justify-between gap-3 py-1 text-[14px]">
+                    <dt className="about-wrap text-text-muted">{col.label}</dt>
+                    <dd className="about-wrap text-right text-text-heading">
+                      {cell.value}
+                      {cell.sub && (
+                        <span lang={cell.sub.lang} className={tableClass.sub}>
+                          {cell.sub.text}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <Note>
+        {tr("audience.visitors")}: {tr("audience.noBorrowingBody")}
+      </Note>
+    </AboutSection>
+  );
+}
+
+export default async function LibraryRulesPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale: rawLocale } = await params;
+  setRequestLocale(rawLocale);
+  const locale = toAboutLocale(rawLocale);
+  const otherLocale = locale === "km" ? "en" : "km";
+
+  const [t, tr, trOther, cfg] = await Promise.all([
+    getTranslations("about"),
+    getTranslations("about.rules"),
+    getTranslations({ locale: otherLocale, namespace: "about.rules" }),
+    getSiteConfig(),
+  ]);
+
+  const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
+  const reviewedLabel = reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null;
+  const versionLabel = t("meta.policyVersion", { version: RULES_POLICY_VERSION });
   const dos = CONDUCT_RULES.filter((rule) => rule.kind === "do");
   const donts = CONDUCT_RULES.filter((rule) => rule.kind === "dont");
 
@@ -186,94 +289,7 @@ export default async function LibraryRulesPage({
         meta: <ContentLastUpdated reviewedLabel={reviewedLabel} versionLabel={versionLabel} />,
       }}
     >
-      {/* ── Borrowing at a glance ────────────────────────────────────────
-          One table answers the three questions people arrive with. On a
-          phone it becomes one definition block per audience, because a
-          four-column table there is a horizontal scroll. Both are rendered
-          from the same rows; only one is shown at a time. */}
-      <AboutSection id="borrowing" title={tr("quick.heading")} description={tr("quick.intro")}>
-        <div className={`${tableClass.wrap} hidden sm:block`}>
-          <table className={tableClass.table}>
-            <caption className="sr-only">{tr("quick.heading")}</caption>
-            <colgroup>
-              <col className="w-[32%]" />
-              <col className="w-[20%]" />
-              <col className="w-[24%]" />
-              <col className="w-[24%]" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col" className={tableClass.thCol}>
-                  <span className="sr-only">{tr("quick.reader")}</span>
-                </th>
-                {columns.map((col) => (
-                  <th key={col.key} scope="col" className={tableClass.thCol}>
-                    {col.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {borrowingRows.map((row) => (
-                <tr key={row.id}>
-                  <th scope="row" className={tableClass.thRow}>
-                    <span className="about-wrap">{row.label}</span>
-                    {row.sub && <span className={tableClass.sub}>{row.sub}</span>}
-                  </th>
-                  <td className={tableClass.td}>{row.items}</td>
-                  {([["km", row.khmer], ["en", row.english]] as const).map(([lang, cell]) => (
-                    <td key={lang} className={tableClass.td}>
-                      {cell.value}
-                      {cell.sub && (
-                        <span lang={cell.sub.lang} className={tableClass.sub}>
-                          {cell.sub.text}
-                        </span>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="border-t border-divider sm:hidden">
-          {borrowingRows.map((row) => (
-            <div key={row.id} className="border-b border-divider/60 py-4">
-              <p className="about-wrap mb-2 text-[15px] font-semibold text-text-heading">
-                {row.label}
-                {row.sub && <span className="font-normal text-text-muted"> · {row.sub}</span>}
-              </p>
-              <dl>
-                {columns.map((col) => {
-                  const cell =
-                    col.key === "items"
-                      ? { value: row.items, sub: null }
-                      : col.key === "khmer"
-                        ? row.khmer
-                        : row.english;
-                  return (
-                    <div key={col.key} className="flex justify-between gap-3 py-1 text-[14px]">
-                      <dt className="about-wrap text-text-muted">{col.label}</dt>
-                      <dd className="about-wrap text-right text-text-heading">
-                        {cell.value}
-                        {cell.sub && (
-                          <span lang={cell.sub.lang} className={tableClass.sub}>
-                            {cell.sub.text}
-                          </span>
-                        )}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </div>
-          ))}
-        </div>
-        <Note>
-          {tr("audience.visitors")}: {tr("audience.noBorrowingBody")}
-        </Note>
-      </AboutSection>
+      <BorrowingSection locale={locale} />
 
       {/* ── The rules in full ────────────────────────────────────────────
           A plain numbered list, server-rendered and open: findable with the
