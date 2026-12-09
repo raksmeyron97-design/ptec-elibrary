@@ -137,6 +137,7 @@ export function AboutSection({
   children,
   className = "",
   action,
+  ...data
 }: {
   id: string;
   title: ReactNode;
@@ -145,10 +146,13 @@ export function AboutSection({
   className?: string;
   /** A small control beside the heading (a print link, a count). */
   action?: ReactNode;
+  /** `data-*` hooks for tests and print rules. */
+  [dataAttribute: `data-${string}`]: string | undefined;
 }) {
   const headingId = `${id}-heading`;
   return (
     <section
+      {...data}
       id={id}
       aria-labelledby={headingId}
       className={`about-section scroll-mt-28 lg:scroll-mt-6 ${className}`}
