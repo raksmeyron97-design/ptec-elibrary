@@ -86,7 +86,7 @@ export function checkPublicUrl(raw: string): PublicUrlCheck {
   if (!isIP(host)) {
     // Conservative DNS hostname validation to avoid ambiguous parser/smuggling forms.
     const labels = host.split(".");
-    const validLabels = labels.length >= 2 && labels.every((label) =>
+    const validLabels = labels.every((label) =>
       label.length > 0 &&
       label.length <= 63 &&
       /^[a-z0-9-]+$/i.test(label) &&
