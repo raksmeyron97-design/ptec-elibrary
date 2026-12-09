@@ -236,6 +236,7 @@ export default async function AboutPageShell({
   locale,
   hero,
   sections,
+  banner,
   children,
   jsonLd = [],
 }: {
@@ -245,6 +246,9 @@ export default async function AboutPageShell({
   /** The page's sections, in order — drives "On this page" and the phone's
    *  tab bar. Each id must be a rendered <AboutSection id>. */
   sections: OnThisPageItem[];
+  /** A one-line strip between the title block and the content, between
+   *  hairlines — /about/timings' live open/closed status. */
+  banner?: ReactNode;
   children: ReactNode;
   /** The page's own JSON-LD nodes. The shell renders the page's ONE block
    *  (SEO Phase 4): the site graph, this breadcrumb, and these. */
@@ -319,6 +323,12 @@ export default async function AboutPageShell({
             {/* Sticky, so it is a direct child of the content column — a
                 wrapper would end its sticky range at the wrapper's bottom. */}
             <OnThisPage variant="tabs" items={sections} label={t("onThisPage")} />
+
+            {banner && (
+              <div className="border-b border-divider py-3.5 lg:border-b-0 lg:border-t lg:py-4">
+                {banner}
+              </div>
+            )}
 
             <div className="about-sections pt-7 lg:border-t lg:border-divider lg:pt-10">
               {children}

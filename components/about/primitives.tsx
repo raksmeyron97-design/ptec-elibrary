@@ -10,8 +10,10 @@
 //   • ONE background. Sections are separated by hairlines (`border-divider`),
 //     never by cards, tinted panels or shadows.
 //   • Navy for titles, section headings and item names; gold
-//     (`text-accent-text`, the dark-mode-aware gold-700) for the key word of a
-//     page title, item numbers and small role labels. The 24×2px gold rule
+//     (`GOLD`: `text-accent-text`, which passes on white, switched to the
+//     brighter `--ptec-accent` in dark mode, where `accent-text` is a pale
+//     cream that no longer reads as gold) for the key word of a page title,
+//     item numbers and small role labels. The 24×2px gold rule
 //     before an eyebrow is the only decorative shape.
 //   • Bilingual titles are STACKED, never concatenated on one line. Each run
 //     carries its own `lang`, so Khmer gets Hanuman and Khmer leading.
@@ -70,12 +72,19 @@ export function secondaryText(
 }
 
 /**
+ * Gold TEXT. Light mode needs `accent-text` (the raw accent is ~2:1 on
+ * white); dark mode's `accent-text` is near-white cream, so the gold would
+ * vanish beside the light-blue brand — there the raw accent is ≥ 10:1.
+ */
+export const GOLD = "text-accent-text dark:text-accent";
+
+/**
  * The gold key word of a title. Pages build titles with
  * `t.rich("titleRich", { accent })`, so WHICH word is gold is decided by the
  * message catalogue in each language — never by slicing a string.
  */
 export function Accent({ children }: { children: ReactNode }) {
-  return <span className="text-accent-text">{children}</span>;
+  return <span className={GOLD}>{children}</span>;
 }
 
 /** The `accent` tag handler for `t.rich(...)`. */
