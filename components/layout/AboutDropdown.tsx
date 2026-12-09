@@ -24,7 +24,14 @@
 //     menu (hover or focus on the trigger), never on page load.
 
 import Image from "next/image";
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { ArrowRight, ChevronDown, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -132,8 +139,8 @@ export default function AboutDropdown() {
   const items = () =>
     Array.from(panelRef.current?.querySelectorAll<HTMLElement>("[data-about-menu-item]") ?? []);
 
-  // Arrow keys between the pages, inside the open panel.
-  const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  // Arrow keys between the pages, while focus is inside the open panel.
+  const moveFocus = (event: KeyboardEvent) => {
     const list = items();
     if (list.length === 0) return;
     const index = list.indexOf(document.activeElement as HTMLElement);
@@ -146,6 +153,9 @@ export default function AboutDropdown() {
     event.preventDefault();
     list[next].focus();
   };
+
+  // An Effect Event, so the key listener always calls the current one.
+  const onArrowKey = useEffectEvent(moveFocus);
 
   // ArrowDown on the trigger opens the menu on its first page.
   const onTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -179,9 +189,12 @@ export default function AboutDropdown() {
     if (!open) return;
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpenPath(null);
-      triggerRef.current?.focus();
+      if (event.key === "Escape") {
+        setOpenPath(null);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (panelRef.current?.contains(document.activeElement)) onArrowKey(event);
     }
 
     document.addEventListener("keydown", onKeyDown);
@@ -242,7 +255,6 @@ export default function AboutDropdown() {
         id={menuId}
         inert={!open}
         aria-hidden={!open}
-        onKeyDown={onPanelKeyDown}
         style={{ left: shift }}
         className={cx(
           "absolute top-[calc(100%+7px)] z-[100] w-[820px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[14px] border border-divider bg-bg-surface shadow-[0_24px_48px_rgba(11,21,48,0.14)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.4)]",
