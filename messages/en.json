@@ -9883,7 +9883,6 @@
       "intro": "The library of Phnom Penh Teacher Education College, run by the Department of Educational Research and Library (DERL). We build a research and reading culture for the future.",
       "planVisit": "Plan your visit",
       "campus": "Toul Kork campus",
-      "photosLabel": "Photographs of the library team",
       "heroCaption": "The library team at the 6th Annual Education Conference and Fair, December 2026.",
       "figures": {
         "heading": "The library in numbers",
@@ -9918,8 +9917,7 @@
         "instructorTitles": "Instructor titles by 2025",
         "bulletinTitles": "Educational bulletin titles",
         "bulletinPending": "Figure awaiting confirmation",
-        "more": "The Press in the library’s journey",
-        "photosLabel": "Photographs of PTEC Library Press books"
+        "more": "The Press in the library’s journey"
       },
       "news": {
         "eyebrow": "Latest from DERL",
