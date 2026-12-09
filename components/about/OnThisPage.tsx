@@ -120,9 +120,9 @@ export default function OnThisPage({
     <nav
       aria-label={label}
       data-about-print="hide"
-      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-5 border-y border-divider bg-bg-surface sm:-mx-8 lg:hidden"
+      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] border-y border-divider bg-bg-surface lg:hidden"
     >
-      <ul className="flex gap-[22px] overflow-x-auto px-5 text-[14px] font-medium [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden">
+      <ul className="flex gap-[22px] overflow-x-auto px-[var(--page-gutter)] text-[14px] font-medium [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((item) => {
           const isActive = item.id === active;
           return (
