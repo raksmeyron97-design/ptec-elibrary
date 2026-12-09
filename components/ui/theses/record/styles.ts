@@ -1,29 +1,44 @@
 // The record page's few repeated treatments, named once.
 //
-// One button in three weights, one uppercase label (which a Khmer page never
-// uppercases or letter-spaces — `:lang(km)` inherits from <html lang>), and one
-// section heading. The primary weight is spent once per view: the access
-// panel's main verb, repeated by the phone dock only after the panel has
-// scrolled away.
+// One background, hairline sections, navy headings — the same system as the
+// book record page and the About pages. There is no uppercase label style any
+// more: it does nothing for Khmer and reads as noise in English, so headings
+// and labels are sentence case.
+//
+// One button in three weights. The primary weight is spent once per view: the
+// reading action's main verb, repeated by the phone dock only after the
+// action has scrolled away. Buttons are 48px on a phone and 44px from `lg`.
 
 const BUTTON =
-  "inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg px-[18px] text-[14.5px] font-semibold leading-5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:shrink-0";
+  "focus-field inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg px-[18px] text-[15px] font-semibold leading-5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-11 lg:text-[14.5px] [&_svg]:size-[18px] [&_svg]:shrink-0";
 
 export const BUTTON_PRIMARY = `${BUTTON} bg-brand text-brand-contrast hover:bg-brand-hover`;
 
-export const BUTTON_SECONDARY = `${BUTTON} border border-reader-control-border bg-bg-surface text-text-heading hover:border-brand hover:text-brand`;
+export const BUTTON_SECONDARY = `${BUTTON} border border-border-strong bg-bg-surface text-text-heading hover:border-brand hover:text-brand`;
 
+/** A text button with a 16px icon — Save, Share, Cite, Download .txt. */
 export const BUTTON_QUIET =
-  "inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-text-heading transition-colors duration-150 hover:bg-paper hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0";
+  "focus-field inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[14px] font-medium text-text-heading transition-colors duration-150 hover:text-brand lg:text-[13.5px] [&_svg]:size-4 [&_svg]:shrink-0";
 
-export const LABEL =
-  "text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-text-muted [&:lang(km)]:text-[12px] [&:lang(km)]:normal-case [&:lang(km)]:leading-[18px] [&:lang(km)]:tracking-normal";
+/** An inline text control inside running text — "and 17 more", "+11 more". */
+export const TEXT_LINK_BUTTON =
+  "focus-field cursor-pointer rounded-sm font-semibold text-brand underline underline-offset-[3px] hover:decoration-2";
 
+/** A section of the right column: a hairline above it, nothing around it.
+ *  Anchor targets clear the phone's top bar AND the sticky section bar. */
+export const SECTION =
+  "mt-8 scroll-mt-[calc(var(--ptec-sticky-top)+4rem)] border-t border-divider pt-6 lg:mt-10 lg:scroll-mt-8 lg:pt-8";
+
+/** The section heading: Crimson Pro in navy; a Khmer page (`:lang(km)`
+ *  inherits from <html lang>) gets Hanuman's room and no negative tracking. */
 export const SECTION_HEADING =
-  "font-record text-[22px] font-semibold leading-7 tracking-[-0.005em] text-text-heading [&:lang(km)]:font-kh [&:lang(km)]:leading-[1.5] [&:lang(km)]:tracking-normal";
+  "font-record text-[24px] font-semibold leading-[1.25] text-brand lg:text-[26px] [&:lang(km)]:font-kh [&:lang(km)]:leading-[1.6] [&:lang(km)]:tracking-normal";
 
-/** Anchor targets clear the phone's top bar AND the sticky section nav. */
-export const ANCHOR_OFFSET = "scroll-mt-[calc(var(--ptec-sticky-top)+4.5rem)]";
+/** Plain text tabs: a 2px brand underline on the active one. */
+export const TEXT_TAB =
+  "focus-field inline-flex min-h-10 shrink-0 cursor-pointer items-center whitespace-nowrap text-[14px] transition-colors duration-150";
+export const TEXT_TAB_ON = "font-semibold text-brand shadow-[inset_0_-2px_0_var(--ptec-brand)]";
+export const TEXT_TAB_OFF = "text-text-muted hover:text-text-heading";
 
-/** The anchor-nav id of the access panel — the phone dock watches it. */
+/** The anchor-nav id of the reading action — the phone dock watches it. */
 export const ACCESS_PANEL_ID = "thesis-access";

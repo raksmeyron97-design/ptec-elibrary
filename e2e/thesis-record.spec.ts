@@ -89,19 +89,24 @@ async function axe(page: Page) {
 test.describe("thesis record: every drawn action is one the server honours", () => {
   test("anonymous, readable: sign in to read — and the file route agrees it must", async ({ page }) => {
     await open(page, READABLE.path);
-    await expect(panelStatus(page)).toContainText("Sign in to read the full text");
+    await expect(panelStatus(page)).toContainText("Reading and downloading are free — sign in first.");
     const signIn = panel(page).getByRole("link", { name: "Sign in to read" });
     await expect(signIn).toHaveAttribute("href", `/auth/login?callbackUrl=${encodeURIComponent(READABLE.path)}`);
     await expect(page.getByRole("button", { name: "Read online" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
+    // No second sign-in prompt further down: the Preview section is drawn
+    // only for a reader the file route will serve.
+    await expect(page.locator("#full-text")).toHaveCount(0);
     expect(await routeStatus(page, READABLE.id, "file")).toBe(401);
   });
 
   test("profile incomplete: read online, no download — each exactly as the routes answer", async ({ page }) => {
     await signIn(page, "student@ptec.local");
     await open(page, READABLE.path);
-    await expect(panelStatus(page)).toContainText("You can read it here", { timeout: 20_000 });
+    await expect(panelStatus(page)).toContainText("Downloading needs your Download Access Profile", { timeout: 20_000 });
     await expect(panel(page).getByRole("button", { name: "Read online" })).toBeVisible();
+    // A reader who may read gets the Preview section and its Open reader.
+    await expect(page.locator("#full-text").getByRole("button", { name: "Open reader" })).toBeAttached();
     await expect(panel(page).getByRole("link", { name: "Complete profile to download" })).toHaveAttribute(
       "href",
       /\/dashboard\/settings\?section=download-profile&returnTo=%2Ftheses%2Freading-fluency-grade-3/,
@@ -114,7 +119,7 @@ test.describe("thesis record: every drawn action is one the server honours", () 
   test("open: read online and download — both authorized", async ({ page }) => {
     await signIn(page, "student2@ptec.local");
     await open(page, READABLE.path);
-    await expect(panelStatus(page)).toContainText("Full text available", { timeout: 20_000 });
+    await expect(panelStatus(page)).toContainText("Read it here, or download the PDF.", { timeout: 20_000 });
     await expect(panel(page).getByRole("button", { name: "Read online" })).toBeVisible();
     await expect(panel(page).getByRole("button", { name: "Download PDF" })).toBeVisible();
     expect(REFUSED).not.toContain(await routeStatus(page, READABLE.id, "file"));
@@ -124,7 +129,7 @@ test.describe("thesis record: every drawn action is one the server honours", () 
   test("Top 10: says why, draws no read control, and the file route refuses even a signed-in reader", async ({ page }) => {
     await signIn(page, "student2@ptec.local");
     await open(page, TOP_TEN.path);
-    await expect(panelStatus(page)).toContainText("Not available to read online");
+    await expect(panelStatus(page)).toContainText("so its full text is not shared online");
     await expect(panelStatus(page)).toContainText("most-downloaded theses (#4)");
     await expect(panel(page).getByRole("link", { name: "Contact the library" })).toBeVisible();
     for (const name of ["Read online", "Open reader", "Download PDF"]) {
@@ -148,7 +153,7 @@ test.describe("thesis record: every drawn action is one the server honours", () 
 
   test("no file: says so, offers to request a copy, lists no full-text section", async ({ page }) => {
     await open(page, NO_FILE.path);
-    await expect(panelStatus(page)).toContainText("No PDF deposited yet");
+    await expect(panelStatus(page)).toContainText("The full text has not been uploaded");
     await expect(panel(page).getByRole("link", { name: "Request a copy" })).toHaveAttribute("href", /\/contact\?/);
     await expect(page.locator("#full-text")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: /Full text/ })).toHaveCount(0);
@@ -162,23 +167,31 @@ test.describe("thesis record: every drawn action is one the server honours", () 
 });
 
 test.describe("thesis record: the page", () => {
-  test("one fact, one place: identity on the title page, the rest in the facts grid", async ({ page }) => {
+  test("identity in the Overview, the reference facts in one Details table", async ({ page }) => {
     await open(page, READABLE.path);
-    const title = page.locator("header", { has: page.getByRole("heading", { level: 1 }) });
-    await expect(title.locator('p[lang="km"]')).toHaveText("ភាពស្ទាត់ក្នុងការអាន នៅថ្នាក់ទី៣");
-    await expect(title).toContainText("Dr. Meas Sokhom");
-    const facts = page.getByRole("region", { name: "At a glance" });
-    await expect(facts).toContainText("Published");
-    // The advisor and the cohort are the title page's; the grid does not repeat them.
-    await expect(facts).not.toContainText("Dr. Meas Sokhom");
-    await expect(facts).not.toContainText("2023-2024");
+    const overview = page.locator("#overview");
+    await expect(overview.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(overview.locator('p[lang="km"]')).toHaveText("ភាពស្ទាត់ក្នុងការអាន នៅថ្នាក់ទី៣");
+    await expect(overview).toContainText("Dr. Meas Sokhom");
+    const details = page.getByRole("region", { name: "Details" });
+    await expect(details).toContainText("Published");
+    // The reference table repeats type, degree, faculty and cohort on
+    // purpose; the people stay the Overview's.
+    await expect(details).toContainText("2023-2024");
+    await expect(details).not.toContainText("Dr. Meas Sokhom");
+    await expect(details).toContainText("Permanent link");
   });
 
-  test("the section chips list only sections this record has, with counts", async ({ page }) => {
+  test("On this page lists only sections this record has, with counts", async ({ page }) => {
     await open(page, READABLE.path);
     const nav = page.getByRole("navigation", { name: "On this page" });
-    await expect(nav.getByRole("link")).toHaveText(["Abstract", "Contents5", "Full text", "References2"]);
-    for (const id of ["abstract", "contents", "full-text", "references"]) {
+    // The laptop rail names every section; the phone's tabs use short labels
+    // and leave out the Overview the reader is already looking at.
+    const expected = isPhone(page)
+      ? ["Abstract", "Contents5", "References2", "Details", "Cite", "Related"]
+      : ["Overview", "Abstract", "Contents5", "References2", "Details", "Cite this thesis", "Related theses"];
+    await expect(nav.getByRole("link")).toHaveText(expected);
+    for (const id of ["overview", "abstract", "contents", "references", "details", "cite", "related"]) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }
   });
@@ -206,19 +219,19 @@ test.describe("thesis record: the page", () => {
     await signIn(page, "student@ptec.local");
     await open(page, READABLE.path);
     // Wait for the viewer's answer, which is where the link would come from.
-    await expect(panelStatus(page)).toContainText("You can read it here", { timeout: 20_000 });
+    await expect(panelStatus(page)).toContainText("Downloading needs your Download Access Profile", { timeout: 20_000 });
     await expect(page.getByRole("link", { name: "Edit thesis" })).toHaveCount(0);
   });
 
   test("reads in Khmer on /km", async ({ page }) => {
     await open(page, `/km${TOP_TEN.path}`);
-    await expect(panelStatus(page)).toContainText("មិនអាចអានតាមអនឡាញបានទេ");
+    await expect(panelStatus(page)).toContainText("អត្ថបទពេញមិនត្រូវបានចែករំលែកតាមអនឡាញទេ");
     await expect(page.getByRole("heading", { level: 1 })).toHaveAttribute("lang", "en");
   });
 });
 
 test.describe("thesis record: phone", () => {
-  test("the first screen holds the title and the access panel's primary button", async ({ page }) => {
+  test("the first screen holds the title and the reading action's primary button", async ({ page }) => {
     test.skip(!isPhone(page), "the first-screen budget is a phone property");
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, READABLE.path);
@@ -275,7 +288,7 @@ test.describe("thesis record: accessibility at this project's viewport", () => {
   test("signed in (profile incomplete): no WCAG 2.1 A/AA violations", async ({ page }) => {
     await signIn(page, "student@ptec.local");
     await open(page, READABLE.path);
-    await expect(panelStatus(page)).toContainText("You can read it here", { timeout: 20_000 });
+    await expect(panelStatus(page)).toContainText("Downloading needs your Download Access Profile", { timeout: 20_000 });
     await axe(page);
   });
 });
