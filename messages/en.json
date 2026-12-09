@@ -9482,14 +9482,16 @@
         "heading": "How the library began",
         "yearBadge": "Founded {year}",
         "context": "Institutional context",
-        "imageAlt": "The PTEC Library reading room"
+        "imageAlt": "The PTEC Library reading room",
+        "short": "How it began"
       },
       "achievements": {
         "heading": "What the library has achieved",
         "intro": "Milestones the library reports in its own records.",
         "minimumPrefix": "More than",
         "titlesUnit": "titles",
-        "noFigure": "Figure awaiting confirmation"
+        "noFigure": "Figure awaiting confirmation",
+        "short": "Achievements"
       },
       "timeline": {
         "heading": "Timeline",
@@ -9507,7 +9509,9 @@
         "heading": "Where the library is heading",
         "label": "Strategic direction",
         "note": "These are stated goals, not completed work.",
-        "goalLabel": "The library's stated goal"
+        "goalLabel": "The library's stated goal",
+        "short": "Where we are heading",
+        "caption": "The library’s stated goal. The steps below are plans, not completed work."
       },
       "titleRich": "Our <accent>Journey</accent>"
     },

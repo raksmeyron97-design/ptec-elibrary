@@ -213,6 +213,14 @@ export const FUTURE_GOAL = {
   en: "To become a fully online library",
 };
 
+/** The words of FUTURE_GOAL the page sets in gold — a substring of the goal
+ *  in the same language. A phrase that no longer occurs in its goal (the
+ *  goal was reworded) simply highlights nothing. */
+export const FUTURE_GOAL_EMPHASIS = {
+  km: "អនឡាញពេញលេញ",
+  en: "fully online",
+};
+
 export const ROADMAP_ITEMS: RoadmapItem[] = [
   {
     id: "anytime-access",
