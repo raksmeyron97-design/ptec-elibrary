@@ -73,8 +73,11 @@ export default function OnThisPage({
     return () => observer.disconnect();
   }, [ids]);
 
-  // Keep the current tab visible in the phone's scrolling bar, without ever
-  // scrolling the PAGE (block: "nearest").
+  // Keep the current tab visible in the phone's scrolling bar by scrolling
+  // the BAR, never the page. scrollIntoView scrolls every scrollable
+  // ancestor, and while the phone header slides away this sticky bar moves,
+  // so even `block: "nearest"` could nudge the page under a reader's finger
+  // (or under a test's click) as the active section changed.
   useEffect(() => {
     if (variant !== "tabs") return;
     const el = activeRef.current;
@@ -83,7 +86,11 @@ export default function OnThisPage({
     const box = el.getBoundingClientRect();
     const barBox = bar.getBoundingClientRect();
     if (box.left >= barBox.left && box.right <= barBox.right) return;
-    el.scrollIntoView({ block: "nearest", inline: "center" });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    bar.scrollTo({
+      left: bar.scrollLeft + (box.left - barBox.left) - (barBox.width - box.width) / 2,
+      behavior: reduce ? "auto" : "smooth",
+    });
   }, [active, variant]);
 
   if (items.length === 0) return null;
