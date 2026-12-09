@@ -22,14 +22,14 @@ test.describe("Library Committee — public page", () => {
     await expect(chart).toBeVisible();
     // Two published seats → two nodes. The third seat is a draft and must not
     // appear anywhere on the page.
-    await expect(chart.locator(".org-node")).toHaveCount(2);
+    await expect(chart.locator("[data-org-node]")).toHaveCount(2);
     await expect(page.getByText("Reader Services Assistant")).toHaveCount(0);
 
     // The leadership group's office-holder is the first tier; tiers are a
     // list of lists, so the hierarchy is readable without the drawing.
-    const tiers = chart.locator("ol.org-chart__tiers > li");
+    const tiers = chart.locator("ol > li[data-org-tier]");
     await expect(tiers).toHaveCount(2);
-    await expect(tiers.first()).toHaveClass(/org-tier--leadership/);
+    await expect(tiers.first()).toHaveAttribute("data-org-tier", "leadership");
     await expect(tiers.first()).toContainText("Head Librarian");
     await expect(tiers.first()).toContainText("Chair");
     await expect(tiers.nth(1)).toContainText("Content Staff");
@@ -83,8 +83,9 @@ test.describe("Library Committee — public page", () => {
 
   test("keeps the Head's message hidden until the library supplies it", async ({ page }) => {
     await page.goto("/about/committee");
-    // The intro renders on its own; no letter is attributed to anyone.
-    await expect(page.getByRole("heading", { level: 2, name: "Library Committee" })).toBeVisible();
+    // The committee's purpose renders on its own; no letter is attributed to
+    // anyone.
+    await expect(page.getByRole("heading", { level: 2, name: "About the committee" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Message from the Head" })).toHaveCount(0);
   });
 
@@ -92,8 +93,11 @@ test.describe("Library Committee — public page", () => {
     await page.goto("/km/about/committee");
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toContainText("គណៈកម្មការបណ្ណាល័យ");
-    // The other language is stacked beneath, never joined on one line.
-    await expect(heading).toContainText("Library Committee");
+    // The other language is stacked beneath the heading as its own line,
+    // tagged with its own language — never joined into the h1.
+    const secondary = heading.locator("xpath=following-sibling::p[1]");
+    await expect(secondary).toHaveAttribute("lang", "en");
+    await expect(secondary).toHaveText("Library Committee");
     // The chart's title is printed in BOTH scripts on either locale, as the
     // college's poster does.
     const chart = page.getByRole("figure");

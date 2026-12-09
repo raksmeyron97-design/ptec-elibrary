@@ -189,7 +189,7 @@ export default async function TeamPage({
       : null;
 
   const sectionNav = [
-    { id: "overview", label: tt("overview.short") },
+    { id: "members", label: tt("overview.short") },
     ...rosterSections(groups, locale, tRoster("unsectioned")),
     { id: "contact", label: tt("contact.short") },
   ];
@@ -228,7 +228,7 @@ export default async function TeamPage({
           DERIVED from real data. No placeholder people are ever invented:
           when nothing is published the page says so and routes the reader
           to the official desk. */}
-      <AboutSection id="overview" title={tt("overview.heading")} description={tt("mission.body")}>
+      <AboutSection id="members" title={tt("overview.heading")} description={tt("mission.body")}>
         {members.length === 0 ? (
           <EmptyContentState
             title={tt("empty.heading")}

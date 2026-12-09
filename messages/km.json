@@ -9842,7 +9842,8 @@
         "deskLabel": "តុផ្ដល់សេវាបណ្ណាល័យ",
         "emailLabel": "អ៊ីមែល",
         "hoursLabel": "ម៉ោង",
-        "addressLabel": "អាសយដ្ឋាន"
+        "addressLabel": "អាសយដ្ឋាន",
+        "short": "ទំនាក់ទំនង"
       },
       "department": "ដេប៉ាតឺម៉ង់ស្រាវជ្រាវអប់រំ និងបណ្ណាល័យ",
       "headline": {
@@ -9863,9 +9864,19 @@
         "heading": "ក្រុមក្នុងគណៈកម្មការ",
         "viewMembers": "មើលសមាជិក",
         "viewMembersOf": "មើលសមាជិក៖ {group}",
-        "count": "{count, plural, other {# នាក់}}"
+        "count": "{count, plural, other {# នាក់}}",
+        "short": "ក្រុម"
       },
-      "titleRich": "<accent>គណៈកម្មការ</accent>បណ្ណាល័យ"
+      "titleRich": "<accent>គណៈកម្មការ</accent>បណ្ណាល័យ",
+      "about": {
+        "heading": "អំពីគណៈកម្មការ",
+        "short": "អំពី"
+      },
+      "stats": {
+        "members": "សមាជិក",
+        "groups": "ក្រុម",
+        "leadershipRoles": "តួនាទីដឹកនាំ"
+      }
     },
     "onThisPage": "នៅលើទំព័រនេះ",
     "switcher": {
