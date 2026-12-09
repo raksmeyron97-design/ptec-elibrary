@@ -1,32 +1,30 @@
 "use client";
 
-// The record's abstract, with the shared reader controls (text zoom +
-// distraction-free fullscreen reader) and the keywords that search the
-// collection. Thesis abstracts are plain text with no inline
-// citations, so the body is simple paragraphs — the zoom, fullscreen dialog,
-// focus management, and i18n all come from components/ui/reader/*.
+// The record's abstract and the keywords that search the collection.
 //
-// A thesis may also carry its abstract in Khmer (`abstract_km`, 0160). Then a
-// two-button switch offers both, each named in its own language, and a reader
-// on /km starts on the Khmer one. The switch is offered only when the two are
+// Body text only: the word count, the read time and the A−/A+ size control
+// that used to sit over it are gone — they were a toolbar on a 250-word
+// paragraph, and the browser's own zoom already does the last job.
+//
+// A thesis may also carry its abstract in Khmer (`abstract_km`, 0160). Then two
+// text tabs offer both, each named in its own language, and a reader on /km
+// starts on the Khmer one. The switch is offered only when the two are
 // genuinely different languages: a Khmer abstract stored twice is one abstract.
+//
+// On a phone the abstract is clamped to about six lines with a "Read full
+// abstract" button; the whole text is in the HTML either way.
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Clock, FileText } from "lucide-react";
-import { LABEL, SECTION_HEADING } from "./styles";
 import { Link } from "@/i18n/navigation";
-import ReaderDialog from "@/components/ui/reader/ReaderDialog";
-import ReaderToolbar from "@/components/ui/reader/ReaderToolbar";
-import { useReaderPreferences } from "@/components/ui/reader/useReaderPreferences";
+import { SECTION_HEADING, TEXT_LINK_BUTTON, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "./styles";
 
-const WORDS_PER_MINUTE = 200;
-
-type ReaderScaleStyle = CSSProperties & { "--reader-scale": number };
+/** Keywords shown before "+N more". */
+const KEYWORDS_SHOWN = 8;
 
 // Split into paragraphs on blank lines only. Single newlines are almost always
 // PDF hard-wrap artifacts in stored thesis abstracts, so they collapse to spaces
-// and the text reflows naturally at every zoom level (matching the prior render).
+// and the text reflows naturally.
 function toParagraphs(text: string): string[] {
   return text
     .split(/\n{2,}/)
@@ -34,30 +32,17 @@ function toParagraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Latin theses use the sans stack; Khmer-dominant abstracts use the serif Khmer face. */
+/** Latin theses use the sans stack; Khmer-dominant abstracts use the Khmer face. */
 function isKhmerDominant(text: string): boolean {
   const khmer = (text.match(/[ក-៿]/g) ?? []).length;
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;
   return khmer > latin;
 }
 
-function AbstractBody({ paragraphs }: { paragraphs: string[] }) {
-  return (
-    <>
-      {paragraphs.map((paragraph, index) => (
-        <p key={index} className={index === 0 ? "" : "mt-[0.9em]"}>
-          {paragraph}
-        </p>
-      ))}
-    </>
-  );
-}
-
 export default function AbstractBlock({
   abstract,
   abstractKm,
   keywords,
-  title,
   locale = "en",
 }: {
   abstract: string;
@@ -65,21 +50,11 @@ export default function AbstractBlock({
   abstractKm?: string | null;
   /** Each one searches the theses listing's own keyword facet. */
   keywords: string[];
-  title: string;
-  /** Page locale — drives the reader header/eyebrow typography and chrome. */
+  /** Page locale — a reader on /km starts on the Khmer abstract. */
   locale?: string;
 }) {
   const t = useTranslations("abstractReader");
-  const [readerOpen, setReaderOpen] = useState(false);
-  const openReaderButtonRef = useRef<HTMLButtonElement>(null);
-  const {
-    textSize,
-    decreaseTextSize,
-    increaseTextSize,
-    resetTextSize,
-    canDecrease,
-    canIncrease,
-  } = useReaderPreferences();
+  const tDetail = useTranslations("thesisDetail");
 
   const primary = abstract.trim();
   const km = abstractKm?.trim() ?? "";
@@ -87,51 +62,40 @@ export default function AbstractBlock({
   const [showKm, setShowKm] = useState(bilingual && locale === "km");
   const current = bilingual && showKm ? km : abstract;
 
-  const trimmed = current.trim();
   const paragraphs = toParagraphs(current);
-  const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
-  const readingMinutes = words > 0 ? Math.max(1, Math.round(words / WORDS_PER_MINUTE)) : 0;
-  const khmer = trimmed ? isKhmerDominant(trimmed) : false;
-  const bodyLang = khmer ? "km" : "en";
-  const bodyFont = khmer ? "font-kh" : "font-sans";
-  const contentStyle: ReaderScaleStyle = { "--reader-scale": textSize / 100 };
-  const heading = t("heading");
+  const khmer = current.trim() ? isKhmerDominant(current) : false;
 
-  const body =
-    paragraphs.length > 0 ? (
-      <AbstractBody paragraphs={paragraphs} />
-    ) : (
-      <p className="text-text-muted">{t("none")}</p>
-    );
+  // The phone clamp. `clamps` is measured, so a short abstract gets no button.
+  const [expanded, setExpanded] = useState(false);
+  const [clamps, setClamps] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || expanded) return;
+    const measure = () => setClamps(el.scrollHeight > el.clientHeight + 1);
+    // A ResizeObserver reports once as soon as it observes, so it is also
+    // the first measurement; without one, measure once.
+    if (typeof ResizeObserver !== "function") {
+      measure();
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded, current]);
+
+  const [allKeywords, setAllKeywords] = useState(false);
+  const shownKeywords = allKeywords ? keywords : keywords.slice(0, KEYWORDS_SHOWN);
+  const moreKeywords = keywords.length - KEYWORDS_SHOWN;
 
   return (
     <div>
-      {/* Heading row: the section title, the reading stats as its caption,
-          the language switch and reading controls flush right. */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="abstract-heading" className={SECTION_HEADING}>
-            {heading}
-          </h2>
-          {words > 0 && (
-            <p className="mt-1 flex flex-wrap items-center gap-3 text-[12px] text-text-muted">
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("minRead", { count: readingMinutes })}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("wordCount", { count: words })}
-              </span>
-            </p>
-          )}
-        </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h2 id="abstract-heading" className={SECTION_HEADING}>
+          {t("heading")}
+        </h2>
         {bilingual && (
-          <div
-            role="group"
-            aria-label={t("languageAria")}
-            className="inline-flex gap-0.5 rounded-lg border border-reader-control-border bg-bg-surface p-[3px]"
-          >
+          <div role="group" aria-label={t("languageAria")} className="flex gap-[18px]">
             {([
               [false, t("languageEn"), "en"],
               [true, t("languageKm"), "km"],
@@ -141,79 +105,79 @@ export default function AbstractBlock({
                 type="button"
                 lang={lang}
                 aria-pressed={showKm === isKm}
-                onClick={() => setShowKm(isKm)}
-                className={`min-h-[32px] cursor-pointer rounded-md px-3 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 [&:lang(km)]:font-kh [&:lang(km)]:text-[14px] [&:lang(km)]:font-normal ${
-                  showKm === isKm ? "bg-brand text-brand-contrast" : "text-text-muted hover:bg-paper hover:text-text-heading"
-                }`}
+                onClick={() => {
+                  setShowKm(isKm);
+                  setExpanded(false);
+                }}
+                className={`${TEXT_TAB} [&:lang(km)]:font-kh ${showKm === isKm ? TEXT_TAB_ON : TEXT_TAB_OFF}`}
               >
                 {label}
               </button>
             ))}
           </div>
         )}
-        <ReaderToolbar
-          textSize={textSize}
-          canDecrease={canDecrease}
-          canIncrease={canIncrease}
-          onDecrease={decreaseTextSize}
-          onIncrease={increaseTextSize}
-          onReset={resetTextSize}
-          mode="inline"
-          onOpen={() => setReaderOpen(true)}
-          announce={!readerOpen}
-          actionButtonRef={openReaderButtonRef}
-        />
       </div>
 
-      {/* The measure is capped here rather than on the wrapper, so the
-          heading row and the keyword list still span the column while the
-          running text stays at a readable ~68 characters. */}
-      <div className="mt-4 max-w-[68ch]">
-        <div
-          lang={bodyLang}
-          className={`abstract-reader-copy text-text-body ${bodyFont}`}
-          style={contentStyle}
+      <div
+        ref={bodyRef}
+        id="abstract-body"
+        lang={khmer ? "km" : "en"}
+        className={`mt-3.5 max-w-[68ch] text-[16px] text-text-body ${khmer ? "font-kh leading-[1.85]" : "font-sans leading-[1.75]"} ${
+          expanded ? "" : "max-lg:line-clamp-6"
+        }`}
+      >
+        {paragraphs.length > 0 ? (
+          paragraphs.map((paragraph, index) => (
+            <p key={index} className={index === 0 ? "" : "mt-[0.9em]"}>
+              {paragraph}
+            </p>
+          ))
+        ) : (
+          <p className="text-text-muted">{t("none")}</p>
+        )}
+      </div>
+      {(clamps || expanded) && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="abstract-body"
+          onClick={() => setExpanded((v) => !v)}
+          className="focus-field mt-1.5 inline-flex min-h-10 cursor-pointer items-center rounded-sm text-[14px] font-semibold text-brand hover:underline lg:hidden"
         >
-          {body}
-        </div>
-      </div>
-
-      {keywords.length > 0 && (
-        <div className="mt-6">
-          <h3 className={LABEL}>{t("keywordsHeading")}</h3>
-          <ul className="mt-2.5 flex flex-wrap gap-2">
-            {keywords.map((kw) => (
-              <li key={kw}>
-                <Link
-                  href={`/theses?keyword=${encodeURIComponent(kw)}`}
-                  className="inline-flex min-h-8 items-center rounded-full border border-border bg-bg-surface px-3 text-[13.5px] font-medium text-text-heading transition-colors duration-150 hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
-                >
-                  {kw}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+          {expanded ? tDetail("showFewer") : tDetail("readFullAbstract")}
+        </button>
       )}
 
-      <ReaderDialog
-        open={readerOpen}
-        onClose={() => setReaderOpen(false)}
-        eyebrow={heading}
-        title={title}
-        locale={locale}
-        textSize={textSize}
-        canDecrease={canDecrease}
-        canIncrease={canIncrease}
-        onDecrease={decreaseTextSize}
-        onIncrease={increaseTextSize}
-        onReset={resetTextSize}
-        returnFocusRef={openReaderButtonRef}
-      >
-        <div lang={bodyLang} className={bodyFont}>
-          {body}
-        </div>
-      </ReaderDialog>
+      {keywords.length > 0 && (
+        <p className="mt-5 max-w-[68ch] text-[14px] leading-[1.8] text-text-body">
+          <span className="font-semibold text-text-heading">{t("keywordsHeading")} </span>
+          {shownKeywords.map((kw, i) => (
+            <span key={kw}>
+              {i > 0 && ", "}
+              <Link
+                href={`/theses?keyword=${encodeURIComponent(kw)}`}
+                lang={isKhmerDominant(kw) ? "km" : undefined}
+                className="focus-field rounded-sm text-brand hover:underline [&:lang(km)]:font-kh"
+              >
+                {kw}
+              </Link>
+            </span>
+          ))}
+          {moreKeywords > 0 && (
+            <>
+              {" "}
+              <button
+                type="button"
+                aria-expanded={allKeywords}
+                onClick={() => setAllKeywords((v) => !v)}
+                className={TEXT_LINK_BUTTON}
+              >
+                {allKeywords ? tDetail("showFewer") : tDetail("moreCount", { count: moreKeywords })}
+              </button>
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import Image from "next/image";
+import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
@@ -7,18 +8,17 @@ import ThesisViewPing from "@/components/ui/theses/ThesisViewPing";
 import type { RelatedThesis, ThesisRecord } from "@/lib/theses/record";
 import ThesisTitleBlock from "./ThesisTitleBlock";
 import AccessPanel from "./AccessPanel";
-import FactsGrid from "./FactsGrid";
-import SectionNav from "./SectionNav";
-import ReadingSection from "./ReadingSection";
+import SectionNav, { type SectionNavItem } from "./SectionNav";
 import AbstractBlock from "./AbstractBlock";
 import ContentsList from "./ContentsList";
 import FullTextPreview from "./FullTextPreview";
 import ReferenceList from "./ReferenceList";
+import DetailsTable from "./DetailsTable";
 import CitePanel from "./CitePanel";
-import RecordStatus from "./RecordStatus";
 import RelatedTheses from "./RelatedTheses";
 import ActionDock from "./ActionDock";
 import ThesisEditLink from "./ThesisEditLink";
+import { SECTION, SECTION_HEADING } from "./styles";
 
 /**
  * The thesis record page, composed from its record (lib/theses/record.ts).
@@ -28,12 +28,16 @@ import ThesisEditLink from "./ThesisEditLink";
  * may do. The viewer's own state arrives in the browser (useThesisAccess), so
  * this markup is the same for every visitor.
  *
- * One grid, two arrangements. Below `lg` it is a single column in reading
- * order: title page → access → facts and the reading card → citation →
- * record status. At `lg` the rail (access + citation) is ONE sticky unit in
- * its own column. The rail wrapper is `display: contents` below `lg`, so its
- * two cards take their places in the column through `order` while each is
- * mounted exactly once — the phone dock watches the access panel's id.
+ * One background, hairlines between sections, one primary action, one
+ * Details table — the book record page's system. One grid, two arrangements:
+ *
+ *   phone   Overview → reading action → sticky section tabs → sections
+ *   lg      a sticky 260px rail (cover, reading action, Save · Share · Cite,
+ *           On this page) beside the Overview and the sections
+ *
+ * The rail is ONE element in both: below `lg` its cover and rail index are
+ * hidden and it sits, by `order`, between the Overview and the sections, so
+ * the reading action is mounted exactly once — the phone dock watches its id.
  */
 export default function ThesisRecordView({
   record,
@@ -54,118 +58,142 @@ export default function ThesisRecordView({
 }) {
   const t = useTranslations("thesisDetail");
   const tNav = useTranslations("nav");
+  const tCite = useTranslations("cite");
   const has = (id: string) => record.sections.some((s) => s.id === id);
+  const count = (id: string) => record.sections.find((s) => s.id === id)?.count;
+
+  // The sections this record has, in page order. The Preview is not listed:
+  // it exists only for a reader who can open the file, which the cached
+  // markup cannot know.
+  const sections: SectionNavItem[] = [
+    ...(has("abstract") ? [{ id: "abstract", label: t("sectionAbstract") }] : []),
+    ...(has("contents") ? [{ id: "contents", label: t("sectionContents"), count: count("contents") }] : []),
+    ...(has("references") ? [{ id: "references", label: t("sectionReferences"), count: count("references") }] : []),
+    { id: "details", label: t("details") },
+    { id: "cite", label: tCite("citeThesis"), short: tCite("cite") },
+    ...(related.length > 0 ? [{ id: "related", label: t("relatedTitle"), short: t("relatedShort") }] : []),
+  ];
 
   return (
     // One <article> holding one <h1>. `scroll-smooth` is set here rather than
     // globally so the section anchors glide; it defers to reduced motion.
-    <article className="scroll-smooth bg-bg-app pb-24 lg:pb-16">
+    <article className="scroll-smooth bg-bg-body pb-28 lg:pb-24">
       {seo}
       <ThesisViewPing id={record.id} />
 
-      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3 py-4 sm:py-5">
-          <BreadcrumbNav className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] font-medium text-text-muted">
-            <Link href="/" className="rounded-sm transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50">
+      <div className="page-container">
+        <div className="flex min-h-11 items-center gap-3 pt-3 lg:pt-6">
+          {/* A phone gets one step back; a laptop gets the trail. */}
+          <Link
+            href="/theses"
+            className="focus-field inline-flex min-h-11 items-center gap-1.5 rounded-sm text-[14px] font-medium text-text-muted hover:text-brand lg:hidden"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {tNav("theses")}
+          </Link>
+          <BreadcrumbNav className="hidden min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-text-muted lg:flex">
+            <Link href="/" className="focus-field rounded-sm hover:text-brand hover:underline">
               {tNav("home")}
             </Link>
-            <ChevronRight className="h-3.5 w-3.5 text-border-strong" aria-hidden="true" />
-            <Link href="/theses" className="rounded-sm transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50">
+            <span aria-hidden="true" className="text-border-strong">/</span>
+            <Link href="/theses" className="focus-field rounded-sm hover:text-brand hover:underline">
               {tNav("theses")}
             </Link>
-            {/* The current crumb is the title printed just below it; on a
-                phone it would wrap the trail onto a second line. */}
-            <ChevronRight className="hidden h-3.5 w-3.5 text-border-strong sm:block" aria-hidden="true" />
-            <span aria-current="page" className="hidden max-w-[46ch] truncate text-text-heading sm:inline">
-              {record.title.text}
+            <span aria-hidden="true" className="text-border-strong">/</span>
+            <span className="text-text-body">
+              {record.typeLabel}
             </span>
           </BreadcrumbNav>
           <ThesisEditLink id={record.id} recordAccess={record.access} />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_336px] lg:gap-x-8">
-          <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="mt-2 flex flex-col lg:mt-8 lg:grid lg:grid-cols-[260px_minmax(0,800px)] lg:gap-x-16">
+          <div className="order-1 min-w-0 lg:col-start-2 lg:row-start-1">
             <ThesisTitleBlock record={record} />
           </div>
 
-          <div className="contents lg:sticky lg:top-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:block lg:max-h-[calc(100dvh-3rem)] lg:space-y-5 lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:p-0.5">
-            <div className="order-2 min-w-0">
-              <AccessPanel
-                id={record.id}
+          <aside className="order-2 mt-6 min-w-0 lg:sticky lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]">
+            <div className="hidden lg:mb-5 lg:block">
+              <Cover record={record} />
+            </div>
+            <AccessPanel
+              id={record.id}
+              title={record.title.text}
+              recordAccess={record.access}
+              path={record.path}
+              permalink={record.permalink}
+              signInHref={record.signInHref}
+              contactHref={record.contactHref}
+            />
+            <div className="mt-4 hidden lg:block">
+              <SectionNav variant="rail" items={[{ id: "overview", label: t("overview") }, ...sections]} />
+            </div>
+          </aside>
+
+          <div className="order-3 min-w-0 lg:col-start-2 lg:row-start-2">
+            <SectionNav variant="tabs" items={sections} />
+
+            {has("abstract") && (
+              <section id="abstract" aria-labelledby="abstract-heading" className={`${SECTION} max-lg:mt-0 max-lg:border-t-0`}>
+                <AbstractBlock
+                  abstract={record.abstract}
+                  abstractKm={record.abstractKm}
+                  keywords={record.keywords}
+                  locale={locale}
+                />
+              </section>
+            )}
+            {has("contents") && (
+              <section id="contents" aria-labelledby="contents-heading" className={`${SECTION} ${has("abstract") ? "" : "max-lg:mt-0 max-lg:border-t-0"}`}>
+                <ContentsList entries={record.contents} />
+              </section>
+            )}
+            {has("full-text") && (
+              <FullTextPreview
+                reportId={record.id}
                 title={record.title.text}
                 recordAccess={record.access}
-                path={record.path}
-                permalink={record.permalink}
-                signInHref={record.signInHref}
-                contactHref={record.contactHref}
+                reportEmail={reportEmail}
               />
-            </div>
-            <div className="order-4 min-w-0">
-              <CitePanel citations={record.citations} permalink={record.permalink} />
-            </div>
-          </div>
-
-          <div className="order-3 min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
-            <FactsGrid facts={record.facts} />
-
-            {record.sections.length > 0 && (
-              <div>
-                <SectionNav sections={record.sections} />
-                {/* The reading card: every content section in ONE surface
-                    with hairlines between, not a stack of boxes. */}
-                <div className="divide-y divide-divider rounded-2xl border border-border bg-bg-surface shadow-sm">
-                  {has("abstract") && (
-                    <ReadingSection id="abstract" labelledBy="abstract-heading">
-                      <AbstractBlock
-                        abstract={record.abstract}
-                        abstractKm={record.abstractKm}
-                        keywords={record.keywords}
-                        title={record.title.text}
-                        locale={locale}
-                      />
-                    </ReadingSection>
-                  )}
-                  {has("contents") && (
-                    <ReadingSection id="contents" title={t("sectionContents")} count={record.contents.length}>
-                      <ContentsList entries={record.contents} />
-                    </ReadingSection>
-                  )}
-                  {has("full-text") && (
-                    <ReadingSection id="full-text" title={t("sectionFullText")}>
-                      <FullTextPreview
-                        reportId={record.id}
-                        title={record.title.text}
-                        recordAccess={record.access}
-                        signInHref={record.signInHref}
-                        reportEmail={reportEmail}
-                      />
-                    </ReadingSection>
-                  )}
-                  {has("references") && (
-                    <ReadingSection id="references" title={t("sectionReferences")} count={record.references.length}>
-                      <ReferenceList references={record.references} />
-                    </ReadingSection>
-                  )}
-                </div>
-              </div>
             )}
-          </div>
+            {has("references") && (
+              <section id="references" aria-labelledby="references-heading" className={SECTION}>
+                <h2 id="references-heading" className={SECTION_HEADING}>
+                  {t("sectionReferences")}
+                </h2>
+                <ReferenceList references={record.references} />
+              </section>
+            )}
 
-          <div className="order-5 min-w-0 lg:col-start-1 lg:row-start-3">
-            <RecordStatus
-              verifiedAt={record.verifiedAt}
-              views={record.metrics.views}
-              downloads={record.metrics.downloads}
-              reportHref={record.reportHref}
-            />
+            <DetailsTable record={record} />
+            <CitePanel citations={record.citations} />
+            <RelatedTheses items={related} />
+            {connections}
           </div>
         </div>
-
-        <RelatedTheses items={related} />
-        {connections}
       </div>
 
       <ActionDock id={record.id} recordAccess={record.access} signInHref={record.signInHref} />
     </article>
+  );
+}
+
+/**
+ * The cover, as the book page draws one: 3:4, a 6px radius and a soft shadow.
+ * Most theses have none; then a quiet plate with the college's seal and the
+ * type, so the rail keeps its shape without pretending to be a cover.
+ */
+function Cover({ record }: { record: ThesisRecord }) {
+  return (
+    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-bg-surface shadow-[0_1px_2px_rgba(11,21,48,0.06),0_12px_32px_rgba(11,21,48,0.12)]">
+      {record.coverUrl ? (
+        <Image src={record.coverUrl} alt="" fill sizes="260px" className="object-cover" />
+      ) : (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+          <Image src="/logo.png" alt="" width={64} height={64} className="size-16 opacity-80" />
+          <span className="text-[13px] font-medium text-text-muted">{record.typeLabel}</span>
+        </div>
+      )}
+    </div>
   );
 }

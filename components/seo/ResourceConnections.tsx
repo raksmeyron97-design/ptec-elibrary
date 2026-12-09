@@ -1,6 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { hubLinkLabel, resolveAuthorLinks, resolveSubjectLinks } from "@/lib/resources/connections";
+import {
+  hubLinkLabel,
+  resolveAuthorLinks,
+  resolveSubjectLinks,
+} from "@/lib/resources/connections";
 
 /**
  * The "what is this connected to" block on a resource detail page: the subject
@@ -28,6 +32,7 @@ export default async function ResourceConnections({
   authorNames = [],
   className,
   variant = "default",
+  headingClassName,
 }: {
   locale: string;
   /** The record's subject name(s) — one for a book or thesis, several for a
@@ -38,7 +43,9 @@ export default async function ResourceConnections({
   className?: string;
   /** "plain": the book page's sentence-case section heading and soft chips —
    *  uppercase tracking labels do not work for Khmer. */
-  variant?: "default" | "plain";
+  variant?: "default" | "plain" | "links";
+  /** "links": the heading's classes — the host page's own section heading. */
+  headingClassName?: string;
 }) {
   const [subjects, authors, t, tAuthors] = await Promise.all([
     resolveSubjectLinks(subjectNames),
@@ -59,33 +66,70 @@ export default async function ResourceConnections({
       <h2
         id="resource-connections"
         className={
-          variant === "plain"
-            ? "text-[18px] font-semibold text-text-heading"
-            : "text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted"
+          variant === "links"
+            ? (headingClassName ??
+              "text-[18px] font-semibold text-text-heading")
+            : variant === "plain"
+              ? "text-[18px] font-semibold text-text-heading"
+              : "text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted"
         }
       >
         {t("connectionsHeading")}
       </h2>
-      <div className={`flex flex-wrap gap-2 ${variant === "plain" ? "mt-4" : "mt-3"}`}>
-        {subjects.map((subject) => (
-          <ConnectionChip
-            key={subject.href}
-            href={subject.href}
-            label={hubLinkLabel(subject, locale)}
-            kind={t("eyebrow")}
-            plain={variant === "plain"}
-          />
-        ))}
-        {authors.map((author) => (
-          <ConnectionChip
-            key={author.href}
-            href={author.href}
-            label={author.name}
-            kind={tAuthors("eyebrow")}
-            plain={variant === "plain"}
-          />
-        ))}
-      </div>
+      {variant === "links" ? (
+        // A plain list, one hub per row: what it is, then the link. The
+        // thesis record page draws no chips or cards.
+        <ul className="mt-2">
+          {[
+            ...subjects.map((subject) => ({
+              href: subject.href,
+              label: hubLinkLabel(subject, locale),
+              kind: t("eyebrow"),
+            })),
+            ...authors.map((author) => ({
+              href: author.href,
+              label: author.name,
+              kind: tAuthors("eyebrow"),
+            })),
+          ].map((item) => (
+            <li
+              key={item.href}
+              className="border-b border-divider py-3 text-[14.5px] leading-[1.6] last:border-b-0"
+            >
+              <span className="text-text-muted">{item.kind} · </span>
+              <Link
+                href={item.href}
+                className="focus-field rounded-sm font-medium text-brand hover:underline"
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div
+          className={`flex flex-wrap gap-2 ${variant === "plain" ? "mt-4" : "mt-3"}`}
+        >
+          {subjects.map((subject) => (
+            <ConnectionChip
+              key={subject.href}
+              href={subject.href}
+              label={hubLinkLabel(subject, locale)}
+              kind={t("eyebrow")}
+              plain={variant === "plain"}
+            />
+          ))}
+          {authors.map((author) => (
+            <ConnectionChip
+              key={author.href}
+              href={author.href}
+              label={author.name}
+              kind={tAuthors("eyebrow")}
+              plain={variant === "plain"}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

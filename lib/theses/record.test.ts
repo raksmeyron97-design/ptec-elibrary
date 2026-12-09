@@ -63,6 +63,8 @@ describe("buildThesisRecord — one fact, one place", () => {
     expect(r.institution).toEqual({
       name: "Phnom Penh Teacher Education College",
       faculty: "Primary Education",
+      // The theses listing filtered to this program and faculty.
+      facultyHref: "/theses?program=b_ed_12_4&faculty=primary",
       cohort: "cohortNumber(number=12)",
       academicYear: "2023–2024",
     });
