@@ -171,7 +171,7 @@ export default function PathsFilterBar({
         <div
           role="group"
           aria-label={t("filterLevel")}
-          className="grid grid-cols-4 gap-1 rounded-md bg-paper p-1 lg:inline-grid lg:w-auto"
+          className="flex gap-1 rounded-md bg-paper p-1 lg:inline-flex"
         >
           {VALID_LEVELS.map((level) => {
             const isSelected = currentLevel === level;
@@ -182,7 +182,7 @@ export default function PathsFilterBar({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setParam("level", level, "all")}
-                className={`focus-field min-h-11 rounded-md px-3 text-small font-medium transition-colors duration-150 lg:min-h-9 ${
+                className={`focus-field min-h-11 flex-auto whitespace-nowrap rounded-md px-2 text-small font-medium transition-colors duration-150 lg:min-h-9 lg:flex-none lg:px-3 ${
                   isSelected
                     ? "border border-divider bg-bg-surface text-text-heading"
                     : "border border-transparent text-text-muted hover:text-text-heading"

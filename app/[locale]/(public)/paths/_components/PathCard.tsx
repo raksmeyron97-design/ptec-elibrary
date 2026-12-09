@@ -71,7 +71,7 @@ export default function PathCard({
       <div className="flex flex-1 flex-col p-5">
         {meta && <LangText as="p" text={meta} locale={locale} className="text-small font-medium text-brand" />}
 
-        <h3 className="mt-2 line-clamp-2 text-h3 font-semibold text-text-heading transition-colors duration-150 group-hover:text-brand">
+        <h3 className={`mt-2 ${locale === "km" ? "line-clamp-3" : "line-clamp-2"} text-h3 font-semibold text-text-heading transition-colors duration-150 group-hover:text-brand`}>
           <LangText text={title} locale={locale} />
         </h3>
 
