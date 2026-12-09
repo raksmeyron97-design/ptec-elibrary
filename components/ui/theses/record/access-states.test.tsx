@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 
 import enMessages from "@/messages/en.json";
@@ -70,7 +70,6 @@ const fullText = () =>
       reportId: "r1",
       title: "A thesis",
       recordAccess: ACCESS.sign_in,
-      signInHref: "/auth/login?callbackUrl=%2Ftheses%2Fsample",
     }),
   );
 
@@ -78,7 +77,7 @@ describe("AccessPanel — one sentence and one verb per state", () => {
   it("open: Read online first, then Download PDF", () => {
     as(ACCESS.open);
     panel();
-    expect(screen.getByRole("status").textContent).toMatch(/Full text available/);
+    expect(screen.getByRole("status").textContent).toBe(enMessages.thesisDetail.accessOpenBody);
     const buttons = screen.getAllByRole("button").map((b) => b.textContent);
     expect(buttons.slice(0, 2)).toEqual(["Read online", "Download PDF"]);
   });
@@ -86,6 +85,7 @@ describe("AccessPanel — one sentence and one verb per state", () => {
   it("profile_incomplete: Read online, and the profile link returns here", () => {
     as(ACCESS.profile_incomplete);
     panel();
+    expect(screen.getByRole("status").textContent).toBe(enMessages.thesisDetail.accessProfileBody);
     expect(screen.getByRole("button", { name: "Read online" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
     const link = screen.getByRole("link", { name: "Complete profile to download" });
@@ -95,6 +95,7 @@ describe("AccessPanel — one sentence and one verb per state", () => {
   it("sign_in: one Sign in to read link back to this record, and no read button", () => {
     as(ACCESS.sign_in);
     panel();
+    expect(screen.getByRole("status").textContent).toBe(enMessages.thesisDetail.accessSignInHint);
     expect(screen.getByRole("link", { name: "Sign in to read" }).getAttribute("href")).toBe(
       "/auth/login?callbackUrl=%2Ftheses%2Fsample",
     );
@@ -120,7 +121,7 @@ describe("AccessPanel — one sentence and one verb per state", () => {
   it("no_file: says so, and offers to request a copy", () => {
     as(ACCESS.no_file);
     panel();
-    expect(screen.getByRole("status").textContent).toMatch(/No PDF deposited yet/);
+    expect(screen.getByRole("status").textContent).toBe(enMessages.thesisDetail.noPdfPanelBody);
     expect(screen.getByRole("link", { name: "Request a copy" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Read online" })).toBeNull();
   });
@@ -129,39 +130,58 @@ describe("AccessPanel — one sentence and one verb per state", () => {
     as(ACCESS.sign_in, true);
     panel();
     expect(screen.queryByRole("link", { name: "Sign in to read" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toMatch(/Checking your access/);
+    expect(screen.getByRole("status").textContent).toBe(enMessages.thesisDetail.accessCheckingBody);
   });
 
   it("reads in Khmer on /km", () => {
     as(ACCESS.protected);
     panel("km");
-    expect(screen.getByText(kmMessages.thesisDetail.accessProtectedTitle)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(
+      kmMessages.thesisDetail.accessProtectedTopTen.replace("{count}", "10").replace("{rank}", "3"),
+    );
     expect(screen.getByRole("link", { name: kmMessages.thesisDetail.accessContact })).toBeTruthy();
   });
 });
 
 describe("FullTextPreview — the reader mounts only when the file route will serve it", () => {
-  it("open: Open reader mounts the viewer, as does Read online elsewhere on the page", () => {
+  it("open: a Preview section whose Open reader mounts the viewer, as does Read online elsewhere", () => {
     as(ACCESS.open);
     fullText();
+    expect(screen.getByRole("heading", { level: 2, name: "Preview" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open reader" }));
     expect(screen.getByTestId("pdf-viewer")).toBeTruthy();
   });
 
-  it("protected (a rank that moved since the page was cached): no viewer, even from the reader event", () => {
-    as(ACCESS.protected);
+  it("the reader event mounts the viewer for a reader who may read", () => {
+    as(ACCESS.profile_incomplete);
     fullText();
+    act(() => {
+      window.dispatchEvent(new CustomEvent("thesis-reader-open"));
+    });
+    expect(screen.getByTestId("pdf-viewer")).toBeTruthy();
+  });
+
+  it("protected (a rank that moved since the page was cached): no section and no viewer, even from the reader event", () => {
+    as(ACCESS.protected);
+    const { container } = fullText();
     expect(screen.queryByRole("button", { name: "Open reader" })).toBeNull();
     window.dispatchEvent(new CustomEvent("thesis-reader-open"));
     expect(screen.queryByTestId("pdf-viewer")).toBeNull();
-    expect(screen.getByText("Not available to read online")).toBeTruthy();
+    expect(container.querySelector("#full-text")).toBeNull();
   });
 
-  it("sign_in: a secondary sign-in link, never a viewer that would be answered 401", () => {
+  it("sign_in: no second sign-in prompt here, and never a viewer that would be answered 401", () => {
     as(ACCESS.sign_in);
-    fullText();
-    expect(screen.getByRole("link", { name: "Sign in to read" })).toBeTruthy();
+    const { container } = fullText();
+    expect(screen.queryByRole("link", { name: "Sign in to read" })).toBeNull();
     window.dispatchEvent(new CustomEvent("thesis-reader-open"));
     expect(screen.queryByTestId("pdf-viewer")).toBeNull();
+    expect(container.querySelector("#full-text")).toBeNull();
+  });
+
+  it("pending: draws nothing while the viewer's access is checked", () => {
+    as(ACCESS.sign_in, true);
+    const { container } = fullText();
+    expect(container.querySelector("#full-text")).toBeNull();
   });
 });

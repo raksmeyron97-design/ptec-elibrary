@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Copy, Download } from "lucide-react";
 import type { CitationEntry } from "@/lib/theses/record";
-import { ANCHOR_OFFSET, BUTTON_QUIET, BUTTON_SECONDARY, LABEL } from "./styles";
+import { BUTTON_QUIET, BUTTON_SECONDARY, SECTION, SECTION_HEADING, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "./styles";
 
 /**
  * Cite this thesis: six formats, one copy, one export.
@@ -14,11 +14,12 @@ import { ANCHOR_OFFSET, BUTTON_QUIET, BUTTON_SECONDARY, LABEL } from "./styles";
  * format in the browser, which put the row's `file_url` — a storage address
  * that answers without the Top-10 or sign-in gate — into every page's payload.
  *
- * The formats are a tablist: arrow keys move between them, one Tab reaches
- * the text. Prose styles read as prose; BibTeX and RIS are code for a
- * reference manager, with a line saying which.
+ * The formats are a tablist of plain text tabs: arrow keys move between them,
+ * one Tab reaches the text. Prose styles read as prose, in the record's serif;
+ * BibTeX and RIS are code for a reference manager, with a line saying which.
+ * No box around the text. The permanent link lives in Details.
  */
-export default function CitePanel({ citations, permalink }: { citations: CitationEntry[]; permalink: string }) {
+export default function CitePanel({ citations }: { citations: CitationEntry[] }) {
   const t = useTranslations("thesisDetail");
   const tCite = useTranslations("cite");
   const [index, setIndex] = useState(0);
@@ -62,20 +63,21 @@ export default function CitePanel({ citations, permalink }: { citations: Citatio
     URL.revokeObjectURL(url);
   };
 
-  const extension = current.file.name.split(".").pop()?.toUpperCase() ?? "TXT";
+  const extension = current.file.name.split(".").pop()?.toLowerCase() ?? "txt";
   const hint = current.format === "bibtex" ? t("citeHintBibtex") : current.format === "ris" ? t("citeHintRis") : null;
 
   return (
-    <section
-      id="cite"
-      aria-labelledby="cite-heading"
-      className={`rounded-xl border border-border bg-bg-surface p-5 ${ANCHOR_OFFSET}`}
-    >
-      <h2 id="cite-heading" className={LABEL}>
+    <section id="cite" aria-labelledby="cite-heading" className={SECTION}>
+      <h2 id="cite-heading" className={SECTION_HEADING}>
         {tCite("citeThesis")}
       </h2>
 
-      <div role="tablist" aria-label={t("citeFormats")} className="mt-3 flex flex-wrap gap-0.5" onKeyDown={onKeyDown}>
+      <div
+        role="tablist"
+        aria-label={t("citeFormats")}
+        className="mt-3 flex gap-5 overflow-x-auto border-b border-divider [scrollbar-width:none] lg:gap-6 [&::-webkit-scrollbar]:hidden"
+        onKeyDown={onKeyDown}
+      >
         {citations.map((c, i) => (
           <button
             key={c.format}
@@ -89,34 +91,38 @@ export default function CitePanel({ citations, permalink }: { citations: Citatio
             aria-controls="cite-panel"
             tabIndex={i === index ? 0 : -1}
             onClick={() => select(i)}
-            className={`min-h-8 cursor-pointer rounded-md px-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 ${
-              i === index ? "bg-brand text-brand-contrast" : "text-text-muted hover:bg-paper hover:text-text-heading"
-            }`}
+            className={`${TEXT_TAB} min-h-11 lg:min-h-10 ${i === index ? TEXT_TAB_ON : TEXT_TAB_OFF}`}
           >
             {c.label}
           </button>
         ))}
       </div>
 
-      <div id="cite-panel" role="tabpanel" aria-labelledby={`cite-tab-${current.format}`} tabIndex={0} className="mt-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50">
+      <div
+        id="cite-panel"
+        role="tabpanel"
+        aria-labelledby={`cite-tab-${current.format}`}
+        tabIndex={0}
+        className="focus-field mt-4 rounded-sm lg:mt-5"
+      >
         {current.code ? (
-          <pre className="whitespace-pre-wrap break-words rounded-lg bg-paper px-4 py-3 font-mono text-[12.5px] leading-5 text-text-heading">
+          <pre className="whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.6] text-text-heading">
             {current.text}
           </pre>
         ) : (
-          <p className="rounded-lg bg-paper px-4 py-3 text-[14px] leading-[22px] text-text-heading [overflow-wrap:anywhere]">
+          <p className="max-w-[72ch] font-record text-[17px] leading-[1.6] text-text-heading [overflow-wrap:anywhere] lg:text-[18px]">
             {current.text}
           </p>
         )}
       </div>
-      {hint && <p className="mt-2 text-[12.5px] leading-[18px] text-text-muted">{hint}</p>}
+      {hint && <p className="mt-2 text-[13px] leading-5 text-text-muted">{hint}</p>}
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={copy} className={`${BUTTON_SECONDARY} flex-1`}>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:mt-5">
+        <button type="button" onClick={copy} className={`${BUTTON_SECONDARY} w-full sm:w-auto`}>
           {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          {copied ? tCite("copied") : tCite("copy")}
+          {copied ? tCite("copied") : t("copyCitation")}
         </button>
-        <button type="button" onClick={exportFile} className={BUTTON_QUIET}>
+        <button type="button" onClick={exportFile} className={`${BUTTON_QUIET} px-3 text-brand`}>
           <Download aria-hidden="true" />
           {t("citeExport", { ext: extension })}
         </button>
@@ -124,13 +130,6 @@ export default function CitePanel({ citations, permalink }: { citations: Citatio
       <p role="status" aria-live="polite" className="sr-only">
         {copied ? tCite("copied") : ""}
       </p>
-
-      <div className="mt-4 grid gap-1 border-t border-divider pt-3">
-        <p className={LABEL}>{t("permalink")}</p>
-        <code className="select-all font-mono text-[12.5px] leading-[18px] text-text-heading [overflow-wrap:anywhere]">
-          {permalink}
-        </code>
-      </div>
     </section>
   );
 }

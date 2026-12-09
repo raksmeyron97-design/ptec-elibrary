@@ -18,7 +18,7 @@ function linkify(text: string) {
         href={part}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-sm text-brand underline decoration-brand/30 underline-offset-2 transition-colors hover:decoration-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
+        className="focus-field rounded-sm text-brand underline decoration-brand/30 underline-offset-2 transition-colors hover:decoration-brand"
       >
         {part}
       </a>
@@ -43,16 +43,16 @@ function ReferenceRow({ index, reference }: { index: number; reference: string }
   };
 
   return (
-    <li className="group grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-3 border-b border-divider py-2.5 last:border-b-0">
-      <span aria-hidden="true" className="text-right text-[12px] font-semibold leading-[22px] tabular-nums text-text-muted">
+    <li className="group grid grid-cols-[30px_minmax(0,1fr)_auto] items-start gap-x-2.5 border-b border-divider py-3 last:border-b-0 lg:grid-cols-[40px_minmax(0,1fr)_auto] lg:gap-x-3">
+      <span aria-hidden="true" className="text-[14px] font-semibold leading-[1.6] tabular-nums text-text-muted">
         {index + 1}
       </span>
-      <span className="min-w-0 break-words text-[14px] leading-[22px] text-text-body">{linkify(reference)}</span>
+      <span className="min-w-0 break-words text-[14.5px] leading-[1.6] text-text-body [&:lang(km)]:font-kh">{linkify(reference)}</span>
       <button
         type="button"
         onClick={copy}
         aria-label={copied ? t("referenceCopied") : t("copyReference")}
-        className="shrink-0 cursor-pointer rounded-md p-1.5 text-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 hover:text-brand focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 [@media(hover:none)]:opacity-100"
+        className="focus-field shrink-0 cursor-pointer rounded-md p-1.5 text-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 hover:text-brand focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
       >
         {copied ? (
           <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
@@ -92,7 +92,7 @@ export default function ReferenceList({ references }: { references: string[] }) 
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="mt-3 inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-semibold text-brand transition-colors duration-150 hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
+          className="focus-field mt-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm text-[14px] font-semibold text-brand hover:underline"
         >
           <ChevronDown
             className={`h-4 w-4 transition-transform duration-150 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}

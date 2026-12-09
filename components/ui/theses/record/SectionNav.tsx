@@ -1,13 +1,13 @@
 "use client";
 
-// The record's section index — a sticky row of anchors over the reading card.
+// The record's "On this page", in the two shapes the book page and the About
+// pages draw:
+//   - `rail`: the vertical list in the sticky left column (desktop), the
+//     current section marked by a 2px brand rule;
+//   - `tabs`: the sticky, horizontally scrollable text tabs under the reading
+//     action on a phone — the only place the index is mounted there.
 //
-// It used to be mounted twice (a disclosure above the content on phones, a
-// list in the sidebar on laptops) because the two slots were different grid
-// cells. One horizontal bar serves every width, so it is mounted once and the
-// sidebar is left to the reader's actions: access and citation.
-//
-// The bar lists only sections this record has (lib/theses/record.ts), so no
+// The caller lists only sections this record has (lib/theses/record.ts), so no
 // anchor points at an empty heading. The active marker answers "which heading
 // did I last scroll past?", measured from element tops — intersection alone
 // picks the wrong section after a jump, because the tall section above the
@@ -17,8 +17,16 @@
 // targets), so it honours prefers-reduced-motion with no code here.
 
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
-import type { RecordSection } from "@/lib/theses/record";
+import { useLocale, useTranslations } from "next-intl";
+import { localizeDigits } from "./display";
+
+export type SectionNavItem = {
+  id: string;
+  label: string;
+  /** A shorter label for the phone's tabs ("Cite" for "Cite this thesis"). */
+  short?: string;
+  count?: number;
+};
 
 function useActiveSection(ids: string[]): string {
   const [active, setActive] = useState(ids[0] ?? "");
@@ -26,7 +34,7 @@ function useActiveSection(ids: string[]): string {
 
   useEffect(() => {
     const list = key.split(",").filter(Boolean);
-    // Below the phone's top bar and this bar itself.
+    // Below the phone's top bar and the section tabs.
     const TRIGGER = 160;
 
     const recompute = () => {
@@ -65,49 +73,84 @@ function useActiveSection(ids: string[]): string {
   return active;
 }
 
-export default function SectionNav({ sections }: { sections: RecordSection[] }) {
+export default function SectionNav({ items, variant }: { items: SectionNavItem[]; variant: "rail" | "tabs" }) {
   const t = useTranslations("thesisDetail");
-  const active = useActiveSection(sections.map((s) => s.id));
+  const locale = useLocale();
+  const active = useActiveSection(items.map((s) => s.id));
   const listRef = useRef<HTMLUListElement>(null);
 
-  // Keep the active chip in view on a phone, where the row scrolls sideways.
+  // Keep the active tab in view on a phone, where the row scrolls sideways.
   // The row is scrolled directly: scrollIntoView() would also scroll the
   // PAGE whenever the bar itself is off screen.
   useEffect(() => {
+    if (variant !== "tabs") return;
     const list = listRef.current;
-    const chip = list?.querySelector<HTMLElement>(`[data-section="${active}"]`);
-    if (!list || !chip) return;
+    const tab = list?.querySelector<HTMLElement>(`[data-section="${active}"]`);
+    if (!list || !tab) return;
     const row = list.getBoundingClientRect();
-    const box = chip.getBoundingClientRect();
-    if (box.left < row.left) list.scrollLeft -= row.left - box.left + 16;
-    else if (box.right > row.right) list.scrollLeft += box.right - row.right + 16;
-  }, [active]);
+    const box = tab.getBoundingClientRect();
+    if (box.left < row.left) list.scrollLeft -= row.left - box.left + 20;
+    else if (box.right > row.right) list.scrollLeft += box.right - row.right + 20;
+  }, [active, variant]);
 
-  if (sections.length < 2) return null;
+  if (items.length < 2) return null;
+  const count = (n: number) => localizeDigits(String(n), locale);
+
+  if (variant === "rail") {
+    return (
+      <nav aria-label={t("onThisPage")} className="flex flex-col border-t border-divider pt-4 text-[14px] print:hidden">
+        <p className="mb-2 text-[12px] font-semibold text-text-muted">{t("onThisPage")}</p>
+        <ul className="flex flex-col">
+          {items.map((item) => {
+            const current = item.id === active;
+            return (
+              <li key={item.id}>
+                <a
+                  href={`#${item.id}`}
+                  aria-current={current ? "location" : undefined}
+                  className={`focus-field flex items-baseline justify-between gap-3 py-[7px] pl-3 leading-snug transition-colors hover:text-brand ${
+                    current
+                      ? "font-semibold text-brand shadow-[inset_2px_0_0_var(--ptec-brand)]"
+                      : "text-text-body shadow-[inset_1px_0_0_var(--ptec-divider)]"
+                  }`}
+                >
+                  <span className="min-w-0">{item.label}</span>
+                  {item.count != null && (
+                    <span className="shrink-0 font-normal tabular-nums text-text-muted">{count(item.count)}</span>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    );
+  }
 
   return (
     <nav
       aria-label={t("onThisPage")}
-      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-4 bg-bg-app px-4 py-3 sm:mx-0 sm:px-0 print:hidden"
+      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mt-6 border-y border-divider bg-bg-body lg:hidden print:hidden"
     >
-      <ul ref={listRef} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {sections.map((s) => {
-          const current = s.id === active;
+      <ul
+        ref={listRef}
+        className="flex gap-[22px] overflow-x-auto px-[var(--page-gutter)] text-[14px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {items.map((item) => {
+          const current = item.id === active;
           return (
-            <li key={s.id} className="shrink-0">
+            <li key={item.id} className="shrink-0">
               <a
-                href={`#${s.id}`}
-                data-section={s.id}
+                href={`#${item.id}`}
+                data-section={item.id}
                 aria-current={current ? "location" : undefined}
-                className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-3.5 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 ${
-                  current
-                    ? "border-info-line bg-info-soft text-info-text"
-                    : "border-border bg-bg-surface text-text-heading hover:border-brand hover:text-brand"
+                className={`focus-field flex min-h-11 items-center whitespace-nowrap transition-colors ${
+                  current ? "font-semibold text-brand shadow-[inset_0_-2px_0_var(--ptec-brand)]" : "text-text-body hover:text-text-heading"
                 }`}
               >
-                {s.label}
-                {s.count != null && (
-                  <span className={`ml-1.5 tabular-nums ${current ? "" : "text-text-muted"}`}>{s.count}</span>
+                {item.short ?? item.label}
+                {item.count != null && (
+                  <span className={`ml-1.5 tabular-nums ${current ? "" : "text-text-muted"}`}>{count(item.count)}</span>
                 )}
               </a>
             </li>
