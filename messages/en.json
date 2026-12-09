@@ -9797,9 +9797,6 @@
       }
     },
     "onThisPage": "On this page",
-    "switcher": {
-      "label": "About the library: {page}. Choose another page"
-    },
     "landing": {
       "libraryName": "Library, Phnom Penh Teacher Education College",
       "titleRich": "The heart of learning and research for <accent>teacher education</accent>",

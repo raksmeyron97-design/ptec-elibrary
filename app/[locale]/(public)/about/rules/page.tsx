@@ -239,33 +239,35 @@ export default async function LibraryRulesPage({
 
         <div className="border-t border-divider sm:hidden">
           {borrowingRows.map((row) => (
-            <dl key={row.id} className="border-b border-divider/60 py-4">
+            <div key={row.id} className="border-b border-divider/60 py-4">
               <p className="about-wrap mb-2 text-[15px] font-semibold text-text-heading">
                 {row.label}
                 {row.sub && <span className="font-normal text-text-muted"> · {row.sub}</span>}
               </p>
-              {columns.map((col) => {
-                const cell =
-                  col.key === "items"
-                    ? { value: row.items, sub: null }
-                    : col.key === "khmer"
-                      ? row.khmer
-                      : row.english;
-                return (
-                  <div key={col.key} className="flex justify-between gap-3 py-1 text-[14px]">
-                    <dt className="about-wrap text-text-muted">{col.label}</dt>
-                    <dd className="about-wrap text-right text-text-heading">
-                      {cell.value}
-                      {cell.sub && (
-                        <span lang={cell.sub.lang} className={tableClass.sub}>
-                          {cell.sub.text}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
+              <dl>
+                {columns.map((col) => {
+                  const cell =
+                    col.key === "items"
+                      ? { value: row.items, sub: null }
+                      : col.key === "khmer"
+                        ? row.khmer
+                        : row.english;
+                  return (
+                    <div key={col.key} className="flex justify-between gap-3 py-1 text-[14px]">
+                      <dt className="about-wrap text-text-muted">{col.label}</dt>
+                      <dd className="about-wrap text-right text-text-heading">
+                        {cell.value}
+                        {cell.sub && (
+                          <span lang={cell.sub.lang} className={tableClass.sub}>
+                            {cell.sub.text}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </div>
           ))}
         </div>
         <Note>

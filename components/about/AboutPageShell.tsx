@@ -120,7 +120,6 @@ async function AboutPageSwitcher({
   return (
     <details data-about-print="hide" className="group relative lg:hidden">
       <summary
-        aria-label={t("switcher.label", { page: currentLabel })}
         className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-divider bg-bg-body px-3.5 text-[14px] text-text-heading [&::-webkit-details-marker]:hidden"
       >
         <span className="text-text-muted">{t("breadcrumb.about")}</span>
