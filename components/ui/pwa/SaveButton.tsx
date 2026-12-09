@@ -11,6 +11,10 @@ type SaveButtonProps = {
   bookSlug: string;
   initialSaved: boolean;
   isLoggedIn: boolean;
+  /** The button's box — the book page sizes it per breakpoint. */
+  className?: string;
+  /** e.g. "lg:sr-only" to keep the label for screen readers only. */
+  labelClassName?: string;
 };
 
 export default function SaveButton({
@@ -18,6 +22,8 @@ export default function SaveButton({
   bookSlug,
   initialSaved,
   isLoggedIn,
+  className = "focus-field inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border-strong bg-bg-surface px-5 text-[15px] font-medium text-text-heading transition-colors hover:border-brand hover:text-brand disabled:opacity-60",
+  labelClassName = "",
 }: SaveButtonProps) {
   const t = useTranslations("resourceActions");
   const [saved, setSaved]       = useState(initialSaved);
@@ -46,17 +52,13 @@ export default function SaveButton({
       type="button"
       onClick={handleClick}
       disabled={isPending}
-      className="inline-flex items-center justify-center gap-2 rounded-[14px] border border-divider bg-paper px-6 py-3.5 text-sm font-semibold text-text-body transition hover:border-brand hover:text-brand disabled:opacity-50"
+      className={className}
     >
       <Icon
         name={saved ? "bookmark" : "bookmark-plus"}
-        className="text-[20px]"
+        className={`text-[18px] ${saved ? "text-brand" : ""}`}
       />
-      {isPending
-        ? "..."
-        : saved
-        ? t("saved")
-        : t("save")}
+      <span className={labelClassName}>{saved ? t("saved") : t("saveBook")}</span>
     </button>
   );
 }

@@ -6,6 +6,8 @@ type ReviewListProps = {
   reviews: Review[];
   totalCount: number;
   avgRating: number;
+  /** "card" (default) boxes the list; "plain" sits inside a hairline section. */
+  variant?: "card" | "plain";
 };
 
 function StarBar({ rating, count, total }: { rating: number; count: number; total: number }) {
@@ -81,8 +83,44 @@ function ReviewCard({ review }: { review: Review }) {
   );
 }
 
-export default function ReviewList({ reviews, totalCount, avgRating }: ReviewListProps) {
+export default function ReviewList({ reviews, totalCount, avgRating, variant = "card" }: ReviewListProps) {
   const t = useTranslations("resourceActions");
+  // "plain": the book page's hairline sections — no box, a one-line summary
+  // instead of the average tile, and the empty state as a single sentence.
+  if (variant === "plain") {
+    return (
+      <div>
+        {totalCount > 0 && (
+          <p className="flex items-center gap-2 text-[14px] text-text-muted">
+            <span className="flex gap-0.5" aria-hidden="true">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <svg
+                  key={i}
+                  viewBox="0 0 24 24"
+                  className={`h-4 w-4 ${
+                    i < Math.round(avgRating) ? "fill-amber-400 stroke-amber-400" : "fill-divider stroke-divider"
+                  }`}
+                  strokeWidth={1}
+                >
+                  <path d="m12 2 3 6.4 7 .8-5.2 4.8 1.4 6.9L12 17.4 5.8 21l1.4-6.9L2 9.2l7-.8L12 2Z" />
+                </svg>
+              ))}
+            </span>
+            <span className="font-semibold text-text-heading">{avgRating.toFixed(1)}</span>
+            <span>· {t("reviewCount", { count: totalCount })}</span>
+          </p>
+        )}
+        {reviews.length === 0 ? (
+          <p className="text-[14px] leading-relaxed text-text-muted">{t("reviewsEmpty")}</p>
+        ) : (
+          <div className="mt-2">
+            {reviews.map((review) => <ReviewCard key={review.id} review={review} />)}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // Tally counts per star level
   const tally = [5, 4, 3, 2, 1].map((star) => ({
     star,

@@ -28,10 +28,17 @@ type Props = {
   /** Profile id of the signed-in reader — stamped on the record so a second
    *  account on this device cannot open, or silently inherit, the download. */
   userId?: string | null;
+  /** The button's box — the book page sizes it per breakpoint. */
+  className?: string;
+  /** e.g. "lg:sr-only": the short visible label; the accessible name is the
+   *  button's aria-label either way. */
+  labelClassName?: string;
 };
 
 export default function OfflineSaveButton({
   bookId, bookSlug, title, author, coverUrl, coverColor, pdfUrl, isLoggedIn, userId,
+  className = "focus-field inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border-strong bg-bg-surface px-5 text-[15px] font-medium text-text-heading transition-colors hover:border-brand hover:text-brand disabled:opacity-60",
+  labelClassName = "",
 }: Props) {
   const t = useTranslations("offline");
   const [status, setStatus] = useState<OfflineSaveStatus>("idle");
@@ -130,30 +137,34 @@ export default function OfflineSaveButton({
     : status === "saving" ? t("statusSaving")
     : t("statusVerifying");
 
+  // `contents`: the button is an item of the page's action row itself, and
+  // the progress bar and the error take a full row of their own beneath it
+  // (basis-full / col-span-full) instead of squeezing into an icon's width.
   return (
-    <div className="flex flex-col gap-2">
+    <div className="contents">
       <button
         type="button"
         onClick={handleClick}
         disabled={busy}
         aria-busy={busy}
         aria-label={status === "saved" ? t("removeAction") : t("saveAction")}
-        className="focus-field inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-divider bg-paper px-6 py-3.5 text-sm font-semibold text-text-body transition hover:border-brand hover:text-brand disabled:opacity-60"
+        title={busy ? busyLabel : undefined}
+        className={className}
       >
         {busy ? (
           <>
-            <Icon name="spinner" className="text-[20px] animate-spin" />
-            {busyLabel}
+            <Icon name="spinner" className="text-[18px] animate-spin" />
+            <span className={labelClassName}>{pct !== null ? `${pct}%` : t("saveOfflineShort")}</span>
           </>
         ) : status === "saved" ? (
           <>
-            <Icon name="check" className="text-[20px]" />
-            {t("savedOffline")}
+            <Icon name="check" className="text-[18px] text-success" />
+            <span className={labelClassName}>{t("saveOfflineShort")}</span>
           </>
         ) : (
           <>
-            <Icon name="download" className="text-[20px]" />
-            {t("saveOffline")}
+            <Icon name="download" className="text-[18px]" />
+            <span className={labelClassName}>{t("saveOfflineShort")}</span>
           </>
         )}
       </button>
@@ -166,14 +177,14 @@ export default function OfflineSaveButton({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={t("statusDownloading")}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-divider"
+          className="h-1 basis-full overflow-hidden rounded-full bg-divider col-span-full"
         >
           <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
         </div>
       )}
 
       {status === "error" && errorCode && (
-        <p role="alert" className="text-[13px] leading-5 text-danger">
+        <p role="alert" className="basis-full col-span-full text-[13px] leading-5 text-danger">
           {errorCode === "quota" || errorCode === "limit"
             ? t("errorStorage")
             : errorCode === "unsupported"

@@ -27,6 +27,7 @@ export default async function ResourceConnections({
   subjectNames = [],
   authorNames = [],
   className,
+  variant = "default",
 }: {
   locale: string;
   /** The record's subject name(s) — one for a book or thesis, several for a
@@ -35,6 +36,9 @@ export default async function ResourceConnections({
   /** Verified author names — pass [] when the author is unknown. */
   authorNames?: readonly (string | null | undefined)[];
   className?: string;
+  /** "plain": the book page's sentence-case section heading and soft chips —
+   *  uppercase tracking labels do not work for Khmer. */
+  variant?: "default" | "plain";
 }) {
   const [subjects, authors, t, tAuthors] = await Promise.all([
     resolveSubjectLinks(subjectNames),
@@ -54,17 +58,22 @@ export default async function ResourceConnections({
           borrow the subject page's "Related subjects". */}
       <h2
         id="resource-connections"
-        className="text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted"
+        className={
+          variant === "plain"
+            ? "text-[18px] font-semibold text-text-heading"
+            : "text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted"
+        }
       >
         {t("connectionsHeading")}
       </h2>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className={`flex flex-wrap gap-2 ${variant === "plain" ? "mt-4" : "mt-3"}`}>
         {subjects.map((subject) => (
           <ConnectionChip
             key={subject.href}
             href={subject.href}
             label={hubLinkLabel(subject, locale)}
             kind={t("eyebrow")}
+            plain={variant === "plain"}
           />
         ))}
         {authors.map((author) => (
@@ -73,6 +82,7 @@ export default async function ResourceConnections({
             href={author.href}
             label={author.name}
             kind={tAuthors("eyebrow")}
+            plain={variant === "plain"}
           />
         ))}
       </div>
@@ -84,11 +94,24 @@ function ConnectionChip({
   href,
   label,
   kind,
+  plain = false,
 }: {
   href: string;
   label: string;
   kind?: string;
+  plain?: boolean;
 }) {
+  if (plain) {
+    return (
+      <Link
+        href={href}
+        className="focus-field inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand/8 px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/15"
+      >
+        {kind && <span className="text-text-muted">{kind} ·</span>}
+        {label}
+      </Link>
+    );
+  }
   return (
     <Link
       href={href}

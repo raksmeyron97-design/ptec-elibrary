@@ -38,6 +38,14 @@ interface Props {
   className?: string;
   /** Trigger text override. Omitted, the trigger uses resourceActions.*. */
   label?: { add: string; inLists: (count: number) => string };
+  /** Layout of the positioned wrapper (e.g. `flex-1` inside an action row). */
+  wrapperClassName?: string;
+  /** Wraps the trigger text, e.g. "lg:sr-only" for an icon-only trigger. */
+  labelClassName?: string;
+  /** Drop the chevron where the trigger is drawn as an icon button. */
+  hideChevron?: boolean;
+  /** Horizontal placement of the menu; defaults to the trigger's left edge. */
+  menuClassName?: string;
 }
 
 export default function ReadingListButton({
@@ -47,6 +55,10 @@ export default function ReadingListButton({
   initialListIds = [],
   className,
   label,
+  wrapperClassName = "",
+  labelClassName,
+  hideChevron = false,
+  menuClassName = "left-0",
 }: Props) {
   const t = useTranslations("resourceActions");
   const { user } = useSession();
@@ -134,12 +146,20 @@ export default function ReadingListButton({
   }
 
   const inAny = inLists.size > 0;
+  const triggerText = label
+    ? inAny
+      ? label.inLists(inLists.size)
+      : label.add
+    : inAny
+      ? t("inLists", { count: inLists.size })
+      : t("addToList");
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={`relative ${wrapperClassName}`}>
       <button
         type="button"
         onClick={handleOpen}
+        aria-expanded={open}
         className={
           className ??
           `inline-flex items-center gap-2 rounded-[14px] border px-4 py-3 text-[14px] font-semibold transition-all ${
@@ -149,19 +169,18 @@ export default function ReadingListButton({
           }`
         }
       >
-        <BookMarked className="h-4 w-4" aria-hidden="true" />
-        {label
-          ? inAny
-            ? label.inLists(inLists.size)
-            : label.add
-          : inAny
-            ? t("inLists", { count: inLists.size })
-            : t("addToList")}
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        <BookMarked
+          className={labelClassName ? `h-[18px] w-[18px] ${inAny ? "text-brand" : ""}` : "h-4 w-4"}
+          aria-hidden="true"
+        />
+        {labelClassName ? <span className={labelClassName}>{triggerText}</span> : triggerText}
+        {!hideChevron && (
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        )}
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-2 w-72 rounded-2xl border border-divider bg-bg-surface shadow-xl">
+        <div className={`absolute ${menuClassName} top-full z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-divider bg-bg-surface shadow-xl`}>
           <div className="flex items-center justify-between border-b border-divider px-4 py-3">
             <span className="text-[13px] font-bold text-text-heading">{t("listsTitle")}</span>
             <button type="button" onClick={() => setOpen(false)} aria-label={t("close")} className="text-text-muted hover:text-text-body">
