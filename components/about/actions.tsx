@@ -1,89 +1,117 @@
 // components/about/actions.tsx
 //
 // The action treatments the About pages share: internal links, external/`tel:`
-// links, and the official-contact card.
+// links, in-page anchors, and the official-contact details.
 //
 // Two rules these enforce:
 //
 //   1. NO DEAD CONTROLS. Every component here requires a real destination.
 //      A missing href renders nothing at all rather than a disabled-looking
-//      button — the brief's "no dead buttons or fake links" is a hard
-//      constraint, and an unusable control is worse than an absent one.
+//      button — an unusable control is worse than an absent one.
 //   2. Locale-aware vs plain links are NOT interchangeable. `AboutLinkAction`
 //      takes an internal, locale-agnostic path and routes it through
 //      @/i18n/navigation so it picks up /km. `AboutExternalAction` takes an
 //      absolute URL, `tel:` or `mailto:` and uses a plain <a> — running one of
 //      those through the localized Link would produce "/km/tel:012...".
+//
+// Visual rules: one filled `primary` per view; everything else is an outlined
+// `secondary` or a `link` (brand text, an arrow). 8px radius; 48px tall on a
+// phone and 44px from `lg`, so every target clears the 44px floor.
 
 import type { ReactNode } from "react";
-import { ExternalLink, Mail, MapPin, Phone, type LucideIcon } from "lucide-react";
+import { ArrowRight, ExternalLink, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { FactList, type Fact } from "./primitives";
 
-type Variant = "primary" | "secondary" | "onDark";
+type Variant = "primary" | "secondary" | "link" | "onDark";
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "bg-brand text-brand-contrast hover:bg-brand-hover",
+    "min-h-12 rounded-lg bg-brand px-[18px] text-brand-contrast hover:bg-brand-hover lg:min-h-11",
   secondary:
-    "border border-divider bg-bg-surface text-text-body shadow-sm hover:border-brand/40 hover:text-brand",
+    "min-h-12 rounded-lg border border-border-strong bg-bg-surface px-[18px] text-text-heading hover:border-brand hover:text-brand lg:min-h-11",
+  // A text link: no box, but the hit area still clears 44px.
+  link: "min-h-11 rounded text-brand hover:underline hover:underline-offset-4",
   onDark:
-    "border border-white/25 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 [--focus-color:#fff]",
+    "min-h-12 rounded-lg border border-white/35 px-[18px] text-white hover:bg-white/10 [--focus-color:#fff] lg:min-h-11",
 };
 
-// min-h-11 = the 44px minimum touch target (WCAG 2.5.8), applied to every
-// action regardless of how short its label renders in either language.
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors";
+  "about-wrap inline-flex items-center justify-center gap-2 text-[14px] font-semibold transition-colors";
+
+function Content({
+  icon: Icon,
+  trailingIcon: Trailing,
+  children,
+}: {
+  icon?: LucideIcon;
+  trailingIcon?: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+      {children}
+      {Trailing && <Trailing className="h-4 w-4 shrink-0" aria-hidden="true" />}
+    </>
+  );
+}
+
+type CommonProps = {
+  icon?: LucideIcon;
+  /** An icon after the label — the arrow of a "Borrowing rules →" link. */
+  trailingIcon?: LucideIcon;
+  children: ReactNode;
+  variant?: Variant;
+  className?: string;
+};
 
 /** An internal link. `href` is locale-agnostic ("/theses"), never "/km/...". */
 export function AboutLinkAction({
   href,
-  icon: Icon,
-  children,
   variant = "secondary",
   className = "",
-}: {
-  href: string | null | undefined;
-  icon?: LucideIcon;
-  children: ReactNode;
-  variant?: Variant;
-  className?: string;
-}) {
+  ...content
+}: CommonProps & { href: string | null | undefined }) {
   if (!href) return null;
   return (
     <Link href={href} className={`${BASE} ${VARIANTS[variant]} ${className}`}>
-      {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
-      {children}
+      <Content {...content} />
     </Link>
   );
 }
 
-/**
- * An IN-PAGE anchor ("#directory").
- *
- * Its own component rather than one of the two above, because it is neither:
- * routing a fragment through the localized Link would produce "/km#directory"
- * as a navigation, and AboutExternalAction's contract is an absolute URL. The
- * smooth glide is CSS on the page, under a reduced-motion guard — there is no
- * scroll handler here.
- */
-export function AboutAnchorAction({
-  targetId,
-  icon: Icon,
+/** A text link with a trailing arrow — the "Browse the e-Library →" shape. */
+export function AboutArrowLink({
+  href,
   children,
-  variant = "secondary",
   className = "",
 }: {
-  targetId: string;
-  icon?: LucideIcon;
+  href: string | null | undefined;
   children: ReactNode;
-  variant?: Variant;
   className?: string;
 }) {
   return (
-    <a href={`#${targetId}`} className={`${BASE} ${VARIANTS[variant]} ${className}`}>
-      {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+    <AboutLinkAction href={href} variant="link" trailingIcon={ArrowRight} className={className}>
       {children}
+    </AboutLinkAction>
+  );
+}
+
+/**
+ * An IN-PAGE anchor ("#directory"). Neither of the other two: routing a
+ * fragment through the localized Link would produce "/km#directory" as a
+ * navigation, and AboutExternalAction's contract is an absolute URL.
+ */
+export function AboutAnchorAction({
+  targetId,
+  variant = "secondary",
+  className = "",
+  ...content
+}: CommonProps & { targetId: string }) {
+  return (
+    <a href={`#${targetId}`} className={`${BASE} ${VARIANTS[variant]} ${className}`}>
+      <Content {...content} />
     </a>
   );
 }
@@ -96,20 +124,17 @@ export function AboutAnchorAction({
  */
 export function AboutExternalAction({
   href,
-  icon: Icon,
-  children,
   variant = "secondary",
   newTab = false,
   newTabLabel,
   className = "",
-}: {
+  icon,
+  trailingIcon,
+  children,
+}: CommonProps & {
   href: string | null | undefined;
-  icon?: LucideIcon;
-  children: ReactNode;
-  variant?: Variant;
   newTab?: boolean;
   newTabLabel?: string;
-  className?: string;
 }) {
   if (!href || !href.trim()) return null;
   return (
@@ -118,8 +143,9 @@ export function AboutExternalAction({
       {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       className={`${BASE} ${VARIANTS[variant]} ${className}`}
     >
-      {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
-      {children}
+      <Content icon={icon} trailingIcon={trailingIcon}>
+        {children}
+      </Content>
       {newTab && (
         <>
           <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
@@ -130,126 +156,93 @@ export function AboutExternalAction({
   );
 }
 
+/** A row of actions: stacked full width on a phone, inline from `sm`. */
+export function ActionRow({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      data-about-print="hide"
+      className={`flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-3 [&>*]:w-full sm:[&>*]:w-auto ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 /**
  * The library's OFFICIAL contact channels — desk phone, institutional email,
- * address, hours.
+ * address, hours — as label/value rows.
  *
- * This component exists specifically so the Team page can offer a way to
- * reach staff WITHOUT publishing anyone's personal phone number or Gmail
- * address. Every value it renders comes from published system settings, i.e.
- * from a channel the institution has chosen to make public.
+ * This exists so the Team and Committee pages can offer a way to reach staff
+ * WITHOUT publishing anyone's personal phone number or Gmail address. Every
+ * value comes from published system settings, i.e. a channel the institution
+ * has chosen to make public. The page wraps it in its own section.
  */
-export function OfficialContactCard({
-  heading,
-  body,
-  privacyNote,
+export function OfficialContactDetails({
   deskLabel,
   desk,
   deskHref,
   emailLabel,
   email,
-  hoursLabel,
-  hours,
   addressLabel,
   address,
+  hoursLabel,
+  hours,
   actions,
+  privacyNote,
 }: {
-  heading: string;
-  body?: string;
-  privacyNote?: string;
   deskLabel: string;
   desk?: string | null;
   deskHref?: string | null;
   emailLabel: string;
   email?: string | null;
-  hoursLabel: string;
-  hours?: string | null;
   addressLabel?: string;
   address?: string | null;
+  hoursLabel: string;
+  hours?: string | null;
   actions?: ReactNode;
+  privacyNote?: string;
 }) {
-  const rows: { label: string; value: string; href?: string | null; icon: LucideIcon }[] = [];
-  if (desk) rows.push({ label: deskLabel, value: desk, href: deskHref, icon: Phone });
-  // An email is only linkable when it is actually an address. The source form
-  // supplied "Info.ptec.edu.kh", which has no "@" — see
-  // docs/about-pages-content-validation.md §5. Rendering it as a mailto: would
-  // produce a link that silently fails in the reader's mail client.
-  if (email) {
-    rows.push({
-      label: emailLabel,
-      value: email,
-      href: email.includes("@") ? `mailto:${email}` : null,
-      icon: Mail,
+  const link = "rounded font-medium text-brand hover:underline";
+  const facts: Fact[] = [];
+  if (desk) {
+    facts.push({
+      key: "desk",
+      label: deskLabel,
+      value: deskHref ? (
+        <a href={deskHref} className={link}>
+          {desk}
+        </a>
+      ) : (
+        desk
+      ),
     });
   }
-  if (address && addressLabel) rows.push({ label: addressLabel, value: address, icon: MapPin });
+  // An email is only linkable when it is actually an address. The source form
+  // supplied "Info.ptec.edu.kh", which has no "@" — a mailto: built from it
+  // would fail silently in the reader's mail client.
+  if (email) {
+    facts.push({
+      key: "email",
+      label: emailLabel,
+      value: email.includes("@") ? (
+        <a href={`mailto:${email}`} className={link}>
+          {email}
+        </a>
+      ) : (
+        email
+      ),
+    });
+  }
+  if (address && addressLabel) facts.push({ key: "address", label: addressLabel, value: address });
+  if (hours) facts.push({ key: "hours", label: hoursLabel, value: hours });
 
   return (
-    <section
-      aria-labelledby="about-official-contact"
-      className="overflow-hidden rounded-2xl border border-divider bg-bg-surface shadow-sm"
-    >
-      <div className="border-b border-divider bg-paper px-5 py-4 sm:px-6">
-        <h2 id="about-official-contact" className="text-lg font-semibold text-text-heading">
-          {heading}
-        </h2>
-        {body && <p className="about-copy mt-1.5 max-w-2xl text-sm text-text-body">{body}</p>}
-      </div>
-
-      <div className="px-5 py-5 sm:px-6">
-        <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {/* A <dl> may contain exactly ONE level of <div> grouping before its
-              <dt>/<dd> pairs. This used to nest a second <div> to stack the
-              text beside the icon, which put dt/dd out of the list entirely —
-              axe reported definition-list + dlitem and it cost the /about/team
-              listing its Lighthouse a11y score. Grid does the same layout with
-              dt/dd as direct children of the one allowed wrapper. */}
-          {rows.map((row) => (
-            <div
-              key={row.label}
-              className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3"
-            >
-              <row.icon
-                className="row-span-2 mt-0.5 h-4 w-4 shrink-0 text-text-muted"
-                aria-hidden="true"
-              />
-              <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">
-                {row.label}
-              </dt>
-              <dd className="about-wrap col-start-2 mt-0.5 text-sm text-text-heading">
-                {row.href ? (
-                  <a href={row.href} className="rounded font-medium text-brand hover:underline">
-                    {row.value}
-                  </a>
-                ) : (
-                  row.value
-                )}
-              </dd>
-            </div>
-          ))}
-          {hours && (
-            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 sm:col-span-2">
-              {/* Invisible icon purely to align this row's text with the rows
-                  above it; aria-hidden keeps it out of the accessibility tree. */}
-              <Phone className="row-span-2 mt-0.5 h-4 w-4 shrink-0 opacity-0" aria-hidden="true" />
-              <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">
-                {hoursLabel}
-              </dt>
-              <dd className="about-wrap about-copy col-start-2 mt-0.5 text-sm text-text-heading">
-                {hours}
-              </dd>
-            </div>
-          )}
-        </dl>
-
-        {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
-
-        {privacyNote && (
-          <p className="about-copy mt-5 border-t border-divider pt-4 text-xs text-text-muted">
-            {privacyNote}
-          </p>
-        )}
-      </div>
-    </section>
+    <div>
+      <FactList facts={facts} />
+      {actions && <ActionRow className="mt-6">{actions}</ActionRow>}
+      {privacyNote && (
+        <p className="about-copy about-measure mt-5 text-[13px] text-text-muted">{privacyNote}</p>
+      )}
+    </div>
   );
 }

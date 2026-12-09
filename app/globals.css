@@ -1460,6 +1460,33 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   word-break: normal;
 }
 
+/* About headings (page titles, section headings, item names). They are set in
+   `font-record`, which already falls back to Hanuman for Khmer; what Khmer
+   also needs is room. Stacked vowels and subscripts collide at the tight
+   1.1–1.25 leading a Latin display face wants, and negative tracking breaks
+   the clusters, so a Khmer run gets 1.5 and normal tracking. Unlayered on
+   purpose: it must beat the `leading-*` / `tracking-*` utilities on the same
+   element. */
+.about-title:lang(km),
+.about-title [lang="km"] {
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+/* The hairline between consecutive sections of an About sub-page. The first
+   section has none: the shell draws the rule above the content column. */
+.about-sections > .about-section + .about-section {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--ptec-divider);
+}
+@media (min-width: 64rem) {
+  .about-sections > .about-section + .about-section {
+    margin-top: 48px;
+    padding-top: 40px;
+  }
+}
+
 /* The About section's DISPLAY face — the library's serif, per script.
    Crimson Pro has no Khmer coverage, so a single font-family would silently
    drop Khmer onto the generic serif fallback; the :lang() rules hand each
