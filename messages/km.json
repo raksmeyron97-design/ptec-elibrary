@@ -224,7 +224,6 @@
     "about": "អំពីយើង",
     "more": "បន្ថែម",
     "aboutDropdownTitle": "អំពីបណ្ណាល័យ វ.គ.ភ",
-    "aboutDropdownSubtitle": "ស្វែងយល់អំពីបណ្ណាល័យរបស់យើង",
     "aboutGroupGeneral": "ទូទៅ",
     "aboutGroupLibraryInfo": "ព័ត៌មានបណ្ណាល័យ",
     "aboutViewAll": "មើលទំព័រអំពីយើងទាំងអស់",
@@ -290,7 +289,9 @@
     "scrollLeft": "រំកិលទៅឆ្វេង",
     "scrollRight": "រំកិលទៅស្ដាំ",
     "breadcrumbLabel": "ផ្លូវរុករក",
-    "primaryLabel": "ម៉ឺនុយចម្បង"
+    "primaryLabel": "ម៉ឺនុយចម្បង",
+    "aboutFeatureBody": "យើងជានរណា បណ្ណាល័យដំណើរការយ៉ាងដូចម្ដេច និងអ្នកដែលបម្រើការនៅពីក្រោយ។",
+    "aboutPhotoAlt": "អគារបណ្ណាល័យ វ.គ.ភ នៅបរិវេណទួលគោក"
   },
   "bookCard": {
     "view": "មើល",

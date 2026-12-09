@@ -219,9 +219,8 @@
     "about": "About",
     "more": "More",
     "aboutDropdownTitle": "About PTEC Library",
-    "aboutDropdownSubtitle": "Learn about our library",
     "aboutGroupGeneral": "General",
-    "aboutGroupLibraryInfo": "Library Information",
+    "aboutGroupLibraryInfo": "Library information",
     "aboutViewAll": "Explore all About pages",
     "contact": "Contact",
     "libraryRules": "Library Rules",
@@ -285,7 +284,9 @@
     "scrollLeft": "Scroll left",
     "scrollRight": "Scroll right",
     "breadcrumbLabel": "Breadcrumb",
-    "primaryLabel": "Primary"
+    "primaryLabel": "Primary",
+    "aboutFeatureBody": "Who we are, how the library works and the people behind it.",
+    "aboutPhotoAlt": "The PTEC Library building on the Toul Kork campus"
   },
   "bookCard": {
     "view": "View",
