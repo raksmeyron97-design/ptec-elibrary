@@ -9529,7 +9529,10 @@
         "allBooks": "សៀវភៅទាំងអស់",
         "days": "{count} ថ្ងៃ",
         "forStudents": "គរុសិស្ស និងគរុនិស្សិត",
-        "forStaff": "គ្រូឧទ្ទេស និងបុគ្គលិក"
+        "forStaff": "គ្រូឧទ្ទេស និងបុគ្គលិក",
+        "intro": "ចំនួនឯកសារដែលអ្នកអាចខ្ចីបាន និងរយៈពេលខ្ចី។",
+        "reader": "អ្នកប្រើប្រាស់",
+        "noLimit": "គ្មានកំណត់"
       },
       "audience": {
         "heading": "បទបញ្ជាដែលអនុវត្តចំពោះអ្នក",
@@ -9572,7 +9575,8 @@
       },
       "online": {
         "heading": "លក្ខខណ្ឌប្រើប្រាស់ E-Library"
-      }
+      },
+      "titleRich": "បទបញ្ជា<accent>បណ្ណាល័យ</accent>"
     },
     "timings": {
       "title": "ម៉ោងបម្រើសេវាកម្ម",
@@ -9838,6 +9842,10 @@
         "viewMembersOf": "មើលសមាជិក៖ {group}",
         "count": "{count, plural, other {# នាក់}}"
       }
+    },
+    "onThisPage": "នៅលើទំព័រនេះ",
+    "switcher": {
+      "label": "អំពីបណ្ណាល័យ៖ {page}។ ជ្រើសរើសទំព័រផ្សេង"
     }
   },
   "adminHomepagePhotos": {

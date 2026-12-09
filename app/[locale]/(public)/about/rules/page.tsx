@@ -1,31 +1,10 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import {
-  Ban,
-  BookCopy,
-  BookMarked,
-  Briefcase,
-  ChevronDown,
-  CircleAlert,
-  CreditCard,
-  Gavel,
-  Globe2,
-  GraduationCap,
-  Heart,
-  Info,
-  MessageCircleQuestion,
-  Repeat2,
-  Smartphone,
-  Sparkles,
-  Trash2,
-  Utensils,
-  Volume2,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Ban, Check, Phone } from "lucide-react";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
-import { toAboutLocale, formatDate, localized } from "@/lib/about/format";
+import { toAboutLocale, formatDate, formatNumber, localized } from "@/lib/about/format";
 import {
   ABOUT_CONTENT_REVIEWED_AT,
   BORROWING_ALLOWANCES,
@@ -34,15 +13,22 @@ import {
   RULES_POLICY_VERSION,
   RULE_CATEGORIES,
 } from "@/lib/about/content";
+import type { BorrowingAllowance } from "@/lib/about/types";
 import AboutPageShell from "@/components/about/AboutPageShell";
-import RulesAudienceTabs from "@/components/about/RulesAudienceTabs";
 import PrintPageAction from "@/components/about/PrintPageAction";
-import { AboutLinkAction, AboutExternalAction } from "@/components/about/actions";
+import {
+  ActionRow,
+  AboutArrowLink,
+  AboutExternalAction,
+  AboutLinkAction,
+} from "@/components/about/actions";
 import {
   AboutSection,
   ContentLastUpdated,
-  InformationCard,
-  NoticePanel,
+  Note,
+  SubHeading,
+  accent,
+  tableClass,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
 
@@ -91,25 +77,15 @@ export async function generateMetadata({
   };
 }
 
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  info: Info,
-  card: CreditCard,
-  swap: Repeat2,
-  alert: CircleAlert,
-  gavel: Gavel,
-  heart: Heart,
-  globe: Globe2,
-};
-
-const CONDUCT_ICONS: Record<string, LucideIcon> = {
-  phone: Smartphone,
-  quiet: Volume2,
-  "no-smoking": Ban,
-  "no-food": Utensils,
-  "no-litter": Trash2,
-  "book-care": BookMarked,
-  card: CreditCard,
-};
+/** One audience's loan period for one language column, with its renewal
+ *  note. `default` (staff) answers for both columns. */
+function loanFor(allowance: BorrowingAllowance | undefined, key: "khmer" | "english") {
+  return (
+    allowance?.loanDays.find((loan) => loan.key === key) ??
+    allowance?.loanDays.find((loan) => loan.key === "default") ??
+    null
+  );
+}
 
 export default async function LibraryRulesPage({
   params,
@@ -119,335 +95,346 @@ export default async function LibraryRulesPage({
   const { locale: rawLocale } = await params;
   setRequestLocale(rawLocale);
   const locale = toAboutLocale(rawLocale);
+  const otherLocale = locale === "km" ? "en" : "km";
 
   const t = await getTranslations("about");
   const tr = await getTranslations("about.rules");
+  const trOther = await getTranslations({ locale: otherLocale, namespace: "about.rules" });
+  const tt = await getTranslations("about.timings");
   const cfg = await getSiteConfig();
 
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
+  const reviewedLabel = reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null;
+  const versionLabel = t("meta.policyVersion", { version: RULES_POLICY_VERSION });
   const students = BORROWING_ALLOWANCES.find((a) => a.audience === "students");
   const staff = BORROWING_ALLOWANCES.find((a) => a.audience === "staff");
+
+  // The borrowing table's rows. Online users have no physical allowance; the
+  // row states what they DO get rather than leaving cells blank.
+  const days = (count: number) => tr("quick.days", { count: formatNumber(count, locale) ?? count });
+  const loanCell = (allowance: BorrowingAllowance | undefined, key: "khmer" | "english") => {
+    const loan = loanFor(allowance, key);
+    if (!loan) return { value: "—", sub: null };
+    return { value: days(loan.days), sub: localized(loan.renewal, locale) };
+  };
+  const borrowingRows = [
+    {
+      id: "students",
+      label: tr("quick.forStudents"),
+      sub: null as string | null,
+      items: students ? (formatNumber(students.maxItems, locale) ?? "") : "—",
+      khmer: loanCell(students, "khmer"),
+      english: loanCell(students, "english"),
+    },
+    {
+      id: "staff",
+      label: tr("quick.forStaff"),
+      sub: null,
+      items: staff ? (formatNumber(staff.maxItems, locale) ?? "") : "—",
+      khmer: loanCell(staff, "khmer"),
+      english: loanCell(staff, "english"),
+    },
+    {
+      id: "online",
+      label: tr("audience.online"),
+      sub: tt("digital.heading"),
+      items: tr("quick.noLimit"),
+      khmer: { value: tt("digital.alwaysOpen"), sub: null },
+      english: { value: tt("digital.alwaysOpen"), sub: null },
+    },
+  ];
+  const columns = [
+    { key: "items", label: tr("quick.maxItems") },
+    { key: "khmer", label: tr("quick.khmerBooks") },
+    { key: "english", label: tr("quick.englishBooks") },
+  ] as const;
+
+  const dos = CONDUCT_RULES.filter((rule) => rule.kind === "do");
+  const donts = CONDUCT_RULES.filter((rule) => rule.kind === "dont");
+
+  const sections = [
+    { id: "borrowing", label: tr("quick.heading") },
+    { id: "rules", label: tr("categories.heading") },
+    { id: "conduct", label: tr("conduct.heading") },
+    { id: "penalties", label: tr("penalties.heading") },
+    { id: "online", label: tr("online.heading") },
+    { id: "questions", label: tr("official.questions") },
+  ];
 
   return (
     <AboutPageShell
       page="rules"
       locale={locale}
+      sections={sections}
       hero={{
         category: tr("category"),
-        title: tr("title"),
-        secondaryTitle: locale === "km" ? "Library Rules" : "បទបញ្ជាបណ្ណាល័យ",
-        secondaryLang: locale === "km" ? "en" : "km",
+        title: tr.rich("titleRich", { accent }),
+        secondaryTitle: trOther("title"),
+        secondaryLang: otherLocale,
         intro: tr("intro"),
         action: (
-          <AboutExternalAction
-            href={cfg.phoneLibraryTel}
-            icon={MessageCircleQuestion}
-            variant="onDark"
-          >
-            {t("actions.askLibrarian")}
-          </AboutExternalAction>
+          <>
+            <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone}>
+              {t("actions.askLibrarian")}
+            </AboutExternalAction>
+            <PrintPageAction label={t("meta.print")} hint={t("meta.printHint")} />
+          </>
         ),
+        meta: <ContentLastUpdated reviewedLabel={reviewedLabel} versionLabel={versionLabel} />,
       }}
-      footer={
-        <section
-          aria-labelledby="rules-official-heading"
-          className="mt-14 rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm sm:p-6"
-        >
-          <h2 id="rules-official-heading" className="text-lg font-semibold text-text-heading">
-            {tr("official.heading")}
-          </h2>
-          <p className="about-copy about-measure mt-2 text-sm text-text-body">
-            {tr("official.body")}
-          </p>
-
-          <ContentLastUpdated
-            reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
-            versionLabel={t("meta.policyVersion", { version: RULES_POLICY_VERSION })}
-            className="mt-5"
-          />
-
-          <div className="mt-6 border-t border-divider pt-5">
-            <p className="text-sm font-medium text-text-heading">{tr("official.questions")}</p>
-            <p className="about-copy mt-1 text-sm text-text-muted">{tr("official.questionsBody")}</p>
-            <div className="mt-4 flex flex-wrap gap-3" data-about-print="hide">
-              <AboutExternalAction
-                href={cfg.phoneLibraryTel}
-                icon={MessageCircleQuestion}
-                variant="primary"
-              >
-                {t("actions.callLibrary")}
-              </AboutExternalAction>
-              <AboutLinkAction href="/contact">{t("actions.contactLibrary")}</AboutLinkAction>
-              {/* No "download the PDF" action: the library has not supplied an
-                  official policy document, and linking a generated file would
-                  present it as the authoritative text. Print instead. */}
-              <PrintPageAction label={t("meta.print")} hint={t("meta.printHint")} />
-            </div>
-          </div>
-        </section>
-      }
     >
-      {/* ── Quick reference ──────────────────────────────────────────────
-          Directly below the hero: the three questions people actually
-          arrive with, answered before any prose. */}
-      <AboutSection id="quick-reference" title={tr("quick.heading")}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <InformationCard className="relative flex h-full flex-col overflow-hidden border-surface-brand-line bg-surface-brand-soft">
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-brand to-gold-500"
-            />
-            <span
-              aria-hidden="true"
-              className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-brand-contrast"
-            >
-              <BookCopy className="h-5 w-5" />
-            </span>
-            <p className="text-xs font-medium uppercase tracking-wide text-text-muted">
-              {tr("quick.maxItems")}
-            </p>
-            <p className="mt-2 text-4xl font-semibold tabular-nums tracking-tight text-brand">
-              {tr("quick.maxItemsValue", { count: students?.maxItems ?? 5 })}
-            </p>
-          </InformationCard>
-
-          <InformationCard className="flex h-full flex-col">
-            <span
-              aria-hidden="true"
-              className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand"
-            >
-              <GraduationCap className="h-5 w-5" />
-            </span>
-            <p className="text-xs font-medium uppercase tracking-wide text-text-muted">
-              {tr("quick.forStudents")}
-            </p>
-            <dl className="mt-2 space-y-1.5">
-              {students?.loanDays.map((loan) => (
-                <div key={loan.key} className="flex items-baseline justify-between gap-3">
-                  <dt className="about-wrap text-sm text-text-body">
-                    {loan.key === "khmer" ? tr("quick.khmerBooks") : tr("quick.englishBooks")}
-                  </dt>
-                  <dd className="shrink-0 text-base font-semibold tabular-nums text-text-heading">
-                    {tr("quick.days", { count: loan.days })}
-                  </dd>
-                </div>
+      {/* ── Borrowing at a glance ────────────────────────────────────────
+          One table answers the three questions people arrive with. On a
+          phone it becomes one definition block per audience, because a
+          four-column table there is a horizontal scroll. Both are rendered
+          from the same rows; only one is shown at a time. */}
+      <AboutSection id="borrowing" title={tr("quick.heading")} description={tr("quick.intro")}>
+        <div className={`${tableClass.wrap} hidden sm:block`}>
+          <table className={tableClass.table}>
+            <caption className="sr-only">{tr("quick.heading")}</caption>
+            <colgroup>
+              <col className="w-[32%]" />
+              <col className="w-[20%]" />
+              <col className="w-[24%]" />
+              <col className="w-[24%]" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" className={tableClass.thCol}>
+                  <span className="sr-only">{tr("quick.reader")}</span>
+                </th>
+                {columns.map((col) => (
+                  <th key={col.key} scope="col" className={tableClass.thCol}>
+                    {col.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {borrowingRows.map((row) => (
+                <tr key={row.id}>
+                  <th scope="row" className={tableClass.thRow}>
+                    <span className="about-wrap">{row.label}</span>
+                    {row.sub && <span className={tableClass.sub}>{row.sub}</span>}
+                  </th>
+                  <td className={tableClass.td}>{row.items}</td>
+                  {([row.khmer, row.english] as const).map((cell, i) => (
+                    <td key={i} className={tableClass.td}>
+                      {cell.value}
+                      {cell.sub && (
+                        <span lang={cell.sub.lang} className={tableClass.sub}>
+                          {cell.sub.text}
+                        </span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </dl>
-          </InformationCard>
-
-          <InformationCard className="flex h-full flex-col">
-            <span
-              aria-hidden="true"
-              className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand"
-            >
-              <Briefcase className="h-5 w-5" />
-            </span>
-            <p className="text-xs font-medium uppercase tracking-wide text-text-muted">
-              {tr("quick.forStaff")}
-            </p>
-            <dl className="mt-2 space-y-1.5">
-              {staff?.loanDays.map((loan) => (
-                <div key={loan.key} className="flex items-baseline justify-between gap-3">
-                  <dt className="about-wrap text-sm text-text-body">{tr("quick.allBooks")}</dt>
-                  <dd className="shrink-0 text-base font-semibold tabular-nums text-text-heading">
-                    {tr("quick.days", { count: loan.days })}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </InformationCard>
+            </tbody>
+          </table>
         </div>
+
+        <div className="border-t border-divider sm:hidden">
+          {borrowingRows.map((row) => (
+            <dl key={row.id} className="border-b border-divider/60 py-4">
+              <p className="about-wrap mb-2 text-[15px] font-semibold text-text-heading">
+                {row.label}
+                {row.sub && <span className="font-normal text-text-muted"> · {row.sub}</span>}
+              </p>
+              {columns.map((col) => {
+                const cell =
+                  col.key === "items"
+                    ? { value: row.items, sub: null }
+                    : col.key === "khmer"
+                      ? row.khmer
+                      : row.english;
+                return (
+                  <div key={col.key} className="flex justify-between gap-3 py-1 text-[14px]">
+                    <dt className="about-wrap text-text-muted">{col.label}</dt>
+                    <dd className="about-wrap text-right text-text-heading">
+                      {cell.value}
+                      {cell.sub && (
+                        <span lang={cell.sub.lang} className={tableClass.sub}>
+                          {cell.sub.text}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          ))}
+        </div>
+        <Note>
+          {tr("audience.visitors")}: {tr("audience.noBorrowingBody")}
+        </Note>
       </AboutSection>
 
-      {/* ── Audience selector ──────────────────────────────────────────── */}
-      <AboutSection id="audience" title={tr("audience.heading")} description={tr("audience.intro")}>
-        <RulesAudienceTabs
-          categories={RULE_CATEGORIES}
-          allowances={BORROWING_ALLOWANCES}
-          locale={locale}
-        />
-      </AboutSection>
-
-      {/* ── Full rule text ───────────────────────────────────────────────
-          Native <details>/<summary>: keyboard-operable, findable by the
-          browser's own find-in-page, and zero JavaScript. `open` by default
-          so the authoritative text is server-rendered, indexable and
-          present in a printed copy even if scripting never runs. */}
-      <AboutSection
-        id="categories"
-        title={tr("categories.heading")}
-        description={tr("categories.intro")}
-      >
-        <div className="space-y-3">
-          {RULE_CATEGORIES.map((category) => {
-            const Icon = CATEGORY_ICONS[category.icon] ?? Info;
+      {/* ── The rules in full ────────────────────────────────────────────
+          A plain numbered list, server-rendered and open: findable with the
+          browser's find-in-page, indexable, and present in a printed copy
+          without any JavaScript. */}
+      <AboutSection id="rules" title={tr("categories.heading")} description={tr("official.body")}>
+        <ol className="border-t border-divider">
+          {RULE_CATEGORIES.map((category, index) => {
             const title = localized(category.title, locale);
-            const summary = localized(category.summary, locale);
             if (!title) return null;
-
             return (
-              <details
+              <li
                 key={category.id}
                 id={`rule-${category.id}`}
-                open
-                className="group scroll-mt-24 overflow-hidden rounded-2xl border border-divider bg-bg-surface shadow-sm"
+                className="grid scroll-mt-28 grid-cols-[28px_minmax(0,1fr)] border-b border-divider/60 py-5 lg:scroll-mt-6 lg:grid-cols-[44px_minmax(0,1fr)]"
               >
-                <summary className="flex cursor-pointer list-none items-start gap-3 p-5 [--focus-ring-offset:-2px] [&::-webkit-details-marker]:hidden">
-                  <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10"
-                    aria-hidden="true"
-                  >
-                    <Icon className="h-4.5 w-4.5 text-brand" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      lang={title.lang}
-                      className="about-wrap block font-semibold text-text-heading"
-                    >
-                      {title.text}
-                    </span>
-                    {/* The summary states the actual point of the section —
-                        never a bare "Read more". */}
-                    {summary && (
-                      <span
-                        lang={summary.lang}
-                        className="about-copy about-wrap mt-1 block text-sm text-text-muted"
-                      >
-                        {summary.text}
-                      </span>
-                    )}
-                  </span>
-                  <ChevronDown
-                    className="mt-1 h-4 w-4 shrink-0 text-text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                    aria-hidden="true"
-                  />
-                </summary>
-
-                <div className="border-t border-divider px-5 pb-5 pt-4">
-                  <ul className="space-y-3">
+                <span
+                  aria-hidden="true"
+                  className="text-[14px] font-semibold leading-[1.6] tabular-nums text-accent-text lg:text-[15px]"
+                >
+                  {formatNumber(index + 1, locale)}.
+                </span>
+                <div className="min-w-0">
+                  <SubHeading lang={title.lang}>{title.text}</SubHeading>
+                  <ul className="about-measure mt-2 flex flex-col gap-1.5">
                     {category.clauses.map((clause) => {
                       const text = localized(clause, locale);
                       if (!text) return null;
                       return (
-                        // Keyed by the Khmer original, which is the clause's
-                        // stable identity — an array index would shift every
-                        // following clause if one were ever inserted.
-                        <li key={clause.km || clause.en} className="flex gap-3">
-                          <span
-                            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand/50"
-                            aria-hidden="true"
-                          />
-                          <p
-                            lang={text.lang}
-                            className="about-copy about-measure text-[15px] text-text-body"
-                          >
-                            {text.text}
-                          </p>
+                        // Keyed by the Khmer original, the clause's stable
+                        // identity — an index would shift if one were inserted.
+                        <li
+                          key={clause.km || clause.en}
+                          lang={text.lang}
+                          className="about-copy relative pl-4 text-[14px] text-text-body lg:text-[15px]"
+                        >
+                          <span aria-hidden="true" className="absolute left-0 top-0 text-text-muted">
+                            –
+                          </span>
+                          {text.text}
                         </li>
                       );
                     })}
                   </ul>
                 </div>
-              </details>
+              </li>
             );
           })}
+        </ol>
+      </AboutSection>
+
+      {/* ── In the library ───────────────────────────────────────────────
+          Two lists. "Please do" vs "Not permitted" is carried by the list
+          heading and the icon shape (check / no-symbol), so colour is never
+          the only signal. */}
+      <AboutSection id="conduct" title={tr("conduct.heading")} description={tr("conduct.intro")}>
+        <div className="grid gap-8 sm:grid-cols-2 sm:gap-10">
+          {[
+            { key: "do", heading: tr("conduct.do"), rules: dos, Icon: Check, color: "text-success" },
+            { key: "dont", heading: tr("conduct.dont"), rules: donts, Icon: Ban, color: "text-danger" },
+          ].map((list) => (
+            <div key={list.key}>
+              <h3 className="about-title mb-1 text-[14px] font-semibold text-text-heading">
+                {list.heading}
+              </h3>
+              <ul className="border-t border-divider">
+                {list.rules.map((rule) => {
+                  const text = localized(rule.text, locale);
+                  if (!text) return null;
+                  return (
+                    <li
+                      key={rule.id}
+                      className="flex items-start gap-3 border-b border-divider/60 py-[11px] text-[15px] leading-[1.6] text-text-heading"
+                    >
+                      <list.Icon className={`mt-[3px] h-4 w-4 shrink-0 ${list.color}`} aria-hidden="true" />
+                      <span lang={text.lang} className="about-wrap">
+                        {text.text}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
       </AboutSection>
 
-      {/* ── Conduct grid ─────────────────────────────────────────────────
-          Icons support the text; every tile states its rule in words, and
-          "do" vs "not permitted" is a visible label, not a colour. */}
-      <AboutSection id="conduct" title={tr("conduct.heading")} description={tr("conduct.intro")}>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {CONDUCT_RULES.map((rule) => {
-            const Icon = CONDUCT_ICONS[rule.icon] ?? Info;
-            const text = localized(rule.text, locale);
-            if (!text) return null;
-            return (
-              <li
-                key={rule.id}
-                className="flex items-start gap-3 rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm"
-              >
-                {/* Ordinary conduct rules are NEUTRAL. "No food or drink" is
-                    house etiquette, not a hazard — tinting seven of these
-                    amber made a page of good manners read as a page of
-                    warnings, and left nothing louder for the actual
-                    penalties further down. The do/don't distinction is
-                    carried by the visible label below, so removing the
-                    colour costs no meaning. */}
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    rule.kind === "dont" ? "bg-paper text-text-muted" : "bg-brand/10 text-brand"
-                  }`}
-                  aria-hidden="true"
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="min-w-0">
-                  <span
-                    className={`block text-[11px] font-semibold uppercase tracking-wide ${
-                      rule.kind === "dont" ? "text-text-muted" : "text-brand"
-                    }`}
-                  >
-                    {rule.kind === "dont" ? tr("conduct.dont") : tr("conduct.do")}
-                  </span>
-                  <span
-                    lang={text.lang}
-                    className="about-copy about-wrap mt-0.5 block text-sm font-medium text-text-heading"
-                  >
-                    {text.text}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </AboutSection>
-
       {/* ── Penalties ────────────────────────────────────────────────────
-          Amber for ordinary policy consequences; red ONLY for deliberate
-          destruction, theft and card misuse. Each row carries its severity
-          as a text label so the distinction survives greyscale printing. */}
-      <AboutSection
-        id="penalties"
-        title={tr("penalties.heading")}
-        description={tr("penalties.intro")}
-      >
-        <ul className="space-y-3">
-          {PENALTIES.map((penalty) => {
-            const trigger = localized(penalty.trigger, locale);
-            const consequence = localized(penalty.consequence, locale);
-            if (!trigger || !consequence) return null;
-            const prohibited = penalty.tone === "prohibited";
-            return (
-              <li key={penalty.id}>
-                <NoticePanel
-                  tone={prohibited ? "prohibited" : "caution"}
-                  label={prohibited ? tr("penalties.prohibitedLabel") : tr("penalties.noticeLabel")}
-                >
-                  <p lang={trigger.lang} className="about-wrap font-semibold text-text-heading">
-                    {trigger.text}
-                  </p>
-                  <p lang={consequence.lang} className="about-wrap mt-1">
-                    {consequence.text}
-                  </p>
-                </NoticePanel>
-              </li>
-            );
-          })}
-        </ul>
+          A plain table. A serious breach is marked in words, in red text
+          under the situation — never a coloured box. */}
+      <AboutSection id="penalties" title={tr("penalties.heading")} description={tr("penalties.intro")}>
+        <div className={tableClass.wrap}>
+          <table className={tableClass.table}>
+            <caption className="sr-only">{tr("penalties.heading")}</caption>
+            <colgroup>
+              <col className="w-[40%]" />
+              <col className="w-[60%]" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" className={tableClass.thCol}>
+                  {tr("penalties.trigger")}
+                </th>
+                <th scope="col" className={tableClass.thCol}>
+                  {tr("penalties.consequence")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {PENALTIES.map((penalty) => {
+                const trigger = localized(penalty.trigger, locale);
+                const consequence = localized(penalty.consequence, locale);
+                if (!trigger || !consequence) return null;
+                return (
+                  <tr key={penalty.id}>
+                    <th scope="row" className={tableClass.thRow}>
+                      <span lang={trigger.lang} className="about-wrap">
+                        {trigger.text}
+                      </span>
+                      {penalty.tone === "prohibited" && (
+                        <span className="mt-1 block text-[12px] font-semibold text-danger">
+                          {tr("penalties.prohibitedLabel")}
+                        </span>
+                      )}
+                    </th>
+                    <td lang={consequence.lang} className={`${tableClass.td} about-wrap text-text-body`}>
+                      {consequence.text}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </AboutSection>
 
-      {/* ── Online terms ─────────────────────────────────────────────── */}
+      {/* ── Online access ────────────────────────────────────────────── */}
       <AboutSection id="online" title={tr("online.heading")}>
-        <NoticePanel tone="positive" label={tr("audience.online")}>
-          <p>{tr("audience.onlineBody")}</p>
-          <div className="mt-4 flex flex-wrap gap-3" data-about-print="hide">
-            <AboutLinkAction href="/books" icon={Sparkles} variant="secondary">
-              {t("actions.browseELibrary")}
-            </AboutLinkAction>
-          </div>
-        </NoticePanel>
+        <p className="about-copy about-measure text-[15px] text-text-body lg:text-[16px]">
+          {tr("audience.onlineBody")}
+        </p>
+        <div className="mt-2" data-about-print="hide">
+          <AboutArrowLink href="/books">{t("actions.browseELibrary")}</AboutArrowLink>
+        </div>
+      </AboutSection>
+
+      {/* ── Questions ────────────────────────────────────────────────────
+          No "download the PDF" action: the library has not supplied an
+          official policy document, and linking a generated file would present
+          it as the authoritative text. Print instead. */}
+      <AboutSection id="questions" title={tr("official.questions")}>
+        <p className="about-copy about-measure text-[15px] text-text-body lg:text-[16px]">
+          {tr("official.questionsBody")}
+        </p>
+        <ContentLastUpdated
+          reviewedLabel={reviewedLabel}
+          versionLabel={versionLabel}
+          className="mt-3"
+        />
+        <ActionRow className="mt-5">
+          <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone} variant="primary">
+            {t("actions.callLibrary")}
+          </AboutExternalAction>
+          <AboutLinkAction href="/contact">{t("actions.contactLibrary")}</AboutLinkAction>
+          <PrintPageAction label={t("meta.print")} hint={t("meta.printHint")} />
+        </ActionRow>
       </AboutSection>
     </AboutPageShell>
   );

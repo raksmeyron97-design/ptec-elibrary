@@ -9524,7 +9524,10 @@
         "allBooks": "All books",
         "days": "{count} days",
         "forStudents": "Student teachers",
-        "forStaff": "Instructors and staff"
+        "forStaff": "Instructors and staff",
+        "intro": "How many items you can take out, and for how long.",
+        "reader": "Reader",
+        "noLimit": "No limit"
       },
       "audience": {
         "heading": "Rules that apply to you",
@@ -9567,7 +9570,8 @@
       },
       "online": {
         "heading": "E-Library online terms"
-      }
+      },
+      "titleRich": "Library <accent>Rules</accent>"
     },
     "timings": {
       "title": "Library Timings",
@@ -9833,6 +9837,10 @@
         "viewMembersOf": "View members: {group}",
         "count": "{count, plural, one {# member} other {# members}}"
       }
+    },
+    "onThisPage": "On this page",
+    "switcher": {
+      "label": "About the library: {page}. Choose another page"
     }
   },
   "adminHomepagePhotos": {
