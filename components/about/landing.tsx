@@ -64,7 +64,7 @@ import {
    Layout pieces
    ──────────────────────────────────────────────────────────────────────────── */
 
-const WRAP = "mx-auto max-w-[1200px] px-5 sm:px-8";
+const WRAP = "page-container";
 
 /** A full-width band: one background, a hairline above. */
 function Band({

@@ -274,65 +274,70 @@ export default async function AboutPageShell({
         ]}
       />
 
-      <div className="mx-auto max-w-[1200px] px-5 pb-16 sm:px-8 lg:pb-24 lg:pt-6">
-        <AboutBreadcrumbs currentLabel={currentLabel} />
+      <div className="page-container pb-16 lg:pb-24 lg:pt-6">
+        {/* The rail and the content (220 + 72 + 800px) are narrower than the
+            page, so from lg they are centred as one block, the breadcrumb
+            with them: it lines up with the rail, not with the page edge. */}
+        <div className="lg:mx-auto lg:max-w-[1092px]">
+          <AboutBreadcrumbs currentLabel={currentLabel} />
 
-        <div className="lg:mt-10 lg:grid lg:grid-cols-[220px_minmax(0,800px)] lg:items-start lg:justify-center lg:gap-[72px]">
-          <aside
-            data-about-print="hide"
-            className="hidden lg:sticky lg:top-6 lg:flex lg:flex-col lg:gap-7 lg:self-start"
-          >
-            <AboutRail current={page} />
-            <OnThisPage
-              variant="rail"
-              items={sections}
-              label={t("onThisPage")}
-              heading={t("onThisPage")}
-            />
-          </aside>
+          <div className="lg:mt-10 lg:grid lg:grid-cols-[220px_minmax(0,800px)] lg:items-start lg:justify-center lg:gap-[72px]">
+            <aside
+              data-about-print="hide"
+              className="hidden lg:sticky lg:top-6 lg:flex lg:flex-col lg:gap-7 lg:self-start"
+            >
+              <AboutRail current={page} />
+              <OnThisPage
+                variant="rail"
+                items={sections}
+                label={t("onThisPage")}
+                heading={t("onThisPage")}
+              />
+            </aside>
 
-          <div className="min-w-0">
-            {/* The title block. On a phone it sits on a white band that runs
-                edge to edge, with the page switcher above it. */}
-            <header className="-mx-5 bg-bg-surface px-5 pb-6 pt-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-10 lg:pt-0">
-              <AboutPageSwitcher current={page} currentLabel={currentLabel} />
-              <Eyebrow className="mt-6 lg:mt-0">{hero.category}</Eyebrow>
-              <h1
-                lang={locale}
-                className="about-title about-wrap mt-2.5 font-record text-[38px] font-bold leading-[1.15] tracking-[-0.01em] text-brand lg:mt-3.5 lg:text-[56px] lg:leading-[1.1]"
-              >
-                {hero.title}
-              </h1>
-              {hero.secondaryTitle && (
-                <p
-                  lang={hero.secondaryLang}
-                  className="about-wrap mt-1.5 text-[18px] leading-[1.6] text-text-body [&:lang(en)]:font-record [&:lang(km)]:font-kh [&:lang(km)]:leading-[1.7] lg:mt-2 lg:text-[22px]"
+            <div className="min-w-0">
+              {/* The title block. On a phone it sits on a white band that runs
+                  edge to edge, with the page switcher above it. */}
+              <header className="-mx-[var(--page-gutter)] bg-bg-surface px-[var(--page-gutter)] pb-6 pt-4 lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-10 lg:pt-0">
+                <AboutPageSwitcher current={page} currentLabel={currentLabel} />
+                <Eyebrow className="mt-6 lg:mt-0">{hero.category}</Eyebrow>
+                <h1
+                  lang={locale}
+                  className="about-title about-wrap mt-2.5 font-record text-[38px] font-bold leading-[1.15] tracking-[-0.01em] text-brand lg:mt-3.5 lg:text-[56px] lg:leading-[1.1]"
                 >
-                  {hero.secondaryTitle}
+                  {hero.title}
+                </h1>
+                {hero.secondaryTitle && (
+                  <p
+                    lang={hero.secondaryLang}
+                    className="about-wrap mt-1.5 text-[18px] leading-[1.6] text-text-body [&:lang(en)]:font-record [&:lang(km)]:font-kh [&:lang(km)]:leading-[1.7] lg:mt-2 lg:text-[22px]"
+                  >
+                    {hero.secondaryTitle}
+                  </p>
+                )}
+                <p className="about-copy about-measure mt-3 text-[15px] text-text-body lg:mt-4 lg:text-[18px]">
+                  {hero.intro}
                 </p>
+                {hero.action && <ActionRow className="mt-5 lg:mt-6">{hero.action}</ActionRow>}
+                {hero.meta && <div className="mt-4 text-[13px] text-text-muted">{hero.meta}</div>}
+              </header>
+
+              {/* Sticky, so it is a direct child of the content column — a
+                  wrapper would end its sticky range at the wrapper's bottom. */}
+              <OnThisPage variant="tabs" items={sections} label={t("onThisPage")} />
+
+              {banner && (
+                <div className="border-b border-divider py-3.5 lg:border-b-0 lg:border-t lg:py-4">
+                  {banner}
+                </div>
               )}
-              <p className="about-copy about-measure mt-3 text-[15px] text-text-body lg:mt-4 lg:text-[18px]">
-                {hero.intro}
-              </p>
-              {hero.action && <ActionRow className="mt-5 lg:mt-6">{hero.action}</ActionRow>}
-              {hero.meta && <div className="mt-4 text-[13px] text-text-muted">{hero.meta}</div>}
-            </header>
 
-            {/* Sticky, so it is a direct child of the content column — a
-                wrapper would end its sticky range at the wrapper's bottom. */}
-            <OnThisPage variant="tabs" items={sections} label={t("onThisPage")} />
-
-            {banner && (
-              <div className="border-b border-divider py-3.5 lg:border-b-0 lg:border-t lg:py-4">
-                {banner}
+              <div className="about-sections pt-7 lg:border-t lg:border-divider lg:pt-10">
+                {children}
               </div>
-            )}
 
-            <div className="about-sections pt-7 lg:border-t lg:border-divider lg:pt-10">
-              {children}
+              <AboutPagePagination current={page} />
             </div>
-
-            <AboutPagePagination current={page} />
           </div>
         </div>
       </div>
