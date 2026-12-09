@@ -349,6 +349,7 @@ describe("service worker caching policy", () => {
       "/pdf/cmaps/78-EUC-H.bcmap",
       "/pwa/splash/iphone-430x932-portrait.png",
       "/pwa/screenshots/home.png",
+      "/about/fair-team.webp",
       "/og-default.png",
       "/og-default-v2.png",
       "/logo.png",

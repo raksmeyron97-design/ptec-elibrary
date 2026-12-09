@@ -217,7 +217,8 @@ export type AboutHeroProps = {
   /** Short label above the title, after the gold rule. */
   category: string;
   /** The page's single <h1>, in the ACTIVE locale. Usually built with
-   *  `t.rich("titleRich", { accent })` so the key word is gold. */
+   *  the page's `titleRich` message and the `accent` tag, so the key word
+   *  is gold. */
   title: ReactNode;
   /** The same title in the other language, on its own line beneath. */
   secondaryTitle?: string | null;

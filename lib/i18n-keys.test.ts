@@ -68,6 +68,64 @@ const BINDING_RE =
 const BINDING_OBJECT_RE =
   /(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?getTranslations\s*\(\s*\{[^}]*namespace:\s*(?:"([^"]*)"|'([^']*)')/g;
 
+/**
+ * `const [t, tc, cfg] = await Promise.all([getTranslations("about"),
+ * getTranslations({ locale, namespace: "about.collection" }), getSiteConfig()])`
+ * — the parallel form. Each name is bound to the translator at the same
+ * position; entries that are not a translator bind nothing.
+ */
+const PARALLEL_RE = /(?:const|let)\s*\[([^\]]*)\]\s*=\s*await\s+Promise\.all\(\s*\[/g;
+const SINGLE_ENTRY_RE =
+  /^(?:useTranslations|getTranslations)\s*\(\s*(?:"([^"]*)"|'([^']*)')?\s*\)$/;
+const OBJECT_ENTRY_RE =
+  /^getTranslations\s*\(\s*\{[^}]*namespace:\s*(?:"([^"]*)"|'([^']*)')[^}]*\}\s*\)$/;
+
+/** The top-level, comma-separated entries of the array starting at `from`. */
+function arrayEntries(src: string, from: number): string[] {
+  const entries: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let start = from;
+  for (let i = from; i < src.length; i++) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "}") depth--;
+    else if (ch === "]") {
+      if (depth === 0) {
+        entries.push(src.slice(start, i));
+        break;
+      }
+      depth--;
+    } else if (ch === "," && depth === 0) {
+      entries.push(src.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return entries.map((e) => e.trim()).filter(Boolean);
+}
+
+function parallelBindings(src: string): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  PARALLEL_RE.lastIndex = 0;
+  for (let m = PARALLEL_RE.exec(src); m; m = PARALLEL_RE.exec(src)) {
+    const names = m[1].split(",").map((n) => n.trim());
+    const entries = arrayEntries(src, m.index + m[0].length);
+    names.forEach((name, index) => {
+      const entry = entries[index]?.replace(/\s+/g, " ");
+      if (!name || !entry || !/^[A-Za-z_$][\w$]*$/.test(name)) return;
+      const hit = SINGLE_ENTRY_RE.exec(entry) ?? OBJECT_ENTRY_RE.exec(entry);
+      if (hit) out.push([name, hit[1] ?? hit[2] ?? ""]);
+    });
+  }
+  return out;
+}
+
 /** `t("key")`, `t.rich("key")`, `t.markup("key")` — literal keys only. */
 const callsFor = (name: string) =>
   new RegExp(`\\b${name}(?:\\.(?:rich|markup|raw))?\\s*\\(\\s*(?:"([^"$\\\\]*)"|'([^'$\\\\]*)')`, "g");
@@ -116,6 +174,11 @@ function scan(): { missing: Missing[]; checked: number } {
         bound.set(b[1], namespaces);
       }
     }
+    for (const [name, namespace] of parallelBindings(src)) {
+      const namespaces = bound.get(name) ?? new Set<string>();
+      namespaces.add(namespace);
+      bound.set(name, namespaces);
+    }
 
     for (const [variable, namespaces] of bound) {
       // A translator that is also passed as an argument is out of reach: the
@@ -149,6 +212,18 @@ describe("every translation key a component asks for exists", () => {
       (m) => `${m.file}: t("${m.key}") — not in ${m.namespaces.map((n) => n || "<root>").join(" or ")}`,
     );
     expect(report).toEqual([]);
+  });
+
+  it("binds the translators of a destructured Promise.all by position", () => {
+    const src = `const [t, cfg, tc] = await Promise.all([
+      getTranslations("about"),
+      getSiteConfig(),
+      getTranslations({ locale: other, namespace: "about.collection" }),
+    ]);`;
+    expect(parallelBindings(src)).toEqual([
+      ["t", "about"],
+      ["tc", "about.collection"],
+    ]);
   });
 
   it("checks enough keys to be worth having", () => {

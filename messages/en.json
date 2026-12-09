@@ -9876,6 +9876,65 @@
     "onThisPage": "On this page",
     "switcher": {
       "label": "About the library: {page}. Choose another page"
+    },
+    "landing": {
+      "libraryName": "Library, Phnom Penh Teacher Education College",
+      "titleRich": "The heart of learning and research for <accent>teacher education</accent>",
+      "intro": "The library of Phnom Penh Teacher Education College, run by the Department of Educational Research and Library (DERL). We build a research and reading culture for the future.",
+      "planVisit": "Plan your visit",
+      "campus": "Toul Kork campus",
+      "photosLabel": "Photographs of the library team",
+      "heroCaption": "The library team at the 6th Annual Education Conference and Fair, December 2026.",
+      "figures": {
+        "heading": "The library in numbers",
+        "titles": "Titles in the printed collection",
+        "copies": "Physical copies on the shelves",
+        "digital": "Digital resources online",
+        "press": "Titles from PTEC Library Press"
+      },
+      "purpose": {
+        "heading": "Vision and mission",
+        "vision": "Our vision",
+        "mission": "Our mission"
+      },
+      "values": {
+        "eyebrow": "Core values",
+        "heading": "What we stand for",
+        "intro": "Six values guide how the library serves staff, student teachers and the public."
+      },
+      "services": {
+        "eyebrow": "Services",
+        "heading": "How the library can help",
+        "intro": "Everything we offer supports teaching, learning, research and the professional growth of educators.",
+        "links": {
+          "rules": "Borrowing rules",
+          "timings": "Opening hours",
+          "eLibrary": "Browse the e-Library"
+        }
+      },
+      "press": {
+        "eyebrow": "PTEC Library Press",
+        "heading": "Publishing the college’s own research",
+        "instructorTitles": "Instructor titles by 2025",
+        "bulletinTitles": "Educational bulletin titles",
+        "bulletinPending": "Figure awaiting confirmation",
+        "more": "The Press in the library’s journey",
+        "photosLabel": "Photographs of PTEC Library Press books"
+      },
+      "news": {
+        "eyebrow": "Latest from DERL",
+        "heading": "Research and reading culture",
+        "follow": "Follow DERL on Facebook"
+      },
+      "explore": {
+        "eyebrow": "Explore",
+        "heading": "More about the library"
+      },
+      "visit": {
+        "eyebrow": "Visit us",
+        "heading": "Come and read with us",
+        "intro": "The physical library is on campus in Toul Kork. The e-Library is open around the clock."
+      }
     }
   },
   "adminHomepagePhotos": {

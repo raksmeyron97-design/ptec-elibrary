@@ -154,7 +154,7 @@ export function isObsoleteCache(name: string): boolean {
  * @serwist/build appends public entries AFTER every manifestTransform — so the
  * filtering happens here instead, on `self.__SW_MANIFEST` inside the worker.
  *
- * Only two families are dropped, both for reasons specific to them:
+ * The families dropped, each for a reason specific to it:
  *
  *   • /pdf/cmaps/** (169 files, 1.6 MB) — CJK character maps. This library's
  *     collection is Khmer and English; a reader who opens a PDF that needs one
@@ -171,6 +171,11 @@ export function isObsoleteCache(name: string): boolean {
  *     read by Android's install sheet over HTTP, once, by a browser that has
  *     not installed anything yet. Precaching ~1 MB of them on every
  *     visitor's install would be the worst trade in the manifest.
+ *
+ *   • /about/** — the About landing page's photographs (~1.5 MB of
+ *     .webp). Only /about uses them, and through next/image, which requests
+ *     /_next/image?url=/about/… rather than the file itself, so a precached
+ *     copy could never even be served. Fetched from the network on that page.
  *
  *   • Files the page never requests. Measured from a real install: the
  *     precache held ~1.5 MB of images no runtime code fetches. Open Graph
@@ -191,6 +196,7 @@ const NEVER_PRECACHED = [
   "/pdf/cmaps/",
   "/pwa/splash/",
   "/pwa/screenshots/",
+  "/about/",
 ] as const;
 
 /** Exact paths in public/ that no runtime request ever asks the worker for. */
