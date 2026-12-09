@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* The committee org chart's wide layout. A printed A4 page is narrower than
+   48rem but must be laid out like the poster, so print takes it too. */
+@custom-variant chart {
+  @media print {
+    @slot;
+  }
+  @media (width >= 48rem) {
+    @slot;
+  }
+}
 
 :root {
   color-scheme: light;
@@ -1492,6 +1502,11 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
     break-inside: avoid;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  /* Each person is a stretched profile link; on paper it would print its
+     URL over the portrait (the About pages' "(href)" rule below). */
+  #committee-org-chart a::after {
+    content: none !important;
   }
 
   /* Print ONE element alone: hide everything that is neither the target, inside
