@@ -39,8 +39,11 @@ function publicComponentFiles(): string[] {
   );
 }
 
-// A size that applies on phones: not prefixed by a breakpoint.
-const SMALL = /^(text-xs|text-sm|text-\[(?:1[0-5]|[0-9])(?:\.\d+)?px\])$/;
+// A size that applies on phones: not prefixed by a breakpoint. The named
+// type-scale tokens under 16px (globals.css: text-small 13px, text-label
+// 14px, text-body-md 15px) count too — otherwise the scan goes blind the
+// moment a field adopts the scale.
+const SMALL = /^(text-xs|text-sm|text-(?:small|label|body-md)|text-\[(?:1[0-5]|[0-9])(?:\.\d+)?px\])$/;
 
 function smallFields(src: string): string[] {
   const found: string[] = [];
@@ -76,6 +79,8 @@ describe("mobile form fields", () => {
     expect(smallFields(`<input className="h-9 text-[15px]" />`)).toHaveLength(1);
     expect(smallFields(`<select className={\`px-3 text-sm\`}>`)).toHaveLength(1);
     expect(smallFields(`<textarea className="p-4 text-xs" />`)).toHaveLength(1);
+    expect(smallFields(`<select className="h-11 text-body-md">`)).toHaveLength(1);
+    expect(smallFields(`<input className="text-base sm:text-body-md" />`)).toEqual([]);
     // The fix, and the exemptions, pass.
     expect(smallFields(`<input className="text-base sm:text-[15px]" />`)).toEqual([]);
     expect(smallFields(`<input type="checkbox" className="h-3.5 text-sm" />`)).toEqual([]);
