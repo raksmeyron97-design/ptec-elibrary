@@ -50,7 +50,7 @@ export type OrgChartCopy = {
 };
 
 /** A vertical connector below a node, centred — md and up only. */
-const STEM = "md:after:absolute md:after:left-1/2 md:after:top-full md:after:h-7 md:after:w-px md:after:bg-border-strong";
+const STEM = "chart:after:absolute chart:after:left-1/2 chart:after:top-full chart:after:h-7 chart:after:w-px chart:after:bg-border-strong";
 
 export default function CommitteeOrgChart({
   groups,
@@ -65,7 +65,7 @@ export default function CommitteeOrgChart({
   const leaders = tiers.filter((tier) => tier.layout === "leadership");
   const columns = tiers.filter((tier) => tier.layout !== "leadership");
   const columnGrid =
-    columns.length >= 3 ? "md:grid-cols-3" : columns.length === 2 ? "md:grid-cols-2" : "";
+    columns.length >= 3 ? "chart:grid-cols-3" : columns.length === 2 ? "chart:grid-cols-2" : "";
 
   return (
     <figure id="committee-org-chart">
@@ -82,7 +82,7 @@ export default function CommitteeOrgChart({
             <li
               key={tier.key}
               data-org-tier="leadership"
-              className="md:col-span-full flex justify-center"
+              className="chart:col-span-full flex justify-center"
             >
               {tier.people.map((person) => (
                 <LeaderNode
@@ -110,25 +110,25 @@ export default function CommitteeOrgChart({
               leaders.length === 0 || columns.length < 2
                 ? ""
                 : index === 0
-                  ? "md:before:left-1/2 md:before:right-0"
+                  ? "chart:before:left-1/2 chart:before:right-0"
                   : index === columns.length - 1
-                    ? "md:before:left-0 md:before:right-1/2"
-                    : "md:before:left-0 md:before:right-0";
+                    ? "chart:before:left-0 chart:before:right-1/2"
+                    : "chart:before:left-0 chart:before:right-0";
             return (
               <li
                 key={tier.key}
                 data-org-tier={tier.layout}
-                className={`relative min-w-0 md:px-4 md:pt-7 ${
-                  columns.length === 1 ? "md:w-full md:max-w-sm md:justify-self-center " : ""
+                className={`relative min-w-0 chart:px-4 chart:pt-7 ${
+                  columns.length === 1 ? "chart:w-full chart:max-w-sm chart:justify-self-center " : ""
                 }${
                   leaders.length > 0
-                    ? `md:after:absolute md:after:left-1/2 md:after:top-0 md:after:h-7 md:after:w-px md:after:bg-border-strong ${
-                        bar ? `md:before:absolute md:before:top-0 md:before:h-px md:before:bg-border-strong ${bar}` : ""
+                    ? `chart:after:absolute chart:after:left-1/2 chart:after:top-0 chart:after:h-7 chart:after:w-px chart:after:bg-border-strong ${
+                        bar ? `chart:before:absolute chart:before:top-0 chart:before:h-px chart:before:bg-border-strong ${bar}` : ""
                       }`
                     : ""
                 }`}
               >
-                <div className="border-t border-divider pt-3 md:border-t-0 md:pt-0">
+                <div className="border-t border-divider pt-3 chart:border-t-0 chart:pt-0">
                   {heading && (
                     <p lang={heading.lang} className="about-title about-wrap text-[15px] font-semibold leading-[1.5] text-brand">
                       {heading.text}
