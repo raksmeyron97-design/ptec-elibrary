@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { ArrowDown, Clock, MessageCircle, Phone } from "lucide-react";
+import { MessageCircle, Phone } from "lucide-react";
 import { SITE_URL } from "@/lib/seo/site";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
@@ -12,12 +12,19 @@ import { groupWeeklySpec } from "@/lib/about/schedule";
 import { toAboutLocale, formatDate, formatNumber } from "@/lib/about/format";
 import { ABOUT_CONTENT_REVIEWED_AT } from "@/lib/about/content";
 import AboutPageShell from "@/components/about/AboutPageShell";
-import PeopleRoster from "@/components/about/PeopleRoster";
-import { OfficialContactCard, AboutExternalAction, AboutLinkAction } from "@/components/about/actions";
+import PeopleRoster, { rosterSections } from "@/components/about/PeopleRoster";
+import {
+  AboutArrowLink,
+  AboutExternalAction,
+  AboutLinkAction,
+  OfficialContactDetails,
+} from "@/components/about/actions";
 import {
   AboutSection,
   ContentLastUpdated,
   EmptyContentState,
+  StatRow,
+  accent,
 } from "@/components/about/primitives";
 import { siteNameFor } from "@/lib/seo/brand";
 import { LIBRARY_ID } from "@/lib/seo/entity-ids";
@@ -83,9 +90,12 @@ export default async function TeamPage({
   setRequestLocale(rawLocale);
   const locale = toAboutLocale(rawLocale);
 
-  const t = await getTranslations("about");
-  const tt = await getTranslations("about.team");
-  const [{ members, sections }, cfg] = await Promise.all([
+  const otherLocale = locale === "km" ? "en" : "km";
+  const [t, tt, ttOther, tRoster, { members, sections }, cfg] = await Promise.all([
+    getTranslations("about"),
+    getTranslations("about.team"),
+    getTranslations({ locale: otherLocale, namespace: "about.team" }),
+    getTranslations("about.roster"),
     getPublicTeamData(),
     getSiteConfig(),
   ]);
@@ -95,13 +105,6 @@ export default async function TeamPage({
   // member / 1 service area" here: when the directory is empty the metrics
   // block is not rendered at all, because a row of zeroes says nothing.
   //
-  // "Service languages" counts the distinct languages members actually
-  // declared, falling back to the two the site itself is published in —
-  // which is a fact about this site, not a claim about the staff.
-  const declaredLanguages = new Set(
-    members.flatMap((m) => m.languages).map((l) => l.trim().toLowerCase()).filter(Boolean),
-  );
-  const languageCount = declaredLanguages.size > 0 ? declaredLanguages.size : 2;
   const daysOpen = groupWeeklySpec(cfg.hours.openingHoursSpec).open.reduce(
     (sum, group) => sum + group.days.length,
     0,
@@ -116,19 +119,10 @@ export default async function TeamPage({
   // whichever one the admin puts first).
   const groups = teamRosterGroups(members, sections);
 
-  // The strip that replaced four large statistic cards. Same four derived
-  // values, one muted line: on a page about people, a row of big numbers is
-  // the loudest thing on screen and it is not the content.
-  const metaItems: { key: string; value: string; label: string }[] = [
-    { key: "members", value: formatNumber(members.length, locale) ?? "", label: tt("metrics.members") },
-    {
-      key: "serviceAreas",
-      value: formatNumber(groups.length, locale) ?? "",
-      label: tt("metrics.serviceAreas"),
-    },
-    { key: "languages", value: formatNumber(languageCount, locale) ?? "", label: tt("metrics.languages") },
-    { key: "daysOpen", value: formatNumber(daysOpen, locale) ?? "", label: tt("metrics.daysOpen") },
-  ].filter((item) => item.value !== "");
+  // Three derived figures. Hidden below METRICS_MIN_MEMBERS: "1 team member ·
+  // 1 service area" draws the eye straight to how small the team is, which is
+  // the opposite of what a summary is for.
+  const showFigures = members.length >= METRICS_MIN_MEMBERS;
 
   // Structured data — public, non-contact fields only. Admin-authored names
   // flow in here, so it must go through <PageJsonLd> (which escapes "<" and
@@ -194,136 +188,103 @@ export default async function TeamPage({
         }
       : null;
 
+  const sectionNav = [
+    { id: "overview", label: tt("overview.short") },
+    ...rosterSections(groups, locale, tRoster("unsectioned")),
+    { id: "contact", label: tt("contact.short") },
+  ];
+
   return (
     <AboutPageShell
       page="team"
       locale={locale}
       jsonLd={[jsonLd, itemListJsonLd]}
       hero={{
-        category: tt("title"),
-        // `heroHeading` — "Meet the people behind PTEC Library" — has existed
-        // in both message catalogues since the section was built and was
-        // rendered by nothing. It is the sentence this page is FOR, so it is
-        // the h1; the short "Library Team" label is the eyebrow above it and
-        // stays on the breadcrumb, the sub-navigation and the <title>.
-        title: tt("heroHeading"),
-        secondaryTitle: locale === "km" ? "Library Team" : "ក្រុមការងារបណ្ណាល័យ",
-        secondaryLang: locale === "km" ? "en" : "km",
-        intro: tt("intro"),
-        // No hero portrait, deliberately. This page's job is to get a reader
-        // to the people quickly, and a 4:5 photograph in the hero pushes the
-        // first face most of a screen further down — on a phone it cost about
-        // 400px before a single name. The first viewport should show staff,
-        // not an establishing shot.
-        //
-        // A plain anchor rather than a locale-aware Link: an in-page fragment
-        // has no locale to resolve.
+        category: tt("category"),
+        title: tt.rich("titleRich", { accent }),
+        secondaryTitle: ttOther("title"),
+        secondaryLang: otherLocale,
+        intro: tt("introLead"),
         action: (
           <>
-            <a
-              href="#members"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-blue-900 transition-colors hover:bg-gold-100 [--focus-color:#fff]"
-            >
-              <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {tt("directory.meetTheTeam")}
-            </a>
-            <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone} variant="onDark">
+            <AboutLinkAction href="/contact" icon={Phone} variant="primary">
               {t("actions.contactLibrary")}
+            </AboutLinkAction>
+            <AboutExternalAction
+              href={cfg.links.telegram}
+              icon={MessageCircle}
+              newTab
+              newTabLabel={t("meta.newTab")}
+            >
+              {t("actions.askLibrarian")}
             </AboutExternalAction>
           </>
         ),
       }}
-      footer={
-        <div className="mt-14">
-          <OfficialContactCard
-            heading={tt("contact.heading")}
-            body={tt("contact.body")}
-            // The single most important line on this page: it tells readers
-            // why they are not seeing anyone's mobile number.
-            privacyNote={tt("contact.officialOnly")}
-            deskLabel={tt("contact.deskLabel")}
-            desk={cfg.phoneLibrary}
-            deskHref={cfg.phoneLibraryTel}
-            emailLabel={tt("contact.emailLabel")}
-            email={cfg.email}
-            hoursLabel={tt("contact.hoursLabel")}
-            hours={locale === "km" ? cfg.hours.km : cfg.hours.en}
-            actions={
-              <>
-                <AboutLinkAction href="/contact" icon={Phone} variant="primary">
-                  {t("actions.contactLibrary")}
-                </AboutLinkAction>
-                <AboutLinkAction href="/about/timings" icon={Clock}>
-                  {t("actions.viewTimings")}
-                </AboutLinkAction>
-                <AboutExternalAction
-                  href={cfg.links.telegram}
-                  icon={MessageCircle}
-                  newTab
-                  newTabLabel={t("meta.printHint")}
-                >
-                  {t("actions.askLibrarian")}
-                </AboutExternalAction>
-              </>
-            }
-          />
-        </div>
-      }
+      sections={sectionNav}
     >
-
-      {/* ── The people ───────────────────────────────────────────────────
-          A server-rendered roster with no client island: one navy-banded
-          panel per team section, leadership first. There is deliberately no
-          search field, service-area filter or quick-look drawer any more —
-          each needed a client island, and the whole team fits on a few
-          screens once it is grouped.
-
-          The introduction (the library's own sentence about the team, plus
-          the derived figures as one muted line) sits above the first panel.
-          The figures disappear below METRICS_MIN_MEMBERS: "1 team member · 1
-          service area" draws the eye straight to how small the team is,
-          which is the opposite of what a summary is for.
-
-          No placeholder people are ever invented to fill the grid: when
-          nothing is published the page says so and routes the reader to the
-          official desk. */}
-      <AboutSection id="members" title={tt("directory.heading")}>
+      {/* ── Our team ─────────────────────────────────────────────────────
+          The library's own sentence about the team, and three figures each
+          DERIVED from real data. No placeholder people are ever invented:
+          when nothing is published the page says so and routes the reader
+          to the official desk. */}
+      <AboutSection id="overview" title={tt("overview.heading")} description={tt("mission.body")}>
         {members.length === 0 ? (
           <EmptyContentState
             title={tt("empty.heading")}
             body={tt("empty.body")}
             action={
-              <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone} variant="primary">
+              <AboutExternalAction href={cfg.phoneLibraryTel} icon={Phone}>
                 {t("actions.callLibrary")}
               </AboutExternalAction>
             }
           />
         ) : (
-          <>
-            <div className="-mt-2 mb-6">
-              <p className="about-copy about-measure text-sm text-text-body">
-                {tt("mission.body")}
-              </p>
-              {members.length >= METRICS_MIN_MEMBERS && metaItems.length > 0 && (
-                <ul className="team-meta about-wrap mt-2.5">
-                  {metaItems.map((item) => (
-                    <li key={item.key}>
-                      <span className="team-meta__value">{item.value}</span>
-                      <span>{item.label}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <PeopleRoster groups={groups} locale={locale} />
-          </>
+          showFigures && (
+            <StatRow
+              items={[
+                { key: "members", value: formatNumber(members.length, locale), label: tt("metrics.members") },
+                { key: "areas", value: formatNumber(groups.length, locale), label: tt("metrics.serviceAreas") },
+                { key: "days", value: formatNumber(daysOpen, locale), label: tt("metrics.daysOpen") },
+              ]}
+            />
+          )
         )}
       </AboutSection>
 
-      <ContentLastUpdated
-        reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
-        className="border-t border-divider pt-6"
-      />
+      {/* ── One section per team group, leadership first ─────────────────
+          Groups are the library's own team sections in their display
+          order; the FIRST one with anyone in it is the leadership tier
+          (lib/team/roster.ts states the rule). */}
+      <PeopleRoster groups={groups} locale={locale} />
+
+      {/* ── Need help ────────────────────────────────────────────────────
+          The privacy note is the most important line here: it tells
+          readers why they are not seeing anyone's mobile number. */}
+      <AboutSection id="contact" title={tt("contact.heading")} description={tt("contact.body")}>
+        <OfficialContactDetails
+          deskLabel={tt("contact.deskLabel")}
+          desk={cfg.phoneLibrary}
+          deskHref={cfg.phoneLibraryTel}
+          emailLabel={tt("contact.emailLabel")}
+          email={cfg.email}
+          hoursLabel={tt("contact.hoursLabel")}
+          hours={locale === "km" ? cfg.hours.km : cfg.hours.en}
+          privacyNote={tt("contact.officialOnly")}
+          actions={
+            <>
+              <AboutLinkAction href="/contact" icon={Phone}>
+                {t("actions.contactLibrary")}
+              </AboutLinkAction>
+              <AboutArrowLink href="/about/timings">{t("actions.viewTimings")}</AboutArrowLink>
+            </>
+          }
+        />
+        <ContentLastUpdated
+          reviewedLabel={reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null}
+          className="mt-8"
+        />
+      </AboutSection>
     </AboutPageShell>
   );
 }

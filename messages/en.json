@@ -9788,9 +9788,15 @@
         "officialOnly": "These are the library's official channels. Personal staff contact details are not published.",
         "deskLabel": "Library desk",
         "emailLabel": "Email",
-        "hoursLabel": "Hours"
+        "hoursLabel": "Hours",
+        "short": "Contact"
       },
-      "titleRich": "Library <accent>Team</accent>"
+      "titleRich": "Library <accent>Team</accent>",
+      "introLead": "Meet the people behind PTEC Library. They support teaching, research, the physical collection and digital access for the PTEC community.",
+      "overview": {
+        "heading": "Our team",
+        "short": "Our team"
+      }
     },
     "roster": {
       "unsectioned": "Other members",
