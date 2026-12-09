@@ -73,12 +73,11 @@ export default function WeeklyHoursTable({
       lang: locale,
       days: group.days,
       hours: group.intervals
-        .map((r) => {
+        .flatMap((r) => {
           const from = formatClock(minutesToHHMM(r.open), locale);
           const to = formatClock(minutesToHHMM(r.close), locale);
-          return from && to ? `${from} – ${to}` : null;
+          return from && to ? [`${from} – ${to}`] : [];
         })
-        .filter(Boolean)
         .join(" · "),
       closed: false,
     });

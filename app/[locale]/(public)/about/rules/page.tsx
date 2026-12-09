@@ -98,11 +98,13 @@ export default async function LibraryRulesPage({
   const locale = toAboutLocale(rawLocale);
   const otherLocale = locale === "km" ? "en" : "km";
 
-  const t = await getTranslations("about");
-  const tr = await getTranslations("about.rules");
-  const trOther = await getTranslations({ locale: otherLocale, namespace: "about.rules" });
-  const tt = await getTranslations("about.timings");
-  const cfg = await getSiteConfig();
+  const [t, tr, trOther, tt, cfg] = await Promise.all([
+    getTranslations("about"),
+    getTranslations("about.rules"),
+    getTranslations({ locale: otherLocale, namespace: "about.rules" }),
+    getTranslations("about.timings"),
+    getSiteConfig(),
+  ]);
 
   const reviewedDate = formatDate(ABOUT_CONTENT_REVIEWED_AT, locale);
   const reviewedLabel = reviewedDate ? t("meta.reviewed", { date: reviewedDate }) : null;
@@ -219,8 +221,8 @@ export default async function LibraryRulesPage({
                     {row.sub && <span className={tableClass.sub}>{row.sub}</span>}
                   </th>
                   <td className={tableClass.td}>{row.items}</td>
-                  {([row.khmer, row.english] as const).map((cell, i) => (
-                    <td key={i} className={tableClass.td}>
+                  {([["km", row.khmer], ["en", row.english]] as const).map(([lang, cell]) => (
+                    <td key={lang} className={tableClass.td}>
                       {cell.value}
                       {cell.sub && (
                         <span lang={cell.sub.lang} className={tableClass.sub}>
@@ -344,7 +346,7 @@ export default async function LibraryRulesPage({
                       key={rule.id}
                       className="flex items-start gap-3 border-b border-divider/60 py-[11px] text-[15px] leading-[1.6] text-text-heading"
                     >
-                      <list.Icon className={`mt-[3px] h-4 w-4 shrink-0 ${list.color}`} aria-hidden="true" />
+                      <list.Icon className={`mt-[3px] size-4 shrink-0 ${list.color}`} aria-hidden="true" />
                       <span lang={text.lang} className="about-wrap">
                         {text.text}
                       </span>

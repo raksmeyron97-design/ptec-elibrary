@@ -37,6 +37,8 @@ import OnThisPage, { type OnThisPageItem } from "./OnThisPage";
 import { ActionRow } from "./actions";
 import { Eyebrow } from "./primitives";
 
+const NO_JSON_LD: readonly unknown[] = [];
+
 /* ────────────────────────────────────────────────────────────────────────────
    Breadcrumbs
    ──────────────────────────────────────────────────────────────────────────── */
@@ -74,8 +76,7 @@ async function AboutBreadcrumbs({ currentLabel }: { currentLabel: string }) {
    ──────────────────────────────────────────────────────────────────────────── */
 
 async function AboutRail({ current }: { current: AboutPageKey }) {
-  const t = await getTranslations("about");
-  const tNav = await getTranslations("nav");
+  const [t, tNav] = await Promise.all([getTranslations("about"), getTranslations("nav")]);
   return (
     <nav aria-label={t("subnav.label")} className="flex flex-col text-[14px]">
       <p className="mb-2 text-[12px] font-semibold text-text-muted">{t("subnav.label")}</p>
@@ -115,8 +116,7 @@ async function AboutPageSwitcher({
   current: AboutPageKey;
   currentLabel: string;
 }) {
-  const t = await getTranslations("about");
-  const tNav = await getTranslations("nav");
+  const [t, tNav] = await Promise.all([getTranslations("about"), getTranslations("nav")]);
   return (
     <details data-about-print="hide" className="group relative lg:hidden">
       <summary
@@ -129,7 +129,7 @@ async function AboutPageSwitcher({
         </span>
         <span className="about-wrap min-w-0 flex-1 truncate font-semibold">{currentLabel}</span>
         <ChevronDown
-          className="h-4 w-4 shrink-0 text-text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          className="size-4 shrink-0 text-text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
           aria-hidden="true"
         />
       </summary>
@@ -170,8 +170,7 @@ async function AboutPageSwitcher({
    ──────────────────────────────────────────────────────────────────────────── */
 
 async function AboutPagePagination({ current }: { current: AboutPageKey }) {
-  const t = await getTranslations("about");
-  const tNav = await getTranslations("nav");
+  const [t, tNav] = await Promise.all([getTranslations("about"), getTranslations("nav")]);
   const { previous, next } = aboutPager(current);
   if (!previous && !next) return null;
 
@@ -185,7 +184,7 @@ async function AboutPagePagination({ current }: { current: AboutPageKey }) {
       {previous ? (
         <Link href={previous.href} rel="prev" className={link}>
           <span className="inline-flex items-center gap-1.5 text-[13px] text-text-muted">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
             {t("pager.previous")}
           </span>
           <span className="about-title about-wrap font-record text-[18px] font-semibold text-brand group-hover:underline lg:text-[20px]">
@@ -199,7 +198,7 @@ async function AboutPagePagination({ current }: { current: AboutPageKey }) {
         <Link href={next.href} rel="next" className={`${link} items-end text-right`}>
           <span className="inline-flex items-center gap-1.5 text-[13px] text-text-muted">
             {t("pager.next")}
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowRight className="size-3.5" aria-hidden="true" />
           </span>
           <span className="about-title about-wrap font-record text-[18px] font-semibold text-brand group-hover:underline lg:text-[20px]">
             {tNav(next.labelKey)}
@@ -238,7 +237,7 @@ export default async function AboutPageShell({
   sections,
   banner,
   children,
-  jsonLd = [],
+  jsonLd = NO_JSON_LD,
 }: {
   page: AboutPageKey;
   locale: AboutLocale;
@@ -254,8 +253,7 @@ export default async function AboutPageShell({
    *  (SEO Phase 4): the site graph, this breadcrumb, and these. */
   jsonLd?: readonly unknown[];
 }) {
-  const tNav = await getTranslations("nav");
-  const t = await getTranslations("about");
+  const [t, tNav] = await Promise.all([getTranslations("about"), getTranslations("nav")]);
   const navItem = ABOUT_NAV.find((i) => i.key === page);
   const currentLabel = navItem ? tNav(navItem.labelKey) : String(hero.category);
 

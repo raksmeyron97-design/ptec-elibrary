@@ -50,9 +50,9 @@ function Content({
 }) {
   return (
     <>
-      {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+      {Icon && <Icon className="size-4 shrink-0" aria-hidden="true" />}
       {children}
-      {Trailing && <Trailing className="h-4 w-4 shrink-0" aria-hidden="true" />}
+      {Trailing && <Trailing className="size-4 shrink-0" aria-hidden="true" />}
     </>
   );
 }
@@ -148,7 +148,7 @@ export function AboutExternalAction({
       </Content>
       {newTab && (
         <>
-          <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+          <ExternalLink className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
           {newTabLabel && <span className="sr-only">{newTabLabel}</span>}
         </>
       )}
