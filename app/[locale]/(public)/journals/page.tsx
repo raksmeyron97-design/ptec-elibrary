@@ -339,7 +339,7 @@ export default async function PublicationsPage({
     <ClientNavWrapper>
       <PageJsonLd nodes={[collectionSchema ? collectionSchema : null]} />
       <div className="min-h-screen bg-bg-body">
-        <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-10 md:py-8">
+        <div className="page-container py-6 md:py-8">
           {/* ── Hero: search-first header (Scholar-style) ── */}
           <PublicationsHero
             stats={{

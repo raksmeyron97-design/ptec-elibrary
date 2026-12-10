@@ -35,7 +35,7 @@ export default async function BrowseBooksSection({ trendingBooks }: { trendingBo
     // section that never scrolls, so every card in it silently never
     // revealed. `clip` scrolls nothing and is not a container.
     <section className="border-y border-divider/70 bg-gradient-to-b from-paper via-bg-surface to-paper overflow-clip">
-      <div className="mx-auto max-w-[1400px] px-4 py-12 sm:py-16 md:px-12 md:py-20">
+      <div className="page-container py-12 sm:py-16 md:py-20">
         <ScrollRevealWrapper className="mb-6 sm:mb-9">
           <div className="mb-2 flex items-center gap-3">
             <span className="h-[3px] w-7 rounded-full bg-gradient-to-r from-brand to-accent" aria-hidden />

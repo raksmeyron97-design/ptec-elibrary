@@ -25,7 +25,7 @@ export default async function CatalogsSection() {
 
   return (
     <section className="border-t border-divider/50 overflow-hidden">
-      <div className="mx-auto max-w-[1400px] px-4 py-12 sm:py-16 md:px-12 md:py-20">
+      <div className="page-container py-12 sm:py-16 md:py-20">
         <ScrollRevealWrapper className="mb-9 flex items-end justify-between gap-5">
           <div>
             <div className="mb-2 flex items-center gap-3">
