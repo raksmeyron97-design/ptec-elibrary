@@ -180,7 +180,7 @@ export default async function PolicyPage({
                 >
                   {t("fullRules.title")}
                 </h3>
-                <p className="policy-copy mt-2 text-[14px] text-text-body">
+                <p className="policy-copy policy-measure mt-2 text-[14px] text-text-body">
                   {t("fullRules.body")}
                 </p>
                 <Link

@@ -283,7 +283,7 @@ function ResultCard({ result, query }: { result: SearchResult; query: string }) 
 
         {result.excerpt && (
           <p
-            className="mt-1 line-clamp-2 text-[12.5px] leading-[1.6] sm:text-[12px] sm:leading-relaxed"
+            className="mt-1 line-clamp-2 max-w-[86ch] text-[12.5px] leading-[1.6] sm:text-[12px] sm:leading-relaxed"
             style={{ color: "var(--ptec-text-body)" }}
           >
             {highlightMatch(result.excerpt, query)}

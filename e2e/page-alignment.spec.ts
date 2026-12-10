@@ -1,31 +1,105 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// One content edge for the About section (app/globals.css → page-container):
-// every band of /about, and every About sub-page, starts its content on the
-// same vertical line and ends it on the same one — 1280px of content centred
-// on a wide screen, the screen minus a fluid gutter below that.
+// One content edge for the whole public site (app/globals.css →
+// page-container / page-container-narrow): the header, the footer and every
+// page start their content on the same vertical line and end it on the same
+// one — 1440px of content centred on a wide screen (1080px for the narrow
+// reading/list pages), the screen minus a fluid gutter below that.
 
-const WIDTHS = [375, 768, 1024, 1280, 1440, 1920] as const;
-const PAGE_MAX = 1280;
+const WIDTHS = [375, 768, 1024, 1280, 1440, 1728, 1920, 2560] as const;
+const PAGE_MAX = 1440;
+const PAGE_MAX_NARROW = 1080;
 
-/** The gutter clamp(20px, 4vw, 40px), as the browser resolves it. */
-const gutter = (width: number) => Math.min(40, Math.max(20, width * 0.04));
+/** The gutter clamp(16px, 4vw, 48px), as the browser resolves it. */
+const gutter = (width: number) => Math.min(48, Math.max(16, width * 0.04));
 
-async function contentEdges(page: Page) {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLElement>("main .page-container")).map((el) => {
-      const box = el.getBoundingClientRect();
-      const style = getComputedStyle(el);
-      return {
-        left: box.left + parseFloat(style.paddingLeft),
-        right: box.right - parseFloat(style.paddingRight),
-      };
-    }),
-  );
+/** Where content starts for a container of `max` at viewport `width`. */
+const expectedLeft = (width: number, max = PAGE_MAX) =>
+  (width - Math.min(max, width - 2 * gutter(width))) / 2;
+
+/** The content box (inside the gutter) of every visible container matching `selector`. */
+async function contentEdges(page: Page, selector: string) {
+  return page.evaluate((sel) => {
+    return Array.from(document.querySelectorAll<HTMLElement>(sel))
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          left: box.left + parseFloat(style.paddingLeft),
+          right: box.right - parseFloat(style.paddingRight),
+        };
+      });
+  }, selector);
 }
 
 const left = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().left);
+
+async function expectNoHorizontalScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+function expectEdges(edges: { left: number; right: number }[], width: number, max = PAGE_MAX) {
+  const l = expectedLeft(width, max);
+  expect(edges.length).toBeGreaterThan(0);
+  for (const edge of edges) {
+    expect(Math.abs(edge.left - l)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edge.right - (width - l))).toBeLessThanOrEqual(1);
+  }
+}
+
+// Pages that render from the seed alone. `narrow` pages use
+// page-container-narrow; every other page the wide container.
+const PAGES: { path: string; narrow?: boolean }[] = [
+  { path: "/" },
+  { path: "/books" },
+  { path: "/catalogs" },
+  { path: "/theses" },
+  { path: "/journals" },
+  { path: "/paths" },
+  { path: "/posts" },
+  { path: "/about" },
+  { path: "/contact" },
+  { path: "/policy" },
+  { path: "/authors", narrow: true },
+  { path: "/subjects", narrow: true },
+];
+
+test.describe("The header and footer share the page edge", () => {
+  for (const width of WIDTHS) {
+    test(`header and footer at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+
+      expectEdges(await contentEdges(page, "header.site-header .page-container"), width);
+      expectEdges(await contentEdges(page, "footer .page-container"), width);
+      // The brand starts on that line (no Back button on the homepage).
+      expect(Math.abs((await left(page, ".topbar-brand")) - expectedLeft(width))).toBeLessThanOrEqual(1);
+      await expectNoHorizontalScroll(page);
+    });
+  }
+});
+
+test.describe("Every public page starts on the header's edge", () => {
+  for (const { path, narrow } of PAGES) {
+    for (const width of [375, 1280, 1728] as const) {
+      test(`${path} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+
+        const selector = narrow
+          ? "#main-content .page-container-narrow"
+          : "#main-content .page-container";
+        expectEdges(await contentEdges(page, selector), width, narrow ? PAGE_MAX_NARROW : PAGE_MAX);
+        await expectNoHorizontalScroll(page);
+      });
+    }
+  }
+});
 
 test.describe("About pages share one content edge", () => {
   for (const width of WIDTHS) {
@@ -33,46 +107,34 @@ test.describe("About pages share one content edge", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/about");
 
-      const edges = await contentEdges(page);
+      const edges = await contentEdges(page, "main .page-container");
       expect(edges.length).toBeGreaterThan(3);
-
-      // The expected edges: centred 1280px, or the screen minus the gutter.
-      const content = Math.min(PAGE_MAX, width - 2 * gutter(width));
-      const expectedLeft = (width - content) / 2;
-      for (const edge of edges) {
-        expect(Math.abs(edge.left - expectedLeft)).toBeLessThanOrEqual(1);
-        expect(Math.abs(edge.right - (width - expectedLeft))).toBeLessThanOrEqual(1);
-      }
+      expectEdges(edges, width);
 
       // The page title starts on that line.
-      expect(Math.abs((await left(page, "main h1")) - expectedLeft)).toBeLessThanOrEqual(1);
-      // And nothing runs past the screen.
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
+      expect(Math.abs((await left(page, "main h1")) - expectedLeft(width))).toBeLessThanOrEqual(1);
+      await expectNoHorizontalScroll(page);
     });
 
     test(`/about/committee at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/about/committee");
 
-      const [edge] = await contentEdges(page);
-      const content = Math.min(PAGE_MAX, width - 2 * gutter(width));
-      const expectedLeft = (width - content) / 2;
-      expect(Math.abs(edge.left - expectedLeft)).toBeLessThanOrEqual(1);
+      const [edge] = await contentEdges(page, "main .page-container");
+      const l = expectedLeft(width);
+      expect(Math.abs(edge.left - l)).toBeLessThanOrEqual(1);
 
       if (width < 1024) {
         // One column: the title is on the page edge.
-        expect(Math.abs((await left(page, "main h1")) - expectedLeft)).toBeLessThanOrEqual(1);
+        expect(Math.abs((await left(page, "main h1")) - l)).toBeLessThanOrEqual(1);
       } else {
-        // From lg the rail and the content are centred as one block, and the
-        // breadcrumb lines up with the rail rather than with the page edge.
+        // From lg the rail starts on the page edge, with the breadcrumb.
         const rail = await left(page, "main aside");
         const crumbs = await left(page, "main nav[aria-label='Breadcrumb'] ol");
-        expect(Math.abs(rail - crumbs)).toBeLessThanOrEqual(1);
-        expect(rail).toBeGreaterThanOrEqual(expectedLeft - 1);
+        expect(Math.abs(rail - l)).toBeLessThanOrEqual(1);
+        expect(Math.abs(crumbs - l)).toBeLessThanOrEqual(1);
       }
+      await expectNoHorizontalScroll(page);
     });
   }
 });
