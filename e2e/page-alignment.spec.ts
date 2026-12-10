@@ -10,8 +10,8 @@ const WIDTHS = [375, 768, 1024, 1280, 1440, 1728, 1920, 2560] as const;
 const PAGE_MAX = 1440;
 const PAGE_MAX_NARROW = 1080;
 
-/** The gutter clamp(16px, 4vw, 48px), as the browser resolves it. */
-const gutter = (width: number) => Math.min(48, Math.max(16, width * 0.04));
+/** The gutter clamp(16px, 4vw, 32px), as the browser resolves it. */
+const gutter = (width: number) => Math.min(32, Math.max(16, width * 0.04));
 
 /** Where content starts for a container of `max` at viewport `width`. */
 const expectedLeft = (width: number, max = PAGE_MAX) =>

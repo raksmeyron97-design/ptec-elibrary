@@ -22,9 +22,13 @@
                           pages that should stay narrow (authors, subjects,
                           a reading list, a journal issue).
 
-   Both share one fluid gutter: 16px on a phone, 4vw in between, 48px from
-   1200px up. 1440 + 2 x 48 = 1536, the header's previous outer width, so
-   the edge sits where the logo always did.
+   Both share one fluid gutter: 16px on a phone, 4vw in between, 32px from
+   800px up. 32px is the header's own padding from xl before this container
+   existed, and the header's nav is sized against it: at 1280px the five
+   top-level items fit with little to spare, and a 48px gutter pushed About
+   into the More menu (e2e/navbar-responsive.spec.ts). On a wide screen the
+   gutter changes nothing: content reaches 1440px at a 1504px viewport and is
+   centred from there, so at 1536px the margin is 48px and at 1728px 144px.
 
    A full-bleed band (a hero, the home CTA, the Press band, the committee
    chart) keeps its background on the outer element and puts the container
@@ -53,7 +57,7 @@
 
   --page-max: 1440px;                     /* content width */
   --page-max-narrow: 1080px;              /* reading/list pages that stay narrow */
-  --page-gutter: clamp(16px, 4vw, 48px);  /* 16px phone -> 48px from 1200px up */
+  --page-gutter: clamp(16px, 4vw, 32px);  /* 16px phone -> 32px from 800px up */
 
   --ptec-paper: #F3F4F6;
   --ptec-parchment: #FAF8F2;
