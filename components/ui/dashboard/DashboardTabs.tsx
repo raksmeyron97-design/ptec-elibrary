@@ -101,7 +101,7 @@ export default function DashboardTabs({
     <div>
       {/* Underline tabs. Scrolls sideways rather than wrapping when four
           labels (longer in Khmer) do not fit a phone. */}
-      <div className="scroll-row -mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <div className="scroll-row -mx-[var(--page-gutter)] mb-6 overflow-x-auto px-[var(--page-gutter)] sm:mx-0 sm:px-0">
         <div
           role="tablist"
           aria-label={t("tabsLabel")}

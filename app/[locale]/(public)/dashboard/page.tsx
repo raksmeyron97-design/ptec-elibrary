@@ -222,7 +222,7 @@ export default async function DashboardPage() {
         memberSince={memberSince}
       />
 
-      <div className="mx-auto max-w-[1300px] space-y-10 px-4 py-6 sm:px-8 sm:py-8 md:px-12 lg:space-y-12">
+      <div className="page-container space-y-10 py-6 sm:py-8 lg:space-y-12">
         {/* ── Pick up where you left off + where you stand ── */}
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <ContinueReadingHero book={heroBook} others={otherInProgress} paths={inProgressPaths} />

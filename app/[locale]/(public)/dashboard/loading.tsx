@@ -5,7 +5,7 @@ export default function DashboardLoading() {
   return (
     <div className="min-h-screen bg-bg-body" aria-hidden="true">
       <div className="border-b border-divider bg-bg-surface">
-        <div className="mx-auto flex max-w-[1300px] items-center gap-3.5 px-4 py-5 sm:gap-5 sm:px-8 sm:py-7 md:px-12">
+        <div className="page-container flex items-center gap-3.5 py-5 sm:gap-5 sm:py-7">
           <div className="skeleton h-12 w-12 shrink-0 rounded-full sm:h-14 sm:w-14" />
           <div className="flex-1 space-y-2">
             <div className="skeleton h-6 w-56 max-w-full rounded-lg sm:h-7 sm:w-72" />
@@ -18,7 +18,7 @@ export default function DashboardLoading() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1300px] space-y-10 px-4 py-6 sm:px-8 sm:py-8 md:px-12 lg:space-y-12">
+      <div className="page-container space-y-10 py-6 sm:py-8 lg:space-y-12">
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="flex gap-4 rounded-2xl border border-divider bg-bg-surface p-5 sm:gap-6 sm:p-6">
             <div className="skeleton aspect-[2/3] w-[92px] shrink-0 rounded-lg sm:w-[124px]" />

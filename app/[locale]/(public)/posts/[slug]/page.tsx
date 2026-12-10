@@ -408,7 +408,7 @@ export default async function PostDetailPage({
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-blue-950/20 via-blue-950/55 to-blue-950/96" />
 
-        <div className="relative max-w-[1180px] w-full mx-auto px-5 pb-10 pt-8 flex flex-col justify-end gap-3.5">
+        <div className="page-container relative pb-10 pt-8 flex flex-col justify-end gap-3.5">
 
           {/* Breadcrumb (mirrors the BreadcrumbList JSON-LD above) */}
           <nav aria-label={t("detailBreadcrumbAria")} className="flex flex-wrap items-center gap-2 text-sm text-white/65">
@@ -511,8 +511,11 @@ export default async function PostDetailPage({
         </div>
       </section>
 
-      {/* ── Content grid ── */}
-      <div className="max-w-[1180px] mx-auto px-5 py-10 pb-16 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_308px] lg:gap-12 items-start">
+      {/* ── Content grid ──
+          The article keeps a reading measure (48rem, ~75 characters at the
+          body size) and starts on the page edge; the rail ends on the other
+          edge. On a wide screen the space between them grows, not the lines. */}
+      <div className="page-container py-10 pb-16 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,48rem)_308px] lg:justify-between lg:gap-12 items-start">
 
         {/* ── Article column ── */}
         <div className="min-w-0">
@@ -630,7 +633,7 @@ export default async function PostDetailPage({
       {/* ── Back to the listing (the hero link is above the fold; a reader who
              has read to the end should not have to scroll back up for it) ── */}
       <div className="border-t border-divider bg-bg-app">
-        <div className="mx-auto max-w-[1180px] px-5 py-8">
+        <div className="page-container py-8">
           <Link
             href="/posts"
             className="inline-flex items-center gap-2 text-sm font-semibold text-brand no-underline transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-app rounded-md"

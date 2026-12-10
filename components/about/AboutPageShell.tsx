@@ -275,13 +275,13 @@ export default async function AboutPageShell({
       />
 
       <div className="page-container pb-16 lg:pb-24 lg:pt-6">
-        {/* The rail and the content (220 + 72 + 800px) are narrower than the
-            page, so from lg they are centred as one block, the breadcrumb
-            with them: it lines up with the rail, not with the page edge. */}
-        <div className="lg:mx-auto lg:max-w-[1092px]">
+        {/* From lg the rail starts on the page edge, under the logo and the
+            breadcrumb, and the content column takes the rest of the width.
+            Its prose keeps its own measure (.about-measure, 76ch). */}
+        <div>
           <AboutBreadcrumbs currentLabel={currentLabel} />
 
-          <div className="lg:mt-10 lg:grid lg:grid-cols-[220px_minmax(0,800px)] lg:items-start lg:justify-center lg:gap-[72px]">
+          <div className="lg:mt-10 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-[72px]">
             <aside
               data-about-print="hide"
               className="hidden lg:sticky lg:top-6 lg:flex lg:flex-col lg:gap-7 lg:self-start"

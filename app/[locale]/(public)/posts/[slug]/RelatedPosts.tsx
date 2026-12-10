@@ -53,7 +53,7 @@ export default async function RelatedPosts({
 
   return (
     <section aria-labelledby="related-posts-heading" className="border-t border-divider bg-bg-surface">
-      <div className="mx-auto max-w-[1180px] px-5 py-12">
+      <div className="page-container py-12">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="h-7 w-[5px] rounded-full bg-accent" aria-hidden="true" />
@@ -74,7 +74,7 @@ export default async function RelatedPosts({
 
         {/* Three across on desktop; a snapping scroll row on narrow screens so
             the cards keep their proportions instead of squeezing to a strip. */}
-        <ul className="-mx-5 flex snap-x snap-mandatory list-none gap-5 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
+        <ul className="-mx-[var(--page-gutter)] flex snap-x snap-mandatory list-none gap-5 overflow-x-auto px-[var(--page-gutter)] pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
           {items.map((post) => (
             <li key={post.id} className="w-[78vw] min-w-0 shrink-0 snap-start sm:w-auto sm:shrink">
               <PostCard post={post} eventStatus={null} locale={locale} />

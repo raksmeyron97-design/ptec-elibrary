@@ -276,7 +276,7 @@ export default function ContactClient({ site }: { site: PublicContactSite }) {
         </div>
       </section>
 
-      <div className="mx-auto max-w-[1100px] px-4 md:px-8 pb-20 mt-10 space-y-14">
+      <div className="page-container pb-20 mt-10 space-y-14">
 
         {/* ── Contact info + form ───────────────────────────── */}
         <div className="grid gap-6 lg:grid-cols-[.9fr_1.1fr]">

@@ -12,7 +12,7 @@
 export default function SearchPageSkeleton() {
   return (
     <div className="min-h-[calc(100vh-4rem)]" style={{ background: "var(--ptec-bg-app)" }} aria-hidden="true">
-      <div className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:pt-14">
+      <div className="page-container pt-6 pb-24 sm:pt-14">
         {/* The heading's real line boxes (26/36px tight, then a subtitle that
             wraps to two lines on a phone), so the field below starts where
             the page's will. */}

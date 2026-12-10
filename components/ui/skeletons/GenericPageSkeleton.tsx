@@ -1,7 +1,7 @@
 export default function GenericPageSkeleton() {
   return (
-    <div className="min-h-screen bg-bg-body px-4 py-8 md:px-12">
-      <div className="mx-auto max-w-[1200px] space-y-6">
+    <div className="min-h-screen bg-bg-body py-8">
+      <div className="page-container space-y-6">
 
         {/* Page title */}
         <div className="space-y-2">

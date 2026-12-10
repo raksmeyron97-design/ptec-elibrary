@@ -95,9 +95,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
   return (
     <div className="min-h-[calc(100vh-4rem)]" style={{ background: "var(--ptec-bg-app)" }}>
-      {/* Wide enough for the facet sidebar + results grid; the search bar and
-          idle state re-center themselves at max-w-3xl inside the client. */}
-      <div className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:pt-14">
+      {/* The site-wide container, wide enough for the facet sidebar + results
+          grid; the search bar and idle state re-center themselves at
+          max-w-3xl inside the client. */}
+      <div className="page-container pt-6 pb-24 sm:pt-14">
 
         {/* ── Page header ───────────────────────────────────────────────
             Compact on phones: the field is the page, and ~250px of heading
