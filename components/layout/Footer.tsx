@@ -301,7 +301,7 @@ export default async function Footer() {
           token already carries the home-indicator inset); lg+ has none. */}
       <div
         data-footer-inner
-        className="mx-auto max-w-[1360px] px-5 pb-[calc(var(--ptec-mobile-nav-clearance)+1.5rem)] pt-8 sm:px-8 md:pt-12 lg:px-10 lg:pb-10 lg:pt-14"
+        className="page-container pb-[calc(var(--ptec-mobile-nav-clearance)+1.5rem)] pt-8 md:pt-12 lg:pb-10 lg:pt-14"
       >
         {/* ── Help band (md+) ── The one call to action the footer makes: a
             reader who reached the bottom of a page without finding what they
