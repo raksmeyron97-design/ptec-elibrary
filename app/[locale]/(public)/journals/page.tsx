@@ -420,7 +420,7 @@ export default async function PublicationsPage({
               {/* A horizontal row on a phone (one card tall, swipe for more);
                   two columns from sm. Stacked, three cards were ~570 px above
                   the article list. */}
-              <ul className="-mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
+              <ul className="-mx-[var(--page-gutter)] mt-3 flex snap-x snap-mandatory scroll-px-[var(--page-gutter)] gap-3 overflow-x-auto px-[var(--page-gutter)] pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
                 {ptecArticles.slice(0, PTEC_ROW).map((p) => (
                   <li key={p.id} className="w-[82%] shrink-0 snap-start sm:w-auto">
                     <Link

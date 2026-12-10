@@ -96,8 +96,8 @@ export default function OfflineBookReader({ bookId }: { bookId: string | null })
   // The badge is a claim about this device's storage, so it is rendered only
   // where that claim is true — never above an error saying the copy is gone.
   const header = (title: string, available = false) => (
-    <div className="border-b border-divider bg-bg-surface px-3 py-2.5 sm:px-6">
-      <div className="mx-auto flex max-w-[1400px] items-center gap-2">
+    <div className="border-b border-divider bg-bg-surface py-2.5">
+      <div className="page-container flex items-center gap-2">
         <a
           href={libraryHref}
           className="focus-field inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand transition-colors hover:bg-brand/5"

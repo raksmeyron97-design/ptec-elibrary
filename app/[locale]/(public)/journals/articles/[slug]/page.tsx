@@ -483,8 +483,8 @@ export default async function PublicationDetailPage({ params }: PageProps) {
       <PublicationViewPing id={pub.id} />
 
       {/* ── The article: one reading surface, header and body ───────────── */}
-      <section className="bg-bg-surface px-4 pb-16 pt-4 sm:px-6 sm:pt-5 md:px-12">
-        <div className="mx-auto max-w-[1200px]">
+      <section className="bg-bg-surface pb-16 pt-4 sm:pt-5">
+        <div className="page-container">
           {/* Quiet trail + the admin's edit link.
               The visible trail stops at "Journals" on purpose. Journal and
               issue used to be crumbs here too, which meant that at ≥ md the
@@ -759,8 +759,8 @@ export default async function PublicationDetailPage({ params }: PageProps) {
           author, then related articles, then books — de-duplicated. The
           subject and author hub links (ResourceConnections) close the page
           whether or not anything related was found. */}
-      <div className="border-t border-divider bg-bg-body px-4 py-14 sm:px-6 md:px-12">
-        <div className="mx-auto max-w-[1200px]">
+      <div className="border-t border-divider bg-bg-body py-14">
+        <div className="page-container">
           {has.related && (
             <section id="related" className={sectionClass} aria-labelledby="related-heading">
               <h2 id="related-heading" className="mb-8 font-khmer-serif text-[24px] font-bold text-text-heading sm:text-[26px]">

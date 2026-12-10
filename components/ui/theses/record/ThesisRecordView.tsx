@@ -107,7 +107,7 @@ export default function ThesisRecordView({
           <ThesisEditLink id={record.id} recordAccess={record.access} />
         </div>
 
-        <div className="mt-2 flex flex-col lg:mt-8 lg:grid lg:grid-cols-[260px_minmax(0,800px)] lg:gap-x-16">
+        <div className="mt-2 flex flex-col lg:mt-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-x-16">
           <div className="order-1 min-w-0 lg:col-start-2 lg:row-start-1">
             <ThesisTitleBlock record={record} />
           </div>

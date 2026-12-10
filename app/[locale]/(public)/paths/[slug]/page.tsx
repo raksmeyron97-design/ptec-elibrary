@@ -253,7 +253,7 @@ export default async function LearningPathDetailPage({ params }: PageProps) {
   return (
     <div className="paths-page min-h-screen bg-bg-body">
       <PageJsonLd nodes={[pathBreadcrumb, courseSchema, pathStepsItemList(seoInput, locale)]} />
-      <div className="mx-auto w-full max-w-[1240px] px-5 pb-24 pt-6 lg:pb-20 lg:pt-12">
+      <div className="page-container pb-24 pt-6 lg:pb-20 lg:pt-12">
         <BreadcrumbNav className="mb-6 text-small text-text-muted lg:mb-8">
           <Link
             href="/paths"

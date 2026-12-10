@@ -44,7 +44,7 @@ export default function MobileFeaturedStrip({ books }: Props) {
         </Link>
       </div>
 
-      <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-[var(--page-gutter)] flex gap-3 overflow-x-auto px-[var(--page-gutter)] pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {books.map((b) => {
           const hex = b.coverColor?.match(/#[0-9a-fA-F]{6}/)?.[0] ?? "#0a1629";
           return (
