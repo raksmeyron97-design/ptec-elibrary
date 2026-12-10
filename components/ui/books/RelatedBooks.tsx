@@ -125,7 +125,7 @@ export default async function RelatedBooks({
           {[...reasons].map((reason) => t(`relatedReason.${reason}`)).join(" · ")}
         </p>
       )}
-      <ul className="-mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ul className="-mx-[var(--page-gutter)] mt-6 flex snap-x gap-4 overflow-x-auto px-[var(--page-gutter)] pb-2 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
         {ranked.map(({ item }) => {
           const book = toBookCardData(mapRowToBook(item));
           return (

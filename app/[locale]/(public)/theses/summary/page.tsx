@@ -288,7 +288,7 @@ export default async function ThesesSummaryPage({
     return (
       <ClientNavWrapper>
         <div className="min-h-screen bg-bg-body">
-          <div className="mx-auto max-w-[1100px] px-4 py-8 md:px-10 md:py-12">
+          <div className="page-container-narrow py-8 md:py-12">
             <ErrorState />
           </div>
         </div>
@@ -374,8 +374,8 @@ export default async function ThesesSummaryPage({
       <PageJsonLd nodes={[crumbs, collectionSchema]} />
       <div className="min-h-screen bg-bg-body">
         {/* ── Header ─────────────────────────────────────────────────────── */}
-        <div className="border-b border-divider bg-bg-surface px-4 py-6 md:px-12 md:py-8">
-          <div className="mx-auto max-w-[1100px]">
+        <div className="border-b border-divider bg-bg-surface py-6 md:py-8">
+          <div className="page-container-narrow">
             <BreadcrumbNav
               className="mb-4 flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-text-muted sm:gap-2 sm:text-[14.5px]"
             >
@@ -411,7 +411,7 @@ export default async function ThesesSummaryPage({
         </div>
 
         {/* ── Content ────────────────────────────────────────────────────── */}
-        <div className="mx-auto max-w-[1100px] px-4 py-6 md:px-12 md:py-10">
+        <div className="page-container-narrow py-6 md:py-10">
           {allReports.length === 0 ? (
             <EmptyState
               title={t("emptyTitle")}

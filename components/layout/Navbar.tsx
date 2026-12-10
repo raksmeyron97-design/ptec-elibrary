@@ -86,7 +86,7 @@ export default async function Navbar() {
     <header className="site-header relative z-[100] w-full border-t-[3px] border-accent font-sans pt-[env(safe-area-inset-top)]">
       {/* Top utility strip */}
         <div className="relative z-[70] hidden border-b border-white/10 bg-blue-950 text-[13px] text-gold-100 dark:bg-bg-surface dark:text-text-body xl:block">
-          <div className="mx-auto flex h-9 w-full max-w-[1536px] items-center justify-between gap-6 px-6 xl:px-8">
+          <div className="page-container flex h-9 items-center justify-between gap-6">
             <div className="flex min-w-0 flex-1 items-center gap-5">
               {/* The "Hours:" prefix is sr-only rather than an aria-label on this
                   span: aria-label is prohibited on a generic role (axe
@@ -139,7 +139,7 @@ export default async function Navbar() {
                      the avatar can never be pushed off-viewport.
             56px tall below lg (the slim, sticky phone bar — its height is
             --ptec-topbar-height in app/globals.css), 72px from lg as before. */}
-        <div className="mx-auto grid h-14 max-w-[1536px] grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] items-center gap-1.5 px-3 sm:px-5 lg:h-[72px] xl:gap-3 xl:px-8">
+        <div className="page-container grid h-14 grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] items-center gap-1.5 lg:h-[72px] xl:gap-3">
           {/* Zone 1: brand */}
           {/* Brand mark. `prefetch={false}` deliberately: this is the way
               BACK to the homepage, not a destination a reader is heading for,

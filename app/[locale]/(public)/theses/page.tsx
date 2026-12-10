@@ -185,7 +185,7 @@ export default async function ThesesPage({
   if (reportsRes.error) {
     return (
       <div className="min-h-screen bg-bg-body">
-        <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-10 md:py-8">
+        <div className="page-container py-6 md:py-8">
           <ErrorState />
         </div>
       </div>
@@ -364,7 +364,7 @@ export default async function ThesesPage({
       <div className="min-h-screen bg-bg-app pb-16">
         {/* Same container as the record page: a reader moving from a result to
             the record should not see the page's measure change under them. */}
-        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8">
+        <div className="page-container">
           <HeroSearch
             institution={(await getOrgIdentity()).institutionName}
             collectionLabel={collectionLabel}

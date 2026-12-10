@@ -261,7 +261,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           className="absolute inset-0 -z-10"
         />
 
-        <div className="relative mx-auto max-w-[1400px] px-4 py-14 sm:py-20 md:px-12 md:py-24 lg:py-28">
+        <div className="page-container relative py-14 sm:py-20 md:py-24 lg:py-28">
           <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
 
             {/* ── Left column ── */}

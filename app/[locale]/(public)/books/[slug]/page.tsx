@@ -478,12 +478,12 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
   ).filter(([, value]) => value);
 
   return (
-    <article className="min-h-screen bg-bg-body px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+    <article className="min-h-screen bg-bg-body pb-24 pt-5 lg:pt-6">
       <PageJsonLd nodes={[bookSchema, bookBreadcrumbSchema]} />
       {book.dbId && <BookViewPing bookId={book.dbId} />}
       {/* This device's "recently viewed" list — what the offline pages show. */}
       <RecentlyViewedRecorder slug={book.slug} title={book.title} author={book.author} coverUrl={book.coverUrl} />
-      <div className="mx-auto max-w-[1200px]">
+      <div className="page-container">
         <BreadcrumbNav className="mb-6 flex flex-wrap items-center gap-1.5 overflow-hidden text-[13px] text-text-muted lg:mb-8">
           <Link href="/" className="hover:text-brand hover:underline">{t("home")}</Link>
           <span aria-hidden="true" className="text-border-strong">/</span>
@@ -512,7 +512,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
             centred above the title. No cards: sections sit on hairlines. ── */}
         <div
           id="details"
-          className="scroll-mt-28 lg:grid lg:scroll-mt-8 lg:grid-cols-[260px_minmax(0,800px)] lg:justify-center lg:gap-16"
+          className="scroll-mt-28 lg:grid lg:scroll-mt-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-16"
         >
           <aside className="lg:sticky lg:top-6 lg:self-start">
             <div className="mx-auto w-[168px] lg:w-full">

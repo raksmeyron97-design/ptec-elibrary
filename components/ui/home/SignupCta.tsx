@@ -91,7 +91,7 @@ export default async function SignupCta() {
       {/* Top gold hairline */}
       <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-gold-400/50 to-transparent" aria-hidden />
 
-      <div className="relative mx-auto max-w-[1400px] px-4 py-16 sm:py-20 md:px-12 md:py-28 text-center">
+      <div className="page-container relative py-16 sm:py-20 md:py-28 text-center">
 
         {/* Eyebrow pill badge with pulsing dot */}
         <div className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-gold-400/30 bg-gold-400/[0.09] px-4 py-1.5 backdrop-blur-sm">

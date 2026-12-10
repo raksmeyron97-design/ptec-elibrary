@@ -285,7 +285,7 @@ export default async function JournalPage({ params }: PageProps) {
     ) : null;
 
   return (
-    <section className="min-h-screen bg-bg-body px-4 py-6 sm:px-6 sm:py-10 md:px-12">
+    <section className="min-h-screen bg-bg-body py-6 sm:py-10">
       <PageJsonLd
         nodes={[
           journalJsonLd(toSeo(journal), locale, org),
@@ -299,7 +299,7 @@ export default async function JournalPage({ params }: PageProps) {
           ),
         ]}
       />
-      <div className="mx-auto max-w-[1200px]">
+      <div className="page-container">
         <JournalBreadcrumb crumbs={crumbs} />
 
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-10">

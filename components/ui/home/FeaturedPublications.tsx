@@ -60,7 +60,7 @@ export default async function FeaturedPublications() {
       className="border-b border-divider/60 bg-bg-surface"
       aria-labelledby="featured-publications-title"
     >
-      <div className="mx-auto max-w-[1400px] px-4 py-12 sm:py-14 md:px-12 md:py-16">
+      <div className="page-container py-12 sm:py-14 md:py-16">
         {/* ── Header ── */}
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>

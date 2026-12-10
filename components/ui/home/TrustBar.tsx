@@ -121,7 +121,7 @@ export default async function TrustBar() {
       <h2 id="trustbar-title" className="sr-only">
         {t("trustTitle")}
       </h2>
-      <div className="mx-auto max-w-[1400px] px-4 py-5 sm:py-8 md:px-12">
+      <div className="page-container py-5 sm:py-8">
         {/* A plain list, not a <dl> — same call as PublicationMetricsRow.
             A description list may only directly contain dt/dd (or a div
             grouping exactly those), but each tile needs an icon plate beside a

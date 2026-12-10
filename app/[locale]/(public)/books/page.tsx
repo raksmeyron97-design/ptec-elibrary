@@ -177,8 +177,8 @@ export default async function BooksPage({
     <PageJsonLd nodes={[collectionSchema ? collectionSchema : null]} />
     <div className="min-h-screen bg-bg-body">
       {/* ── Header ── */}
-      <div className="border-b border-divider bg-bg-surface px-4 py-4 md:px-12 md:py-7">
-        <div className="mx-auto max-w-[1400px]">
+      <div className="border-b border-divider bg-bg-surface py-4 md:py-7">
+        <div className="page-container">
           {/* Title row */}
           <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -297,7 +297,7 @@ export default async function BooksPage({
       </div>
 
       {/* ── Grid ── */}
-      <div className="mx-auto max-w-[1400px] px-4 py-5 md:px-12 md:py-8">
+      <div className="page-container py-5 md:py-8">
         {/* Active filter chips */}
         {hasFilters && (
           <div className="mb-5 flex flex-wrap items-center gap-2">

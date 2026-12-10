@@ -66,7 +66,7 @@ export default function PolicyHero({
         }}
         aria-hidden="true"
       />
-      <div className="relative mx-auto max-w-[1200px] px-4 py-10 sm:px-6 md:px-8 md:py-14">
+      <div className="page-container relative py-10 md:py-14">
         <BreadcrumbNav className="print:hidden">
           <ol className="flex flex-wrap items-center gap-1.5 text-[13px] text-white/70">
             <li>

@@ -134,9 +134,9 @@ export default function BookOnThisPage({
   return (
     <nav
       aria-label={t("onThisPage")}
-      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-4 mt-6 border-y border-divider bg-bg-body sm:-mx-6 lg:hidden"
+      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mt-6 border-y border-divider bg-bg-body lg:hidden"
     >
-      <ul className="flex overflow-x-auto px-4 text-[14px] font-medium [scrollbar-width:none] sm:px-6">
+      <ul className="flex overflow-x-auto px-[var(--page-gutter)] text-[14px] font-medium [scrollbar-width:none]">
         {shown.map((item) => {
           const isActive = item.id === active;
           return (

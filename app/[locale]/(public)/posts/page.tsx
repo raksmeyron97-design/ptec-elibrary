@@ -191,7 +191,7 @@ export default async function PostsPage({
             carries the institutional register instead of three unrelated
             flourishes. */}
         <header className="border-b border-divider bg-bg-surface">
-          <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8">
+          <div className="page-container py-6 sm:py-8">
             <nav aria-label={t("breadcrumbAria")} className="mb-3 flex items-center gap-2 text-sm text-text-muted">
               <Link href="/" className="transition-colors hover:text-brand">
                 {tNav("home")}
@@ -223,7 +223,7 @@ export default async function PostsPage({
           </div>
         </header>
 
-        <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
+        <div className="page-container py-8">
           {/* ── Featured ── */}
           {showFeatured && featured && (
             <section aria-label={t("featuredBadge")} className="mb-8">

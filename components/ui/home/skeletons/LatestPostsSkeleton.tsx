@@ -1,7 +1,7 @@
 export default function LatestPostsSkeleton() {
   return (
     <section className="border-t border-divider/60 bg-paper py-10 sm:py-14 md:py-20">
-      <div className="mx-auto max-w-[1400px] px-4 md:px-12">
+      <div className="page-container">
         {/* Header */}
         <div className="mb-10 flex flex-col items-center text-center">
           <div className="mb-3 h-3 w-24 rounded bg-brand/10 skeleton" />

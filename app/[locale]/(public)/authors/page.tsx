@@ -115,10 +115,10 @@ export default async function AuthorsHubPage({ params }: PageProps) {
   };
 
   return (
-    <main className="min-h-screen bg-bg-body px-4 py-8 sm:px-6 sm:py-10 md:px-12">
+    <main className="min-h-screen bg-bg-body py-8 sm:py-10">
       <PageJsonLd nodes={[breadcrumbs, authors.length > 0 ? collectionSchema : null]} />
 
-      <div className="mx-auto max-w-5xl">
+      <div className="page-container-narrow">
         {/* Semantic Breadcrumb */}
         <BreadcrumbNav
           className="mb-5 flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-text-muted"

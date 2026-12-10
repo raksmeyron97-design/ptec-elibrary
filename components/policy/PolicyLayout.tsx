@@ -40,7 +40,7 @@ export default function PolicyLayout({
 }) {
   return (
     <div className="policy-page policy-print-expand bg-paper">
-      <div className="mx-auto max-w-[1200px] px-4 pb-20 sm:px-6 md:px-8">
+      <div className="page-container pb-20">
         <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-10">
           <div className="pt-8 lg:pt-10">
             <PolicyTOC

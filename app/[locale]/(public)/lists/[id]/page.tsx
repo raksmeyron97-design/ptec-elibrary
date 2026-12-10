@@ -31,8 +31,8 @@ export default async function ReadingListPage({ params }: Props) {
   if (!list.is_public && list.user_id !== user?.id) notFound();
 
   return (
-    <section className="min-h-screen bg-bg-body px-4 py-8 sm:px-6 md:px-12">
-      <div className="mx-auto max-w-[1000px]">
+    <section className="min-h-screen bg-bg-body py-8">
+      <div className="page-container-narrow">
         {/* Back */}
         <Link href="/dashboard"
           className="mb-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-text-muted hover:text-brand transition-colors">

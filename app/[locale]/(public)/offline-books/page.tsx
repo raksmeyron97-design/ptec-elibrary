@@ -121,8 +121,8 @@ export default function OfflineBooksPage() {
     rows?.reduce((sum, r) => sum + (r.available === false ? 0 : r.book.sizeBytes ?? 0), 0) ?? 0;
 
   return (
-    <div className="min-h-screen bg-bg-body px-4 py-8 sm:px-6 md:px-12 md:py-10">
-      <div className="mx-auto max-w-4xl">
+    <div className="min-h-screen bg-bg-body py-8 md:py-10">
+      <div className="page-container-narrow">
         <Link
           href="/books"
           className="focus-field mb-6 inline-flex min-h-[44px] items-center gap-2 text-[14.5px] font-semibold text-brand transition-colors hover:text-brand-hover"

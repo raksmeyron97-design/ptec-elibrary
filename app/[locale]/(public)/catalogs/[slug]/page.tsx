@@ -362,7 +362,7 @@ export default async function CatalogBookPage({
           style={{ background: `linear-gradient(to right, transparent, ${coverHex}55, transparent)` }}
         />
 
-        <div className="relative mx-auto max-w-[1400px] px-4 pb-6 pt-4 md:px-12">
+        <div className="page-container relative pb-6 pt-4">
           {/* Breadcrumb */}
           <BreadcrumbNav className="flex items-center gap-1.5 text-sm text-text-muted">
             <Link href="/" className="transition-colors hover:text-brand">{t("detail.home")}</Link>
@@ -378,7 +378,7 @@ export default async function CatalogBookPage({
       {/* The width of /catalogs, the page a reader arrives from. At xl the
           record is three columns: what the object is and where it stands
           (sticky), what the book is about (a reading column), and the facts. */}
-      <div className="mx-auto max-w-[1400px] px-4 py-8 md:px-12 md:py-10">
+      <div className="page-container py-8 md:py-10">
         <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[280px_minmax(0,1fr)] xl:gap-12">
 
           {/* ══ LEFT SIDEBAR ══ */}

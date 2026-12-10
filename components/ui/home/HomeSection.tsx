@@ -54,7 +54,7 @@ export function HomeSection({
       className={`scroll-mt-20 border-b border-divider/60 ${SURFACE_CLASS[surface]} ${className}`}
       aria-labelledby={labelledBy}
     >
-      <div className="mx-auto max-w-[1400px] px-4 py-12 sm:py-14 md:px-12 md:py-16">
+      <div className="page-container py-12 sm:py-14 md:py-16">
         {children}
       </div>
     </section>

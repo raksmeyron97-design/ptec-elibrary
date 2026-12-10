@@ -1,7 +1,7 @@
 export default function BookDetailSkeleton() {
   return (
-    <section className="bg-gradient-to-b from-paper to-bg-surface px-4 py-8 md:px-12 md:py-10 min-h-screen">
-      <div className="mx-auto max-w-[1200px]">
+    <section className="bg-gradient-to-b from-paper to-bg-surface py-8 md:py-10 min-h-screen">
+      <div className="page-container">
 
         {/* Back link */}
         <div className="skeleton mb-6 h-5 w-28 rounded-full" />

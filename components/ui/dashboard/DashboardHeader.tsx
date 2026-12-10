@@ -35,7 +35,7 @@ export default async function DashboardHeader({
 
   return (
     <header className="border-b border-divider bg-bg-surface">
-      <div className="mx-auto flex max-w-[1300px] items-center gap-3.5 px-4 py-5 sm:gap-5 sm:px-8 sm:py-7 md:px-12">
+      <div className="page-container flex items-center gap-3.5 py-5 sm:gap-5 sm:py-7">
         <Avatar
           url={avatarUrl}
           name={displayName}

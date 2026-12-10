@@ -35,7 +35,7 @@ export default async function QuickAccessRow() {
 
   return (
     <nav aria-label={tHome("quickAccessLabel")} className="lg:hidden">
-      <ul className="scroll-row -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <ul className="scroll-row -mx-[var(--page-gutter)] flex gap-2 overflow-x-auto px-[var(--page-gutter)] pb-1">
         {items.map(({ href, labelKey, Icon }) => (
           <li key={href} className="shrink-0">
             <Link

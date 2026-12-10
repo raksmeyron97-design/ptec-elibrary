@@ -416,8 +416,8 @@ export default async function CatalogsPage({
     <div className="min-h-screen bg-paper">
 
       {/* ── Header ── */}
-      <div className="border-b border-divider bg-bg-surface px-4 py-6 md:px-12">
-        <div className="mx-auto max-w-[1400px] space-y-4">
+      <div className="border-b border-divider bg-bg-surface py-6">
+        <div className="page-container space-y-4">
 
           {/* Title row */}
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
@@ -607,7 +607,7 @@ export default async function CatalogsPage({
       </div>
 
       {/* ── Grid ── */}
-      <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-12">
+      <div className="page-container py-6">
         {books.length === 0 ? (
           <div className="flex min-h-[360px] flex-col items-center justify-center rounded-2xl border border-dashed border-divider bg-bg-surface p-10 text-center">
             <svg className="mb-4 h-12 w-12 text-text-muted/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>

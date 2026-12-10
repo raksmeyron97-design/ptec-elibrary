@@ -118,7 +118,7 @@ export default async function LearningPathsPage({
   return (
     <div className="paths-page min-h-screen bg-bg-body">
       <PageJsonLd nodes={[paths.length > 0 ? collectionSchema : null, breadcrumbs]} />
-      <div className="mx-auto w-full max-w-[1240px] px-5 py-8 lg:py-12">
+      <div className="page-container py-8 lg:py-12">
         <BreadcrumbNav className="mb-6">
           <ol className="flex flex-wrap items-center gap-2 text-small text-text-muted">
             <li>

@@ -14,7 +14,7 @@ export default async function PartnerStrip() {
 
   return (
     <section className="border-b border-divider/60 bg-paper" aria-labelledby="partners-title">
-      <div className="mx-auto max-w-[1400px] px-4 py-10 sm:py-12 md:px-12">
+      <div className="page-container py-10 sm:py-12">
         <h2
           id="partners-title"
           className={`mb-7 text-center text-[11px] font-bold text-text-muted ${latinEyebrow}`}

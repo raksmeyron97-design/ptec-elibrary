@@ -61,7 +61,7 @@ export default async function PopularAuthors() {
 
   return (
     <section className="border-b border-divider/60 bg-bg-surface" aria-labelledby="popular-authors-title">
-      <div className="mx-auto max-w-[1400px] px-4 py-10 sm:py-12 md:px-12">
+      <div className="page-container py-10 sm:py-12">
         {/* ── Header (compact — this is a wayfinding row, not a directory) ── */}
         <div className="mb-6">
           <div className="mb-2 flex items-center gap-3">

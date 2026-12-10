@@ -283,7 +283,7 @@ function ResultCard({ result, query }: { result: SearchResult; query: string }) 
 
         {result.excerpt && (
           <p
-            className="mt-1 line-clamp-2 text-[12.5px] leading-[1.6] sm:text-[12px] sm:leading-relaxed"
+            className="mt-1 line-clamp-2 max-w-[86ch] text-[12.5px] leading-[1.6] sm:text-[12px] sm:leading-relaxed"
             style={{ color: "var(--ptec-text-body)" }}
           >
             {highlightMatch(result.excerpt, query)}
@@ -1185,7 +1185,7 @@ export default function SearchPageClient({ departments, languages, categories, i
           One control row. On phones it scrolls instead of wrapping, and it
           carries the Filter toggle that used to sit on a row of its own
           above the tabs — three stacked rows of controls became one. */}
-      <div className="scroll-row mb-5 flex items-center gap-2 overflow-x-auto px-1 max-sm:-mx-4 max-sm:px-4 sm:mb-6 sm:flex-wrap sm:overflow-visible">
+      <div className="scroll-row mb-5 flex items-center gap-2 overflow-x-auto px-1 max-sm:-mx-[var(--page-gutter)] max-sm:px-[var(--page-gutter)] sm:mb-6 sm:flex-wrap sm:overflow-visible">
         {hasFacetValues && (
           <button
             type="button"

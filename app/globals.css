@@ -12,14 +12,30 @@
   }
 }
 
-/* ── One content edge for the About section ──────────────────────────
-   Every band of /about and every About sub-page starts its content on the
-   same vertical line and ends it on the same one: 1280px of content,
-   centred, with a fluid gutter that is 20px on a phone and 40px from
-   1000px up. A full-bleed band (the Press band, the committee chart) keeps
-   its background on the outer element and puts .page-container inside it.
-   Only the About pages use it for now; the header, footer and other pages
-   keep their own widths. */
+/* ── One content edge for the whole public site ──────────────────────
+   Every public page, the header and the footer start their content on the
+   same vertical line and end it on the same one, so the edge does not jump
+   when a reader moves between pages.
+
+   .page-container        1440px of content (--page-max), centred.
+   .page-container-narrow 1080px (--page-max-narrow), for reading and list
+                          pages that should stay narrow (authors, subjects,
+                          a reading list, a journal issue).
+
+   Both share one fluid gutter: 16px on a phone, 4vw in between, 32px from
+   800px up. 32px is the header's own padding from xl before this container
+   existed, and the header's nav is sized against it: at 1280px the five
+   top-level items fit with little to spare, and a 48px gutter pushed About
+   into the More menu (e2e/navbar-responsive.spec.ts). On a wide screen the
+   gutter changes nothing: content reaches 1440px at a 1504px viewport and is
+   centred from there, so at 1536px the margin is 48px and at 1728px 144px.
+
+   A full-bleed band (a hero, the home CTA, the Press band, the committee
+   chart) keeps its background on the outer element and puts the container
+   inside it. Do not add a third width: narrow the content INSIDE the
+   container instead (text keeps a 65-75 character measure with
+   max-w-[72ch] / max-w-prose whatever the container's width). Not for
+   dropdowns, modals, the reader or the admin panel. */
 @utility page-container {
   width: 100%;
   max-width: calc(var(--page-max) + 2 * var(--page-gutter));
@@ -28,17 +44,9 @@
   box-sizing: border-box;
 }
 
-/* ── One content edge for the About section ──────────────────────────
-   Every band of /about and every About sub-page starts its content on the
-   same vertical line and ends it on the same one: 1280px of content,
-   centred, with a fluid gutter that is 20px on a phone and 40px from
-   1000px up. A full-bleed band (the Press band, the committee chart) keeps
-   its background on the outer element and puts .page-container inside it.
-   Only the About pages use it for now; the header, footer and other pages
-   keep their own widths. */
-@utility page-container {
+@utility page-container-narrow {
   width: 100%;
-  max-width: calc(var(--page-max) + 2 * var(--page-gutter));
+  max-width: calc(var(--page-max-narrow) + 2 * var(--page-gutter));
   margin-inline: auto;
   padding-inline: var(--page-gutter);
   box-sizing: border-box;
@@ -47,8 +55,9 @@
 :root {
   color-scheme: light;
 
-  --page-max: 1280px;
-  --page-gutter: clamp(20px, 4vw, 40px);
+  --page-max: 1440px;                     /* content width */
+  --page-max-narrow: 1080px;              /* reading/list pages that stay narrow */
+  --page-gutter: clamp(16px, 4vw, 32px);  /* 16px phone -> 32px from 800px up */
 
   --ptec-paper: #F3F4F6;
   --ptec-parchment: #FAF8F2;

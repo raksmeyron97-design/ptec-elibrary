@@ -97,7 +97,7 @@ export default async function JournalIssuePage({ params }: PageProps) {
   ];
 
   return (
-    <section className="min-h-screen bg-bg-body px-4 py-6 sm:px-6 sm:py-10 md:px-12">
+    <section className="min-h-screen bg-bg-body py-6 sm:py-10">
       <PageJsonLd
         nodes={[
           issueJsonLd(
@@ -118,7 +118,7 @@ export default async function JournalIssuePage({ params }: PageProps) {
           ),
         ]}
       />
-      <div className="mx-auto max-w-[1000px]">
+      <div className="page-container-narrow">
         <JournalBreadcrumb crumbs={crumbs} />
 
         <header className="rounded-[28px] border border-divider bg-bg-surface px-5 py-7 shadow-sm sm:px-8 sm:py-9">
