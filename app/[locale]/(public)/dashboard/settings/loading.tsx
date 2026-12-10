@@ -1,6 +1,6 @@
 export default function SettingsLoading() {
   return (
-    <div className="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
+    <div className="page-container-narrow space-y-8 py-8 sm:py-10">
       <div className="mb-6 sm:mb-8 space-y-2">
         <div className="skeleton h-8 w-48 rounded-lg" />
         <div className="skeleton h-4 w-64 rounded" />

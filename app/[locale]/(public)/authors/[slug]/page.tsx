@@ -320,10 +320,10 @@ export default async function AuthorPage({ params }: PageProps) {
   const hasAside = !!(author.bio || author.bioKm) || author.researchInterests.length > 0;
 
   return (
-    <main className="min-h-screen bg-bg-body px-4 py-8 sm:px-6 sm:py-10 md:px-12">
+    <main className="min-h-screen bg-bg-body py-8 sm:py-10">
       <PageJsonLd nodes={[personSchema, breadcrumbs]} />
 
-      <div className="mx-auto max-w-5xl">
+      <div className="page-container-narrow">
         <BreadcrumbNav
           className="mb-6 flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-text-muted sm:gap-2"
         >

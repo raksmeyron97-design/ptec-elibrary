@@ -24,9 +24,9 @@ export default function ThesisBrowseView({
   jsonLd: Record<string, unknown>[];
 }) {
   return (
-    <main className="min-h-screen bg-bg-body px-4 py-8 md:px-12">
+    <main className="min-h-screen bg-bg-body py-8">
       <PageJsonLd nodes={jsonLd} />
-      <div className="mx-auto max-w-[960px]">
+      <div className="page-container-narrow">
         <BreadcrumbNav className="mb-6 flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-text-muted sm:gap-2">
           <Link href="/" className="focus-field rounded-sm transition-colors hover:text-brand">
             {crumbs.home}

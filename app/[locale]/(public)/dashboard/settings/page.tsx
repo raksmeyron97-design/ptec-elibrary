@@ -123,7 +123,7 @@ export default async function SettingsPage({
   };
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-2 duration-500 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div className="page-container-narrow animate-in fade-in slide-in-from-bottom-2 duration-500 py-8 sm:py-10">
       {/* Page header */}
       <header className="mb-8 sm:mb-10">
         <p className="text-xs font-medium text-text-muted mb-2">
