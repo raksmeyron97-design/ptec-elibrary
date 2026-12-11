@@ -3,9 +3,17 @@
 // components/about/PrintPageAction.tsx
 //
 // "Print this page" for the policy pages. A client component because printing
-// is a browser action — but a deliberately tiny one, and it renders nothing at
-// all until the browser confirms it can print, so a server-rendered page never
+// is a browser action — but a deliberately tiny one, and it stays invisible
+// until the browser confirms it can print, so a server-rendered page never
 // shows a button that would do nothing.
+//
+// Invisible, not absent: the server renders the button with
+// `visibility: hidden` (out of sight, out of the tab order and the
+// accessibility tree, and `disabled`), so its 44px are reserved from the first
+// paint. Rendering nothing until mount inserted the button after hydration
+// and pushed everything below it down by its height — a layout shift on
+// every load, and the cause of the flaky e2e "View members" click on
+// /about/committee, which landed 60px above the link it had aimed at.
 //
 // Before printing it force-opens every <details> inside the page. The print
 // stylesheet in app/globals.css also unhides collapsed content, but that
@@ -43,8 +51,6 @@ export default function PrintPageAction({
     setCanPrint(typeof window !== "undefined" && typeof window.print === "function");
   }, []);
 
-  if (!canPrint) return null;
-
   const handlePrint = () => {
     const root = document.querySelector(targetSelector) ?? document.body;
     const collapsed = Array.from(
@@ -80,10 +86,14 @@ export default function PrintPageAction({
   return (
     <button
       type="button"
-      onClick={handlePrint}
+      onClick={canPrint ? handlePrint : undefined}
+      disabled={!canPrint}
+      aria-hidden={canPrint ? undefined : true}
       title={hint}
       data-about-print="hide"
-      className="inline-flex min-h-11 items-center justify-center gap-2 rounded text-[14px] font-semibold text-brand transition-colors hover:underline hover:underline-offset-4"
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded text-[14px] font-semibold text-brand transition-colors hover:underline hover:underline-offset-4 ${
+        canPrint ? "" : "invisible"
+      }`}
     >
       <Printer className="size-4" aria-hidden="true" />
       {label}
