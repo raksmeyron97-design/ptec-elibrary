@@ -46,3 +46,12 @@ export const VISIT_BAND = {
 export function isKhmer(text: string | null | undefined): boolean {
   return !!text && /[ក-៿]/.test(text);
 }
+
+const KHMER_DIGITS = "០១២៣៤៥៦៧៨៩";
+
+/** A row's gold index — "01", "02" … — in the page's own digits, so a Khmer
+ *  page's "០១ · ចែករំលែក…" kicker and the steps under it count alike. */
+export function ordinal(n: number, locale: string): string {
+  const latin = String(n).padStart(2, "0");
+  return locale === "km" ? latin.replace(/\d/g, (d) => KHMER_DIGITS[Number(d)]) : latin;
+}

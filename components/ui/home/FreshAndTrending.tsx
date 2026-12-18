@@ -18,7 +18,7 @@ import { AboutArrowLink } from "@/components/about/actions";
 import { GOLD } from "@/components/about/primitives";
 import { getRecentAdditions, getTrendingThesesCached, type RecentItem, type RecentItemType } from "@/lib/home-data";
 import { ARTICLES_BASE_PATH } from "@/lib/journals/urls";
-import { isKhmer } from "@/lib/home/layout";
+import { isKhmer, ordinal } from "@/lib/home/layout";
 import { ROW, ROW_LINK } from "./explore-kit";
 import { SectionHead, keyWord } from "./kit";
 
@@ -115,7 +115,7 @@ export default async function FreshAndTrending() {
                     aria-hidden
                     className={`${GOLD} w-9 shrink-0 self-start pt-0.5 font-record text-[22px] font-semibold leading-none tabular-nums`}
                   >
-                    {String(i + 1).padStart(2, "0")}
+                    {ordinal(i + 1, locale)}
                   </span>
                   <Link href={`/theses/${thesis.slug ?? thesis.id}`} prefetch={false} className={`${ROW_LINK} min-w-0`}>
                     <TitleText title={thesis.title} />

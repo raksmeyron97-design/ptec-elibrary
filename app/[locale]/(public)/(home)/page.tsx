@@ -261,15 +261,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </Suspense>
       </div>
 
-      {/* ════════ 9. GROW THE COLLECTION — the contribution band ════════
-          Replaces "This week at PTEC" / "New and noteworthy", which was a fifth
-          view of the same handful of books the shelves above already showed
-          (audit: 32 resource links on this page resolved to 16 unique items).
-          This slot ASKS rather than displays, because the collection's real
-          constraint is its size. Both doors land in the existing
-          /admin/book-requests queue via the `kind` column from migration 0119. */}
-      <div className="cv-auto [--cv-reserve:1000px] lg:[--cv-reserve:680px]">
-        <Suspense fallback={<div className="h-80 animate-pulse border-b border-divider/60 bg-paper" aria-hidden />}>
+      {/* ════════ 9. GROW THE COLLECTION ════════
+          Two doors — deposit your work, request a title — each a photograph
+          and three steps. Both land in /admin/book-requests via the `kind`
+          column from migration 0119; #contribute is the footer's anchor. */}
+      <div className="cv-auto [--cv-reserve:1800px] lg:[--cv-reserve:1180px]">
+        <Suspense fallback={<div className="h-[1800px] border-b border-divider lg:h-[1180px]" aria-hidden />}>
           <GrowTheCollection />
         </Suspense>
       </div>

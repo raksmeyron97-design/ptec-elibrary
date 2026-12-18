@@ -16,7 +16,8 @@
 // (lib/home/photos.ts decides; components/ui/home/home-photos.ts resolves).
 
 import Image from "next/image";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { ordinal } from "@/lib/home/layout";
 import { AboutArrowLink } from "@/components/about/actions";
 import type { HomePhoto } from "./home-photos";
 import { HomeSection, SectionHead, keyWord } from "./kit";
@@ -34,8 +35,8 @@ export default async function LifeGallery({
   panels: HomePhoto[];
   ribbons: [HomePhoto[], HomePhoto[]];
 }) {
-  const [t, tPage] = await Promise.all([getTranslations("home"), getTranslations("homePage")]);
   if (panels.length === 0) return null;
+  const [t, tPage, locale] = await Promise.all([getTranslations("home"), getTranslations("homePage"), getLocale()]);
 
   return (
     <HomeSection headingId="life-title" className="hm-life">
@@ -68,7 +69,7 @@ export default async function LifeGallery({
             />
             <figcaption>
               <span aria-hidden className="block font-record text-[22px] font-bold leading-none text-gold-200 tabular-nums">
-                {String(i + 1).padStart(2, "0")}
+                {ordinal(i + 1, locale)}
               </span>
               {photo.title && (
                 <p className="about-title about-wrap mt-2 text-balance text-[17px] font-semibold leading-[1.35] text-white">

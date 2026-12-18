@@ -1,147 +1,158 @@
 // components/ui/home/GrowTheCollection.tsx
-// Replaces <ThisWeekAtPtec> ("New and noteworthy"), which showed a fifth view of
-// the same handful of books the four shelves above it were already showing.
 //
-// This slot asks for something instead of displaying something. The reason
-// is the shape of the collection: hundreds of books but a single thesis and
-// no publications. No amount of ranking or layout work fixes that — a teacher
-// education college's library grows when its own students and lecturers put
-// their work into it, and until now the site offered them no way to.
+// Section 9 of the homepage: "The library grows when you add to it". Two
+// doors, both landing in the SAME librarian queue (/admin/book-requests) via
+// migration 0119's `kind` column:
 //
-// It sits AFTER every discovery band (popular, new, by subject) on purpose:
-// the reader most likely to request a book is the one who has just looked
-// and not found it, and a deposit ask lands better once the collection's
-// thinness in research is visible than before a reader has seen anything.
+//   deposit     — an author offers their own thesis   (filled: the one primary
+//                 action of this view, and the ask the collection needs most)
+//   acquisition — a reader asks the library to source a book   (outlined)
 //
-// Two doors, both landing in the SAME librarian queue (/admin/book-requests)
-// via migration 0119's `kind` column:
+// Each door is a photograph, a kicker, a heading, one paragraph and three
+// numbered steps, so a reader knows what happens after they press the button
+// before they press it.
 //
-//   deposit     — an author offers their own thesis
-//   acquisition — a reader asks the library to source a book
+// It sits after every discovery section on purpose: the reader most likely to
+// request a book is the one who has just looked and not found it.
 //
-// The right-hand door is not new: submitBookRequest() has existed since 0042,
-// but its only entry point was a button at the bottom of /books, below the
-// pagination. Surfacing it here is most of its value.
-//
-// Server component: the counts are prerendered for everyone. Only the two
-// dialogs are client islands, and they read auth from <SessionProvider> rather
-// than the server — a cookies() read anywhere in this tree would stop the
-// homepage prerendering (see the page.tsx header).
-import { getTranslations } from "next-intl/server";
-import { FileUp, BookPlus, Sparkles } from "lucide-react";
-import { getCollectionStats } from "@/lib/collection-stats";
+// Server component: everything here is prerendered for everyone. Only the two
+// dialogs are client islands, and they read auth from <SessionProvider> — a
+// cookies() read anywhere in this tree would stop the homepage prerendering.
+
+import Image from "next/image";
+import { getLocale, getTranslations } from "next-intl/server";
+import { aboutActionClass } from "@/components/about/action-classes";
+import { GOLD } from "@/components/about/primitives";
 import { getContributionCountCached } from "@/lib/home-data";
+import { ordinal } from "@/lib/home/layout";
+import type { BookRequestKind } from "@/app/actions/book-requests";
 import ContributeDialog from "./ContributeDialog";
-import { HomeSection, SectionHeader } from "./HomeSection";
+import { staticHomePhoto } from "./home-photos";
+import { HomeSection, SectionHead, keyWord } from "./kit";
+
+type Door = {
+  kind: BookRequestKind;
+  photoSrc: string;
+  photoAlt: string;
+  kicker: string;
+  title: string;
+  body: string;
+  stepsLabel: string;
+  steps: string[];
+  cta: string;
+  primary: boolean;
+};
+
+function DoorView({ door, locale }: { door: Door; locale: string }) {
+  const id = `grow-${door.kind}`;
+  return (
+    <div className="reveal flex min-w-0 flex-col lg:row-span-7 lg:grid lg:grid-rows-subgrid">
+      <div className="hm-zoom relative aspect-[3/2] overflow-clip rounded-2xl bg-bg-surface">
+        <Image
+          src={door.photoSrc}
+          alt={door.photoAlt}
+          fill
+          sizes="(max-width: 1023px) 100vw, 680px"
+          className="object-cover"
+        />
+      </div>
+      <p className={`${GOLD} mt-6 text-[14px] font-semibold`}>{door.kicker}</p>
+      <h3
+        id={id}
+        className="about-title about-wrap mt-2 font-record text-[24px] font-semibold leading-[1.2] text-brand lg:text-[28px]"
+      >
+        {door.title}
+      </h3>
+      <p className="about-copy about-wrap mt-3 max-w-[60ch] text-[15px] leading-[1.75] text-text-body lg:text-[16px]">
+        {door.body}
+      </p>
+      <p id={`${id}-steps`} className="mt-6 text-[13px] font-semibold text-text-muted">
+        {door.stepsLabel}
+      </p>
+      <ol aria-labelledby={`${id}-steps`} className="mt-2 flex-1">
+        {door.steps.map((step, i) => (
+          <li key={step} className="flex items-baseline gap-4 border-t border-divider py-3">
+            <span aria-hidden className={`${GOLD} w-7 shrink-0 font-record text-[20px] font-bold tabular-nums`}>
+              {ordinal(i + 1, locale)}
+            </span>
+            <span className="about-copy about-wrap text-[15px] leading-[1.6] text-text-heading">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-6">
+        <ContributeDialog
+          kind={door.kind}
+          arrow
+          triggerClassName={`focus-field w-full sm:w-auto ${aboutActionClass(door.primary ? "primary" : "secondary")}`}
+          triggerLabel={door.cta}
+        />
+      </div>
+    </div>
+  );
+}
 
 export default async function GrowTheCollection() {
-  const [t, stats, fulfilled] = await Promise.all([
+  const [t, tPage, fulfilled, locale] = await Promise.all([
     getTranslations("home"),
-    getCollectionStats(),
+    getTranslations("homePage"),
     getContributionCountCached(),
+    getLocale(),
   ]);
+  const photo = (key: "graduation-reports" | "shelves") => {
+    const p = staticHomePhoto(key, tPage);
+    return { photoSrc: p.src, photoAlt: p.alt };
+  };
 
-  // Research held today — the figure the deposit door is asking to move.
-  //
-  // getCollectionStats() returns null when the stats view is unreachable.
-  // Unlike <TrustBar>, which is nothing BUT figures and hides itself, this
-  // section's substance is the two doors: a missing count drops the one line
-  // that carries it, never the invitation.
-  const research = stats ? stats.theses + stats.publications : null;
-
-  const doorCard =
-    "group flex h-full flex-col rounded-2xl border border-divider bg-bg-surface p-5 " +
-    "transition-all hover:border-brand/40 hover:shadow-[0_10px_32px_-12px_rgba(11,21,53,0.24)] sm:p-7";
-
-  // Both buttons span their card: they are each card's single primary action,
-  // and matching the card width reads as deliberate rather than as a control
-  // that failed to size itself. (A `sm:w-auto` here would be inert anyway —
-  // the card is a flex column, so align-items:stretch wins at every width.)
-  const doorButton =
-    "focus-field mt-5 inline-flex items-center justify-center gap-2 rounded-[12px] " +
-    "bg-brand px-5 py-3 text-[14px] font-bold text-brand-contrast outline-none " +
-    "transition hover:bg-brand-hover";
-
-  const doorButtonQuiet =
-    "focus-field mt-5 inline-flex items-center justify-center gap-2 rounded-[12px] " +
-    "border border-divider bg-paper px-5 py-3 text-[14px] font-bold text-text-body outline-none " +
-    "transition hover:border-brand/50 hover:text-brand";
+  const doors: Door[] = [
+    {
+      kind: "deposit",
+      ...photo("graduation-reports"),
+      kicker: tPage("growDepositKicker"),
+      title: t("growDepositTitle"),
+      body: t("growDepositBody"),
+      stepsLabel: tPage("growDepositSteps"),
+      steps: [tPage("growDepositStep1"), tPage("growDepositStep2"), tPage("growDepositStep3")],
+      cta: t("growDepositCta"),
+      primary: true,
+    },
+    {
+      kind: "acquisition",
+      ...photo("shelves"),
+      kicker: tPage("growRequestKicker"),
+      title: t("growRequestTitle"),
+      body: t("growRequestBody"),
+      stepsLabel: tPage("growRequestSteps"),
+      steps: [tPage("growRequestStep1"), tPage("growRequestStep2"), tPage("growRequestStep3")],
+      cta: t("growRequestCta"),
+      primary: false,
+    },
+  ];
 
   return (
-    <HomeSection id="contribute" surface="paper" labelledBy="grow-title">
-      <SectionHeader
-        id="grow-title"
+    <HomeSection id="contribute" headingId="grow-title">
+      <SectionHead
+        headingId="grow-title"
         eyebrow={t("growEyebrow")}
-        title={t("growTitle")}
-        lede={t("growBody")}
+        title={tPage.rich("growTitleRich", { k: keyWord })}
+        intro={tPage("growIntro")}
       />
 
-      {/* ── The two doors ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Deposit — the primary ask, and the one the collection needs most. */}
-        <div className={doorCard}>
-          <span
-            className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/[0.08] text-brand transition-colors group-hover:bg-brand group-hover:text-brand-contrast"
-            aria-hidden
-          >
-            <FileUp className="h-[23px] w-[23px]" strokeWidth={1.9} />
-          </span>
-          <h3 className="mt-4 font-khmer-serif text-[19px] font-bold leading-snug text-text-heading">
-            {t("growDepositTitle")}
-          </h3>
-          <p className="mt-2 flex-1 text-[14px] leading-relaxed text-text-muted">
-            {t("growDepositBody")}
-          </p>
-          <ContributeDialog
-            kind="deposit"
-            triggerClassName={doorButton}
-            triggerLabel={t("growDepositCta")}
-          />
-        </div>
-
-        {/* Acquisition — the existing request flow, finally given a front door. */}
-        <div className={doorCard}>
-          <span
-            className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent/[0.12] text-accent-text transition-colors group-hover:bg-accent group-hover:text-brand"
-            aria-hidden
-          >
-            <BookPlus className="h-[23px] w-[23px]" strokeWidth={1.9} />
-          </span>
-          <h3 className="mt-4 font-khmer-serif text-[19px] font-bold leading-snug text-text-heading">
-            {t("growRequestTitle")}
-          </h3>
-          <p className="mt-2 flex-1 text-[14px] leading-relaxed text-text-muted">
-            {t("growRequestBody")}
-          </p>
-          <ContributeDialog
-            kind="acquisition"
-            triggerClassName={doorButtonQuiet}
-            triggerLabel={t("growRequestCta")}
-          />
-        </div>
+      <div className="hm-stagger grid gap-14 lg:grid-cols-2 lg:gap-x-12 lg:gap-y-0">
+        {doors.map((door) => (
+          <DoorView key={door.kind} door={door} locale={locale} />
+        ))}
       </div>
 
-      {/* ── Where the collection stands ──
-          Counts come from getCollectionStats(); nothing here is estimated,
-          and no count query is run in this component (see
-          lib/resource-stats-consistency.test.ts). */}
-      <p className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-text-muted">
-        <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden />
-        {research !== null && (
-          <>
-            <span>{t("growStatResearch", { count: research })}</span>
-            <span aria-hidden>·</span>
-          </>
-        )}
+      {/* A statement, not a link: there is nowhere to go. The figure is the
+          one fact this section owns; collection counts live in Explore. */}
+      <p className="mt-10 border-t border-divider pt-5 text-[14px] text-text-muted">
         {fulfilled > 0 && (
           <>
-            <span>{t("growStatFulfilled", { count: fulfilled })}</span>
-            <span aria-hidden>·</span>
+            {t("growStatFulfilled", { count: fulfilled })}
+            <span aria-hidden> · </span>
           </>
         )}
-        {/* A statement, not a link: brand colour plus an arrow here would read
-            as a destination and there isn't one. */}
-        <span>{t("growStatCredit")}</span>
+        {t("growStatCredit")}
       </p>
     </HomeSection>
   );

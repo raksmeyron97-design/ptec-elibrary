@@ -22,22 +22,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, ExternalLink, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { FactList, type Fact } from "./primitives";
-
-type Variant = "primary" | "secondary" | "link" | "onDark";
-
-const VARIANTS: Record<Variant, string> = {
-  primary:
-    "min-h-12 rounded-lg bg-brand px-[18px] text-brand-contrast hover:bg-brand-hover lg:min-h-11",
-  secondary:
-    "min-h-12 rounded-lg border border-border-strong bg-bg-surface px-[18px] text-text-heading hover:border-brand hover:text-brand lg:min-h-11",
-  // A text link: no box, but the hit area still clears 44px.
-  link: "min-h-11 rounded text-brand hover:underline hover:underline-offset-4",
-  onDark:
-    "min-h-12 rounded-lg border border-white/35 px-[18px] text-white hover:bg-white/10 [--focus-color:#fff] lg:min-h-11",
-};
-
-const BASE =
-  "about-wrap inline-flex items-center justify-center gap-2 text-[14px] font-semibold transition-colors";
+import { BASE, VARIANTS, type Variant } from "./action-classes";
 
 function Content({
   icon: Icon,

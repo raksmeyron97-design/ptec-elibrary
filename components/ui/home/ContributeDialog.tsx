@@ -1,7 +1,7 @@
 "use client";
 
 // components/ui/home/ContributeDialog.tsx
-// The submit half of <GrowTheCollection>. One component serves both directions
+// The submit half of <GrowTheCollection> (the homepage's two doors). One component serves both directions
 // of migration 0119's `kind` column — "deposit" (an author offers their thesis)
 // and "acquisition" (a reader asks the library to source a book) — because the
 // two forms differ by exactly one field and one set of labels. A second
@@ -21,7 +21,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 // Plain next/link: /auth/* sits outside the locale routing scheme.
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, AlertCircle, X, FileUp, BookPlus } from "lucide-react";
+import { CheckCircle2, AlertCircle, X, FileUp, BookPlus, ArrowRight } from "lucide-react";
 import { submitBookRequest, type BookRequestKind } from "@/app/actions/book-requests";
 import { useSession } from "@/components/providers/SessionProvider";
 
@@ -50,10 +50,14 @@ export default function ContributeDialog({
   kind,
   triggerClassName,
   triggerLabel,
+  arrow = false,
 }: {
   kind: BookRequestKind;
   triggerClassName: string;
   triggerLabel: string;
+  /** A trailing arrow instead of the kind's leading icon — the homepage's
+   *  "Submit your work →" shape. */
+  arrow?: boolean;
 }) {
   const Icon = ICONS[kind];
   const t = useTranslations("home");
@@ -151,8 +155,9 @@ export default function ContributeDialog({
   return (
     <>
       <button type="button" onClick={open} className={triggerClassName}>
-        <Icon className="h-4 w-4" aria-hidden strokeWidth={2} />
+        {!arrow && <Icon className="h-4 w-4" aria-hidden strokeWidth={2} />}
         {triggerLabel}
+        {arrow && <ArrowRight className="size-4 shrink-0" aria-hidden />}
       </button>
 
       <dialog
