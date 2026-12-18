@@ -25,7 +25,7 @@ import LifeGallery from "@/components/ui/home/LifeGallery";
 import GrowTheCollection from "@/components/ui/home/GrowTheCollection";
 import ExploreSection from "@/components/ui/home/ExploreSection";
 import SubjectHubLinks from "@/components/ui/home/SubjectHubLinks";
-import LatestPostsSection from "@/components/ui/home/LatestPostsSection";
+import NewsSection from "@/components/ui/home/NewsSection";
 import LibraryNow from "@/components/ui/home/LibraryNow";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import FaqSection, { homeFaqNode } from "@/components/ui/home/FaqSection";
@@ -34,7 +34,7 @@ import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 
 import PopularShelfSkeleton from "@/components/ui/home/skeletons/PopularShelfSkeleton";
-import LatestPostsSkeleton from "@/components/ui/home/skeletons/LatestPostsSkeleton";
+import NewsSkeleton from "@/components/ui/home/skeletons/NewsSkeleton";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import "./home-motion.css";
 
@@ -253,12 +253,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       </Suspense>
 
       {/* ════════ 8. NEWS & EVENTS ════════
-          The site's only news band now that <ThisWeekAtPtec> is gone — a
-          featured post plus three more, with its own "view all posts" exit to
-          /posts. */}
+          The lead post, two more with photos, the rest as rows; "View all
+          posts" leads to /posts. */}
       <div className="cv-auto [--cv-reserve:1300px] lg:[--cv-reserve:1060px]">
-        <Suspense fallback={<LatestPostsSkeleton />}>
-          <LatestPostsSection />
+        <Suspense fallback={<NewsSkeleton />}>
+          <NewsSection />
         </Suspense>
       </div>
 

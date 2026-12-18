@@ -306,8 +306,8 @@ export const getMostViewedBooksCached = unstable_cache(
 
 // ── Latest posts (the homepage News & Events band) ──────────────────────────
 //
-// Four rows, not one: <LatestPosts> renders a featured card plus three
-// secondary cards. `status` is the source of truth for posts (migration 0073;
+// Six rows: the homepage News section (<NewsSection>) shows a featured post,
+// two more with photos and the rest as a list. `status` is the source of truth for posts (migration 0073;
 // a BEFORE trigger keeps the older `is_published` flag in lock-step) — never
 // filter this on `is_published`, which is the mirror rather than the source.
 //
@@ -316,6 +316,8 @@ export const getMostViewedBooksCached = unstable_cache(
 // band; that band was replaced by <GrowTheCollection> and the sibling went
 // with it, which also removes the risk of the two disagreeing about which
 // posts are live.
+const LATEST_POSTS = 6;
+
 export type LatestPostCardRow = {
   id: string;
   title: string;
@@ -352,7 +354,7 @@ export const getLatestPostsCached = unstable_cache(
       .eq("status", "published")
       .order("published_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
-      .limit(4);
+      .limit(LATEST_POSTS);
 
     if (error) {
       // Degrade quietly: the band hides itself rather
@@ -389,7 +391,9 @@ export const getLatestPostsCached = unstable_cache(
       };
     });
   },
-  ["home-latest-posts"],
+  // The row count is in the key: an entry cached under the old count is a
+  // different answer, not a stale one.
+  ["home-latest-posts", String(LATEST_POSTS)],
   { revalidate: REVALIDATE, tags: ["home-posts"] }
 );
 
