@@ -30,6 +30,17 @@ export const HERO_BAND = {
   height: 959,
 } as const;
 
+/** The Library now band's photo. Lazy (well below the fold); phones show a
+ *  360px strip (≈540px wide), wider screens the whole band. */
+export const VISIT_BAND = {
+  avif: "/home/bands/students-certificates-640.avif 640w, /home/bands/students-certificates-1024.avif 1024w, /home/bands/students-certificates-1536.avif 1536w",
+  webp: "/home/bands/students-certificates-640.webp 640w, /home/bands/students-certificates-1024.webp 1024w, /home/bands/students-certificates-1536.webp 1536w",
+  fallback: "/home/bands/students-certificates-1024.webp",
+  sizes: "(max-width: 1023px) 540px, 100vw",
+  width: 1536,
+  height: 1024,
+} as const;
+
 /** True when a string is written in Khmer script — such a title gets
  *  `lang="km"` (screen readers switch voice) and the Khmer face. */
 export function isKhmer(text: string | null | undefined): boolean {

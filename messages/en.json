@@ -624,7 +624,7 @@
     "libraryNowDigitalHeading": "Every resource, on any device",
     "libraryNowDigitalCopy": "Read in your browser or save a book for offline reading. Searching and browsing need no account; reading needs a free one.",
     "libraryNowPhysicalKicker": "Physical library",
-    "libraryNowBooksToBorrow": "{count, plural, one {# book to borrow} other {# books to borrow}}",
+    "libraryNowBooksToBorrow": "{count, plural, one {<n>#</n> book to borrow} other {<n>#</n> books to borrow}}",
     "libraryNowPhysicalHeading": "Books to borrow on campus",
     "libraryNowHoursCaption": "Opening hours",
     "libraryNowClosedDays": "{days} and public holidays",

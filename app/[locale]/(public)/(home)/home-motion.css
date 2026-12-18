@@ -123,11 +123,14 @@
       color-mix(in srgb, var(--ptec-plate) 88%, transparent) 220px,
       var(--ptec-plate) 360px
     );
+    /* Text runs across the whole width here, so the veil is heavy
+       everywhere: at 84% navy over the photo's whitest shirt, the gold-200
+       labels still measure ≈ 6.6:1 (68% measured ≈ 3.9:1). */
     --hm-veil-desktop: linear-gradient(
       90deg,
-      color-mix(in srgb, var(--ptec-plate) 90%, transparent) 0%,
-      color-mix(in srgb, var(--ptec-plate) 74%, transparent) 50%,
-      color-mix(in srgb, var(--ptec-plate) 68%, transparent) 100%
+      color-mix(in srgb, var(--ptec-plate) 92%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 86%, transparent) 50%,
+      color-mix(in srgb, var(--ptec-plate) 84%, transparent) 100%
     );
   }
 

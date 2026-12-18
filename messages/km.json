@@ -629,7 +629,7 @@
     "libraryNowDigitalHeading": "ធនធានគ្រប់ប្រភេទ លើឧបករណ៍គ្រប់ប្រភេទ",
     "libraryNowDigitalCopy": "អានក្នុងកម្មវិធីរុករក ឬរក្សាទុកសៀវភៅដើម្បីអានក្រៅបណ្ដាញ។ ការស្វែងរក និងការរកមើល មិនត្រូវការគណនីទេ ប៉ុន្តែការអានត្រូវការគណនីឥតគិតថ្លៃ។",
     "libraryNowPhysicalKicker": "បណ្ណាល័យរូបវន្ត",
-    "libraryNowBooksToBorrow": "សៀវភៅ {count} ក្បាលសម្រាប់ខ្ចី",
+    "libraryNowBooksToBorrow": "សៀវភៅ <n>{count, number}</n> ក្បាលសម្រាប់ខ្ចី",
     "libraryNowPhysicalHeading": "សៀវភៅសម្រាប់ខ្ចីនៅសាលា",
     "libraryNowHoursCaption": "ម៉ោងបើកទ្វារ",
     "libraryNowClosedDays": "{days} និងថ្ងៃបុណ្យ",

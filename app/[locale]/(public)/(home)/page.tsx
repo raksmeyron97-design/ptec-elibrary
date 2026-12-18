@@ -237,7 +237,32 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </Suspense>
       </div>
 
-      {/* ════════ GROW THE COLLECTION — the contribution band ════════
+      {/* ════════ 7. LIBRARY NOW ════════
+          The second navy band: the e-library beside the library on campus,
+          with the published weekly hours, address and map link. No cv-auto
+          wrapper — containment would break the band's locked photo. */}
+      <Suspense fallback={<div className="h-[1100px] bg-plate lg:h-[760px]" aria-hidden />}>
+        <LibraryNow
+          locale={pageLocale}
+          spec={hoursSpec}
+          closures={siteConfig.hours.closures}
+          initialStatus={openStatus.initial}
+          address={siteConfig.address[pageLocale]}
+          mapPlaceUrl={siteConfig.links.mapPlace}
+        />
+      </Suspense>
+
+      {/* ════════ 8. NEWS & EVENTS ════════
+          The site's only news band now that <ThisWeekAtPtec> is gone — a
+          featured post plus three more, with its own "view all posts" exit to
+          /posts. */}
+      <div className="cv-auto [--cv-reserve:1300px] lg:[--cv-reserve:1060px]">
+        <Suspense fallback={<LatestPostsSkeleton />}>
+          <LatestPostsSection />
+        </Suspense>
+      </div>
+
+      {/* ════════ 9. GROW THE COLLECTION — the contribution band ════════
           Replaces "This week at PTEC" / "New and noteworthy", which was a fifth
           view of the same handful of books the shelves above already showed
           (audit: 32 resource links on this page resolved to 16 unique items).
@@ -250,26 +275,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </Suspense>
       </div>
 
-      {/* ════════ NEWS & EVENTS ════════
-          The site's only news band now that <ThisWeekAtPtec> is gone — a
-          featured post plus three more, with its own "view all posts" exit to
-          /posts. */}
-      <div className="cv-auto [--cv-reserve:1300px] lg:[--cv-reserve:1060px]">
-        <Suspense fallback={<LatestPostsSkeleton />}>
-          <LatestPostsSection />
-        </Suspense>
-      </div>
-
-      {/* ════════ LIBRARY NOW — digital ↔ physical bridge (live open/closed) ════════ */}
-      <div className="cv-auto [--cv-reserve:920px] lg:[--cv-reserve:620px]">
-        <LibraryNow
-          openingHoursSpec={[...siteConfig.hours.openingHoursSpec]}
-          closures={siteConfig.hours.closures}
-          mapPlaceUrl={siteConfig.links.mapPlace}
-        />
-      </div>
-
-      {/* ════════ FAQ — six real front-desk questions + FAQPage schema ════════
+      {/* ════════ 10. FAQ — six real front-desk questions + FAQPage schema ════════
           (JSON-LD inside stays in the HTML — content-visibility only skips
           rendering work, not markup, so the FAQPage schema is still crawled) */}
       <div className="cv-auto [--cv-reserve:760px] lg:[--cv-reserve:560px]">
