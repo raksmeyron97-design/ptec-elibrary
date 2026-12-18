@@ -27,7 +27,10 @@ import { describe, it, expect } from "vitest";
 import en from "@/messages/en.json";
 import km from "@/messages/km.json";
 
-const LOCALES = { en, km } as Record<string, { home: Record<string, string> }>;
+const LOCALES = { en, km } as unknown as Record<
+  string,
+  { home: Record<string, string>; homePage: Record<string, unknown> }
+>;
 
 /** English phrasings that deny an account requirement. */
 const EN_NO_ACCOUNT = /no account|without an account|no sign[- ]?up|without signing/i;
@@ -53,7 +56,12 @@ const KM_GATED_ACTION = /អាន|ទាញយក/;
 const EN_REQUIRES_ACCOUNT = /\b(need|needs|require|requires)\b[^.;]{0,30}\ba free (account|one)\b/i;
 const KM_REQUIRES_ACCOUNT = /ត្រូវការគណនី/;
 
-const claim = (locale: string, key: string) => LOCALES[locale].home[key] ?? "";
+/** `key` is a `home` key, or `homePage.<key>` for the homepage's server-only copy. */
+const claim = (locale: string, key: string): string => {
+  const [ns, name] = key.startsWith("homePage.") ? ["homePage", key.slice(9)] : ["home", key];
+  const value = (LOCALES[locale][ns as "home" | "homePage"] as Record<string, unknown>)[name];
+  return typeof value === "string" ? value : "";
+};
 
 describe("no public copy denies an account requirement for reading", () => {
   // Every homepage string that carries an access claim. Listed explicitly:
@@ -65,7 +73,14 @@ describe("no public copy denies an account requirement for reading", () => {
     "aboutAccessValue",
     "howStep1Title",
     "faqA3",
+    "homePage.libraryNowDigitalCopy",
   ];
+
+  // A renamed or moved key reads as "" and would pass every rule below unread.
+  it.each(CLAIM_KEYS)("%s exists in both catalogues", (key) => {
+    expect(claim("en", key), `en ${key}`).not.toBe("");
+    expect(claim("km", key), `km ${key}`).not.toBe("");
+  });
 
   it.each(CLAIM_KEYS)("en.home.%s does not promise account-free reading", (key) => {
     const text = claim("en", key);

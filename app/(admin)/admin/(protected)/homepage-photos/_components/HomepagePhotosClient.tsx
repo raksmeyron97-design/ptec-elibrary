@@ -28,13 +28,35 @@ import {
   deletePhoto, togglePhotoActive, updatePhotoMetadata, updatePhotoOrder, uploadPhoto,
 } from "@/app/actions/homepage-photos";
 import type { HomepagePhoto, PhotoCategory } from "@/lib/types/homepage-photo";
+import { HOMEPAGE_PHOTO_LIMIT, homePhotoSlot, planHomePhotos } from "@/lib/home/photos";
 import PhotoFormModal, { type PhotoFormValues } from "./PhotoFormModal";
 
-/** How the public homepage consumes the ordered list. Surfaced per card so an
- *  editor can see which drag actually changes the hero. Mirrors the slicing in
- *  components/ui/home/HeroPhotoGallery.tsx + NarrativeCards.tsx. */
-const HERO_SLOTS = 3;
-const NARRATIVE_SLOTS = 3;
+/** Where each photo lands on the homepage, surfaced per card so an editor can
+ *  see which drag (or category change) actually moves the hero. It is the
+ *  homepage's own plan (lib/home/photos.ts), run over the rows the homepage
+ *  reads — active only, in order, up to the read limit — so the badge and the
+ *  page cannot disagree. */
+function slotLabels(
+  list: HomepagePhoto[],
+  t: ReturnType<typeof useTranslations<"adminHomepagePhotos">>,
+): Map<string, string> {
+  const plan = planHomePhotos(list.filter((p) => p.is_active).slice(0, HOMEPAGE_PHOTO_LIMIT));
+  const labels = new Map<string, string>();
+  for (const photo of list) {
+    const slot = homePhotoSlot(plan, photo.id);
+    labels.set(
+      photo.id,
+      slot.slot === "collage"
+        ? t("slotCollage", { n: slot.n })
+        : slot.slot === "panel"
+          ? t("slotPanel", { n: slot.n })
+          : slot.slot === "ribbon"
+            ? t("slotRibbon", { n: slot.n })
+            : t("slotUnused"),
+    );
+  }
+  return labels;
+}
 
 const CATEGORY_TONE: Record<PhotoCategory, BadgeTone> = {
   general: "neutral",
@@ -186,6 +208,7 @@ export default function HomepagePhotosClient({ photos }: { photos: HomepagePhoto
   }
 
   const activeCount = list.filter((p) => p.is_active).length;
+  const slots = slotLabels(list, t);
 
   return (
     <div className="space-y-5">
@@ -225,12 +248,7 @@ export default function HomepagePhotosClient({ photos }: { photos: HomepagePhoto
           {canManage && <p className="text-xs text-text-muted">{t("dragToReorder")}</p>}
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((photo, index) => {
-              const slot =
-                index < HERO_SLOTS
-                  ? t("slotHero", { n: index + 1 })
-                  : index < HERO_SLOTS + NARRATIVE_SLOTS
-                    ? t("slotNarrative", { n: index - HERO_SLOTS + 1 })
-                    : t("slotUnused");
+              const slot = slots.get(photo.id) ?? t("slotUnused");
               const isBusy = busyId === photo.id;
 
               return (

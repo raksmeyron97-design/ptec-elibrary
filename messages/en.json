@@ -566,6 +566,167 @@
     "hubLinksAll": "All subjects",
     "hubLinksPaths": "Learning paths"
   },
+  "homePage": {
+    "heroTitle": "The digital library for the next generation of <k>teachers</k>",
+    "heroIntro": "Textbooks, research and teaching resources chosen by PTEC librarians. Free to search and read, in Khmer and English.",
+    "heroSearchLabel": "Search the library",
+    "heroSearchPlaceholder": "Title, author, ISBN or topic",
+    "heroPopular": "Popular:",
+    "heroCollageCaption": "Inside the PTEC library, {place}",
+    "quickLinksLabel": "Quick links",
+    "quickEbooks": "Browse e-books",
+    "quickEbooksCount": "{count, plural, one {# title} other {# titles}}",
+    "quickTheses": "Theses & research",
+    "quickThesesCount": "{count, plural, one {# report} other {# reports}}",
+    "quickVisit": "Visit the library",
+    "statDigitalLabel": "Digital resources, free to read",
+    "statShelvesLabel": "Books on our campus shelves",
+    "statMembersLabel": "Registered members",
+    "statMembersValue": "{count}+",
+    "goalsTitleRich": "What do you want to do <k>today</k>?",
+    "goalsAllPathsCount": "See all {count} learning paths",
+    "popularTitleRich": "Read by PTEC <k>students</k>",
+    "popularBrowseAll": "Browse all books",
+    "popularTabsLabel": "Browse books",
+    "tabPopular": "Popular",
+    "tabNewWeek": "New this week",
+    "tabRecent": "Recently added",
+    "tabDownloads": "Most downloaded",
+    "tabEmpty": "Nothing to show here yet.",
+    "viewsCount": "{count, plural, one {<n>#</n> view} other {<n>#</n> views}}",
+    "signedOutLine": "Sign in free to save books and pick up where you left off.",
+    "lifeTitleRich": "A place where teachers are <k>made</k>",
+    "lifeBody": "Open shelves, quiet study rooms, and the fairs and launches where the library meets its readers.",
+    "lifeSeeAll": "See all photos",
+    "lifeGalleryLabel": "Spaces in the library",
+    "lifeRibbonLabel": "More photos from the library",
+    "exploreEyebrow": "Explore",
+    "exploreTitleRich": "Find your way through the <k>collection</k>",
+    "exploreByCollection": "By collection",
+    "exploreBySubject": "By subject",
+    "exploreAllSubjects": "All subjects",
+    "explorePaths": "Learning paths",
+    "exploreAllPaths": "All {count} paths",
+    "exploreExternal": "Opens in a new tab",
+    "freshEyebrow": "New this week",
+    "freshTitleRich": "Just added to the <k>library</k>",
+    "freshAll": "All new",
+    "trendingTitleRich": "Trending <k>research</k>",
+    "trendingAll": "All theses",
+    "trendingMeta": "{views, plural, one {# view} other {# views}} · {downloads, plural, one {# download} other {# downloads}}",
+    "libraryNowTitleRich": "Read online, or visit us on <k>campus</k>",
+    "libraryNowDigitalKicker": "E-Library · Open 24/7",
+    "libraryNowDigitalHeading": "Every resource, on any device",
+    "libraryNowDigitalCopy": "Read in your browser or save a book for offline reading. Searching and browsing need no account; reading needs a free one.",
+    "libraryNowPhysicalKicker": "Physical library",
+    "libraryNowBooksToBorrow": "{count, plural, one {# book to borrow} other {# books to borrow}}",
+    "libraryNowPhysicalHeading": "Books to borrow on campus",
+    "libraryNowHoursCaption": "Opening hours",
+    "libraryNowClosedDays": "{days} and public holidays",
+    "libraryNowSearchShelves": "Search the shelves",
+    "newsEyebrow": "News and events",
+    "newsTitleRich": "Latest from the <k>library</k>",
+    "growTitleRich": "The library grows when you <k>add to it</k>",
+    "growIntro": "Every thesis, report and request makes the shelves more useful for the next cohort of teachers. A librarian reads every submission.",
+    "growDepositKicker": "01 · Share your work",
+    "growRequestKicker": "02 · Ask for a title",
+    "growDepositSteps": "How depositing works",
+    "growRequestSteps": "How a request works",
+    "growDepositStep1": "Upload your PDF and fill in a short form",
+    "growDepositStep2": "A librarian checks it before it goes live",
+    "growDepositStep3": "It appears in the e-library with your name on it",
+    "growRequestStep1": "Tell us the title, author and why you need it",
+    "growRequestStep2": "We search for a copy to buy or an open-access version",
+    "growRequestStep3": "We email you when it’s on the shelf or online",
+    "faqTitleRich": "Frequently asked <k>questions</k>",
+    "faqIntro": "Quick answers about accounts, borrowing and submitting your work.",
+    "faqAskLibrarian": "Ask a librarian",
+    "faqCall": "Call the library",
+    "faqTelegram": "Telegram",
+    "faqFrontDesk": "Or ask at the front desk: {hours}",
+    "photo": {
+      "heroReading": {
+        "alt": "A student teacher reading between the shelves"
+      },
+      "heroDisplay": {
+        "alt": "Teaching and learning documents on display"
+      },
+      "studyDesks2": {
+        "alt": "Student teachers working at the study desks"
+      },
+      "readingHall": {
+        "alt": "The main reading hall"
+      },
+      "openShelves": {
+        "title": "Open shelves",
+        "alt": "Arranged by Dewey Decimal number and free to browse."
+      },
+      "studyDesks": {
+        "title": "Quiet study desks",
+        "alt": "Desks with dividers for focused, quiet reading."
+      },
+      "studyRooms": {
+        "title": "Private study rooms",
+        "alt": "Four private rooms for quiet or group study."
+      },
+      "teachingResources": {
+        "title": "Teaching resources",
+        "alt": "Teaching and learning documents, the Action Research Series and PTEC publications on display."
+      },
+      "fairGuests": {
+        "title": "Fairs and launches",
+        "alt": "Student teachers present PTEC publications to guests at the education fair."
+      },
+      "studentsGroup": {
+        "alt": "Student teachers gathered outside the library"
+      },
+      "senateVisitGroup": {
+        "alt": "Japanese Senate delegation with PTEC student teachers, September 2026"
+      },
+      "senateVisitShelves": {
+        "alt": "Guests touring the shelves"
+      },
+      "fairTeam": {
+        "alt": "Library team at the 2026 conference fair"
+      },
+      "fairVisitor": {
+        "alt": "A student browsing PTEC Library Press titles"
+      },
+      "lab": {
+        "alt": "Students in the computer room"
+      },
+      "policyBooks": {
+        "alt": "Library staff with the Action Research Series"
+      },
+      "signatureWall": {
+        "alt": "A visiting guest signs the PTEC signature wall"
+      },
+      "books": {
+        "alt": "PTEC Library Press titles"
+      },
+      "studentsCertificates": {
+        "alt": "Student teachers with their certificates in front of the library"
+      },
+      "fairElibrary": {
+        "alt": "Showing the e-library to visitors"
+      },
+      "fairBooth": {
+        "alt": "PTEC Library Press at the conference fair"
+      },
+      "policyVisitors": {
+        "alt": "Teacher Policy 2026 launch exhibition"
+      },
+      "action": {
+        "alt": "Action Research Series, Volume 3"
+      },
+      "graduationReports": {
+        "alt": "Graduation reports shelved beside a PTEC gown"
+      },
+      "shelves": {
+        "alt": "Open shelves in the PTEC library"
+      }
+    }
+  },
   "books": {
     "title": "Books",
     "h1": "Free Educational Books and Teaching Resources",
@@ -9858,7 +10019,7 @@
   },
   "adminHomepagePhotos": {
     "title": "Homepage Photos",
-    "subtitle": "Photos shown in the “Life at the library” gallery on the homepage. The first three build the mosaic; the next three fill the Focus / Discover / Connect cards.",
+    "subtitle": "Photos shown on the homepage. Each place takes photos of a set category, in this order: the hero collage takes the first four “PTEC Library” photos, the Life at the library gallery the next five “PTEC Library” or “General” photos, and the photo ribbons up to fourteen of the rest. A place without enough photos of its category keeps the homepage’s own set.",
     "viewHomepage": "View homepage",
     "addPhoto": "Add photo",
     "editTitle": "Edit photo",
@@ -9894,8 +10055,9 @@
     "dragHandle": "Drag to reorder photo",
     "moveUp": "Move photo earlier",
     "moveDown": "Move photo later",
-    "slotHero": "Mosaic {n}",
-    "slotNarrative": "Card {n}",
+    "slotCollage": "Hero collage {n}",
+    "slotPanel": "Life gallery {n}",
+    "slotRibbon": "Photo ribbon {n}",
     "slotUnused": "Not shown",
     "countSummary": "{total} photos · {active} visible",
     "savingOrder": "Saving the new order…",
