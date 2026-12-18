@@ -2,11 +2,11 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BookCard from "@/components/ui/books/BookCard";
 import { toBookCardList, type BookCardData } from "@/lib/books/card-data";
-import BookCarousel from "./BookCarousel";
 import { useSession } from "@/components/providers/SessionProvider";
-import { HomeSection, SectionHeader, SectionMobileLink } from "./HomeSection";
+import { AboutArrowLink } from "@/components/about/actions";
+import HomeBookTile, { SHELF_ITEM, SHELF_ROW } from "./HomeBookTile";
+import { HomeSection, SectionHead } from "./kit";
 
 // The card already carries lastReadAt, so this is just the card's type.
 type ContinueBook = BookCardData;
@@ -20,8 +20,8 @@ type ContinueBook = BookCardData;
  * with no JavaScript and no request to this component's API. Deciding this
  * server-side is what used to make /home dynamic for everyone.
  *
- * It takes the SAME shell and header as the shelf it replaces, so the swap
- * changes the books and the title — not the band's size, colour or rhythm.
+ * It takes the SAME shell, header and tile as the shelf it replaces, so the
+ * swap changes the books and the title — not the section's size or rhythm.
  */
 export default function ContinueReadingSwap({ children }: { children: ReactNode }) {
   const t = useTranslations("home");
@@ -57,28 +57,29 @@ export default function ContinueReadingSwap({ children }: { children: ReactNode 
 
   if (!books || books.length === 0) return <>{children}</>;
 
-  const topPct = Math.max(...books.map((b) => b.progressPct ?? 0));
-  const shelfLink = { href: "/dashboard#in-progress", label: t("myShelf") };
-
   return (
-    <HomeSection surface="surface" labelledBy="foryou-title">
-      <SectionHeader
-        id="foryou-title"
+    <HomeSection headingId="foryou-title">
+      <SectionHead
+        headingId="foryou-title"
         eyebrow={t("forYou")}
         title={t("continueReading")}
-        action={shelfLink}
+        action={<AboutArrowLink href="/dashboard#in-progress">{t("myShelf")}</AboutArrowLink>}
       />
-
-      <BookCarousel aria-label={t("continueReading")} edgeClassName="from-bg-surface">
-        {books.map((book) => (
-          <BookCard key={book.slug} book={book} variant="continue" />
+      <ul className={SHELF_ROW}>
+        {books.slice(0, 6).map((book) => (
+          <li key={book.slug} className={SHELF_ITEM}>
+            <HomeBookTile
+              book={book}
+              progress={book.progressPct ?? 0}
+              meta={
+                <span className="font-semibold text-accent-text tabular-nums dark:text-accent">
+                  {t("readPct", { pct: book.progressPct ?? 0 })}
+                </span>
+              }
+            />
+          </li>
         ))}
-      </BookCarousel>
-
-      <SectionMobileLink {...shelfLink} />
-      <span className="sr-only">
-        {books.length} in progress, up to {topPct}% complete.
-      </span>
+      </ul>
     </HomeSection>
   );
 }

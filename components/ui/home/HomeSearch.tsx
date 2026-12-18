@@ -22,9 +22,7 @@ import { Search } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { pushRecentSearch } from "./SearchSuggestions";
 import { SCOPES, type ScopeId } from "@/lib/home/search-scopes";
-
-/** A trending term in Khmer script gets `lang="km"` and the Khmer face. */
-const KHMER = /[\u1780-\u17FF]/;
+import { isKhmer } from "@/lib/home/layout";
 
 export default function HomeSearch({
   action,
@@ -145,7 +143,7 @@ export default function HomeSearch({
               aria-label={labels.popularTerm.replace("{term}", term)}
               className="inline-flex min-h-11 items-center text-white underline decoration-white/35 underline-offset-4 hover:decoration-white sm:min-h-0"
             >
-              {KHMER.test(term) ? (
+              {isKhmer(term) ? (
                 <span lang="km" className="font-kh">
                   {term}
                 </span>

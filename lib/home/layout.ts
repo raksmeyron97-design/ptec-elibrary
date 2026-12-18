@@ -29,3 +29,9 @@ export const HERO_BAND = {
   width: 1440,
   height: 959,
 } as const;
+
+/** True when a string is written in Khmer script — such a title gets
+ *  `lang="km"` (screen readers switch voice) and the Khmer face. */
+export function isKhmer(text: string | null | undefined): boolean {
+  return !!text && /[ក-៿]/.test(text);
+}

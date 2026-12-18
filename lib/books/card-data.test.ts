@@ -58,15 +58,22 @@ function walk(dir: string, out: string[] = []): string[] {
 const sourceFiles = ["app", "components", "lib"].flatMap((d) => walk(join(ROOT, d)));
 const rel = (f: string) => f.slice(ROOT.length + 1);
 
-/** Files that render the shared book card. */
+/**
+ * Files that render a book card: the shared `BookCard`, or the homepage's
+ * `HomeBookTile`, which takes the same branded `BookCardData` and must obey
+ * the same rule — the homepage shelves stopped drawing `BookCard` in the
+ * 2026-12 redesign, and leaving them out would have let the scan lose the
+ * most-visited page in the library without failing.
+ */
 const cardCallSites = sourceFiles.filter((f) => {
   if (/\.test\.tsx?$/.test(f)) return false;
   const src = readFileSync(f, "utf8");
   // The skeleton is a different component whose name shares the prefix.
-  return (
-    src.includes('from "@/components/ui/books/BookCard"') &&
-    /<BookCard[\s/>]/.test(src)
-  );
+  const rendersBookCard =
+    src.includes('from "@/components/ui/books/BookCard"') && /<BookCard[\s/>]/.test(src);
+  const rendersHomeTile =
+    /from "(\.\/|@\/components\/ui\/home\/)HomeBookTile"/.test(src) && /<HomeBookTile[\s/>]/.test(src);
+  return rendersBookCard || rendersHomeTile;
 });
 
 describe("the card's prop type is produced, never asserted", () => {

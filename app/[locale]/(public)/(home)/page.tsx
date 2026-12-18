@@ -21,9 +21,8 @@ import { resolveHomePhotos } from "@/components/ui/home/home-photos";
 import StartWithGoal from "@/components/ui/home/StartWithGoal";
 import CollectionGrid from "@/components/ui/home/CollectionGrid";
 import NewArrivals from "@/components/ui/home/NewArrivals";
-import ForYouShelf from "@/components/ui/home/ForYouShelf";
+import PopularShelf from "@/components/ui/home/PopularShelf";
 import GrowTheCollection from "@/components/ui/home/GrowTheCollection";
-import BrowseBooksSection from "@/components/ui/home/BrowseBooksSection";
 import CategoryGrid from "@/components/ui/home/CategoryGrid";
 import SubjectHubLinks from "@/components/ui/home/SubjectHubLinks";
 import TrendingResearch from "@/components/ui/home/TrendingResearch";
@@ -39,7 +38,7 @@ import ContinueReadingSwap from "@/components/ui/home/ContinueReadingSwap";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 
-import BrowseBooksSkeleton from "@/components/ui/home/skeletons/BrowseBooksSkeleton";
+import PopularShelfSkeleton from "@/components/ui/home/skeletons/PopularShelfSkeleton";
 import LatestPostsSkeleton from "@/components/ui/home/skeletons/LatestPostsSkeleton";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import "./home-motion.css";
@@ -189,7 +188,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         openStatus={openStatus}
       />
 
-      {/* ════════ START WITH YOUR GOAL — task-first discovery ════════════════
+      {/* ════════ 2. START WITH YOUR GOAL — task-first discovery ════════════════
           Wired to real learning paths (or curated routes); no data round-trip
           beyond the paths already fetched above, so it renders immediately. */}
       <StartWithGoal paths={paths} />
@@ -202,6 +201,19 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           see .cv-auto in globals.css — so when a section grows, raise its
           number rather than trimming it. */}
 
+      {/* ════════ 3. POPULAR RIGHT NOW / CONTINUE READING ════════
+          The public shelf is server-rendered into the prerendered HTML;
+          ContinueReadingSwap replaces it after hydration for signed-in
+          readers with books in progress. Deciding this server-side is what
+          used to make the whole homepage dynamic. */}
+      <div className="cv-auto [--cv-reserve:760px] lg:[--cv-reserve:820px]">
+        <ContinueReadingSwap>
+          <Suspense fallback={<PopularShelfSkeleton />}>
+            <PopularShelf trending={trendingCards} />
+          </Suspense>
+        </ContinueReadingSwap>
+      </div>
+
       {/* ════════ BROWSE BY COLLECTION — the four collections as equal cards ══
           Answers "what is actually in here?" for the reader who cannot yet
           name what they want and so has nothing to type into the hero search.
@@ -210,22 +222,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <div className="cv-auto [--cv-reserve:1000px] lg:[--cv-reserve:560px]">
         <Suspense fallback={<div className="h-96 animate-pulse border-b border-divider/60 bg-paper" aria-hidden />}>
           <CollectionGrid />
-        </Suspense>
-      </div>
-
-      {/* ════════ POPULAR / CONTINUE READING ════════
-          The public "popular" shelf is server-rendered into the prerendered
-          HTML; ContinueReadingSwap replaces it after hydration for the
-          signed-in users who have reading in progress. Deciding this
-          server-side is what used to make the whole homepage dynamic. */}
-      <ContinueReadingSwap>
-        <ForYouShelf popularBooks={trendingCards} />
-      </ContinueReadingSwap>
-
-      {/* ════════ COLLECTION PREVIEW — ≤8 cards, 4-per-row, tabbed ════════ */}
-      <div className="cv-auto [--cv-reserve:1950px] lg:[--cv-reserve:1650px]">
-        <Suspense fallback={<BrowseBooksSkeleton />}>
-          <BrowseBooksSection trendingBooks={trendingCards} />
         </Suspense>
       </div>
 

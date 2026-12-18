@@ -191,7 +191,7 @@ export default async function HomeHero({
           <figure className="m-0 min-w-0">
             {/* Phones: a sideways strip that snaps photo by photo. From lg:
                 the offset 2×3 wall. */}
-            <div className="hm-collage -mx-[var(--page-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--page-gutter)] pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-2 lg:grid-rows-[150px_150px_150px] lg:gap-3.5 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-rows-[170px_170px_170px]">
+            <div className="hm-collage -mx-[var(--page-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--page-gutter)] scroll-px-[var(--page-gutter)] pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-2 lg:grid-rows-[150px_150px_150px] lg:gap-3.5 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-rows-[170px_170px_170px]">
               {collage.map((photo, i) => (
                 <div
                   key={photo.key}
