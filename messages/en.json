@@ -571,18 +571,22 @@
     "heroIntro": "Textbooks, research and teaching resources chosen by PTEC librarians. Free to search and read, in Khmer and English.",
     "heroSearchLabel": "Search the library",
     "heroSearchPlaceholder": "Title, author, ISBN or topic",
+    "searchScopeLabel": "Search within",
     "heroPopular": "Popular:",
-    "heroCollageCaption": "Inside the PTEC library, {place}",
+    "heroPopularTerm": "Search for {term}",
+    "heroSearchHint": "Searches titles, authors and the full text inside every PDF.",
+    "heroAdvanced": "Advanced search",
+    "heroCollageCaption": "Inside the PTEC library, Teuk Laork 3, Phnom Penh",
     "quickLinksLabel": "Quick links",
     "quickEbooks": "Browse e-books",
     "quickEbooksCount": "{count, plural, one {# title} other {# titles}}",
     "quickTheses": "Theses & research",
-    "quickThesesCount": "{count, plural, one {# report} other {# reports}}",
+    "quickThesesNote": "B.Ed. 12+4 reports",
     "quickVisit": "Visit the library",
     "statDigitalLabel": "Digital resources, free to read",
     "statShelvesLabel": "Books on our campus shelves",
+    "statSinceLabel": "Serving PTEC since",
     "statMembersLabel": "Registered members",
-    "statMembersValue": "{count}+",
     "goalsTitleRich": "What do you want to do <k>today</k>?",
     "goalsAllPathsCount": "See all {count} learning paths",
     "popularTitleRich": "Read by PTEC <k>students</k>",
@@ -659,23 +663,28 @@
       },
       "openShelves": {
         "title": "Open shelves",
-        "alt": "Arranged by Dewey Decimal number and free to browse."
+        "body": "Arranged by Dewey Decimal number and free to browse.",
+        "alt": "Open shelves of books in the PTEC library"
       },
       "studyDesks": {
         "title": "Quiet study desks",
-        "alt": "Desks with dividers for focused, quiet reading."
+        "body": "Desks with dividers for focused, quiet reading.",
+        "alt": "Study desks with dividers in the reading room"
       },
       "studyRooms": {
         "title": "Private study rooms",
-        "alt": "Four private rooms for quiet or group study."
+        "body": "Four private rooms for quiet or group study.",
+        "alt": "One of the library's private study rooms"
       },
       "teachingResources": {
         "title": "Teaching resources",
-        "alt": "Teaching and learning documents, the Action Research Series and PTEC publications on display."
+        "body": "Teaching and learning documents, the Action Research Series and PTEC publications on display.",
+        "alt": "Teaching resources and PTEC publications on display"
       },
       "fairGuests": {
         "title": "Fairs and launches",
-        "alt": "Student teachers present PTEC publications to guests at the education fair."
+        "body": "Student teachers present PTEC publications to guests at the education fair.",
+        "alt": "Student teachers presenting PTEC publications to guests at an education fair"
       },
       "studentsGroup": {
         "alt": "Student teachers gathered outside the library"
@@ -725,7 +734,8 @@
       "shelves": {
         "alt": "Open shelves in the PTEC library"
       }
-    }
+    },
+    "statsLabel": "PTEC Library in numbers"
   },
   "books": {
     "title": "Books",

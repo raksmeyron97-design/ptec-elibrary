@@ -1,0 +1,652 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Homepage — every keyframe and every motion rule the homepage uses, in one
+   file (imported by ./page.tsx only, so no other route pays for it).
+
+   Three rules hold for everything below:
+
+   1. The resting state is the FINAL state. Nothing is hidden by default; a
+      start state (transparent, shifted, clipped) exists only inside
+      `@media (prefers-reduced-motion: no-preference)`, and a scroll-driven
+      one only behind `@supports (animation-timeline: view())` as well. With
+      reduced motion, with no JavaScript, or in a browser without the
+      feature, every word and photo is simply there.
+   2. Only transform, opacity, clip-path and background-size are animated —
+      nothing that triggers layout.
+   3. Layered (`@layer components`), like `.reveal` in globals.css: these
+      classes sit on elements that also carry utilities (`hidden`, `lg:flex`,
+      grid placement), and an unlayered rule would beat every one of them.
+      The keyframes are global names, so each is prefixed `hm-`.
+
+   Scroll reveals reuse the site's own `.reveal` (globals.css) rather than a
+   second definition; `.hm-stagger` below is the same rule with per-column
+   offsets. A `.reveal` inside an `overflow: hidden` ancestor never plays —
+   the sections here use `overflow-clip` where they need clipping.
+   ────────────────────────────────────────────────────────────────────────── */
+
+@property --hm-n {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@layer components {
+  /* ── Section titles ────────────────────────────────────────────────────
+     The gold key word carries a 2px gold underline, drawn as a background so
+     it can GROW (background-size) and wraps with the word. */
+  .hm-kw {
+    background-image: linear-gradient(var(--ptec-accent), var(--ptec-accent));
+    background-repeat: no-repeat;
+    background-position: 0 94%;
+    background-size: 100% 2px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  /* ── Bands: the two full-bleed navy photo sections ─────────────────────
+     The photo is a real <picture> (so it can be preloaded and served as
+     AVIF), not a CSS background. On a wide screen with motion allowed it is
+     `position: fixed` inside a section clipped by `clip-path: inset(0)` —
+     the same "locked" look as `background-attachment: fixed`, which iOS
+     ignores and which repaints the whole layer on every scroll frame in
+     Chrome. Below lg, and under reduced motion, it scrolls with the page. */
+  .hm-band {
+    position: relative;
+    isolation: isolate;
+    clip-path: inset(0);
+    background-color: var(--ptec-plate);
+  }
+  .hm-band-media {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: -2;
+    height: var(--hm-band-photo-h, 420px);
+  }
+  .hm-band-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--hm-band-focus, center 45%);
+  }
+  .hm-band-veil {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--hm-veil-mobile);
+  }
+  @media (min-width: 64rem) {
+    .hm-band-media {
+      inset: 0;
+      height: auto;
+    }
+    .hm-band-veil {
+      background-image: var(--hm-veil-desktop);
+    }
+  }
+  @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+    .hm-band-media {
+      position: fixed;
+      height: 100vh;
+      height: 100lvh;
+    }
+  }
+
+  /* The hero's veil: a left-to-right navy wash that keeps the text column
+     dark and lets the building show on the right, plus a bottom darkening so
+     the stats panel sits on navy. Phones get a top-down wash instead: the
+     photo is a 420px strip above solid navy. */
+  .hm-hero {
+    --hm-band-photo-h: 420px;
+    --hm-band-focus: center 45%;
+    --hm-veil-mobile: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ptec-plate) 55%, transparent) 0,
+      color-mix(in srgb, var(--ptec-plate) 90%, transparent) 260px,
+      var(--ptec-plate) 420px
+    );
+    --hm-veil-desktop:
+      linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--ptec-plate) 85%, black) 100%),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ptec-plate) 95%, transparent) 0%,
+        color-mix(in srgb, var(--ptec-plate) 82%, transparent) 38%,
+        color-mix(in srgb, var(--ptec-plate) 35%, transparent) 62%,
+        color-mix(in srgb, var(--ptec-plate) 12%, transparent) 100%
+      );
+  }
+  .hm-visit {
+    --hm-band-photo-h: 360px;
+    --hm-band-focus: center 35%;
+    --hm-veil-mobile: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ptec-plate) 55%, transparent) 0,
+      color-mix(in srgb, var(--ptec-plate) 88%, transparent) 220px,
+      var(--ptec-plate) 360px
+    );
+    --hm-veil-desktop: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 90%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 74%, transparent) 50%,
+      color-mix(in srgb, var(--ptec-plate) 68%, transparent) 100%
+    );
+  }
+
+  /* A faint 64px grid behind the hero text, faded out towards the photo. */
+  .hm-grid {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 30% 40%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse 70% 80% at 30% 40%, #000 20%, transparent 75%);
+  }
+
+  /* ── Search field: the white box lights up gold while focused ─────────── */
+  .hm-search:has(input:focus-visible) {
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--color-gold-200) 55%, transparent),
+      0 12px 40px rgb(6 11 26 / 0.35);
+  }
+
+  /* ── Photos ──────────────────────────────────────────────────────────── */
+  .hm-photo {
+    position: relative;
+    overflow: clip;
+  }
+  .hm-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* ── Life at the library: the five-panel gallery ───────────────────────
+     A flex row of five photographs; the first is open. Hovering or focusing
+     another opens it instead. CSS only — no state, so it cannot get stuck,
+     and it works before (or without) the app bundle. Phones get a
+     scroll-snap row with every caption showing. */
+  .hm-acc {
+    display: flex;
+    gap: 12px;
+  }
+  .hm-panel {
+    position: relative;
+    margin: 0;
+    overflow: clip;
+    border-radius: 16px;
+    flex: none;
+    width: 300px;
+    height: 380px;
+    scroll-snap-align: start;
+  }
+  .hm-panel img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hm-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 35%, color-mix(in srgb, var(--ptec-plate) 92%, black) 100%);
+  }
+  .hm-panel figcaption {
+    position: absolute;
+    inset: auto 0 0 0;
+    z-index: 1;
+    padding: 20px;
+  }
+  .hm-panel-prog {
+    display: none;
+  }
+  @media (min-width: 64rem) {
+    .hm-acc {
+      height: 540px;
+    }
+    .hm-panel {
+      flex: 1 1 0;
+      width: auto;
+      height: auto;
+      min-width: 0;
+      cursor: default;
+    }
+    .hm-panel figcaption {
+      padding: 24px;
+    }
+    .hm-panel img {
+      filter: saturate(0.85) brightness(0.9);
+    }
+    .hm-panel-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hm-panel-more {
+      max-width: 420px;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    /* Open: the first panel by default, or whichever is hovered / focused. */
+    .hm-panel:first-child,
+    .hm-acc:hover > .hm-panel:hover,
+    .hm-acc > .hm-panel:focus-visible {
+      flex-grow: 4.2;
+    }
+    .hm-acc:hover > .hm-panel:first-child:not(:hover),
+    .hm-acc:has(> .hm-panel:focus-visible) > .hm-panel:first-child:not(:focus-visible) {
+      flex-grow: 1;
+    }
+    .hm-panel:first-child img,
+    .hm-acc:hover > .hm-panel:hover img,
+    .hm-acc > .hm-panel:focus-visible img {
+      filter: none;
+    }
+    .hm-panel:first-child .hm-panel-more,
+    .hm-acc:hover > .hm-panel:hover .hm-panel-more,
+    .hm-acc > .hm-panel:focus-visible .hm-panel-more {
+      opacity: 1;
+      transform: none;
+    }
+    .hm-acc:hover > .hm-panel:first-child:not(:hover) .hm-panel-more,
+    .hm-acc:has(> .hm-panel:focus-visible) > .hm-panel:first-child:not(:focus-visible) .hm-panel-more {
+      opacity: 0;
+    }
+    .hm-panel:first-child .hm-panel-prog,
+    .hm-acc:hover > .hm-panel:hover .hm-panel-prog,
+    .hm-acc > .hm-panel:focus-visible .hm-panel-prog {
+      display: block;
+    }
+    .hm-acc:hover > .hm-panel:first-child:not(:hover) .hm-panel-prog,
+    .hm-acc:has(> .hm-panel:focus-visible) > .hm-panel:first-child:not(:focus-visible) .hm-panel-prog {
+      display: none;
+    }
+  }
+
+  /* ── Photo ribbons ─────────────────────────────────────────────────────
+     Resting state (reduced motion, or the reader pressed Pause): one row the
+     reader can scroll sideways, the duplicate copy not rendered. With motion
+     allowed: an endless marquee of two identical copies, the second
+     aria-hidden, moving -50% so the seam is invisible. Items carry their
+     spacing as padding, not `gap`, so the two copies are exactly equal. */
+  .hm-ribbon {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .hm-ribbon-track {
+    display: flex;
+    width: max-content;
+  }
+  .hm-ribbon-copy {
+    display: flex;
+  }
+  .hm-ribbon-copy[aria-hidden="true"] {
+    display: none;
+  }
+  .hm-rib-item {
+    position: relative;
+    flex: none;
+    margin: 0;
+    padding-right: 12px;
+  }
+  .hm-rib-item > div {
+    position: relative;
+    overflow: clip;
+    border-radius: 12px;
+    height: 100%;
+  }
+  .hm-rib-item img {
+    display: block;
+    height: 100%;
+    width: auto;
+    object-fit: cover;
+  }
+  .hm-rib-item figcaption {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 28px 14px 10px;
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ptec-plate) 82%, transparent));
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  .hm-rib-item:hover figcaption {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ── FAQ: the + turns into a navy × when a row is open ─────────────────── */
+  .hm-faq summary {
+    list-style: none;
+  }
+  .hm-faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .hm-faq details[open] .hm-faq-icon {
+    transform: rotate(45deg);
+    background-color: var(--ptec-brand);
+    border-color: var(--ptec-brand);
+    color: var(--ptec-brand-contrast);
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     Motion — everything below is behind the reader's motion preference.
+     ══════════════════════════════════════════════════════════════════════ */
+  @media (prefers-reduced-motion: no-preference) {
+    /* Hero text: each line rises 24px into place, 80ms apart. 0.7s, not the
+       mockup's 0.9s: the headline is the first thing painted and is not
+       readable until it lands (the previous hero was trimmed for the same
+       reason). */
+    .hm-intro > * {
+      animation: hm-fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .hm-intro > :nth-child(2) { animation-delay: 0.08s; }
+    .hm-intro > :nth-child(3) { animation-delay: 0.16s; }
+    .hm-intro > :nth-child(4) { animation-delay: 0.24s; }
+    .hm-intro > :nth-child(5) { animation-delay: 0.32s; }
+    .hm-intro > :nth-child(6) { animation-delay: 0.4s; }
+    .hm-intro > :nth-child(7) { animation-delay: 0.48s; }
+    .hm-intro > :nth-child(8) { animation-delay: 0.56s; }
+
+    /* The hero's eyebrow rule draws in from the left. */
+    .hm-intro .hm-eyebrow > span[aria-hidden]:first-child {
+      transform-origin: left;
+      animation: hm-draw 0.9s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .hm-intro .hm-kw {
+      animation: hm-underline 1s 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    /* Collage: each photo floats in (48px, scale .96), 200ms apart, then
+       drifts ±8px on its own 7–10s cycle so the four never move together. */
+    @media (min-width: 64rem) {
+      .hm-collage > :nth-child(1) {
+        animation: hm-float-in 1.1s 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both, hm-drift 9s 1.6s ease-in-out infinite;
+      }
+      .hm-collage > :nth-child(2) {
+        animation: hm-float-in 1.1s 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both, hm-drift 7s 2s ease-in-out infinite;
+      }
+      .hm-collage > :nth-child(3) {
+        animation: hm-float-in 1.1s 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both, hm-drift 8s 2.3s ease-in-out infinite;
+      }
+      .hm-collage > :nth-child(4) {
+        animation: hm-float-in 1.1s 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) both, hm-drift 10s 2.6s ease-in-out infinite;
+      }
+
+      /* Stats: rise 100ms apart once the hero text is in. */
+      .hm-stats > * {
+        animation: hm-fade-up 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      }
+      .hm-stats > :nth-child(1) { animation-delay: 0.5s; }
+      .hm-stats > :nth-child(2) { animation-delay: 0.6s; }
+      .hm-stats > :nth-child(3) { animation-delay: 0.7s; }
+      .hm-stats > :nth-child(4) { animation-delay: 0.8s; }
+    }
+
+    /* Hover: arrows slide 4px, rows tint, buttons lift, photos zoom. */
+    .hm-go {
+      transition: transform 0.25s, color 0.25s;
+    }
+    .hm-row:hover .hm-go,
+    .hm-row:focus-visible .hm-go {
+      transform: translateX(4px);
+    }
+    .hm-row {
+      transition: background-color 0.25s;
+    }
+    /* The trailing arrow of an AboutArrowLink / AboutLinkAction. */
+    .hm-arrow svg:last-child {
+      transition: transform 0.25s;
+    }
+    .hm-arrow:hover svg:last-child,
+    .hm-arrow:focus-visible svg:last-child {
+      transform: translateX(4px);
+    }
+    .hm-lift {
+      transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .hm-lift:hover,
+    .hm-lift:focus-within {
+      transform: translateY(-6px);
+    }
+    .hm-lift .hm-cover {
+      transition: box-shadow 0.35s;
+    }
+    .hm-lift:hover .hm-cover {
+      box-shadow: 0 18px 36px rgb(11 21 48 / 0.18);
+    }
+    .hm-btn {
+      transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s;
+    }
+    .hm-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgb(23 37 84 / 0.28);
+    }
+    .hm-zoom img {
+      transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .hm-zoom:hover img,
+    a:hover .hm-zoom img,
+    a:focus-visible .hm-zoom img {
+      transform: scale(1.05);
+    }
+    .hm-search {
+      transition: box-shadow 0.25s;
+    }
+
+    /* Life gallery: the flex-grow transition, the open panel's slow Ken
+       Burns, and the thin gold line that runs along its caption. */
+    @media (min-width: 64rem) {
+      .hm-panel {
+        transition: flex-grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+      }
+      .hm-panel img {
+        transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.7s;
+      }
+      .hm-panel-more {
+        transition: opacity 0.5s 0.15s, transform 0.5s 0.15s;
+      }
+      .hm-panel:first-child img,
+      .hm-acc:hover > .hm-panel:hover img,
+      .hm-acc > .hm-panel:focus-visible img {
+        animation: hm-ken-burns 14s ease-in-out infinite alternate;
+      }
+      .hm-acc:hover > .hm-panel:first-child:not(:hover) img {
+        animation: none;
+      }
+      .hm-panel-prog > i {
+        animation: hm-progress 6s linear infinite;
+      }
+    }
+
+    /* Ribbons: an endless marquee (60s one way, 75s the other), paused while
+       the pointer is on it. */
+    .hm-ribbon {
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    }
+    .hm-ribbon-copy[aria-hidden="true"] {
+      display: flex;
+    }
+    .hm-ribbon-track {
+      animation: hm-marquee 60s linear infinite;
+    }
+    .hm-ribbon[data-direction="reverse"] .hm-ribbon-track {
+      animation-direction: reverse;
+      animation-duration: 75s;
+    }
+    .hm-ribbon:hover .hm-ribbon-track {
+      animation-play-state: paused;
+    }
+    .hm-rib-item img {
+      transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .hm-rib-item:hover img {
+      transform: scale(1.05);
+    }
+    .hm-rib-item figcaption {
+      transition: opacity 0.35s, transform 0.35s;
+    }
+
+    /* Pause (WCAG 2.2.2): the Life section's own control stops the
+       marquee, the Ken Burns zoom and the progress line, and turns the
+       ribbons back into rows the reader can scroll. A checkbox, so it works
+       without JavaScript. */
+    .hm-life:has(.hm-pause-input:checked) .hm-ribbon {
+      overflow-x: auto;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .hm-life:has(.hm-pause-input:checked) .hm-ribbon-copy[aria-hidden="true"] {
+      display: none;
+    }
+    .hm-life:has(.hm-pause-input:checked) :is(.hm-ribbon-track, .hm-panel img, .hm-panel-prog > i) {
+      animation: none;
+    }
+
+    /* FAQ: the icon turns; the answer opens to its own height. */
+    .hm-faq-icon {
+      transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.3s, color 0.3s, border-color 0.3s;
+    }
+    @supports selector(::details-content) {
+      .hm-faq {
+        interpolate-size: allow-keywords;
+      }
+      .hm-faq details::details-content {
+        block-size: 0;
+        overflow-y: clip;
+        transition:
+          block-size 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+          content-visibility 0.4s allow-discrete;
+      }
+      .hm-faq details[open]::details-content {
+        block-size: auto;
+      }
+    }
+
+    /* Hero figures count up over 2.4s — in CSS, from the first paint, with
+       no JavaScript. The real figure stays in the DOM as the element's own
+       text (what a screen reader, a crawler and copy-paste get); it turns
+       transparent and a counter in ::after draws the moving number. The
+       counter's alternative text is "" so it is never announced. Wide
+       screens only: on a phone the panel is below the fold, and the count
+       would finish before anyone saw it.
+
+       Guarded on mod() (the thousands split) AND the content alt-text syntax:
+       if either is missing the text must not go transparent, because nothing
+       would draw over it. */
+    @media (min-width: 64rem) {
+      @supports (width: mod(5px, 3px)) and (content: "a" / "") {
+        .hm-count {
+          --hm-n: var(--hm-to);
+          position: relative;
+          display: inline-block;
+          color: transparent;
+          animation: hm-count 2.4s 0.7s cubic-bezier(0.16, 0.8, 0.24, 1) both;
+        }
+        .hm-count::before,
+        .hm-count::after {
+          position: absolute;
+          inset: 0 auto auto 0;
+          color: var(--hm-count-color, currentColor);
+          counter-reset:
+            hm-k calc((var(--hm-n) - mod(var(--hm-n), 1000)) / 1000)
+            hm-r mod(var(--hm-n), 1000)
+            hm-n var(--hm-n);
+        }
+        /* Below a thousand: the plain number. */
+        .hm-count::before {
+          content: counter(hm-n) attr(data-suffix) / "";
+          opacity: clamp(0, 1000 - var(--hm-n), 1);
+        }
+        /* From a thousand: grouped, "1,967". */
+        .hm-count::after {
+          content: counter(hm-k) "," counter(hm-r, hm-pad3) attr(data-suffix) / "";
+          opacity: clamp(0, var(--hm-n) - 999, 1);
+        }
+        /* A year is never grouped: "2017", not "2,017". */
+        .hm-count[data-plain]::before {
+          opacity: 1;
+        }
+        .hm-count[data-plain]::after {
+          content: none;
+        }
+      }
+    }
+  }
+
+  /* Scroll-driven: photos wipe open and grid items rise in column order as
+     they arrive. Same timeline as `.reveal` (globals.css), including the
+     phone tab bar's clearance. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hm-wipe {
+        animation: hm-wipe linear both;
+        animation-timeline: view(block auto var(--ptec-mobile-nav-clearance));
+        animation-range: entry 0% cover 30%;
+      }
+      .hm-stagger > * {
+        animation: reveal-in linear both;
+        animation-timeline: view(block auto var(--ptec-mobile-nav-clearance));
+      }
+      .hm-stagger > :nth-child(3n + 1) { animation-range: entry 0% entry 140px; }
+      .hm-stagger > :nth-child(3n + 2) { animation-range: entry 20px entry 160px; }
+      .hm-stagger > :nth-child(3n) { animation-range: entry 40px entry 180px; }
+
+      /* Section heads: the eyebrow rule draws and the key word's underline
+         grows as the heading scrolls in. */
+      .hm-head .hm-eyebrow > span[aria-hidden]:first-child {
+        transform-origin: left;
+        animation: hm-draw linear both;
+        animation-timeline: view(block auto var(--ptec-mobile-nav-clearance));
+        animation-range: entry 10% cover 30%;
+      }
+      .hm-head .hm-kw {
+        animation: hm-underline linear both;
+        animation-timeline: view(block auto var(--ptec-mobile-nav-clearance));
+        animation-range: entry 20% cover 40%;
+      }
+    }
+  }
+}
+
+@counter-style hm-pad3 {
+  system: extends decimal;
+  pad: 3 "0";
+}
+
+@keyframes hm-fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+}
+@keyframes hm-float-in {
+  from { opacity: 0; transform: translateY(48px) scale(0.96); }
+}
+@keyframes hm-drift {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes hm-draw {
+  from { transform: scaleX(0); }
+}
+@keyframes hm-underline {
+  from { background-size: 0 2px; }
+}
+@keyframes hm-wipe {
+  from { clip-path: inset(0 0 100% 0 round 14px); }
+  to { clip-path: inset(0 0 0 0 round 14px); }
+}
+@keyframes hm-ken-burns {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.12) translate(-1.5%, -1%); }
+}
+@keyframes hm-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes hm-marquee {
+  to { transform: translateX(-50%); }
+}
+@keyframes hm-count {
+  from { --hm-n: var(--hm-from, 0); }
+}

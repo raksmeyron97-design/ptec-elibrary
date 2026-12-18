@@ -115,13 +115,19 @@ describe("the static set", () => {
     }
   });
 
-  it("every Life gallery panel has a title in both languages", () => {
-    const en = enMessages.homePage.photo as Record<string, { title?: string }>;
-    const km = kmMessages.homePage.photo as Record<string, { title?: string }>;
-    for (const key of LIFE_PANELS) {
-      const { message } = STATIC_PHOTOS[key];
-      expect(en[message]?.title, `en ${message}`).toBeTruthy();
-      expect(km[message]?.title, `km ${message}`).toBeTruthy();
+  // A panel's caption says what the SPACE is for; its alt says what the
+  // PHOTO shows. They are different sentences, and a caption is never the alt.
+  it("every Life gallery panel has a title, a caption and its own alt, in both languages", () => {
+    type Panel = { title?: string; body?: string; alt?: string };
+    for (const catalogue of [enMessages, kmMessages]) {
+      const photos = catalogue.homePage.photo as Record<string, Panel>;
+      for (const key of LIFE_PANELS) {
+        const panel = photos[STATIC_PHOTOS[key].message];
+        expect(panel?.title, key).toBeTruthy();
+        expect(panel?.body, key).toBeTruthy();
+        expect(panel?.alt, key).toBeTruthy();
+        expect(panel?.alt, key).not.toBe(panel?.body);
+      }
     }
   });
 });

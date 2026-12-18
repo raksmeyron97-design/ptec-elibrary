@@ -5,23 +5,23 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { preload } from "react-dom";
-import { getTrendingBooksCached, getTrendingTermsCached } from "@/lib/home-data";
+import { getMemberCountCached, getTrendingBooksCached, getTrendingTermsCached } from "@/lib/home-data";
+import { getCollectionStats } from "@/lib/collection-stats";
+import { resolveLibraryStatus } from "@/lib/about/status";
+import { FOUNDING_YEAR } from "@/lib/about/content";
+import { heroStats } from "@/lib/home/hero-stats";
 import { toBookCardList } from "@/lib/books/card-data";
 import { getPublishedPaths } from "@/app/actions/learning-paths";
 import { getHomepagePhotos } from "@/lib/homepage-photos";
-import HeroBookStack from "@/components/ui/home/HeroBookStack";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 // ── Feature components ───────────────────────────────────────────────────────
-import AskLibraryHero from "@/components/ui/home/AskLibraryHero";
-import HeroConstellation from "@/components/ui/home/HeroConstellation";
+import HomeHero, { HERO_BAND } from "@/components/ui/home/HomeHero";
+import { resolveHomePhotos } from "@/components/ui/home/home-photos";
 import StartWithGoal from "@/components/ui/home/StartWithGoal";
 import CollectionGrid from "@/components/ui/home/CollectionGrid";
-import TrustBar from "@/components/ui/home/TrustBar";
 import NewArrivals from "@/components/ui/home/NewArrivals";
 import ForYouShelf from "@/components/ui/home/ForYouShelf";
 import GrowTheCollection from "@/components/ui/home/GrowTheCollection";
-import MobileFeaturedStrip from "@/components/ui/home/MobileFeaturedStrip";
-import QuickAccessRow from "@/components/ui/home/QuickAccessRow";
 import BrowseBooksSection from "@/components/ui/home/BrowseBooksSection";
 import CategoryGrid from "@/components/ui/home/CategoryGrid";
 import SubjectHubLinks from "@/components/ui/home/SubjectHubLinks";
@@ -41,23 +41,10 @@ import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import BrowseBooksSkeleton from "@/components/ui/home/skeletons/BrowseBooksSkeleton";
 import LatestPostsSkeleton from "@/components/ui/home/skeletons/LatestPostsSkeleton";
 import PageJsonLd from "@/components/seo/PageJsonLd";
+import "./home-motion.css";
 
 export const revalidate = 60;
 
-// Hero `sizes`, deliberately UNDER-declared on phones.
-//
-// The honest layout answer is "100vw" — the photo is a full-bleed background.
-// But `sizes` is multiplied by devicePixelRatio when the browser resolves the
-// srcset, so 100vw asked a 3x phone for ~1100 px and it picked the 1440w AVIF:
-// 100 KB, fetched at high priority, contending for bandwidth with the 41 KB
-// render-blocking stylesheet that gates first paint. It was the single biggest
-// item on the launch critical path.
-//
-// 320px caps every phone at the 960w variant (52 KB) — 320x3 = 960 exactly, and
-// 320x2.625 = 840 rounds up to the same file. The image is decorative
-// (aria-hidden, alt="") and sits under two ink gradients at 95%/85%/60% opacity,
-// so the difference is not visible; the 48 KB is.
-const HERO_SIZES = "(max-width: 767px) 320px, 100vw";
 
 export async function generateMetadata({
   params,
@@ -134,269 +121,72 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   setRequestLocale(locale);
 
-  // LCP: preload the hero photo (AVIF branch — ~95% of browsers; the rest
-  // simply fetch it via <picture> without the head start).
-  // MUST stay byte-identical to the <source sizes> below, or the browser
-  // resolves a different candidate than the one it preloaded and downloads the
-  // hero twice.
-  preload("/hero/ptec-library-960.avif", {
+  // LCP: preload the hero band's photo (AVIF branch — ~95% of browsers; the
+  // rest simply fetch it through <picture> without the head start). The
+  // srcset and sizes are HomeHero's own constants, so the preload and the
+  // <source> cannot drift apart and download the photo twice.
+  preload("/home/bands/library-building-960.avif", {
     as: "image",
     type: "image/avif",
-    imageSrcSet:
-      "/hero/ptec-library-640.avif 640w, /hero/ptec-library-960.avif 960w, /hero/ptec-library-1440.avif 1440w",
-    imageSizes: HERO_SIZES,
+    imageSrcSet: HERO_BAND.avif,
+    imageSizes: HERO_BAND.sizes,
     fetchPriority: "high",
   });
 
-  const [t, trendingBooks, trendingTerms, paths, siteConfig] = await Promise.all([
-    getTranslations({ locale, namespace: "home" }),
-    getTrendingBooksCached(),
-    getTrendingTermsCached(),
-    getPublishedPaths(),
-    getSiteConfig(),
-  ]);
+  const [trendingBooks, trendingTerms, paths, siteConfig, collectionStats, members, galleryPhotos, tPage] =
+    await Promise.all([
+      getTrendingBooksCached(),
+      getTrendingTermsCached(),
+      getPublishedPaths(),
+      getSiteConfig(),
+      getCollectionStats(),
+      getMemberCountCached(),
+      // Admin-managed gallery (/admin/homepage-photos), placed by category —
+      // lib/home/photos.ts decides which slot each photo fills, and every
+      // slot it cannot fill keeps the static set in public/home/.
+      getHomepagePhotos(locale),
+      getTranslations({ locale, namespace: "homePage" }),
+    ]);
+  const pageLocale = locale === "km" ? "km" : "en";
+  const photos = resolveHomePhotos(galleryPhotos, tPage);
 
-  // Admin-managed gallery (/admin/homepage-photos). One fetch, sliced by
-  // position: the first three photos build the mosaic, the next three the
-  // narrative cards. Both components return null when their slice is short,
-  // so an empty or partly-filled gallery simply removes its own section.
-  const galleryPhotos = await getHomepagePhotos(locale);
-  const mosaicPhotos = galleryPhotos.slice(0, HERO_PHOTO_COUNT);
-  const narrativePhotos = galleryPhotos.slice(
-    HERO_PHOTO_COUNT,
-    HERO_PHOTO_COUNT + NARRATIVE_PHOTO_COUNT,
-  );
-
-  const heroBooks = trendingBooks.slice(0, 8).map((b) => ({
-    slug: b.slug,
-    title: b.title,
-    author: b.author,
-    coverUrl: b.coverUrl ?? null,
-    coverColor: b.cover,
-    department: b.department,
-  }));
+  // Opening hours are the PUBLISHED settings (System Settings → Hours), the
+  // same ones the footer and /about/timings read. The status is computed here
+  // for first paint and recomputed by the client every minute (the page is
+  // cached for up to `revalidate` seconds).
+  const hoursSpec = [...siteConfig.hours.openingHoursSpec];
+  const openStatus = {
+    initial: resolveLibraryStatus(new Date(), hoursSpec, siteConfig.hours.closures),
+    spec: hoursSpec,
+    closures: siteConfig.hours.closures,
+  };
 
   // One narrowing for both shelves that render cards from this set. The
   // cards are client components, so this is the homepage's serialisation
   // boundary: `trendingBooks` is a full `Book[]`, and of its fields the card
   // renders 13.
   const trendingCards = toBookCardList(trendingBooks);
-
-  const latinEyebrow = locale === "en" ? "uppercase tracking-[0.22em]" : "tracking-normal";
+  // Legacy mosaic slices, until the Life gallery replaces them.
+  const mosaicPhotos = galleryPhotos.slice(0, HERO_PHOTO_COUNT);
+  const narrativePhotos = galleryPhotos.slice(HERO_PHOTO_COUNT, HERO_PHOTO_COUNT + NARRATIVE_PHOTO_COUNT);
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-bg-body">
       {/* The page's one JSON-LD document (SEO Phase 4): the college, library
           and website nodes, plus the FAQ below, which is read from the same
           strings as the visible accordion. */}
       <PageJsonLd nodes={[await homeFaqNode(locale)]} />
 
-      {/* ════════ HERO ════════ */}
-      <section className="hero-ink relative isolate z-40 text-white">
-
-        {/* Background wrapper with overflow-hidden so blurs/scales don't leak */}
-        <div className="absolute inset-0 -z-30 overflow-hidden pointer-events-none">
-          {/* 1. Photo background — LCP image.
-              Pre-generated variants (scripts/optimize-hero.mjs): AVIF/WebP at
-              640/960/1440w — no runtime transform (images.unoptimized). The
-              image is decorative (gradient overlays carry the text contrast),
-              so alt="" + aria-hidden wrapper is intentional. */}
-          <div className="absolute inset-0" aria-hidden>
-            <picture>
-              <source
-                type="image/avif"
-                srcSet="/hero/ptec-library-640.avif 640w, /hero/ptec-library-960.avif 960w, /hero/ptec-library-1440.avif 1440w"
-                sizes={HERO_SIZES}
-              />
-              <source
-                type="image/webp"
-                srcSet="/hero/ptec-library-640.webp 640w, /hero/ptec-library-960.webp 960w, /hero/ptec-library-1440.webp 1440w"
-                sizes={HERO_SIZES}
-              />
-              <img
-                src="/hero/ptec-library-960.jpg"
-                alt=""
-                width={1440}
-                height={959}
-                fetchPriority="high"
-                decoding="async"
-                className="absolute inset-0 h-full w-full object-cover object-center"
-              />
-            </picture>
-          </div>
-
-          {/* 2a. Left-to-right ink overlay: text column reads clearly, photo shows on right */}
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-gradient-to-r from-[#060B1A]/95 via-[#0A1430]/85 to-[#0D1B3E]/60"
-          />
-          {/* 2b. Bottom fade: photo melts into the next section */}
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-gradient-to-t from-[#060B1A]/90 via-transparent to-[#060B1A]/40"
-          />
-
-          {/* 3. Subtle dot grid — depth texture */}
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-40"
-            style={{
-              backgroundImage: "radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1px)",
-              backgroundSize: "28px 28px",
-            }}
-          />
-
-          {/* 4. CSS aurora overlay */}
-          <div className="aurora absolute inset-0 opacity-50" aria-hidden />
-
-          {/* 4. Interactive mouse-tracking glow (client island, page stays RSC) */}
-          {/* <InteractiveAurora className="absolute inset-0" /> */}
-        </div>
-
-        {/* 5. Constellation canvas — client island between the background and
-            the content: a drifting star network whose trending-term nodes
-            light up while the search field is focused. */}
-        <HeroConstellation
-          terms={trendingTerms.slice(0, 4)}
-          className="absolute inset-0 -z-10"
-        />
-
-        <div className="page-container relative py-14 sm:py-20 md:py-24 lg:py-28">
-          <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
-
-            {/* ── Left column ── */}
-            <div className="hero-stagger min-w-0 w-full max-w-2xl">
-              {/* Gold eyebrow — pill badge */}
-              <div className="inline-flex items-center gap-2 rounded-full border border-gold-400/30 bg-gold-400/[0.09] px-3 py-1.5 backdrop-blur-sm">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold-400" aria-hidden />
-                <span className={`text-[11px] font-bold text-gold-400 ${latinEyebrow}`}>
-                  {t("tagline", { institution: locale === "km" ? siteConfig.name.km : siteConfig.name.en })}
-                </span>
-              </div>
-
-              {/* Headline — the only element on the site that uses Koulen.
-                  `font-bold` deliberately lives on the English branch rather
-                  than the shared base: Koulen ships a single 400 weight, and a
-                  `font-bold` it cannot satisfy makes the browser synthesise one
-                  by smearing the outline, which blurs the thin connecting
-                  strokes of ក ត ភ on an already-heavy display face.
-                  Khmer also gets its own leading (1.3, well clear of the ~1.25
-                  floor where the stacked vowel signs and the subscript ជើង of
-                  "បណ្ណាល័យឌីជីថល" start to clip) and no negative tracking, which
-                  would collide those subscripts with the next base glyph.
-                  The slightly larger clamp compensates for Koulen being more
-                  condensed than Hanuman at the same pixel size. */}
-              <h1
-                className={`mt-3 text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.55)] ${
-                  locale === "km"
-                    ? "font-khmer-display font-normal leading-[1.3] tracking-normal"
-                    : "font-serif font-bold leading-[1.06] tracking-[-0.025em]"
-                }`}
-                style={{
-                  fontSize:
-                    locale === "km"
-                      ? "clamp(34px, 4.9vw, 66px)"
-                      : "clamp(32px, 4.6vw, 62px)",
-                }}
-              >
-                {t("headline")}
-              </h1>
-
-              {/* Description */}
-              <p className="mt-4 max-w-lg text-[15px] leading-[1.7] text-blue-100/90 md:text-[16px]">
-                {t("description")}
-              </p>
-
-              {/* Ask bar */}
-              <div className="relative z-50 mt-8 max-w-xl">
-                <AskLibraryHero
-                  trending={trendingTerms}
-                  prompts={[t("prompt1"), t("prompt2"), t("prompt3")]}
-                  askLabel={t("searchButton")}
-                  hint={t("askHint")}
-                  hintKeyboard={t("askHintKeyboard")}
-                />
-              </div>
-
-              {/* Quick access — phones only. Search, then the collections it
-                  searches, one swipe away, before any shelf. */}
-              <div className="mt-6 lg:hidden">
-                <QuickAccessRow />
-              </div>
-
-              {/* Constellation affordance — desktop only (the canvas glow is
-                  behind the left overlay and barely visible on phones) */}
-              <p className="mt-3 hidden text-[12px] text-blue-300/65 lg:block">
-                {t("constellationHint")}
-              </p>
-
-              {/* Mobile book strip — unchanged component. Its own root already
-                  carries mt-9; the old mt-10 here stacked 76px of empty ink
-                  above the "Featured" label. */}
-              <div className="mt-1 lg:hidden">
-                <MobileFeaturedStrip books={heroBooks} />
-              </div>
-
-            </div>
-
-            {/* ── Right column — desktop book stack ── */}
-            <div className="relative hidden lg:flex lg:items-center lg:justify-center">
-              <div aria-hidden className="pointer-events-none absolute inset-0">
-                <div className="absolute -right-8 -top-8 h-72 w-72 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.25)_0%,transparent_60%)]" />
-                <div className="absolute -bottom-4 -left-8 h-64 w-64 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.2)_0%,transparent_60%)]" />
-                <div className="absolute inset-x-0 bottom-0 h-40 bg-[radial-gradient(ellipse_80%_60%_at_50%_100%,rgba(37,99,235,0.18),transparent)]" />
-              </div>
-              <div className="relative scale-110">
-                <HeroBookStack
-                  books={heroBooks}
-                  labels={{ browseAll: t("ctaBrowse"), mostDownloaded: t("heroMostDownloaded") }}
-                />
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* Gold seam at the bottom of the hero */}
-        <div className="h-px w-full bg-gradient-to-r from-transparent via-gold-400/80 to-transparent" />
-      </section>
-
-      {/* ════════ THE ORDER BELOW THE HERO ════════════════════════════════
-          Three passes over one question: what does a reader who just landed
-          need next?
-
-          1. ORIENT — TrustBar (how big is this?), StartWithGoal (what am I
-             here to do?), CollectionGrid (what is in it?).
-          2. DISCOVER — the shelves, in decreasing generality: popular, the
-             full tabbed browse, by subject, newest, most-read research.
-          3. ACT / VISIT — contribute, read the news, see the place, come in,
-             ask a question, sign up.
-
-          Two moves against the previous order, both measured on a 375 px
-          phone against the live site:
-
-          • The photo gallery LEFT slot 2. It put 876 px of photographs
-            between the search box and the first book cover, so the first
-            cover sat five screens down. It now introduces <NarrativeCards>
-            and <LibraryNow> — the bands about the physical library — which
-            is the subject the photographs are actually about.
-          • <GrowTheCollection> MOVED AFTER discovery. "Tell us what's
-            missing" is a question for a reader who has just looked and not
-            found it, not for one who has seen nothing yet.
-
-          Backgrounds alternate paper / surface down the page and every card
-          wears the opposite ground, so a card is never invisible on its own
-          band. Each band declares its own `surface` (see HomeSection.tsx)
-          because the optional bands hide themselves and the page cannot know
-          at render time which neighbours survive; where one does hide, two
-          same-coloured bands meet and their divider still separates them. */}
-
-      {/* ════════ TRUST BAR — verifiable figures, directly under the hero ════
-          Deliberately NOT wrapped in .cv-auto: it sits in the initial viewport
-          on most desktops, where content-visibility would defer work the
-          browser is about to need anyway. Every figure comes from
-          getCollectionStats(); nothing here is estimated. */}
-      <TrustBar />
+      {/* ════════ 1. HERO ════════ */}
+      <HomeHero
+        locale={pageLocale}
+        institution={pageLocale === "km" ? siteConfig.name.km : siteConfig.name.en}
+        collectionStats={collectionStats}
+        stats={heroStats({ collection: collectionStats, members, foundingYear: FOUNDING_YEAR })}
+        popular={trendingTerms}
+        collage={photos.collage}
+        openStatus={openStatus}
+      />
 
       {/* ════════ START WITH YOUR GOAL — task-first discovery ════════════════
           Wired to real learning paths (or curated routes); no data round-trip

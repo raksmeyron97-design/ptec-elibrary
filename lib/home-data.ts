@@ -563,3 +563,24 @@ export const getContributionCountCached = unstable_cache(
   ["home-contribution-count"],
   { revalidate: REVALIDATE, tags: ["home-contributions"] }
 );
+
+// ── Registered members (the hero's stats panel) ──────────────────────────────
+// Accounts on this site (`profiles`), all roles. NOT a resource count, so it
+// sits beside the contribution counter rather than in lib/collection-stats.ts.
+// A failed read is `null`, never 0: lib/home/hero-stats.ts drops the figure
+// for an unknown, where a 0 would be published as a fact about the library.
+export const getMemberCountCached = unstable_cache(
+  async (): Promise<number | null> => {
+    const db = createServiceClient();
+    const { count, error } = await db
+      .from("profiles")
+      .select("id", { count: "exact", head: true });
+    if (error) {
+      console.error("[home-data] member count:", error.message);
+      return null;
+    }
+    return count ?? null;
+  },
+  ["home-member-count"],
+  { revalidate: 3600, tags: ["home-members"] }
+);
