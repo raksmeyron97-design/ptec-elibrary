@@ -94,8 +94,8 @@ describe("Publications ↗ is the college's page, and Journals is the collection
     expect(src).toContain('navT("ptecPublications"), href: PTEC_PUBLICATIONS_URL, external: true');
   });
 
-  it("the homepage grid renders EVERY external item, not only the first", () => {
-    const src = read("components/ui/home/CollectionGrid.tsx");
+  it("the homepage's collection list renders EVERY external item, not only the first", () => {
+    const src = read("components/ui/home/ExploreSection.tsx");
     expect(src).toContain("DIGITAL_LIBRARY_ITEMS.filter((item) => item.external)");
     expect(src).not.toContain("DIGITAL_LIBRARY_ITEMS.find((item) => item.external)");
   });

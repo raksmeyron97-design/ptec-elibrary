@@ -19,20 +19,17 @@ import HomeHero from "@/components/ui/home/HomeHero";
 import { HERO_BAND } from "@/lib/home/layout";
 import { resolveHomePhotos } from "@/components/ui/home/home-photos";
 import StartWithGoal from "@/components/ui/home/StartWithGoal";
-import CollectionGrid from "@/components/ui/home/CollectionGrid";
 import NewArrivals from "@/components/ui/home/NewArrivals";
 import PopularShelf from "@/components/ui/home/PopularShelf";
 import LifeGallery from "@/components/ui/home/LifeGallery";
 import GrowTheCollection from "@/components/ui/home/GrowTheCollection";
-import CategoryGrid from "@/components/ui/home/CategoryGrid";
+import ExploreSection from "@/components/ui/home/ExploreSection";
 import SubjectHubLinks from "@/components/ui/home/SubjectHubLinks";
 import TrendingResearch from "@/components/ui/home/TrendingResearch";
 import LatestPostsSection from "@/components/ui/home/LatestPostsSection";
 import LibraryNow from "@/components/ui/home/LibraryNow";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import FaqSection, { homeFaqNode } from "@/components/ui/home/FaqSection";
-import SignupCta from "@/components/ui/home/SignupCta";
-import SignedOutOnly from "@/components/ui/home/SignedOutOnly";
 import ContinueReadingSwap from "@/components/ui/home/ContinueReadingSwap";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
@@ -218,31 +215,18 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <LifeGallery panels={photos.panels} ribbons={photos.ribbons} />
       </div>
 
-      {/* ════════ BROWSE BY COLLECTION — the four collections as equal cards ══
-          Answers "what is actually in here?" for the reader who cannot yet
-          name what they want and so has nothing to type into the hero search.
-          Collections and counts are read from the nav config and
-          getCollectionStats() respectively — see the component header. */}
-      <div className="cv-auto [--cv-reserve:1000px] lg:[--cv-reserve:560px]">
-        <Suspense fallback={<div className="h-96 animate-pulse border-b border-divider/60 bg-paper" aria-hidden />}>
-          <CollectionGrid />
-        </Suspense>
-      </div>
-
-      {/* ════════ BROWSE BY SUBJECT ════════ */}
-      <div className="cv-auto [--cv-reserve:580px] lg:[--cv-reserve:600px]">
-        <Suspense fallback={<div className="h-48 animate-pulse border-b border-divider/60 bg-bg-surface" aria-hidden />}>
-          <CategoryGrid />
-        </Suspense>
-      </div>
-
-      {/* ════════ SUBJECT HUBS + LEARNING PATHS — text links (WI-4) ════════
-          The grid above links filtered listings (noindex); this band links
-          the indexable hubs themselves and every published path. No cv-auto
-          wrapper: a text band's height is known, and an under-reserved
-          content-visibility box is what failed target-size here before. */}
-      <Suspense fallback={null}>
-        <SubjectHubLinks locale={locale} paths={paths} />
+      {/* ════════ 5. EXPLORE ════════
+          Three columns of text links. "By collection" is the section's own,
+          and is also the homepage's statistics list (getCollectionStats());
+          "By subject" and "Learning paths" are <SubjectHubLinks>, which links
+          the indexable hubs themselves (WI-4) and every published path. No
+          cv-auto wrapper: a text band's height is known, and an
+          under-reserved content-visibility box is what failed target-size
+          here before. */}
+      <Suspense fallback={<div className="h-[720px] border-b border-divider lg:h-[640px]" aria-hidden />}>
+        <ExploreSection>
+          <SubjectHubLinks locale={locale} paths={paths} />
+        </ExploreSection>
       </Suspense>
 
       {/* ════════ NEW THIS WEEK — chronological, across all three types ══════
@@ -301,12 +285,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <FaqSection />
       </div>
 
-      {/* ════════ CTA BANNER — logged-out visitors only ════════
-          Public content; hidden client-side for signed-in users rather than
-          gated on a server auth read (which would make this page dynamic). */}
-      <SignedOutOnly>
-        <SignupCta />
-      </SignedOutOnly>
     </div>
   );
 }
