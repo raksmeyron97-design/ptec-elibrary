@@ -95,7 +95,18 @@ export default async function LifeGallery({
         <div role="group" aria-label={tPage("lifeRibbonLabel")} className="-mx-[var(--page-gutter)] mt-10 space-y-3 lg:mt-14">
           {ribbons.map((row, r) =>
             row.length === 0 ? null : (
-              <div key={r} className="hm-ribbon" data-direction={r === 1 ? "reverse" : undefined}>
+              // Focusable because it scrolls: under reduced motion and once
+              // paused, a ribbon is overflow-x:auto, and a scrolling region a
+              // keyboard cannot reach fails WCAG 2.1.1 (axe
+              // scrollable-region-focusable). Focus also pauses the marquee.
+              <div
+                key={r}
+                role="group"
+                aria-label={tPage("lifeRibbonRow", { n: r + 1 })}
+                tabIndex={0}
+                className="hm-ribbon focus-field"
+                data-direction={r === 1 ? "reverse" : undefined}
+              >
                 <div className="hm-ribbon-track">
                   {[false, true].map((duplicate) => (
                     <div key={String(duplicate)} className="hm-ribbon-copy" aria-hidden={duplicate || undefined}>

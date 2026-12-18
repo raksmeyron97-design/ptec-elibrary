@@ -495,7 +495,8 @@
       animation-direction: reverse;
       animation-duration: 75s;
     }
-    .hm-ribbon:hover .hm-ribbon-track {
+    .hm-ribbon:hover .hm-ribbon-track,
+    .hm-ribbon:focus-visible .hm-ribbon-track {
       animation-play-state: paused;
     }
     .hm-rib-item img {

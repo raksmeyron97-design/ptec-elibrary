@@ -483,6 +483,7 @@
     "lifeSeeAll": "មើលរូបថតទាំងអស់",
     "lifeGalleryLabel": "កន្លែងនានាក្នុងបណ្ណាល័យ",
     "lifeRibbonLabel": "រូបថតបន្ថែមពីបណ្ណាល័យ",
+    "lifeRibbonRow": "ជួររូបថតទី {n, number}",
     "lifePause": "ផ្អាកចលនា",
     "exploreEyebrow": "ស្វែងយល់",
     "exploreTitleRich": "ស្វែងរកផ្លូវរបស់អ្នកក្នុង<k>បណ្តុំឯកសារ</k>",
