@@ -218,15 +218,12 @@
     .hm-panel img {
       filter: saturate(0.85) brightness(0.9);
     }
-    .hm-panel-title {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    /* A closed panel shows its number and title only; the description
+       takes no space until the panel opens, so every closed title sits on
+       the same line. */
     .hm-panel-more {
+      display: none;
       max-width: 420px;
-      opacity: 0;
-      transform: translateY(10px);
     }
     /* Open: the first panel by default, or whichever is hovered / focused. */
     .hm-panel:first-child,
@@ -246,12 +243,11 @@
     .hm-panel:first-child .hm-panel-more,
     .hm-acc:hover > .hm-panel:hover .hm-panel-more,
     .hm-acc > .hm-panel:focus-visible .hm-panel-more {
-      opacity: 1;
-      transform: none;
+      display: block;
     }
     .hm-acc:hover > .hm-panel:first-child:not(:hover) .hm-panel-more,
     .hm-acc:has(> .hm-panel:focus-visible) > .hm-panel:first-child:not(:focus-visible) .hm-panel-more {
-      opacity: 0;
+      display: none;
     }
     .hm-panel:first-child .hm-panel-prog,
     .hm-acc:hover > .hm-panel:hover .hm-panel-prog,
@@ -290,8 +286,9 @@
     margin: 0;
     padding-right: 12px;
   }
-  .hm-rib-item > div {
+  .hm-rib-item > figure {
     position: relative;
+    margin: 0;
     overflow: clip;
     border-radius: 12px;
     height: 100%;
@@ -313,6 +310,11 @@
   .hm-rib-item:hover figcaption {
     opacity: 1;
     transform: none;
+  }
+
+  /* The Pause control exists only while something moves (see below). */
+  .hm-pause {
+    display: none;
   }
 
   /* ── FAQ: the + turns into a navy × when a row is open ─────────────────── */
@@ -443,8 +445,16 @@
       .hm-panel img {
         transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.7s;
       }
+      /* The description fades up as its panel opens: it goes from
+         display:none to block, so the entry is a @starting-style. */
       .hm-panel-more {
         transition: opacity 0.5s 0.15s, transform 0.5s 0.15s;
+      }
+      @starting-style {
+        .hm-panel .hm-panel-more {
+          opacity: 0;
+          transform: translateY(10px);
+        }
       }
       .hm-panel:first-child img,
       .hm-acc:hover > .hm-panel:hover img,
@@ -493,6 +503,9 @@
        marquee, the Ken Burns zoom and the progress line, and turns the
        ribbons back into rows the reader can scroll. A checkbox, so it works
        without JavaScript. */
+    .hm-pause {
+      display: inline-flex;
+    }
     .hm-life:has(.hm-pause-input:checked) .hm-ribbon {
       overflow-x: auto;
       -webkit-mask-image: none;

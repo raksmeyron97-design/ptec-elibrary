@@ -22,14 +22,13 @@ import StartWithGoal from "@/components/ui/home/StartWithGoal";
 import CollectionGrid from "@/components/ui/home/CollectionGrid";
 import NewArrivals from "@/components/ui/home/NewArrivals";
 import PopularShelf from "@/components/ui/home/PopularShelf";
+import LifeGallery from "@/components/ui/home/LifeGallery";
 import GrowTheCollection from "@/components/ui/home/GrowTheCollection";
 import CategoryGrid from "@/components/ui/home/CategoryGrid";
 import SubjectHubLinks from "@/components/ui/home/SubjectHubLinks";
 import TrendingResearch from "@/components/ui/home/TrendingResearch";
 import LatestPostsSection from "@/components/ui/home/LatestPostsSection";
 import LibraryNow from "@/components/ui/home/LibraryNow";
-import HeroPhotoGallery, { HERO_PHOTO_COUNT } from "@/components/ui/home/HeroPhotoGallery";
-import NarrativeCards, { NARRATIVE_PHOTO_COUNT } from "@/components/ui/home/NarrativeCards";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import FaqSection, { homeFaqNode } from "@/components/ui/home/FaqSection";
 import SignupCta from "@/components/ui/home/SignupCta";
@@ -166,9 +165,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // boundary: `trendingBooks` is a full `Book[]`, and of its fields the card
   // renders 13.
   const trendingCards = toBookCardList(trendingBooks);
-  // Legacy mosaic slices, until the Life gallery replaces them.
-  const mosaicPhotos = galleryPhotos.slice(0, HERO_PHOTO_COUNT);
-  const narrativePhotos = galleryPhotos.slice(HERO_PHOTO_COUNT, HERO_PHOTO_COUNT + NARRATIVE_PHOTO_COUNT);
 
   return (
     <div className="min-h-screen bg-bg-body">
@@ -212,6 +208,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             <PopularShelf trending={trendingCards} />
           </Suspense>
         </ContinueReadingSwap>
+      </div>
+
+      {/* ════════ 4. LIFE AT THE LIBRARY ════════
+          Five spaces as an accordion, then two drifting ribbons. Photos come
+          from /admin/homepage-photos when the gallery fills a slot, otherwise
+          from the static set (lib/home/photos.ts). */}
+      <div className="cv-auto [--cv-reserve:1100px] lg:[--cv-reserve:1420px]">
+        <LifeGallery panels={photos.panels} ribbons={photos.ribbons} />
       </div>
 
       {/* ════════ BROWSE BY COLLECTION — the four collections as equal cards ══
@@ -279,23 +283,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <Suspense fallback={<LatestPostsSkeleton />}>
           <LatestPostsSection />
         </Suspense>
-      </div>
-
-      {/* ════════ LIFE AT THE LIBRARY — admin-managed photo mosaic ════════
-          Editorial, not decorative: it answers "is this place actually used?"
-          Content comes from /admin/homepage-photos, so a new term's photos
-          need no deploy. The section removes itself entirely when no photos
-          are active. Together with <NarrativeCards> below it, it introduces
-          <LibraryNow> — these are photographs of the room that section is
-          inviting the reader into. */}
-      <div className="cv-auto [--cv-reserve:1000px] lg:[--cv-reserve:650px]">
-        <HeroPhotoGallery photos={mosaicPhotos} />
-      </div>
-
-      {/* ════════ FOCUS / DISCOVER / CONNECT — the gallery's second half ════
-          Needs all three slots filled or it renders nothing. */}
-      <div className="cv-auto [--cv-reserve:1000px] lg:[--cv-reserve:700px]">
-        <NarrativeCards photos={narrativePhotos} />
       </div>
 
       {/* ════════ LIBRARY NOW — digital ↔ physical bridge (live open/closed) ════════ */}
