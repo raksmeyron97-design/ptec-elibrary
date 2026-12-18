@@ -29,11 +29,8 @@ export default function ContinueReadingSwap({ children }: { children: ReactNode 
   const [books, setBooks] = useState<ContinueBook[] | null>(null);
 
   useEffect(() => {
-    if (loading) return;
-    if (!user) {
-      setBooks([]);
-      return;
-    }
+    // Signed out: nothing to fetch — `shown` below is null without a user.
+    if (loading || !user) return;
     let active = true;
     fetch("/api/me/continue-reading", { credentials: "same-origin" })
       .then((res) => (res.ok ? res.json() : { books: [] }))
@@ -55,7 +52,10 @@ export default function ContinueReadingSwap({ children }: { children: ReactNode 
     };
   }, [user, loading]);
 
-  if (!books || books.length === 0) return <>{children}</>;
+  // Derived, not stored: books fetched for an account that has since signed
+  // out are never shown, with no state write to wait for.
+  const shown = user ? books : null;
+  if (!shown || shown.length === 0) return <>{children}</>;
 
   return (
     <HomeSection headingId="foryou-title">
@@ -66,7 +66,7 @@ export default function ContinueReadingSwap({ children }: { children: ReactNode 
         action={<AboutArrowLink href="/dashboard#in-progress">{t("myShelf")}</AboutArrowLink>}
       />
       <ul className={SHELF_ROW}>
-        {books.slice(0, 6).map((book) => (
+        {shown.slice(0, 6).map((book) => (
           <li key={book.slug} className={SHELF_ITEM}>
             <HomeBookTile
               book={book}
