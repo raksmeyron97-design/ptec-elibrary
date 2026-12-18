@@ -25,30 +25,19 @@ import { HERO_STAT_COLUMNS, type HeroStat } from "@/lib/home/hero-stats";
 import HomeSearch from "./HomeSearch";
 import { SCOPES, type ScopeId } from "@/lib/home/search-scopes";
 import OpenStatusText from "./OpenStatusText";
-import { LIBRARY_NOW_ANCHOR, keyWordOnDark } from "./kit";
+import { keyWordOnDark } from "./kit";
+import { HERO_BAND, LIBRARY_NOW_ANCHOR } from "@/lib/home/layout";
 import type { HomePhoto } from "./home-photos";
-
-/** Band photo variants (scripts/optimize-home-photos.mjs). The page preloads
- *  the AVIF set with these EXACT strings — a different `sizes` resolves a
- *  different candidate and the photo downloads twice. */
-export const HERO_BAND = {
-  avif: "/home/bands/library-building-640.avif 640w, /home/bands/library-building-960.avif 960w, /home/bands/library-building-1440.avif 1440w",
-  webp: "/home/bands/library-building-640.webp 640w, /home/bands/library-building-960.webp 960w, /home/bands/library-building-1440.webp 1440w",
-  fallback: "/home/bands/library-building-960.webp",
-  // Phones show it as a 420px-tall strip (≈630px wide at its 3:2); from lg it
-  // covers the whole band. Phones are deliberately UNDER-declared at 320px:
-  // `sizes` is multiplied by the pixel ratio, so the honest 630px sent a 3x
-  // phone for the 1440w file at high priority, contending with the
-  // render-blocking stylesheet (the previous hero measured this). 320x3 = 960;
-  // behind a 55–96% navy veil the difference does not show.
-  sizes: "(max-width: 767px) 320px, (max-width: 1023px) 630px, 100vw",
-  width: 1440,
-  height: 959,
-} as const;
 
 // The collage's cells: a tall photo, a short one dropped 28px, a tall one
 // dropped 42px, and a short one — the mockup's offset grid, so the four read
 // as a wall of pictures rather than a table.
+/** Latin digits in both locales — formatCount()'s rule (lib/collection-stats.ts). */
+const NUMBERS = { en: new Intl.NumberFormat("en"), km: new Intl.NumberFormat("km-u-nu-latn") } as const;
+
+/** The other language's title, without its gold key word. */
+const plainChunks = (chunks: React.ReactNode) => chunks;
+
 const COLLAGE_CELLS = [
   "lg:row-span-2",
   "lg:mt-7 lg:-mb-7",
@@ -81,7 +70,6 @@ export default async function HomeHero({
     getTranslations({ locale, namespace: "search" }),
   ]);
 
-  const plain = (chunks: React.ReactNode) => chunks;
   const searchAction = locale === "km" ? "/km/search" : "/search";
   const scopeLabels = Object.fromEntries(SCOPES.map((s) => [s.id, tSearch(s.labelKey)])) as Record<ScopeId, string>;
 
@@ -92,9 +80,7 @@ export default async function HomeHero({
     members: t("statMembersLabel"),
   };
   const format = (stat: HeroStat) =>
-    (stat.plain
-      ? String(stat.value)
-      : new Intl.NumberFormat(locale === "km" ? "km-u-nu-latn" : locale).format(stat.value)) + stat.suffix;
+    (stat.plain ? String(stat.value) : NUMBERS[locale].format(stat.value)) + stat.suffix;
 
   return (
     <section aria-labelledby="home-hero-title" className="hm-band hm-hero text-white">
@@ -104,6 +90,8 @@ export default async function HomeHero({
         <picture>
           <source type="image/avif" srcSet={HERO_BAND.avif} sizes={HERO_BAND.sizes} />
           <source type="image/webp" srcSet={HERO_BAND.webp} sizes={HERO_BAND.sizes} />
+          {/* A hand-built <picture>, not next/image: the band ships its own
+              AVIF/WebP widths and is preloaded with the same srcset. */}
           <img
             src={HERO_BAND.fallback}
             alt=""
@@ -145,7 +133,7 @@ export default async function HomeHero({
                   : "text-[15px] leading-[1.5] lg:text-[17px]"
               }`}
             >
-              {tOther.rich("heroTitle", { k: plain })}
+              {tOther.rich("heroTitle", { k: plainChunks })}
             </p>
             <h1
               id="home-hero-title"

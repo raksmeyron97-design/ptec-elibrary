@@ -15,7 +15,8 @@ import { getPublishedPaths } from "@/app/actions/learning-paths";
 import { getHomepagePhotos } from "@/lib/homepage-photos";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 // ── Feature components ───────────────────────────────────────────────────────
-import HomeHero, { HERO_BAND } from "@/components/ui/home/HomeHero";
+import HomeHero from "@/components/ui/home/HomeHero";
+import { HERO_BAND } from "@/lib/home/layout";
 import { resolveHomePhotos } from "@/components/ui/home/home-photos";
 import StartWithGoal from "@/components/ui/home/StartWithGoal";
 import CollectionGrid from "@/components/ui/home/CollectionGrid";

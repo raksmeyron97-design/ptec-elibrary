@@ -11,10 +11,7 @@
 
 import type { ReactNode } from "react";
 import { Eyebrow, GOLD } from "@/components/about/primitives";
-
-/** The Library now band's id — the hero's "Visit the library" link and the
- *  footer's "Visit" both point at it. */
-export const LIBRARY_NOW_ANCHOR = "visit";
+import { H2_CLASS } from "@/lib/home/layout";
 
 /**
  * The gold key word of a title: `t.rich("…TitleRich", { k: keyWord })`.
@@ -54,11 +51,6 @@ export function HomeSection({
     </section>
   );
 }
-
-/** Section H2: 30px on a phone, 40px from lg, Khmer given its 1.5 leading by
- *  `about-title`. No colour: the caller picks brand or white, never both. */
-export const H2_CLASS =
-  "about-title about-wrap font-record text-[30px] font-semibold leading-[1.15] lg:text-[40px]";
 
 /**
  * Eyebrow, H2 and intro on the left; one link on the right (below on a
@@ -108,5 +100,3 @@ export function SectionHead({
   );
 }
 
-/** A small category label or number in gold — the brief's third use of gold. */
-export const GOLD_LABEL = `${GOLD} font-record font-bold tabular-nums`;
