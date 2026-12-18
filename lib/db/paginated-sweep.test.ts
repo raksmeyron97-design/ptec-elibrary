@@ -52,7 +52,9 @@ const SWEEP_FILES = [
   "lib/authors/directory.ts",
   "lib/authors/profile.ts",
   "lib/authors/canonical-works.ts",
-  "lib/home-data.ts",
+  // lib/home-data.ts left this list when the homepage stopped counting books
+  // per department (its one whole-table sweep). It stays in PUBLIC_LOADERS
+  // below, which still requires every read it makes to be bounded.
   "lib/indexing/reconcile.ts",
 ];
 
