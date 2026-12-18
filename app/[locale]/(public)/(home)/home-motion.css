@@ -327,6 +327,12 @@
   .hm-faq summary::-webkit-details-marker {
     display: none;
   }
+  /* Rest and open state both live here, not in utilities on the element:
+     a utility is in a later layer and would beat the open state below. */
+  .hm-faq-icon {
+    border: 1px solid var(--ptec-border-strong);
+    color: var(--ptec-brand);
+  }
   .hm-faq details[open] .hm-faq-icon {
     transform: rotate(45deg);
     background-color: var(--ptec-brand);

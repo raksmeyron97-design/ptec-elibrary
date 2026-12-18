@@ -271,11 +271,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </Suspense>
       </div>
 
-      {/* ════════ 10. FAQ — six real front-desk questions + FAQPage schema ════════
-          (JSON-LD inside stays in the HTML — content-visibility only skips
-          rendering work, not markup, so the FAQPage schema is still crawled) */}
-      <div className="cv-auto [--cv-reserve:760px] lg:[--cv-reserve:560px]">
-        <FaqSection />
+      {/* ════════ 10. FAQ ════════
+          Six front-desk questions as native <details>; "Ask a librarian" reads
+          the phone, Telegram and hours from System Settings. The FAQPage node
+          (homeFaqNode, in the PageJsonLd above) reads the same list. */}
+      <div className="cv-auto [--cv-reserve:1300px] lg:[--cv-reserve:820px]">
+        <FaqSection
+          phone={siteConfig.phoneLibrary}
+          phoneTel={siteConfig.phoneLibraryTel}
+          telegram={siteConfig.links.telegram}
+          hours={siteConfig.hours[pageLocale]}
+        />
       </div>
 
     </div>
