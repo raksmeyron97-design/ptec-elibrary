@@ -19,13 +19,12 @@ import HomeHero from "@/components/ui/home/HomeHero";
 import { HERO_BAND } from "@/lib/home/layout";
 import { resolveHomePhotos } from "@/components/ui/home/home-photos";
 import StartWithGoal from "@/components/ui/home/StartWithGoal";
-import NewArrivals from "@/components/ui/home/NewArrivals";
+import FreshAndTrending from "@/components/ui/home/FreshAndTrending";
 import PopularShelf from "@/components/ui/home/PopularShelf";
 import LifeGallery from "@/components/ui/home/LifeGallery";
 import GrowTheCollection from "@/components/ui/home/GrowTheCollection";
 import ExploreSection from "@/components/ui/home/ExploreSection";
 import SubjectHubLinks from "@/components/ui/home/SubjectHubLinks";
-import TrendingResearch from "@/components/ui/home/TrendingResearch";
 import LatestPostsSection from "@/components/ui/home/LatestPostsSection";
 import LibraryNow from "@/components/ui/home/LibraryNow";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
@@ -229,20 +228,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </ExploreSection>
       </Suspense>
 
-      {/* ════════ NEW THIS WEEK — chronological, across all three types ══════
-          Purely "what arrived most recently". Since <ThisWeekAtPtec> was
-          replaced by <GrowTheCollection>, this is the only curated-by-date
-          band left, so it no longer has a sibling to differentiate from. */}
-      <div className="cv-auto [--cv-reserve:1080px] lg:[--cv-reserve:830px]">
-        <Suspense fallback={<div className="h-72 animate-pulse border-b border-divider/60 bg-paper" aria-hidden />}>
-          <NewArrivals />
-        </Suspense>
-      </div>
-
-      {/* ════════ TRENDING RESEARCH — top-5 theses by reader activity ════════ */}
-      <div className="cv-auto [--cv-reserve:1000px] lg:[--cv-reserve:700px]">
-        <Suspense fallback={<div className="h-64 animate-pulse border-b border-divider/60 bg-bg-surface" aria-hidden />}>
-          <TrendingResearch />
+      {/* ════════ 6. NEW THIS WEEK + MOST READ THIS TERM ════════
+          Two columns: the newest additions across books, theses and journal
+          articles, and the five theses readers open most. */}
+      <div className="cv-auto [--cv-reserve:1100px] lg:[--cv-reserve:640px]">
+        <Suspense fallback={<div className="h-[1100px] border-b border-divider lg:h-[640px]" aria-hidden />}>
+          <FreshAndTrending />
         </Suspense>
       </div>
 

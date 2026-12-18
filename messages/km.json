@@ -623,7 +623,7 @@
     "freshAll": "ថ្មីៗទាំងអស់",
     "trendingTitleRich": "<k>ការស្រាវជ្រាវ</k>ពេញនិយម",
     "trendingAll": "និក្ខេបបទទាំងអស់",
-    "trendingMeta": "ចំនួនមើល {views} · ចំនួនទាញយក {downloads}",
+    "trendingMeta": "ចំនួនមើល {views, number} · ចំនួនទាញយក {downloads, number}",
     "libraryNowTitleRich": "អានលើអ៊ីនធឺណិត ឬអញ្ជើញមក<k>សាលា</k>",
     "libraryNowDigitalKicker": "បណ្ណាល័យអេឡិចត្រូនិក · បើក ២៤/៧",
     "libraryNowDigitalHeading": "ធនធានគ្រប់ប្រភេទ លើឧបករណ៍គ្រប់ប្រភេទ",
