@@ -1,0 +1,77 @@
+# seo-check  base=http://localhost:3000  site=https://library.ptec.edu.kh  phase≤7  urls=68  started=2026-10-07T14:11:14.234Z
+
+| level | phase | finding | check | URL | detail |
+|---|---|---|---|---|---|
+| WARN | 1 | F7 | desc-length | `/subjects/mathematics` | 64 characters |
+| WARN | 1 | F7 | desc-length | `/subjects/mathematics?page=999` | 64 characters |
+| WARN | 1 | F7 | desc-sentence-end | `/journals/articles/khmer-literacy-assessment-framework` | …ch makes provincial comparison |
+| WARN | 1 | F7 | desc-sentence-end | `/km/journals/articles/khmer-literacy-assessment-framework` | …ch makes provincial comparison |
+| WARN | 1 | F7 | desc-sentence-end | `/km/paths/early-grade-learning-package` | … ភាពស្ទាត់ជំនាញក្នុងការអាន និង |
+| WARN | 1 | F7 | desc-sentence-end | `/km/theses/reading-fluency-grade-3` | …pupils across three provincial |
+| WARN | 1 | F7 | desc-sentence-end | `/theses/reading-fluency-grade-3` | …pupils across three provincial |
+| WARN | 1 | F7 | title-length | `/paths/early-grade-learning-package` | 73 graphemes |
+
+## Summary by check
+
+| check | phase | finding | ok | error | todo | warn | unknown | rule |
+|---|---|---|---|---|---|---|---|---|
+| status | 0 |  | 68 | 0 | 0 | 0 | 0 | HTTP status as expected (200, 404, or the redirect under test) |
+| redirect-target | 0 |  | 4 | 0 | 0 | 0 | 0 | a redirect under test lands where expected, in one hop |
+| html-lang | 0 |  | 59 | 0 | 0 | 0 | 0 | <html lang> is en at the root and km under /km |
+| title-present | 0 |  | 59 | 0 | 0 | 0 | 0 | exactly one non-empty <title>, in <head> |
+| title-no-ellipsis | 1 | F7 | 59 | 0 | 0 | 0 | 0 | no trailing … or ... unless the item title has one |
+| title-contains-item | 1 | F7 | 20 | 0 | 0 | 0 | 0 | a record's <title> contains its full item title (the H1) |
+| title-length | 1 | F7 | 58 | 0 | 0 | 1 | 0 | title ≤ 70 graphemes |
+| hub-title-h1 | 2 | N5 | 4 | 0 | 0 | 0 | 0 | a hub's <title> names what its H1 says |
+| title-km-brand | 1 | F9 | 22 | 0 | 0 | 0 | 0 | a /km title does not end in the Latin brand |
+| desc-present | 0 |  | 59 | 0 | 0 | 0 | 0 | exactly one non-empty meta description |
+| desc-no-ellipsis | 1 | F7 | 59 | 0 | 0 | 0 | 0 | no trailing … or ... (a cut mid-word or mid-sentence) |
+| desc-length | 1 | F7 | 57 | 0 | 0 | 2 | 0 | description 70–165 characters |
+| desc-sentence-end | 1 | F7 | 54 | 0 | 0 | 5 | 0 | description ends at sentence punctuation |
+| canonical | 0 |  | 58 | 0 | 0 | 0 | 0 | one absolute https canonical: self on indexable pages, the base list on filters |
+| robots | 0 |  | 59 | 0 | 0 | 0 | 0 | robots matches the template's expectation (meta + X-Robots-Tag) |
+| hreflang-set | 0 | F5 | 48 | 0 | 0 | 0 | 0 | indexable pages list en, km and x-default (x-default = en) |
+| hreflang-reciprocal | 0 | F5 | 48 | 0 | 0 | 0 | 0 | every hreflang target answers 200, is indexable and lists the page back |
+| hreflang-on-noindex | 1 | F5 | 10 | 0 | 0 | 0 | 0 | a noindex page carries no hreflang |
+| h1-single | 0 | F2 | 49 | 0 | 0 | 0 | 0 | exactly one non-empty <h1> in the document |
+| h1-visible-without-js | 1 | F2 | 49 | 0 | 0 | 0 | 0 | the <h1> is not inside a hidden streaming container |
+| footer-headings | 1 | F2 | 59 | 0 | 0 | 0 | 0 | the site footer uses no heading elements |
+| jsonld-parse | 0 | F10 | 59 | 0 | 0 | 0 | 0 | every application/ld+json block parses |
+| jsonld-types | 0 | F10 | 59 | 0 | 0 | 0 | 0 | the template's current JSON-LD @types are present |
+| jsonld-target-types | 4 | F10 | 59 | 0 | 0 | 0 | 0 | the Phase 4 target @types are present |
+| jsonld-single-block | 4 | F10 | 59 | 0 | 0 | 0 | 0 | one ld+json block holding an @graph |
+| jsonld-no-searchaction | 4 | F10 | 59 | 0 | 0 | 0 | 0 | no SearchAction in the graph |
+| jsonld-empty-values | 4 | F10 | 59 | 0 | 0 | 0 | 0 | no null, empty or 'undefined' value in any node |
+| citation-required | 0 | F4 | 8 | 0 | 0 | 0 | 0 | scholarly records: citation_title, ≥1 citation_author, valid date — on the page in the work's own language (a book with no trusted year warns, D11) |
+| citation-date-precision | 1 | F9 | 8 | 0 | 0 | 0 | 0 | citation date not padded to 01/01 |
+| citation-locale | 3 | F4 | 3 | 0 | 0 | 0 | 0 | citation_* only on the locale matching citation_language |
+| og-type | 0 | F9 | 13 | 0 | 0 | 0 | 0 | og:type matches the template |
+| og-url | 0 |  | 49 | 0 | 0 | 0 | 0 | og:url equals the canonical |
+| cacheable | 0 |  | 25 | 0 | 0 | 0 | 0 | a page served from the ISR/static cache stays shared-cacheable (never private, no-store) |
+| card-links | 0 | F4 | 10 | 0 | 0 | 0 | 0 | listing cards are <a href> links to detail URLs |
+| results-total-attr | 1 | F1 | 2 | 0 | 0 | 0 | 0 | listings expose data-results-total |
+| totals-parity | 0 | F1 | 1 | 0 | 0 | 0 | 0 | /books, /books?page=1 and /km/books report the same total |
+| robots-txt | 0 |  | 1 | 0 | 0 | 0 | 0 | robots.txt parses, has no directive Google rejects, and names a sitemap |
+| robots-protected | 0 |  | 1 | 0 | 0 | 0 | 0 | private paths are disallowed in both locales for every group |
+| robots-public | 0 |  | 1 | 0 | 0 | 0 | 0 | public URLs are allowed for Googlebot and the AI crawlers |
+| robots-ai-group | 0 |  | 1 | 0 | 0 | 0 | 0 | an explicit AI-crawler group exists |
+| llms-txt | 0 |  | 1 | 0 | 0 | 0 | 0 | /llms.txt answers 200 |
+| sitemap-fetch | 0 | F6 | 8 | 0 | 0 | 0 | 0 | every sitemap named by robots.txt answers 200 and parses |
+| sitemap-index | 1 | F6 | 1 | 0 | 0 | 0 | 0 | a sitemap index with one child per type |
+| sitemap-limits | 0 | F6 | 7 | 0 | 0 | 0 | 0 | ≤ 50,000 URLs and ≤ 50 MB per file |
+| sitemap-locs | 0 | F6 | 1 | 0 | 0 | 0 | 0 | every <loc> is absolute https on the site, unique, query-free and robots-allowed |
+| sitemap-loc-encoding | 1 | F6 | 1 | 0 | 0 | 0 | 0 | <loc> is percent-encoded, byte-identical to the canonical |
+| sitemap-lastmod-format | 0 | F6 | 1 | 0 | 0 | 0 | 0 | every lastmod is ISO 8601 with a timezone, not in the future |
+| sitemap-lastmod-placeholder | 1 | F6 | 1 | 0 | 0 | 0 | 0 | no placeholder lastmod (YYYY-01-01T00:00:00) |
+| sitemap-xdefault | 1 | F6 | 1 | 0 | 0 | 0 | 0 | every entry's alternates include x-default |
+| sitemap-no-catalog-records | 2 | F12 | 1 | 0 | 0 | 0 | 0 | catalogue records are not in the sitemap |
+| sitemap-books-vs-listing | 0 | F6 | 1 | 0 | 0 | 0 | 0 | sitemap book count equals the /books total (with --description-gate: at most it, the gap reported) |
+| sitemap-sample | 0 | F6 | 26 | 0 | 0 | 0 | 0 | sampled URLs: 200, indexable, self-canonical |
+| sitemap-sample-alternates | 0 | F6 | 26 | 0 | 0 | 0 | 0 | sampled URLs: sitemap alternates equal the page's hreflang |
+| sitemap-sample-loc-exact | 1 | F6 | 26 | 0 | 0 | 0 | 0 | sampled URLs: <loc> byte-identical to the page canonical |
+
+Sitemap sections: journals 17, about 10, paths 10, books 7, theses 6, authors 6, posts 3, (home) 1, catalogs 1, contact 1, policy 1, privacy 1
+
+1541 ok, 0 error, 0 todo (later phase), 8 warn, 0 could not be checked — 99 requests, 0 5xx, 31 s
+phase 0: 0 failing · phase 1: 0 failing · phase 2: 0 failing · phase 3: 0 failing · phase 4: 0 failing
+JSON written to /Users/mac/Downloads/e-library-ptec/.claude/seo-fix-logs/reports/pr1-seo-check.json

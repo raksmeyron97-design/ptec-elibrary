@@ -1,0 +1,294 @@
+
+> e-library-ptec@0.1.0 prebuild
+> node scripts/copy-pdf-assets.mjs && node scripts/optimize-hero.mjs --check && node scripts/generate-pwa-assets.mjs --check
+
+📦 pdfjs-dist@5.4.296 … ✅ PDF assets copied
+✓ hero variants match public/ptec-library.jpg (manifest + all files present)
+✓ PWA launch assets valid (25 files)
+
+> e-library-ptec@0.1.0 build
+> next build --webpack
+
+▲ Next.js 16.3.8 (webpack)
+- Environments: .env.local
+✓ Running next.config.ts took 630ms
+- Experiments (use with caution):
+  ✓ authInterrupts
+  ✓ globalNotFound
+  · optimizePackageImports
+  · serverActions
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+✓ (serwist) Bundling the service worker script with the URL '/sw.js' and the scope '/'...
+⚠ Compiled with warnings in 2.5min
+
+./node_modules/next/dist/esm/server/app-render/dynamic-rendering.js
+A Node.js API is used (process.cwd at line: 1044) which is not supported in the Edge Runtime.
+Learn more: https://nextjs.org/docs/api-reference/edge-runtime
+
+Import trace for requested module:
+./node_modules/next/dist/esm/server/app-render/dynamic-rendering.js
+./node_modules/next/dist/esm/server/request/connection.js
+./node_modules/next/dist/esm/server/web/exports/index.js
+./node_modules/next/dist/esm/api/server.js
+
+./node_modules/next/dist/esm/server/app-render/dynamic-rendering.js
+A Node.js API is used (process.cwd at line: 1044) which is not supported in the Edge Runtime.
+Learn more: https://nextjs.org/docs/api-reference/edge-runtime
+
+Import trace for requested module:
+./node_modules/next/dist/esm/server/app-render/dynamic-rendering.js
+./node_modules/next/dist/esm/server/request/connection.js
+./node_modules/next/dist/esm/server/web/exports/index.js
+./node_modules/next/dist/esm/api/server.js
+
+./node_modules/@supabase/supabase-js/dist/index.mjs
+A Node.js API is used (process.version at line: 27) which is not supported in the Edge Runtime.
+Learn more: https://nextjs.org/docs/api-reference/edge-runtime
+
+Import trace for requested module:
+./node_modules/@supabase/supabase-js/dist/index.mjs
+
+  Running TypeScript ...
+  Finished TypeScript in 2.7min ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/122) ...
+  Generating static pages using 7 workers (30/122) 
+  Generating static pages using 7 workers (60/122) 
+  Generating static pages using 7 workers (91/122) 
+✓ Generating static pages using 7 workers (122/122) in 10.4s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)                                          Revalidate  Expire
+┌ ○ /_not-found                                              1d      1y
+├   /[locale]
+│ ├ ● /en                                                    1m      1y
+│ └ ● /km                                                    1m      1y
+├   /[locale]/about
+│ ├ ● /en/about                                              5m      1y
+│ └ ● /km/about                                              5m      1y
+├   /[locale]/about/collection
+│ ├ ● /en/about/collection                                   5m      1y
+│ └ ● /km/about/collection                                   5m      1y
+├   /[locale]/about/committee
+│ ├ ● /en/about/committee                                    5m      1y
+│ └ ● /km/about/committee                                    5m      1y
+├   /[locale]/about/our-journey
+│ ├ ● /en/about/our-journey                                  5m      1y
+│ └ ● /km/about/our-journey                                  5m      1y
+├   /[locale]/about/rules
+│ ├ ● /en/about/rules                                        5m      1y
+│ └ ● /km/about/rules                                        5m      1y
+├   /[locale]/about/team
+│ ├ ● /en/about/team                                         5m      1y
+│ └ ● /km/about/team                                         5m      1y
+├   /[locale]/about/team/[slug]
+│ ├ ● /en/about/team/head-librarian                          5m      1y
+│ ├ ● /km/about/team/head-librarian                          5m      1y
+│ ├ ● /en/about/team/content-staff                           5m      1y
+│ └ ● [+3 more paths]
+├   /[locale]/about/timings
+│ ├ ● /en/about/timings                                      5m      1y
+│ └ ● /km/about/timings                                      5m      1y
+├   /[locale]/authors
+│ ├ ● /en/authors                                            5m      1y
+│ └ ● /km/authors                                            5m      1y
+├ ● /[locale]/authors/[slug]
+├ ƒ /[locale]/books
+├ ƒ /[locale]/books/[slug]
+├ ƒ /[locale]/books/[slug]/read
+├ ƒ /[locale]/catalogs
+├ ● /[locale]/catalogs/[slug]
+├   /[locale]/contact
+│ ├ ● /en/contact                                            5m      1y
+│ └ ● /km/contact                                            5m      1y
+├ ƒ /[locale]/dashboard
+├ ƒ /[locale]/dashboard/settings
+├ ƒ /[locale]/journals
+├ ● /[locale]/journals/[slug]
+├ ● /[locale]/journals/[slug]/issues
+├ ● /[locale]/journals/[slug]/issues/[issue]
+├ ƒ /[locale]/journals/articles/[slug]
+├ ƒ /[locale]/journals/articles/[slug]/fulltext.pdf
+├ ƒ /[locale]/lists/[id]
+├   /[locale]/offline-books
+│ ├ ● /en/offline-books                                      5m      1y
+│ └ ● /km/offline-books                                      5m      1y
+├   /[locale]/offline-reader
+│ ├ ● /en/offline-reader                                     5m      1y
+│ └ ● /km/offline-reader                                     5m      1y
+├ ƒ /[locale]/paths
+├ ƒ /[locale]/paths/[slug]
+├   /[locale]/policy
+│ ├ ● /en/policy                                             5m      1y
+│ └ ● /km/policy                                             5m      1y
+├ ƒ /[locale]/posts
+├ ƒ /[locale]/posts/[slug]
+├   /[locale]/privacy
+│ ├ ● /en/privacy                                            5m      1y
+│ └ ● /km/privacy                                            5m      1y
+├ ƒ /[locale]/search
+├   /[locale]/subjects
+│ ├ ● /en/subjects                                           5m      1y
+│ └ ● /km/subjects                                           5m      1y
+├ ƒ /[locale]/subjects/[slug]
+├ ƒ /[locale]/theses
+├ ● /[locale]/theses/[slug]
+├ ƒ /[locale]/theses/[slug]/fulltext.pdf
+├ ● /[locale]/theses/program/[program]
+├ ƒ /[locale]/theses/summary
+├ ● /[locale]/theses/year/[year]
+├ ○ /~offline                                                1d      1y
+├ ƒ /admin
+├ ƒ /admin/announcements
+├ ƒ /admin/announcements/[id]
+├ ƒ /admin/announcements/[id]/edit
+├ ƒ /admin/announcements/new
+├ ƒ /admin/announcements/templates
+├ ƒ /admin/auth/signout
+├ ƒ /admin/book-requests
+├ ƒ /admin/books
+├ ƒ /admin/books/duplicates
+├ ƒ /admin/books/featured
+├ ƒ /admin/books/retired-urls
+├ ƒ /admin/books/upload
+├ ƒ /admin/catalogs
+├ ƒ /admin/catalogs/add
+├ ƒ /admin/catalogs/add-copies/[bookId]
+├ ƒ /admin/catalogs/edit/[id]
+├ ƒ /admin/catalogs/koha-sync
+├ ƒ /admin/catalogs/library-cards
+├ ƒ /admin/catalogs/review
+├ ƒ /admin/catalogs/review/[id]
+├ ƒ /admin/catalogs/review/duplicates
+├ ƒ /admin/dashboard
+├ ƒ /admin/data-quality
+├ ƒ /admin/data-quality/descriptions
+├ ƒ /admin/edit/[id]
+├ ƒ /admin/homepage-photos
+├ ƒ /admin/inbox
+├ ƒ /admin/journals
+├ ƒ /admin/journals/[id]
+├ ƒ /admin/journals/new
+├ ƒ /admin/login
+├ ƒ /admin/logs
+├ ƒ /admin/manage
+├ ƒ /admin/manage/duplicates
+├ ƒ /admin/mfa/enroll
+├ ƒ /admin/mfa/verify
+├ ƒ /admin/paths
+├ ƒ /admin/paths/create
+├ ƒ /admin/paths/edit/[id]
+├ ƒ /admin/posts
+├ ƒ /admin/posts/edit/[id]
+├ ƒ /admin/posts/new
+├ ƒ /admin/profile
+├ ƒ /admin/publications
+├ ƒ /admin/publications/authors
+├ ƒ /admin/publications/edit/[id]
+├ ƒ /admin/publications/new
+├ ƒ /admin/review
+├ ƒ /admin/roles
+├ ƒ /admin/search-insights
+├ ƒ /admin/security
+├ ƒ /admin/security/events
+├ ƒ /admin/security/incidents
+├ ƒ /admin/security/incidents/[reference]
+├ ƒ /admin/storage
+├ ƒ /admin/system-settings
+├ ƒ /admin/team
+├ ƒ /admin/team/[id]/edit
+├ ƒ /admin/team/committee
+├ ƒ /admin/team/committee/sections
+├ ƒ /admin/team/new
+├ ƒ /admin/team/sections
+├ ƒ /admin/theses
+├ ƒ /admin/theses/create
+├ ƒ /admin/theses/edit/[id]
+├ ƒ /admin/theses/manage-cohorts
+├ ƒ /admin/upload
+├ ƒ /admin/users
+├ ƒ /admin/users/[id]
+├ ƒ /api/[...unmatched]
+├ ƒ /api/admin/backfill-embeddings
+├ ƒ /api/admin/books/[id]/file
+├ ƒ /api/admin/bulk-upload
+├ ƒ /api/admin/catalogs/cover-preview
+├ ƒ /api/admin/dashboard
+├ ƒ /api/admin/dashboard/day-breakdown
+├ ƒ /api/admin/dashboard/engagement-breakdown
+├ ƒ /api/admin/dashboard/export
+├ ƒ /api/admin/storage/[mode]
+├ ƒ /api/admin/upload
+├ ƒ /api/admin/upload/chunk
+├ ƒ /api/admin/users/export
+├ ƒ /api/ai
+├ ƒ /api/ask
+├ ƒ /api/books/[slug]/cite
+├ ƒ /api/books/[slug]/download
+├ ƒ /api/books/[slug]/file
+├ ƒ /api/books/suggestions
+├ ƒ /api/catalog-covers/[imageId]
+├ ƒ /api/chat
+├ ƒ /api/contact
+├ ƒ /api/cron/cleanup
+├ ƒ /api/cron/index-reconcile
+├ ƒ /api/cron/koha-sync
+├ ƒ /api/cron/publish-scheduled
+├ ƒ /api/cron/security-scan
+├ ƒ /api/cron/upload-reconcile
+├ ƒ /api/csp-report
+├ ƒ /api/departments/trending
+├ ƒ /api/export/[type]
+├ ƒ /api/export/[type]/[slug]
+├ ƒ /api/health
+├ ƒ /api/indexnow-key/[key]
+├ ƒ /api/me
+├ ƒ /api/me/continue-reading
+├ ƒ /api/me/library-hold
+├ ƒ /api/me/library-loans
+├ ƒ /api/oai
+├ ƒ /api/publications/[slug]/cite
+├ ƒ /api/publications/[slug]/file
+├ ƒ /api/push/send
+├ ƒ /api/push/status
+├ ƒ /api/push/subscribe
+├ ƒ /api/push/test
+├ ƒ /api/push/unsubscribe
+├ ƒ /api/reader-events
+├ ƒ /api/reader/progress
+├ ƒ /api/recommendations
+├ ƒ /api/search
+├ ƒ /api/search/click
+├ ƒ /api/search/native
+├ ƒ /api/search/popular
+├ ƒ /api/theses/[id]/cite
+├ ƒ /api/theses/[id]/download
+├ ƒ /api/theses/[id]/download-status
+├ ƒ /api/theses/[id]/file
+├ ƒ /auth/callback
+├ ƒ /auth/forgot-password
+├ ƒ /auth/login
+├ ƒ /auth/reset-password
+├ ƒ /auth/signout
+├ ƒ /auth/signup
+├ ○ /llms.txt                                                1h      1y
+├ ○ /manifest.webmanifest                                    1d      1y
+├ ○ /robots.txt                                              1h      1y
+├ ƒ /sitemap.xml
+└ ƒ /sitemaps/[file]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+

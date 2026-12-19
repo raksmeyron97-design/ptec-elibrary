@@ -1,0 +1,77 @@
+▲ Next.js 16.3.8 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.0.152:3100
+- Environments: .env.local
+✓ Ready in 969ms
+✓ Running next.config.ts took 574ms
+⚠ Slow filesystem detected. The benchmark took 245ms. If /Users/mac/Downloads/e-library-ptec/.claude/worktrees/seo-fix-baseline/.next/dev is a network drive, consider moving it to a local folder.
+See more: https://nextjs.org/docs/app/guides/local-development
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+[env-check] CRITICAL: Zima Storage (file uploads/downloads) is missing: ZIMA_API_URL, ZIMA_API_KEY — related features will fail.
+[env-check] Legacy R2 storage (old book/thesis records) is missing: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID, R2_BUCKET_NAME — related features will fail.
+[env-check] AI search & assistant is missing: GEMINI_API_KEY — related features will fail.
+[env-check] Contact form (Turnstile CAPTCHA + Gmail delivery) is missing: SMTP_USER, SMTP_PASS — related features will fail.
+[env-check] Security alerting (Telegram) is missing: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — related features will fail.
+[env-check] Web push notifications is missing: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY — related features will fail.
+[env-check] Cron cleanup is missing: CRON_SECRET — related features will fail.
+- Experiments (use with caution):
+  ✓ authInterrupts
+  ✓ globalNotFound
+  · optimizePackageImports
+  · serverActions
+
+ GET /robots.txt 200 in 420ms (next.js: 358ms, application-code: 62ms)
+ GET /admin/login 200 in 4.4s (next.js: 3.4s, proxy.ts: 176ms, application-code: 827ms)
+{"evt":"security","ts":"2026-10-07T15:03:58.380Z","type":"login_succeeded","severity":4,"risk":27,"fingerprint":"login_succeeded:/admin/login","service":"admin","where":"/admin/login","result":"success","actorType":"user","userId":"11111111-1111-1111-1111-111111111111","target":"11111111-1111-1111-1111-111111111111","requestId":"d6415a2a-e07e-4091-bff8-dce97a833058"}
+ POST /admin/login 200 in 522ms (next.js: 31ms, proxy.ts: 13ms, application-code: 477ms)
+  └─ ƒ signInWithPassword({"captchaToken":"XXXX.DUMMY.TOKEN.XXXX","email":"admin@ptec.local","password":"Password123!","...":"1 item not stringified"}) in 348ms app/actions/sign-in.ts
+○ Compiling /admin ...
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-07T15:04:02.536Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin 200 in 4.1s (next.js: 3.3s, proxy.ts: 271ms, application-code: 516ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-07T15:04:02.946Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin 200 in 638ms (next.js: 6ms, proxy.ts: 268ms, application-code: 363ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-07T15:04:05.237Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin/mfa/verify 200 in 2.4s (next.js: 1721ms, proxy.ts: 217ms, application-code: 456ms)
+ GET /admin/data-quality/rights 307 in 2.4s (next.js: 1431ms, proxy.ts: 232ms, application-code: 777ms)
+ GET /admin/mfa/verify 200 in 526ms (next.js: 8ms, proxy.ts: 192ms, application-code: 325ms)
+ POST /admin/mfa/verify 200 in 847ms (next.js: 5ms, proxy.ts: 136ms, application-code: 706ms)
+  └─ ƒ verifyMfa({"code":"215867","factorId":"7cf86f90-65e6-472e-8370-ed13359b0adf"}) in 566ms app/actions/sign-in.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin 200 in 4.5s (next.js: 7ms, proxy.ts: 292ms, application-code: 4.2s)
+ GET /admin 200 in 4.2s (next.js: 34ms, proxy.ts: 263ms, application-code: 3.9s)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin 200 in 967ms (next.js: 67ms, proxy.ts: 229ms, application-code: 670ms)
+  └─ ƒ getUnreadCount() in 253ms app/actions/notifications.ts
+ GET /admin/data-quality/rights 200 in 1331ms (next.js: 20ms, proxy.ts: 248ms, application-code: 1063ms)
+ POST /admin/data-quality/rights 200 in 363ms (next.js: 6ms, proxy.ts: 144ms, application-code: 214ms)
+  └─ ƒ getUnreadCount() in 195ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin/data-quality/rights 200 in 2.1s (next.js: 14ms, proxy.ts: 200ms, application-code: 1893ms)
+  └─ ƒ generateRightsDrafts() in 424ms app/actions/book-rights.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/data-quality/rights 200 in 1436ms (next.js: 20ms, proxy.ts: 326ms, application-code: 1090ms)
+ GET /admin/data-quality/rights 200 in 1499ms (next.js: 42ms, proxy.ts: 398ms, application-code: 1060ms)
+ POST /admin/data-quality/rights 200 in 424ms (next.js: 7ms, proxy.ts: 223ms, application-code: 194ms)
+  └─ ƒ getUnreadCount() in 175ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin/data-quality/rights 200 in 1746ms (next.js: 28ms, proxy.ts: 305ms, application-code: 1413ms)
+  └─ ƒ bulkConfirmBookRights({"draftBasis":"ptec_original","expectedCount":6,"source":"rule:ptec_publisher"}) in 350ms app/actions/book-rights.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/data-quality/rights 200 in 1521ms (next.js: 128ms, proxy.ts: 305ms, application-code: 1088ms)
+ GET /admin/data-quality/rights 200 in 1326ms (next.js: 51ms, proxy.ts: 314ms, application-code: 962ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin/data-quality/rights 200 in 736ms (next.js: 39ms, proxy.ts: 349ms, application-code: 348ms)
+  └─ ƒ getUnreadCount() in 310ms app/actions/notifications.ts
+ GET /admin/data-quality/rights?view=reviewed 200 in 1016ms (next.js: 7ms, proxy.ts: 178ms, application-code: 831ms)
+[?25h

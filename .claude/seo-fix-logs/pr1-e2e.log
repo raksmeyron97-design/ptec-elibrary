@@ -1,0 +1,1522 @@
+
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+[WebServer] [env-check] CRITICAL: Zima Storage (file uploads/downloads) is missing: ZIMA_API_URL, ZIMA_API_KEY — related features will fail.
+[WebServer] [env-check] Legacy R2 storage (old book/thesis records) is missing: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID, R2_BUCKET_NAME — related features will fail.
+[WebServer] [env-check] AI search & assistant is missing: GEMINI_API_KEY — related features will fail.
+[WebServer] [env-check] Contact form (Turnstile CAPTCHA + Gmail delivery) is missing: SMTP_USER, SMTP_PASS — related features will fail.
+[WebServer] [env-check] Security alerting (Telegram) is missing: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — related features will fail.
+[WebServer] [env-check] Web push notifications is missing: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY — related features will fail.
+[WebServer] [env-check] Cron cleanup is missing: CRON_SECRET — related features will fail.
+
+Running 796 tests using 1 worker
+
+[1/796] [chromium] › e2e/a11y.spec.ts:44:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › homepage
+[2/796] [chromium] › e2e/a11y.spec.ts:49:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › search page
+[3/796] [chromium] › e2e/a11y.spec.ts:55:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › books listing page
+[4/796] [chromium] › e2e/a11y.spec.ts:60:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › book detail page
+[5/796] [chromium] › e2e/a11y.spec.ts:69:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › posts listing page
+[6/796] [chromium] › e2e/a11y.spec.ts:74:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › post detail page
+[7/796] [chromium] › e2e/a11y.spec.ts:83:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › thesis detail page
+[8/796] [chromium] › e2e/a11y.spec.ts:92:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › PDF reader
+
+[WebServer] [browser] Image with src "/hero/ptec-library-960.jpg" has "fill" but is missing "sizes" prop. Please add it to improve page performance. Read more: https://nextjs.org/docs/api-reference/next/image#sizes
+[9/796] [chromium] › e2e/a11y.spec.ts:116:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › homepage — Khmer locale
+[10/796] [chromium] › e2e/a11y.spec.ts:133:7 › Accessibility — dark theme › homepage (dark)
+[11/796] [chromium] › e2e/a11y.spec.ts:138:7 › Accessibility — dark theme › search page (dark)
+[12/796] [chromium] › e2e/a11y.spec.ts:144:7 › Accessibility — dark theme › post detail page (dark)
+[13/796] [chromium] › e2e/a11y.spec.ts:153:7 › Accessibility — dark theme › book detail page (dark)
+[14/796] [chromium] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › books listing — resting state
+[15/796] [chromium] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › about — resting state
+[16/796] [chromium] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › contact — resting state
+[17/796] [chromium] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › privacy — resting state
+[18/796] [chromium] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › borrow policy — resting state
+[19/796] [chromium] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › privacy (Khmer) — resting state
+[20/796] [chromium] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › borrow policy (Khmer) — resting state
+[21/796] [chromium] › e2e/a11y.spec.ts:261:7 › ARIA references resolve › search popups reference their listbox WHILE OPEN
+[22/796] [chromium] › e2e/a11y.spec.ts:278:7 › ARIA references resolve › the filter sheet references its dialog while open
+[23/796] [chromium] › e2e/about-nav.spec.ts:4:7 › About navigation › desktop popover is grouped, keyboard-friendly, and route-aware
+[24/796] [chromium] › e2e/about-nav.spec.ts:45:7 › About navigation › phone More sheet presents About as an accordion
+[25/796] [chromium] › e2e/abstract-reader.spec.ts:35:7 › Publication abstract reader › opens without the native Fullscreen API, traps focus, persists zoom, and closes with Escape
+[26/796] [chromium] › e2e/abstract-reader.spec.ts:57:7 › Publication abstract reader › has no horizontal overflow and keeps 44px controls at supported viewport sizes
+[27/796] [chromium] › e2e/abstract-reader.spec.ts:97:7 › Publication abstract reader › exposes the localized Khmer reader and passes an open-dialog axe scan
+[28/796] [chromium] › e2e/ai-research.spec.ts:52:7 › research assistant › answers a question about the book in front of you, and shows the page
+[29/796] [chromium] › e2e/ai-research.spec.ts:67:7 › research assistant › a source can be copied as a citation and kept
+[30/796] [chromium] › e2e/ai-research.spec.ts:85:7 › research assistant › says it has no evidence rather than inventing some
+[31/796] [chromium] › e2e/ai-research.spec.ts:94:7 › research assistant › answers a Khmer question and still cites the English source
+[32/796] [chromium] › e2e/ai-research.spec.ts:104:7 › research assistant › a citation request is answered from catalogue metadata
+[33/796] [chromium] › e2e/announcement-banner.spec.ts:52:7 › announcement banner › is in the server's HTML, not added after hydration
+[34/796] [chromium] › e2e/announcement-banner.spec.ts:61:7 › announcement banner › nothing moves after load, for a first-time visitor
+[35/796] [chromium] › e2e/announcement-banner.spec.ts:70:7 › announcement banner › a link clicked the instant the page loads still navigates
+[36/796] [chromium] › e2e/announcement-banner.spec.ts:82:7 › announcement banner › a dismissed banner is never painted again, and still nothing moves
+[37/796] [chromium] › e2e/announcement-banner.spec.ts:104:7 › announcement banner › dismissing hides it and remembers across a reload
+[38/796] [chromium] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review sends an anonymous visitor to the admin login
+[39/796] [chromium] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review?language=km sends an anonymous visitor to the admin login
+[40/796] [chromium] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review?language=en&status=verified sends an anonymous visitor to the admin login
+[41/796] [chromium] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review/00000000-0000-4000-8000-000000000000?language=km sends an anonymous visitor to the admin login
+[42/796] [chromium] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review/duplicates?language=en sends an anonymous visitor to the admin login
+[43/796] [chromium] › e2e/catalogs.spec.ts:37:7 › search before the app bundle loads › the form submits the query and the scope as URL parameters
+[44/796] [chromium] › e2e/catalogs.spec.ts:50:7 › search before the app bundle loads › a scoped search that misses offers to search every field
+[45/796] [chromium] › e2e/catalogs.spec.ts:57:7 › search before the app bundle loads › an empty result points to the digital library with the same query
+[46/796] [chromium] › e2e/catalogs.spec.ts:63:7 › search before the app bundle loads › an ISBN search reaches the ISBN column only
+[47/796] [chromium] › e2e/catalogs.spec.ts:76:7 › facets › category pills carry counts and filter to what they count
+[48/796] [chromium] › e2e/catalogs.spec.ts:88:7 › facets › language pills are disjunctive: choosing one keeps the other's count
+[49/796] [chromium] › e2e/catalogs.spec.ts:97:7 › facets › every sort is reachable on a phone
+[50/796] [chromium] › e2e/catalogs.spec.ts:108:7 › record page › holdings say where, whether and which copy — its barcode (PTEC, 2026-10-04)
+[51/796] [chromium] › e2e/catalogs.spec.ts:122:7 › search by a copy's barcode and by keyword (PTEC, 2026-10-04) › a copy's barcode finds its record, in any case
+[52/796] [chromium] › e2e/catalogs.spec.ts:129:7 › search by a copy's barcode and by keyword (PTEC, 2026-10-04) › a keyword finds its record where only the keywords hold it
+[53/796] [chromium] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs
+[54/796] [chromium] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /km/catalogs
+[55/796] [chromium] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs?q=Teaching&in=title&category=Education
+[56/796] [chromium] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs?q=zzqqxxnotarealterm
+[57/796] [chromium] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs/teaching-practice-handbook
+[58/796] [chromium] › e2e/committee.spec.ts:17:7 › Library Committee — public page › renders the committee grouped by section, and hides the draft seat
+[59/796] [chromium] › e2e/committee.spec.ts:35:7 › Library Committee — public page › links a member to their existing staff profile
+[60/796] [chromium] › e2e/committee.spec.ts:56:7 › Library Committee — public page › publishes no contact detail for a committee member
+[61/796] [chromium] › e2e/committee.spec.ts:66:7 › Library Committee — public page › serves the Khmer page under /km with a Khmer heading
+[62/796] [chromium] › e2e/committee.spec.ts:74:7 › Library Committee — public page › belongs to the About section: breadcrumb, sub-nav and pager
+[63/796] [chromium] › e2e/committee.spec.ts:85:7 › Library Committee — public page › declares a canonical URL and both hreflang alternates
+[64/796] [chromium] › e2e/committee.spec.ts:101:7 › Library Committee — public page › describes only the people it actually published, in JSON-LD
+[65/796] [chromium] › e2e/committee.spec.ts:110:7 › Library Committee — public page › reads on a phone without horizontal overflow
+[66/796] [chromium] › e2e/digital-library-nav.spec.ts:4:7 › Digital Library navigation › desktop popover is clickable, keyboard-friendly, and route-aware
+[67/796] [chromium] › e2e/digital-library-nav.spec.ts:42:7 › Digital Library navigation › phone Explore sheet lists every collection, Learning Paths first
+[68/796] [chromium] › e2e/featured-books.spec.ts:23:7 › Featured by PTEC Library › renders on the clean listing, in the curated order
+[69/796] [chromium] › e2e/featured-books.spec.ts:45:7 › Featured by PTEC Library › a featured book is still an ordinary member of the collection
+[70/796] [chromium] › e2e/featured-books.spec.ts:54:7 › Featured by PTEC Library › steps aside once the reader has narrowed the collection
+[71/796] [chromium] › e2e/featured-books.spec.ts:62:7 › Featured by PTEC Library › is translated, not transliterated, in Khmer
+[72/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on / has exactly one focus indicator
+[73/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /books has exactly one focus indicator
+[74/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /posts has exactly one focus indicator
+[75/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /theses has exactly one focus indicator
+[76/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /journals has exactly one focus indicator
+[77/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /search has exactly one focus indicator
+[78/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /km has exactly one focus indicator
+[79/796] [chromium] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /km/books has exactly one focus indicator
+[80/796] [chromium] › e2e/focus-system.spec.ts:91:7 › Focus system › a search shell owns the indicator; its input draws nothing
+[81/796] [chromium] › e2e/focus-system.spec.ts:118:7 › Focus system › a pointer click gets the border shift but not the keyboard halo
+[82/796] [chromium] › e2e/focus-system.spec.ts:150:7 › Focus system › the focus halo survives forced-colors mode as a real outline
+[83/796] [chromium] › e2e/footer-mobile.spec.ts:48:9 › phone footer at 360 px (en) › one compact block: a one-line mission, four essential links, no overflow
+[84/796] [chromium] › e2e/footer-mobile.spec.ts:78:9 › phone footer at 360 px (en) › at the bottom of the page, no footer control is covered by a floating one
+[85/796] [chromium] › e2e/footer-mobile.spec.ts:124:9 › phone footer at 360 px (en) › More links folds every other link away — still in the DOM — and opens them all
+[86/796] [chromium] › e2e/footer-mobile.spec.ts:48:9 › phone footer at 360 px (km) › one compact block: a one-line mission, four essential links, no overflow
+[87/796] [chromium] › e2e/footer-mobile.spec.ts:78:9 › phone footer at 360 px (km) › at the bottom of the page, no footer control is covered by a floating one
+[88/796] [chromium] › e2e/footer-mobile.spec.ts:124:9 › phone footer at 360 px (km) › More links folds every other link away — still in the DOM — and opens them all
+[89/796] [chromium] › e2e/footer-mobile.spec.ts:158:7 › phone footer in the installed app › the brand block steps out and every link stays
+[90/796] [chromium] › e2e/footer-mobile.spec.ts:218:7 › phone footer without JavaScript › More links still opens — a tap before hydration is never lost
+[91/796] [chromium] › e2e/footer-mobile.spec.ts:248:9 › from 768 px the footer is the four-column layout › at 768 px
+[92/796] [chromium] › e2e/footer-mobile.spec.ts:248:9 › from 768 px the footer is the four-column layout › at 1280 px
+[93/796] [chromium] › e2e/journal-article.spec.ts:73:7 › journal article: header › answers what, who, where, DOI and how — in that order
+[94/796] [chromium] › e2e/journal-article.spec.ts:100:7 › journal article: header › one h1, then h2 sections — no skipped level
+[95/796] [chromium] › e2e/journal-article.spec.ts:109:7 › journal article: header › the DOI resolves at doi.org and the journal chain links to real pages
+[96/796] [chromium] › e2e/journal-article.spec.ts:124:7 › journal article: actions follow the access decision › downloadable: Read + PDF, and the PDF goes through the counted route
+[97/796] [chromium] › e2e/journal-article.spec.ts:136:7 › journal article: actions follow the access decision › read online only: no PDF anywhere, and the librarian's reason is stated
+
+[WebServer] {"evt":"security","ts":"2026-10-07T12:45:51.653Z","type":"download_blocked","severity":4,"risk":0,"fingerprint":"download_blocked:/api/publications/:id/file","service":"delivery","where":"/api/publications/[slug]/file?download","result":"blocked","actorType":"anonymous"}
+[98/796] [chromium] › e2e/journal-article.spec.ts:146:7 › journal article: actions follow the access decision › third-party rights: readable, never downloadable
+[99/796] [chromium] › e2e/journal-article.spec.ts:152:7 › journal article: actions follow the access decision › citation-only (no PDF, has a DOI): the primary action is the publisher
+[100/796] [chromium] › e2e/journal-article.spec.ts:169:7 › journal article: navigation › every 'On this page' entry lands on a section that exists
+[101/796] [chromium] › e2e/journal-article.spec.ts:185:7 › journal article: navigation › desktop: the rail stays in view while reading
+[102/796] [chromium] › e2e/journal-article.spec.ts:196:7 › journal article: navigation › phone: no sideways scroll, and the action dock appears only after the header
+[103/796] [chromium] › e2e/journal-article.spec.ts:213:7 › journal article: citation dialog › opens from Cite, closes on Escape, and returns focus
+[104/796] [chromium] › e2e/journal-article.spec.ts:232:7 › journal article: locales and accessibility › Khmer: the page is translated, the English title keeps its own language
+[105/796] [chromium] › e2e/journal-article.spec.ts:239:7 › journal article: locales and accessibility › each utility is drawn once, wherever the width puts it
+[106/796] [chromium] › e2e/journal-article.spec.ts:250:7 › journal article: locales and accessibility › no WCAG A/AA violations on the article
+[107/796] [chromium] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /publications → /journals
+[108/796] [chromium] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /en/publications → /journals
+[109/796] [chromium] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /km/publications → /km/journals
+[110/796] [chromium] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /publications/first-posting-graduates-longitudinal → /journals/articles/first-posting-graduates-longitudinal
+[111/796] [chromium] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /en/publications/first-posting-graduates-longitudinal → /journals/articles/first-posting-graduates-longitudinal
+[112/796] [chromium] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /km/publications/first-posting-graduates-longitudinal → /km/journals/articles/first-posting-graduates-longitudinal
+[113/796] [chromium] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /publications?journal=Journal%20of%20Chemical%20Education → /journals?journal=Journal%20of%20Chemical%20Education
+[114/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals → 200
+[115/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /km/journals → 200
+[116/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education → 200
+[117/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education/issues → 200
+[118/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education/issues/vol-7-issue-2 → 200
+[119/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /km/journals/cambodian-journal-of-teacher-education/issues/vol-7-issue-2 → 200
+[120/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/articles/first-posting-graduates-longitudinal → 200
+[121/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education/issues/vol-7-issue-3 → 404
+[122/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/ptec-working-papers → 404
+[123/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/articles/multigrade-teaching-working-paper → 404
+[124/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/no-such-journal → 404
+[125/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/no-such-journal/issues → 404
+[126/796] [chromium] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/articles/no-such-article → 404
+[127/796] [chromium] › e2e/journals.spec.ts:63:7 › the article sits inside the journal graph › canonical, Scholar tags and the Issue → Volume → Periodical chain
+[128/796] [chromium] › e2e/journals.spec.ts:78:7 › the article sits inside the journal graph › the journal page is a Periodical and links its issues
+[129/796] [chromium] › e2e/journals.spec.ts:89:7 › navigation: Journals inside, Publications ↗ outside › desktop menu and footer
+[130/796] [chromium] › e2e/journals.spec.ts:108:7 › sitemap › advertises journal, issue and article URLs and no /publications URL
+[131/796] [chromium] › e2e/journals.spec.ts:127:7 › journal page: identity, contents and trust › a library translation is labelled and is never the journal's name
+[132/796] [chromium] › e2e/journals.spec.ts:137:7 › journal page: identity, contents and trust › an official Khmer title IS the name on /km, and an open journal claims free access
+[133/796] [chromium] › e2e/journals.spec.ts:145:7 › journal page: identity, contents and trust › the current issue's table of contents leads, and nothing is listed twice
+[134/796] [chromium] › e2e/journals.spec.ts:159:7 › journal page: identity, contents and trust › the rail starts level with the masthead, and states quality and access
+[135/796] [chromium] › e2e/journals.spec.ts:171:7 › journal page: identity, contents and trust › PTEC authors in this journal comes from the staff flag
+[136/796] [chromium] › e2e/journals.spec.ts:179:7 › journal page: identity, contents and trust › labelled ISSN chips: print and online are different numbers
+[137/796] [chromium] › e2e/koha-opac-links.spec.ts:33:7 › Physical Library → library account › the landing view links to the account, as an external link
+[138/796] [chromium] › e2e/koha-opac-links.spec.ts:43:7 › Physical Library → library account › Khmer gets the same absolute address — never /km on the OPAC
+[139/796] [chromium] › e2e/koha-opac-links.spec.ts:50:7 › Physical Library → library account › a search or filter hides the strip; the footer still links to the account
+[140/796] [chromium] › e2e/koha-opac-links.spec.ts:67:7 › Physical Library → library account › the keyboard reaches the account link
+[141/796] [chromium] › e2e/koha-opac-links.spec.ts:80:7 › Physical Library → library account › it opens the OPAC in a new tab and leaves the catalogue where it was
+[142/796] [chromium] › e2e/koha-opac-links.spec.ts:88:7 › Physical Library → library account › an OPAC that does not answer costs the e-Library nothing
+[143/796] [chromium] › e2e/koha-opac-links.spec.ts:99:7 › record page → its Koha record › a record Koha knows links to /bib/<id>, nofollow, in a new tab
+[144/796] [chromium] › e2e/koha-opac-links.spec.ts:108:7 › record page → its Koha record › a record without a Koha id gets no OPAC link at all
+[145/796] [chromium] › e2e/koha-opac-links.spec.ts:115:7 › record page → its Koha record › the Khmer record page links to the same OPAC record
+[146/796] [chromium] › e2e/koha-opac-links.spec.ts:121:7 › record page → its Koha record › passes axe (WCAG 2.1 A/AA)
+[147/796] [chromium] › e2e/koha-opac-links.spec.ts:130:7 › phone Explore sheet › lists the library account beside the Physical Library, as external
+[148/796] [chromium] › e2e/learning-paths.spec.ts:8:7 › Learning Paths — public catalogue › renders the hero and breadcrumbs on server render
+[149/796] [chromium] › e2e/learning-paths.spec.ts:18:7 › Learning Paths — public catalogue › server-rendered filtering reflects in initial HTML payload
+[150/796] [chromium] › e2e/learning-paths.spec.ts:25:7 › Learning Paths — public catalogue › renders SSR empty state when search yields 0 matches or catalogue is unseeded
+[151/796] [chromium] › e2e/learning-paths.spec.ts:30:7 › Learning Paths — public catalogue › a draft/unknown path slug is not publicly reachable
+[152/796] [chromium] › e2e/learning-paths.spec.ts:35:7 › Learning Paths — public catalogue › Khmer catalogue renders under /km with localized breadcrumbs
+[153/796] [chromium] › e2e/mobile-motion.spec.ts:63:7 › reading progress › is CSS only and follows the scroll position
+[154/796] [chromium] › e2e/mobile-motion.spec.ts:87:7 › reading progress › is not drawn for a reader who prefers reduced motion
+[155/796] [chromium] › e2e/mobile-motion.spec.ts:96:7 › startup screen › covers the first document of a session only, with a 2 s failsafe
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[156/796] [chromium] › e2e/mobile-motion.spec.ts:109:7 › connectivity › says so when the connection drops and when it returns, clear of the tab bar
+[157/796] [chromium] › e2e/mobile-motion.spec.ts:138:7 › recently viewed › a book you opened is listed on the downloads page and the offline fallback
+[158/796] [chromium] › e2e/mobile-motion.spec.ts:166:7 › cover fade-in › never leaves a loaded cover transparent
+[159/796] [chromium] › e2e/mobile-motion.spec.ts:324:7 › scroll reveal › a card below the fold is transparent until it arrives, and opaque 140 px in
+[160/796] [chromium] › e2e/mobile-motion.spec.ts:337:7 › scroll reveal › every .reveal on the homepage is driven by the page's scroll, not a box that never scrolls
+[161/796] [chromium] › e2e/mobile-motion.spec.ts:358:7 › scroll reveal › under reduced motion nothing is hidden and nothing moves
+[162/796] [chromium] › e2e/mobile-motion.spec.ts:369:7 › page transitions › a tab-bar navigation animates nothing; a link in the page fades
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[163/796] [chromium] › e2e/mobile-motion.spec.ts:439:7 › page transitions › no blank frame between two pages — in-app, back and forward — and direct loads render
+[164/796] [chromium] › e2e/mobile-shell.spec.ts:33:7 › phone shell at 360 px › five labelled tabs, Search in the centre, every target at least 44 px
+[165/796] [chromium] › e2e/mobile-shell.spec.ts:53:7 › phone shell at 360 px › the indicator slides, by transform only, to the tab that owns the route
+[166/796] [chromium] › e2e/mobile-shell.spec.ts:74:7 › phone shell at 360 px › Search opens the overlay with the field focused — one tap, no navigation
+[167/796] [chromium] › e2e/mobile-shell.spec.ts:91:7 › phone shell at 360 px › the top bar's search button opens the same overlay
+[168/796] [chromium] › e2e/mobile-shell.spec.ts:99:7 › phone shell at 360 px › a submitted query goes to the search page
+[169/796] [chromium] › e2e/mobile-shell.spec.ts:109:7 › phone shell at 360 px › the top bar is sticky, steps aside on scroll-down and returns on scroll-up
+[170/796] [chromium] › e2e/mobile-shell.spec.ts:140:7 › phone shell at 360 px › Explore leads with Learning Paths; Saved and More carry what the drawer did
+[171/796] [chromium] › e2e/mobile-shell.spec.ts:167:7 › phone shell at 360 px › a direct load of a Khmer URL lights the right tab, labelled in Khmer
+[172/796] [chromium] › e2e/mobile-shell.spec.ts:204:7 › pushed screens at 390 px: Back and the page title › Back on a pushed screen, and never on a tab root
+[173/796] [chromium] › e2e/mobile-shell.spec.ts:217:7 › pushed screens at 390 px: Back and the page title › landed from outside the site: Back goes UP to the collection
+[174/796] [chromium] › e2e/mobile-shell.spec.ts:224:7 › pushed screens at 390 px: Back and the page title › arrived from inside the site: Back is a history Back, to where the reader was
+[175/796] [chromium] › e2e/mobile-shell.spec.ts:233:7 › pushed screens at 390 px: Back and the page title › without the Navigation API, a count of in-app navigations decides the same way
+[176/796] [chromium] › e2e/mobile-shell.spec.ts:248:7 › pushed screens at 390 px: Back and the page title › once the heading is under the bar, the bar carries the page's title — its first line
+[177/796] [chromium] › e2e/mobile-shell.spec.ts:282:7 › pushed screens at 390 px: Back and the page title › Khmer: the Back label and the title are Khmer
+[178/796] [chromium] › e2e/mobile-shell.spec.ts:323:7 › sheets pull down to close › a long pull closes the sheet; a short one springs back
+[179/796] [chromium] › e2e/mobile-shell.spec.ts:335:7 › sheets pull down to close › a fast, short flick closes it; the same pull held before the lift does not
+[180/796] [chromium] › e2e/mobile-shell.spec.ts:349:7 › sheets pull down to close › a list scrolled down scrolls first; the sheet does not move
+[181/796] [chromium] › e2e/mobile-shell.spec.ts:369:7 › sheets pull down to close › the close button and Escape still close it
+[182/796] [chromium] › e2e/mobile-shell.spec.ts:403:7 › tab bar: tapping the current tab goes to the top › Home on Home scrolls to the top, with no navigation
+[183/796] [chromium] › e2e/mobile-shell.spec.ts:423:7 › tab bar: tapping the current tab goes to the top › under reduced motion the jump is instant
+[184/796] [chromium] › e2e/mobile-shell.spec.ts:431:7 › tab bar: tapping the current tab goes to the top › a modified click on the current tab is left to the browser
+[185/796] [chromium] › e2e/mobile-shell.spec.ts:453:7 › tab bar: tapping the current tab goes to the top › a long press on a tab selects nothing and opens no link menu
+[186/796] [chromium] › e2e/mobile-shell.spec.ts:472:7 › desktop at 1280 px is untouched › a pushed screen draws no Back and no title swap
+[187/796] [chromium] › e2e/mobile-shell.spec.ts:479:7 › desktop at 1280 px is untouched › no tab bar, no sticky phone header, the full navigation
+[188/796] [chromium] › e2e/navbar-responsive.spec.ts:32:7 › Responsive navbar › km @1366: no overflow, actions stay on-screen
+[189/796] [chromium] › e2e/navbar-responsive.spec.ts:41:7 › Responsive navbar › km @1024: overflow items collapse into More and stay reachable
+[190/796] [chromium] › e2e/navbar-responsive.spec.ts:73:7 › Responsive navbar › en @1280: every top-level item fits without a More menu
+[191/796] [chromium] › e2e/navbar-responsive.spec.ts:96:7 › Responsive navbar › resizing while More is open removes it cleanly
+[192/796] [chromium] › e2e/navbar-responsive.spec.ts:110:7 › Responsive navbar › km @390: compact header — the brand and search, no drawer, no overflow
+[193/796] [chromium] › e2e/offline-reading.spec.ts:137:9 › offline reading › saving › stores a VERIFIED copy under ?offline=1, findable by the bare reader URL
+[194/796] [chromium] › e2e/offline-reading.spec.ts:161:9 › offline reading › saving › a failing download leaves NO record and NO partial cache entry
+[195/796] [chromium] › e2e/offline-reading.spec.ts:184:9 › offline reading › saving › reading a book ONLINE does not put it in offline storage
+
+[WebServer] [browser] Offline save failed: OfflineSaveError: HTTP 500
+[WebServer]     at downloadOfflineBook (lib/offline.ts:535:27)
+[WebServer]     at async OfflineSaveButton.useCallback[save] (components/ui/pwa/OfflineSaveButton.tsx:68:7)
+[WebServer]     at async handleClick (components/ui/pwa/OfflineSaveButton.tsx:114:5)
+[WebServer]   533 |   }
+[WebServer]   534 |
+[WebServer] > 535 |   if (!response.ok) throw new OfflineSaveError("server", `HTTP ${response.status}`);
+[WebServer]       |                           ^
+[WebServer]   536 |
+[WebServer]   537 |   // An HTML body here means a login page or an error page, not a book. Storing
+[WebServer]   538 |   // it would produce a "saved" book that renders as a broken document. (components/ui/pwa/OfflineSaveButton.tsx:87:15)
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[196/796] [chromium] › e2e/offline-reading.spec.ts:205:9 › offline reading › the offline library › lists a saved book as available and links to the offline reader
+[197/796] [chromium] › e2e/offline-reading.spec.ts:218:9 › offline reading › the offline library › detects a record whose bytes are gone and offers a re-download
+[198/796] [chromium] › e2e/offline-reading.spec.ts:228:9 › offline reading › the offline library › removing a book deletes the cached bytes, not just the record
+[199/796] [chromium] › e2e/offline-reading.spec.ts:245:9 › offline reading › the offline reader › renders the saved PDF from Cache Storage with the file endpoint dead
+[200/796] [chromium] › e2e/offline-reading.spec.ts:266:9 › offline reading › the offline reader › page navigation works on the saved copy
+[201/796] [chromium] › e2e/offline-reading.spec.ts:282:9 › offline reading › the offline reader › explains itself when the bytes are missing instead of failing blankly
+[202/796] [chromium] › e2e/offline-reading.spec.ts:290:9 › offline reading › the offline reader › an unknown id is a clear message, not a crash
+[203/796] [chromium] › e2e/offline-reading.spec.ts:295:9 › offline reading › the offline reader › fits a phone viewport without sideways scrolling
+[204/796] [chromium] › e2e/offline-reading.spec.ts:310:9 › offline reading › with the network switched off › reloads and reads a saved book with no connection
+[205/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /
+[206/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/
+[207/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /books
+[208/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/books
+[209/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /theses
+[210/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/theses
+[211/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /catalogs
+[212/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/catalogs
+[213/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /contact
+[214/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/contact
+[215/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /
+[216/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/
+[217/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /books
+[218/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/books
+[219/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /theses
+[220/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/theses
+[221/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /catalogs
+[222/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/catalogs
+[223/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /contact
+[224/796] [chromium] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/contact
+[225/796] [chromium] › e2e/reader-interaction.spec.ts:73:7 › reader interaction cost › zoom stays bounded and re-sharpens the page being read first
+[chromium] › e2e/reader-interaction.spec.ts:73:7 › reader interaction cost › zoom stays bounded and re-sharpens the page being read first
+
+[reader-zoom chromium] 175%: 115ms 4p 23.4MB | 200%: 138ms 4p 30.6MB | 250%: 125ms 4p 24.2MB | 200%: 117ms 4p 30.6MB | 175%: 98ms 4p 11.7MB | 150%: 196ms 4p 17.2MB
+
+[226/796] [chromium] › e2e/reader-interaction.spec.ts:117:7 › reader interaction cost › rotation keeps the page, the page count and the mounted window
+[227/796] [chromium] › e2e/reader-interaction.spec.ts:147:7 › reader interaction cost › the thumbnail panel renders a window, not a book
+[chromium] › e2e/reader-interaction.spec.ts:147:7 › reader interaction cost › the thumbnail panel renders a window, not a book
+
+[reader-thumbs chromium] before 7 canvases → peak 13 (26.3 MB) → after 7
+
+[228/796] [chromium] › e2e/reader-interaction.spec.ts:183:7 › reader interaction cost › search over 500 pages stays cancellable and never blocks the reader
+[chromium] › e2e/reader-interaction.spec.ts:183:7 › reader interaction cost › search over 500 pages stays cancellable and never blocks the reader
+
+[reader-search chromium] refined search over 500 pages: 769 ms, 2 pages mounted, 10.8 MB canvas
+
+[229/796] [chromium] › e2e/reader-interaction.spec.ts:216:7 › reader interaction cost › touch gestures: swipe turns a page, double tap zooms, a zoomed swipe pans
+[230/796] [chromium] › e2e/reader-performance.spec.ts:205:7 › PDF reader — production performance › long session on a 500-page book stays bounded and does not download the book
+[chromium] › e2e/reader-performance.spec.ts:205:7 › PDF reader — production performance › long session on a 500-page book stays bounded and does not download the book
+
+[reader-perf chromium] open: mounted=8 canvases=9/43.2MB nodes=3315 listeners=785 heap=17MB objURLs=0 timers=5 reqs=3 MB=1.71 (3491 ms)
+  page 20: mounted=8 canvases=9/43.2MB nodes=3346 listeners=789 heap=17.4MB objURLs=0 timers=4 reqs=5 MB=2.71 (221 ms)
+  page 50: mounted=8 canvases=9/43.2MB nodes=3346 listeners=789 heap=17.6MB objURLs=0 timers=4 reqs=7 MB=3.71 (195 ms)
+  page 100: mounted=8 canvases=9/43.2MB nodes=3344 listeners=789 heap=17.7MB objURLs=0 timers=4 reqs=8 MB=4.21 (71 ms)
+  page 200: mounted=8 canvases=9/43.2MB nodes=3346 listeners=789 heap=17.8MB objURLs=0 timers=4 reqs=10 MB=5.21 (236 ms)
+  page 300: mounted=8 canvases=9/43.2MB nodes=3346 listeners=789 heap=17.9MB objURLs=0 timers=4 reqs=11 MB=5.71 (210 ms)
+  page 400: mounted=8 canvases=9/43.2MB nodes=3346 listeners=789 heap=17.2MB objURLs=0 timers=4 reqs=13 MB=6.71 (202 ms)
+  page 500: mounted=7 canvases=8/37.8MB nodes=3332 listeners=789 heap=17.3MB objURLs=0 timers=4 reqs=14 MB=7.21 (178 ms)
+  zoom ×2: mounted=7 canvases=8/53.5MB nodes=3333 listeners=789 heap=17.4MB objURLs=0 timers=5 reqs=14 MB=7.21 (833 ms)
+  rotate 90°: mounted=8 canvases=9/61.2MB nodes=3358 listeners=790 heap=17.4MB objURLs=0 timers=3 reqs=14 MB=7.21 (770 ms)
+  search: mounted=4 canvases=5/30.6MB nodes=3363 listeners=808 heap=18.3MB objURLs=0 timers=6 reqs=31 MB=15.71 (1188 ms)
+  panel closed: mounted=6 canvases=7/45.9MB nodes=3350 listeners=808 heap=18.1MB objURLs=0 timers=5 reqs=31 MB=15.71
+  back to 400: mounted=8 canvases=9/61.2MB nodes=3347 listeners=802 heap=18.3MB objURLs=0 timers=4 reqs=42 MB=21.21 (288 ms)
+
+[231/796] [chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 10 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 10 MB scanned book paints page 1 for a bounded number of bytes and stops there
+
+[reader-perf chromium] 10 MB: first paint 4152 ms, open cost 18 requests / 11.26 MB, then 0 requests / 0 MB while idle
+
+[232/796] [chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 25 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 25 MB scanned book paints page 1 for a bounded number of bytes and stops there
+
+[reader-perf chromium] 25 MB: first paint 4342 ms, open cost 9 requests / 6.46 MB, then 0 requests / 0 MB while idle
+
+[233/796] [chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 50 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 50 MB scanned book paints page 1 for a bounded number of bytes and stops there
+
+[reader-perf chromium] 50 MB: first paint 5061 ms, open cost 11 requests / 7.41 MB, then 0 requests / 0 MB while idle
+
+[234/796] [chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 75 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 75 MB scanned book paints page 1 for a bounded number of bytes and stops there
+
+[reader-perf chromium] 75 MB: first paint 4489 ms, open cost 11 requests / 7.37 MB, then 0 requests / 0 MB while idle
+
+[235/796] [chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 100 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[chromium] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 100 MB scanned book paints page 1 for a bounded number of bytes and stops there
+
+[reader-perf chromium] 100 MB: first paint 3841 ms, open cost 11 requests / 7.39 MB, then 0 requests / 0 MB while idle
+
+[236/796] [chromium] › e2e/reader-performance.spec.ts:382:7 › PDF reader — production performance › a document whose page dictionaries are scattered is walked at load — a pdf.js property, recorded
+[chromium] › e2e/reader-performance.spec.ts:382:7 › PDF reader — production performance › a document whose page dictionaries are scattered is walked at load — a pdf.js property, recorded
+
+[reader-perf chromium] scattered layout: 21 ranges, 11.45 MB of 10.0 MB
+
+[237/796] [chromium] › e2e/reader-performance.spec.ts:417:7 › PDF reader — production performance › network drop: the current page stays, nothing is spammed, and reading resumes when the link returns
+
+[WebServer] [browser] Warning: UnknownErrorException: Failed to fetch 
+
+[WebServer] [browser] Warning: UnknownErrorException: Failed to fetch 
+[238/796] (retries) [chromium] › e2e/reader-performance.spec.ts:417:7 › PDF reader — production performance › network drop: the current page stays, nothing is spammed, and reading resumes when the link returns (retry #1)
+[239/796] (retries) [chromium] › e2e/reader-performance.spec.ts:417:7 › PDF reader — production performance › network drop: the current page stays, nothing is spammed, and reading resumes when the link returns (retry #2)
+  1) [chromium] › e2e/reader-performance.spec.ts:417:7 › PDF reader — production performance › network drop: the current page stays, nothing is spammed, and reading resumes when the link returns 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator:  locator('[data-page="150"] canvas').first()
+    Expected: visible
+    Received: hidden
+    Timeout:  120000ms
+
+    Call log:
+      - Expect "toBeVisible" with timeout 120000ms
+      - waiting for locator('[data-page="150"] canvas').first()
+        235 × locator resolved to <canvas dir="ltr" width="1000" height="1415" class="react-pdf__Page__canvas"></canvas>
+            - unexpected value "hidden"
+
+
+      479 |       await page.unroute("**/api/books/*/file*");
+      480 |       await routeBookFileTo(page, server);
+    > 481 |       await expect(page.locator('[data-page="150"] canvas').first()).toBeVisible({ timeout: 120_000 });
+          |                                                                      ^
+      482 |       // The position survived the reload — a scroll during the reload used to
+      483 |       // read the collapsed content as "the end of the book".
+      484 |       await expect(pageIndicator(page)).toHaveAttribute("aria-label", `Page 150 of ${PAGES}`);
+        at /Users/mac/Downloads/e-library-ptec/.claude/worktrees/seo-fix-baseline/e2e/reader-performance.spec.ts:481:70
+
+    Error Context: test-results/reader-performance-PDF-rea-2058a-sumes-when-the-link-returns-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Test timeout of 480000ms exceeded.
+
+    TypeError: expect(received).toMatch(expected)
+
+    Matcher error: received value must be a string
+
+    Received has value: null
+
+      473 |         .catch(() => null);
+      474 |       report.stuckBadge = stuckBadge;
+    > 475 |       expect(stuckBadge, "indicator while the file is unreachable").toMatch(/Offline|Reconnect|ក្រៅ|តភ្ជាប់/);
+          |                                                                     ^
+      476 |
+      477 |       // The file comes back. Recovery must be automatic: no button, no reload
+      478 |       // by the reader, and the page they asked for must actually paint.
+        at /Users/mac/Downloads/e-library-ptec/.claude/worktrees/seo-fix-baseline/e2e/reader-performance.spec.ts:475:69
+
+    Error Context: test-results/reader-performance-PDF-rea-2058a-sumes-when-the-link-returns-chromium-retry1/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/reader-performance-PDF-rea-2058a-sumes-when-the-link-returns-chromium-retry1/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/reader-performance-PDF-rea-2058a-sumes-when-the-link-returns-chromium-retry1/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Retry #2 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Test timeout of 480000ms exceeded.
+
+    TypeError: expect(received).toMatch(expected)
+
+    Matcher error: received value must be a string
+
+    Received has value: null
+
+      473 |         .catch(() => null);
+      474 |       report.stuckBadge = stuckBadge;
+    > 475 |       expect(stuckBadge, "indicator while the file is unreachable").toMatch(/Offline|Reconnect|ក្រៅ|តភ្ជាប់/);
+          |                                                                     ^
+      476 |
+      477 |       // The file comes back. Recovery must be automatic: no button, no reload
+      478 |       // by the reader, and the page they asked for must actually paint.
+        at /Users/mac/Downloads/e-library-ptec/.claude/worktrees/seo-fix-baseline/e2e/reader-performance.spec.ts:475:69
+
+    Error Context: test-results/reader-performance-PDF-rea-2058a-sumes-when-the-link-returns-chromium-retry2/error-context.md
+
+
+[240/796] [chromium] › e2e/reader-ux.spec.ts:108:7 › PDF reader › paints page 1 promptly and never mounts the whole book
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[241/796] [chromium] › e2e/reader-ux.spec.ts:138:7 › PDF reader › HUD hides after inactivity, returns on movement, and is inert while hidden
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[242/796] [chromium] › e2e/reader-ux.spec.ts:173:7 › PDF reader › page navigation: keyboard, Go to page with clamping, Escape
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[243/796] [chromium] › e2e/reader-ux.spec.ts:195:7 › PDF reader › focus reading mode fills the viewport and Escape leaves it
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[244/796] [chromium] › e2e/reader-ux.spec.ts:207:7 › PDF reader › search finds text across pages and highlights the active match
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[245/796] [chromium] › e2e/reader-ux.spec.ts:218:7 › PDF reader › bookmarks persist and resume returns to the exact page with a prompt
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[246/796] [chromium] › e2e/reader-ux.spec.ts:248:7 › PDF reader › every HUD control is touch-sized on a phone and the panel is a bottom sheet
+[247/796] [chromium] › e2e/reader-ux.spec.ts:271:7 › PDF reader › HUD buttons obey their breakpoint classes at both widths
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[248/796] [chromium] › e2e/reader-ux.spec.ts:318:7 › PDF reader › no horizontal overflow at the narrow phone widths
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[249/796] [chromium] › e2e/reader-ux.spec.ts:368:7 › PDF reader on touch › a tap on the page toggles the controls
+[250/796] [chromium] › e2e/reader-ux.spec.ts:384:7 › PDF reader on touch › a finger scroll down hides the controls; scrolling back up does not return them
+[251/796] [chromium] › e2e/reader-ux.spec.ts:403:7 › PDF reader on touch › a finger scroll does not bring hidden controls back
+[252/796] [chromium] › e2e/reader-ux.spec.ts:412:7 › PDF reader on touch › focus mode takes the whole screen, and leaving fullscreen leaves focus mode
+[253/796] [chromium] › e2e/reader-ux.spec.ts:427:7 › PDF reader on touch › single-page mode: a tap on the page edge turns the page
+[254/796] [chromium] › e2e/reader-ux.spec.ts:460:7 › PDF reader scrubber on phones › a finger drag to three quarters lands there, once, and the bars stay up
+[255/796] [chromium] › e2e/reader-ux.spec.ts:489:7 › PDF reader scrubber on phones › ArrowRight on the focused slider commits one page
+[256/796] [chromium] › e2e/reader-zoom-anchor.spec.ts:118:7 › reader zoom keeps the text under the fingers › a pinch at page 150 of 300 stays on the same spot of page 150
+[257/796] [chromium] › e2e/reader-zoom-anchor.spec.ts:134:7 › reader zoom keeps the text under the fingers › stepping the zoom presets keeps the page (the 75 % → 100 % case)
+[258/796] [chromium] › e2e/reader-zoom-anchor.spec.ts:163:7 › reader zoom keeps the text under the fingers › zooming OUT deep in the book keeps the page (the content shrinks under it)
+[259/796] [chromium] › e2e/resource-stats.spec.ts:136:7 › homepage statistics › the total equals the sum of the categories shown beside it
+[260/796] [chromium] › e2e/resource-stats.spec.ts:153:7 › homepage statistics › no statistic renders two numbers run together
+[261/796] [chromium] › e2e/resource-stats.spec.ts:168:7 › homepage statistics › statistics are a labelled description list for assistive tech
+[262/796] [chromium] › e2e/resource-stats.spec.ts:179:7 › homepage statistics › renders in Khmer with the same figures
+[263/796] [chromium] › e2e/resource-stats.spec.ts:201:7 › listing totals match the homepage categories › /books total equals the homepage E-books figure
+[264/796] [chromium] › e2e/resource-stats.spec.ts:213:7 › listing totals match the homepage categories › /theses total equals the homepage Theses figure
+[265/796] [chromium] › e2e/resource-stats.spec.ts:225:7 › listing totals match the homepage categories › /journals total equals the homepage journal-articles figure
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[266/796] [chromium] › e2e/resource-stats.spec.ts:240:7 › filtered counts are distinguished from global totals › /books shows 'N of M' once a filter narrows the list
+[267/796] [chromium] › e2e/resource-stats.spec.ts:260:7 › filtered counts are distinguished from global totals › paging does not change the stated total
+[268/796] [chromium] › e2e/resource-stats.spec.ts:268:7 › filtered counts are distinguished from global totals › the physical catalog is counted separately from digital resources
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[269/796] [chromium] › e2e/resource-stats.spec.ts:280:7 › search results reflect the query, not the collection › a narrow query does not report the global total
+[270/796] [chromium] › e2e/search-facets.spec.ts:71:7 › Search facets › filtering narrows results, updates counts, survives refresh, back undoes it
+[271/796] [chromium] › e2e/search-facets.spec.ts:108:7 › Search facets › a shared filtered URL loads pre-filtered
+[272/796] [chromium] › e2e/search-facets.spec.ts:165:7 › Search — Learning Paths › a learning path appears in All results with its badge and metadata
+[273/796] [chromium] › e2e/search-facets.spec.ts:182:7 › Search — Learning Paths › the Learning Paths tab filters to ?type=learning_path
+[274/796] [chromium] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security sends an anonymous visitor to the admin login
+[275/796] [chromium] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security/incidents sends an anonymous visitor to the admin login
+[276/796] [chromium] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security/incidents/SEC-20260831-001 sends an anonymous visitor to the admin login
+[277/796] [chromium] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security/events sends an anonymous visitor to the admin login
+[278/796] [chromium] › e2e/security-console.spec.ts:48:7 › security console is not reachable without a session › the console is never indexable
+[279/796] [chromium] › e2e/security-console.spec.ts:65:7 › security APIs refuse unauthenticated callers › the detection pass refuses an unauthenticated caller
+
+[WebServer] [/api/cron/security-scan] CRON_SECRET is not configured
+[280/796] [chromium] › e2e/security-console.spec.ts:76:7 › security APIs refuse unauthenticated callers › a wrong bearer secret is refused too
+
+[WebServer] [/api/cron/security-scan] CRON_SECRET is not configured
+[281/796] [chromium] › e2e/security-console.spec.ts:83:7 › security APIs refuse unauthenticated callers › the pass never runs for an unauthenticated caller
+
+[WebServer] [/api/cron/security-scan] CRON_SECRET is not configured
+[282/796] [chromium] › e2e/security-console.spec.ts:96:7 › unrouted API paths are refused tersely › an unknown API path returns a bare 404
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:16:25.027Z","type":"enumeration","severity":4,"risk":1,"fingerprint":"enumeration:/api/v1/users","service":"api","where":"/api/v1/users","result":"blocked","actorType":"anonymous","detail":"unrouted API path (GET)","requestId":"9938917c-94c8-4d20-9158-659fa9ca5b8a"}
+[283/796] [chromium] › e2e/security-console.spec.ts:107:7 › unrouted API paths are refused tersely › a path matching an attack signature gets the same terse 404
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:16:25.070Z","type":"enumeration","severity":4,"risk":1,"fingerprint":"enumeration:/api/nothing-here","service":"api","where":"/api/nothing-here","result":"blocked","actorType":"anonymous","detail":"unrouted API path (GET)","requestId":"436f5a4e-a9bf-4941-978e-68e702e08d86"}
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:16:25.088Z","type":"injection_pattern","severity":3,"risk":30,"fingerprint":"injection:scanner.wellknown_probe:/api/.env","service":"api","where":"/api/.env","result":"blocked","actorType":"anonymous","target":"scanner.wellknown_probe","detail":"matched 1 signature class(es) on an unrouted API path","requestId":"a2b426ad-476a-41c6-bcda-88ccb923ef84"}
+[284/796] [chromium] › e2e/security-console.spec.ts:116:7 › unrouted API paths are refused tersely › a real API route is not shadowed by the catch-all
+[285/796] [chromium] › e2e/seo.spec.ts:14:7 › canonical homepage › /home 308-redirects to /
+[286/796] [chromium] › e2e/seo.spec.ts:20:7 › canonical homepage › /km/home 308-redirects to /km
+[287/796] [chromium] › e2e/seo.spec.ts:26:7 › canonical homepage › /en and /en/home collapse to / in a single hop
+[288/796] [chromium] › e2e/seo.spec.ts:34:7 › canonical homepage › / renders the homepage with a self-canonical and hreflang pair
+[289/796] [chromium] › e2e/seo.spec.ts:50:7 › canonical homepage › /km renders the Khmer homepage with a /km canonical (no trailing slash)
+[290/796] [chromium] › e2e/seo.spec.ts:60:7 › indexing controls › homepage is indexable in production-shaped output
+[291/796] [chromium] › e2e/seo.spec.ts:68:7 › indexing controls › admin login is noindex via meta and X-Robots-Tag
+[292/796] [chromium] › e2e/seo.spec.ts:74:7 › indexing controls › auth login is noindex
+[293/796] [chromium] › e2e/seo.spec.ts:80:7 › indexing controls › internal search results are noindex, follow
+[294/796] [chromium] › e2e/seo.spec.ts:87:7 › indexing controls › account surfaces send X-Robots-Tag noindex
+[295/796] [chromium] › e2e/seo.spec.ts:94:7 › indexing controls › filtered listings are noindex,follow; deep pages keep self-canonicals
+[296/796] [chromium] › e2e/seo.spec.ts:110:7 › robots.txt and sitemap › robots.txt allows crawling, disallows private paths, references the sitemap
+[297/796] [chromium] › e2e/seo.spec.ts:122:7 › robots.txt and sitemap › sitemap.xml lists the root homepage and never /home or private paths
+[298/796] [chromium] › e2e/seo.spec.ts:147:9 › subject and author hubs › /subjects is a real page with one H1 and reciprocal hreflang
+[299/796] [chromium] › e2e/seo.spec.ts:147:9 › subject and author hubs › /authors is a real page with one H1 and reciprocal hreflang
+[300/796] [chromium] › e2e/seo.spec.ts:169:7 › subject and author hubs › the Khmer hubs resolve and declare lang=km
+[301/796] [chromium] › e2e/seo.spec.ts:177:7 › subject and author hubs › both hubs are reachable from every page's footer
+[302/796] [chromium] › e2e/seo.spec.ts:187:7 › subject and author hubs › a subject page's breadcrumb points at the subject hub, in nav and JSON-LD
+[303/796] [chromium] › e2e/seo.spec.ts:216:7 › subject and author hubs › a subject hub below the depth bar is noindex, follow and out of the sitemap
+[304/796] [chromium] › e2e/seo.spec.ts:237:7 › subject and author hubs › every subject in the sitemap renders resources, not an empty page
+[305/796] [chromium] › e2e/seo.spec.ts:332:7 › Open Graph contract › / carries the full contract in English
+[306/796] [chromium] › e2e/seo.spec.ts:336:7 › Open Graph contract › /km carries the full contract in Khmer
+[307/796] [chromium] › e2e/seo.spec.ts:340:7 › Open Graph contract › a listing page carries it
+[308/796] [chromium] › e2e/seo.spec.ts:344:7 › Open Graph contract › the authors hub and an author profile carry it
+[309/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about carries it
+[310/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/team carries it
+[311/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/rules carries it
+[312/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/timings carries it
+[313/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/collection carries it
+[314/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/our-journey carries it
+[315/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/committee carries it
+[316/796] [chromium] › e2e/seo.spec.ts:370:9 › Open Graph contract › /contact carries it
+[317/796] [chromium] › e2e/seo.spec.ts:375:7 › Open Graph contract › the shared card declares the size it really is
+[318/796] [chromium] › e2e/seo.spec.ts:387:7 › Open Graph contract › a page serving the landscape card does not ask for a square crop
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[319/796] [chromium] › e2e/smoke.spec.ts:4:7 › PTEC Library Smoke Tests › homepage has expected elements
+[320/796] [chromium] › e2e/smoke.spec.ts:15:7 › PTEC Library Smoke Tests › catalogs page loads
+[321/796] [chromium] › e2e/smoke.spec.ts:22:7 › PTEC Library Smoke Tests › journals page loads
+[322/796] [chromium] › e2e/smoke.spec.ts:29:7 › PTEC Library Smoke Tests › unknown journal article slug shows not-found page
+[323/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238023578 → ស្រាវជ្រាវ
+[324/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238023578 → ស្រាវជ្រាវ
+[325/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238033853 → គរុកោសល្យ
+[326/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238033853 → គរុកោសល្យ
+[327/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238024978 → ស្រាវជ្រាវប្រតិបត្តិ
+[328/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238024978 → ស្រាវជ្រាវប្រតិបត្តិ
+[329/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238124806 → វិទ្យាសាស្ត្រ
+[330/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238124806 → វិទ្យាសាស្ត្រ
+[331/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238075501 → គណិតវិទ្យា
+[332/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238075501 → គណិតវិទ្យា
+[333/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238041127 → ភាសាអង់គ្លេសសិក្សា
+[334/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238041127 → ភាសាអង់គ្លេសសិក្សា
+[335/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238035277 → ស្រាវជ្រាវបែបគុណភាព
+[336/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238035277 → ស្រាវជ្រាវបែបគុណភាព
+[337/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238028353 → ស្ថិតិ-និងវិភាគទិន្នន័យ
+[338/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238028353 → ស្ថិតិ-និងវិភាគទិន្នន័យ
+[339/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238123460 → កម្មវិធីសិក្សា
+[340/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238123460 → កម្មវិធីសិក្សា
+[341/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781239299098 → កញ្ជប់គណិតវិទ្យា
+[342/796] [chromium] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781239299098 → កញ្ជប់គណិតវិទ្យា
+[343/796] [chromium] › e2e/subject-slug-redirect.spec.ts:56:9 › the redirect is a single hop › /subjects/book-1781238023578 resolves in exactly one redirect
+[344/796] [chromium] › e2e/subject-slug-redirect.spec.ts:56:9 › the redirect is a single hop › /subjects/book-1781238033853 resolves in exactly one redirect
+[345/796] [chromium] › e2e/subject-slug-redirect.spec.ts:56:9 › the redirect is a single hop › /subjects/book-1781238024978 resolves in exactly one redirect
+[346/796] [chromium] › e2e/subject-slug-redirect.spec.ts:71:7 › only the retired slugs are redirected › a live Khmer subject slug is served, not redirected
+[347/796] [chromium] › e2e/subject-slug-redirect.spec.ts:78:7 › only the retired slugs are redirected › an unrelated book-prefixed slug is not caught by a stray wildcard
+[348/796] [chromium] › e2e/thesis-abstract-reader.spec.ts:41:7 › Thesis abstract reader › opens fullscreen, traps focus, persists zoom, and closes with Escape
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[349/796] [chromium] › e2e/thesis-abstract-reader.spec.ts:63:7 › Thesis abstract reader › has no horizontal overflow and keeps 44px controls across viewports
+[350/796] [chromium] › e2e/thesis-abstract-reader.spec.ts:103:7 › Thesis abstract reader › exposes the Khmer reader and passes an open-dialog axe scan
+[351/796] [chromium] › e2e/thesis-record.spec.ts:90:7 › thesis record: every drawn action is one the server honours › anonymous, readable: sign in to read — and the file route agrees it must
+[352/796] [chromium] › e2e/thesis-record.spec.ts:100:7 › thesis record: every drawn action is one the server honours › profile incomplete: read online, no download — each exactly as the routes answer
+
+[WebServer] [theses/file] legacy R2 key "research/seed/reading-fluency-grade-3.pdf" but R2 is not configured
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:21:21.844Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/download","result":"blocked","actorType":"user","userId":"44444444-4444-4444-4444-444444444444"}
+[353/796] [chromium] › e2e/thesis-record.spec.ts:114:7 › thesis record: every drawn action is one the server honours › open: read online and download — both authorized
+
+[WebServer] [theses/file] legacy R2 key "research/seed/reading-fluency-grade-3.pdf" but R2 is not configured
+[354/796] [chromium] › e2e/thesis-record.spec.ts:124:7 › thesis record: every drawn action is one the server honours › Top 10: says why, draws no read control, and the file route refuses even a signed-in reader
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:21:27.567Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/file","result":"blocked","actorType":"user","userId":"55555555-5555-5555-5555-555555555555"}
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:21:27.919Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/download","result":"blocked","actorType":"user","userId":"55555555-5555-5555-5555-555555555555"}
+[355/796] [chromium] › e2e/thesis-record.spec.ts:140:7 › thesis record: every drawn action is one the server honours › library block: says so without inventing a rank, and the file route refuses
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:21:30.630Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/file","result":"blocked","actorType":"user","userId":"55555555-5555-5555-5555-555555555555"}
+[356/796] [chromium] › e2e/thesis-record.spec.ts:149:7 › thesis record: every drawn action is one the server honours › no file: says so, offers to request a copy, lists no full-text section
+[357/796] [chromium] › e2e/thesis-record.spec.ts:165:7 › thesis record: the page › one fact, one place: identity on the title page, the rest in the facts grid
+[358/796] [chromium] › e2e/thesis-record.spec.ts:177:7 › thesis record: the page › the section chips list only sections this record has, with counts
+[359/796] [chromium] › e2e/thesis-record.spec.ts:186:7 › thesis record: the page › the HTML carries no storage key — citations are built on the server
+[360/796] [chromium] › e2e/thesis-record.spec.ts:195:7 › thesis record: the page › the staff Edit link follows the registry: a librarian sees it
+[361/796] [chromium] › e2e/thesis-record.spec.ts:205:7 › thesis record: the page › …and a reader does not
+[362/796] [chromium] › e2e/thesis-record.spec.ts:213:7 › thesis record: the page › reads in Khmer on /km
+[363/796] [chromium] › e2e/thesis-record.spec.ts:221:7 › thesis record: phone › the first screen holds the title and the access panel's primary button
+[364/796] [chromium] › e2e/thesis-record.spec.ts:245:7 › thesis record: phone › once the panel scrolls away, the dock repeats its verb — and only its verb
+[365/796] [chromium] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › sign in: no WCAG 2.1 A/AA violations
+[366/796] [chromium] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › protected: no WCAG 2.1 A/AA violations
+[367/796] [chromium] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › no file: no WCAG 2.1 A/AA violations
+[368/796] [chromium] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › Khmer: no WCAG 2.1 A/AA violations
+[369/796] [chromium] › e2e/thesis-record.spec.ts:275:7 › thesis record: accessibility at this project's viewport › signed in (profile incomplete): no WCAG 2.1 A/AA violations
+[370/796] [chromium] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /books/<unknown> → 404
+[371/796] [chromium] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/books/<unknown> → 404
+[372/796] [chromium] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /theses/<unknown> → 404
+[373/796] [chromium] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/theses/<unknown> → 404
+[374/796] [chromium] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /journals/articles/<unknown> → 404
+[375/796] [chromium] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/journals/articles/<unknown> → 404
+[376/796] [chromium] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /journals/<unknown> → 404
+[377/796] [chromium] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/journals/<unknown> → 404
+[378/796] [chromium] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /catalogs/<unknown> → 404
+[379/796] [chromium] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/catalogs/<unknown> → 404
+[380/796] [chromium] › e2e/thesis-redirect.spec.ts:40:9 › retired /publications detail URLs › /publications/<unknown> → one 301 to /journals/articles/<unknown>, which is a real 404
+[381/796] [chromium] › e2e/thesis-redirect.spec.ts:40:9 › retired /publications detail URLs › /km/publications/<unknown> → one 301 to /km/journals/articles/<unknown>, which is a real 404
+[382/796] [chromium] › e2e/thesis-redirect.spec.ts:53:7 › legacy thesis id URLs › unknown UUID id → 404 (no 500, no redirect loop)
+[383/796] [chromium] › e2e/thesis-redirect.spec.ts:58:7 › legacy thesis id URLs › a published thesis's UUID 301s to its canonical slug
+[384/796] [chromium] › e2e/unified-discovery.spec.ts:77:7 › Unified discovery — one search over both libraries › All blends both libraries with format badges; a print card sends the reader to the desk
+[385/796] [chromium] › e2e/unified-discovery.spec.ts:92:7 › Unified discovery — one search over both libraries › the Physical library scope asks for print only and survives a refresh
+[386/796] [chromium] › e2e/unified-discovery.spec.ts:109:7 › Unified discovery — one search over both libraries › an old ?type=catalog link lands in the Physical library
+[387/796] [chromium] › e2e/unified-discovery.spec.ts:115:7 › Unified discovery — one search over both libraries › Load more APPENDS the next page, without a navigation
+[388/796] [chromium] › e2e/unified-discovery.spec.ts:132:7 › Unified discovery — one search over both libraries › Subject is one DDC class filter over both libraries
+[389/796] [chromium] › e2e/unified-discovery.spec.ts:151:7 › Unified discovery — the first page is server-rendered › a document load arrives with results, and the client does not search it again
+[390/796] [chromium] › e2e/unified-discovery.spec.ts:162:7 › Unified discovery — the first page is server-rendered › without the app bundle: results, the scope switch and the search form all work
+[391/796] [chromium] › e2e/url-redirects.spec.ts:29:7 › the edge answers a retired URL › a 301 lands on a live page in one hop
+[392/796] [chromium] › e2e/url-redirects.spec.ts:38:7 › the edge answers a retired URL › the locale and the query string survive the redirect
+[393/796] [chromium] › e2e/url-redirects.spec.ts:46:7 › the edge answers a retired URL › a Khmer old slug redirects, encoded once
+[394/796] [chromium] › e2e/url-redirects.spec.ts:53:7 › the edge answers a retired URL › a deliberate removal is a 410 with noindex, in both languages
+[395/796] [chromium] › e2e/url-redirects.spec.ts:64:7 › the edge answers a retired URL › an unknown slug is still a 404
+[396/796] [chromium] › e2e/url-redirects.spec.ts:69:7 › the edge answers a retired URL › a live book is untouched
+[397/796] [chromium] › e2e/url-redirects.spec.ts:98:7 › the triggers capture every way a URL dies › a category rename leaves a 301, and renaming it back succeeds (C2)
+[398/796] [chromium] › e2e/url-redirects.spec.ts:123:7 › the triggers capture every way a URL dies › a book that leaves the site is queued, with its aliases; coming back clears them
+[399/796] [chromium] › e2e/url-redirects.spec.ts:157:7 › the triggers capture every way a URL dies › a chain X → A, A → B collapses to X → B
+[400/796] [chromium] › e2e/url-redirects.spec.ts:176:7 › the triggers capture every way a URL dies › anon reads the decision and nothing else
+[401/796] [Mobile Chrome] › e2e/a11y.spec.ts:44:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › homepage
+[402/796] [Mobile Chrome] › e2e/a11y.spec.ts:49:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › search page
+[403/796] [Mobile Chrome] › e2e/a11y.spec.ts:55:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › books listing page
+[404/796] [Mobile Chrome] › e2e/a11y.spec.ts:60:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › book detail page
+[405/796] [Mobile Chrome] › e2e/a11y.spec.ts:69:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › posts listing page
+[406/796] [Mobile Chrome] › e2e/a11y.spec.ts:74:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › post detail page
+[407/796] [Mobile Chrome] › e2e/a11y.spec.ts:83:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › thesis detail page
+[408/796] [Mobile Chrome] › e2e/a11y.spec.ts:92:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › PDF reader
+
+[WebServer] [browser] Image with src "/hero/ptec-library-960.jpg" has "fill" but is missing "sizes" prop. Please add it to improve page performance. Read more: https://nextjs.org/docs/api-reference/next/image#sizes
+[409/796] [Mobile Chrome] › e2e/a11y.spec.ts:116:7 › Accessibility (axe-core, WCAG 2.1 A/AA) › homepage — Khmer locale
+[410/796] [Mobile Chrome] › e2e/a11y.spec.ts:133:7 › Accessibility — dark theme › homepage (dark)
+[411/796] [Mobile Chrome] › e2e/a11y.spec.ts:138:7 › Accessibility — dark theme › search page (dark)
+[412/796] [Mobile Chrome] › e2e/a11y.spec.ts:144:7 › Accessibility — dark theme › post detail page (dark)
+[413/796] [Mobile Chrome] › e2e/a11y.spec.ts:153:7 › Accessibility — dark theme › book detail page (dark)
+[414/796] [Mobile Chrome] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › books listing — resting state
+[415/796] [Mobile Chrome] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › about — resting state
+[416/796] [Mobile Chrome] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › contact — resting state
+[417/796] [Mobile Chrome] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › privacy — resting state
+[418/796] [Mobile Chrome] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › borrow policy — resting state
+[419/796] [Mobile Chrome] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › privacy (Khmer) — resting state
+[420/796] [Mobile Chrome] › e2e/a11y.spec.ts:254:9 › ARIA references resolve › borrow policy (Khmer) — resting state
+[421/796] [Mobile Chrome] › e2e/a11y.spec.ts:261:7 › ARIA references resolve › search popups reference their listbox WHILE OPEN
+[422/796] [Mobile Chrome] › e2e/a11y.spec.ts:278:7 › ARIA references resolve › the filter sheet references its dialog while open
+[423/796] [Mobile Chrome] › e2e/about-nav.spec.ts:4:7 › About navigation › desktop popover is grouped, keyboard-friendly, and route-aware
+[424/796] [Mobile Chrome] › e2e/about-nav.spec.ts:45:7 › About navigation › phone More sheet presents About as an accordion
+[425/796] [Mobile Chrome] › e2e/abstract-reader.spec.ts:35:7 › Publication abstract reader › opens without the native Fullscreen API, traps focus, persists zoom, and closes with Escape
+[426/796] [Mobile Chrome] › e2e/abstract-reader.spec.ts:57:7 › Publication abstract reader › has no horizontal overflow and keeps 44px controls at supported viewport sizes
+[427/796] [Mobile Chrome] › e2e/abstract-reader.spec.ts:97:7 › Publication abstract reader › exposes the localized Khmer reader and passes an open-dialog axe scan
+[428/796] [Mobile Chrome] › e2e/ai-research.spec.ts:52:7 › research assistant › answers a question about the book in front of you, and shows the page
+[429/796] [Mobile Chrome] › e2e/ai-research.spec.ts:67:7 › research assistant › a source can be copied as a citation and kept
+[430/796] [Mobile Chrome] › e2e/ai-research.spec.ts:85:7 › research assistant › says it has no evidence rather than inventing some
+[431/796] [Mobile Chrome] › e2e/ai-research.spec.ts:94:7 › research assistant › answers a Khmer question and still cites the English source
+[432/796] [Mobile Chrome] › e2e/ai-research.spec.ts:104:7 › research assistant › a citation request is answered from catalogue metadata
+[433/796] [Mobile Chrome] › e2e/announcement-banner.spec.ts:52:7 › announcement banner › is in the server's HTML, not added after hydration
+[434/796] [Mobile Chrome] › e2e/announcement-banner.spec.ts:61:7 › announcement banner › nothing moves after load, for a first-time visitor
+[435/796] [Mobile Chrome] › e2e/announcement-banner.spec.ts:70:7 › announcement banner › a link clicked the instant the page loads still navigates
+[436/796] [Mobile Chrome] › e2e/announcement-banner.spec.ts:82:7 › announcement banner › a dismissed banner is never painted again, and still nothing moves
+[437/796] [Mobile Chrome] › e2e/announcement-banner.spec.ts:104:7 › announcement banner › dismissing hides it and remembers across a reload
+[438/796] [Mobile Chrome] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review sends an anonymous visitor to the admin login
+[439/796] [Mobile Chrome] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review?language=km sends an anonymous visitor to the admin login
+[440/796] [Mobile Chrome] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review?language=en&status=verified sends an anonymous visitor to the admin login
+[441/796] [Mobile Chrome] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review/00000000-0000-4000-8000-000000000000?language=km sends an anonymous visitor to the admin login
+[442/796] [Mobile Chrome] › e2e/catalog-review.spec.ts:25:9 › catalog review is not reachable without a session › /admin/catalogs/review/duplicates?language=en sends an anonymous visitor to the admin login
+[443/796] [Mobile Chrome] › e2e/catalogs.spec.ts:37:7 › search before the app bundle loads › the form submits the query and the scope as URL parameters
+[444/796] [Mobile Chrome] › e2e/catalogs.spec.ts:50:7 › search before the app bundle loads › a scoped search that misses offers to search every field
+[445/796] [Mobile Chrome] › e2e/catalogs.spec.ts:57:7 › search before the app bundle loads › an empty result points to the digital library with the same query
+[446/796] [Mobile Chrome] › e2e/catalogs.spec.ts:63:7 › search before the app bundle loads › an ISBN search reaches the ISBN column only
+[447/796] [Mobile Chrome] › e2e/catalogs.spec.ts:76:7 › facets › category pills carry counts and filter to what they count
+[448/796] [Mobile Chrome] › e2e/catalogs.spec.ts:88:7 › facets › language pills are disjunctive: choosing one keeps the other's count
+[449/796] [Mobile Chrome] › e2e/catalogs.spec.ts:97:7 › facets › every sort is reachable on a phone
+[450/796] [Mobile Chrome] › e2e/catalogs.spec.ts:108:7 › record page › holdings say where, whether and which copy — its barcode (PTEC, 2026-10-04)
+[451/796] [Mobile Chrome] › e2e/catalogs.spec.ts:122:7 › search by a copy's barcode and by keyword (PTEC, 2026-10-04) › a copy's barcode finds its record, in any case
+[452/796] [Mobile Chrome] › e2e/catalogs.spec.ts:129:7 › search by a copy's barcode and by keyword (PTEC, 2026-10-04) › a keyword finds its record where only the keywords hold it
+[453/796] [Mobile Chrome] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs
+[454/796] [Mobile Chrome] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /km/catalogs
+[455/796] [Mobile Chrome] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs?q=Teaching&in=title&category=Education
+[456/796] [Mobile Chrome] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs?q=zzqqxxnotarealterm
+[457/796] [Mobile Chrome] › e2e/catalogs.spec.ts:151:9 › accessibility (axe, WCAG 2.1 A/AA) › /catalogs/teaching-practice-handbook
+[458/796] [Mobile Chrome] › e2e/committee.spec.ts:17:7 › Library Committee — public page › renders the committee grouped by section, and hides the draft seat
+[459/796] [Mobile Chrome] › e2e/committee.spec.ts:35:7 › Library Committee — public page › links a member to their existing staff profile
+[460/796] [Mobile Chrome] › e2e/committee.spec.ts:56:7 › Library Committee — public page › publishes no contact detail for a committee member
+[461/796] [Mobile Chrome] › e2e/committee.spec.ts:66:7 › Library Committee — public page › serves the Khmer page under /km with a Khmer heading
+[462/796] [Mobile Chrome] › e2e/committee.spec.ts:74:7 › Library Committee — public page › belongs to the About section: breadcrumb, sub-nav and pager
+[463/796] [Mobile Chrome] › e2e/committee.spec.ts:85:7 › Library Committee — public page › declares a canonical URL and both hreflang alternates
+[464/796] [Mobile Chrome] › e2e/committee.spec.ts:101:7 › Library Committee — public page › describes only the people it actually published, in JSON-LD
+[465/796] [Mobile Chrome] › e2e/committee.spec.ts:110:7 › Library Committee — public page › reads on a phone without horizontal overflow
+[466/796] [Mobile Chrome] › e2e/digital-library-nav.spec.ts:4:7 › Digital Library navigation › desktop popover is clickable, keyboard-friendly, and route-aware
+[467/796] [Mobile Chrome] › e2e/digital-library-nav.spec.ts:42:7 › Digital Library navigation › phone Explore sheet lists every collection, Learning Paths first
+[468/796] [Mobile Chrome] › e2e/featured-books.spec.ts:23:7 › Featured by PTEC Library › renders on the clean listing, in the curated order
+[469/796] [Mobile Chrome] › e2e/featured-books.spec.ts:45:7 › Featured by PTEC Library › a featured book is still an ordinary member of the collection
+[470/796] [Mobile Chrome] › e2e/featured-books.spec.ts:54:7 › Featured by PTEC Library › steps aside once the reader has narrowed the collection
+[471/796] [Mobile Chrome] › e2e/featured-books.spec.ts:62:7 › Featured by PTEC Library › is translated, not transliterated, in Khmer
+[472/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on / has exactly one focus indicator
+[473/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /books has exactly one focus indicator
+[474/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /posts has exactly one focus indicator
+[475/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /theses has exactly one focus indicator
+[476/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /journals has exactly one focus indicator
+[477/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /search has exactly one focus indicator
+[478/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /km has exactly one focus indicator
+[479/796] [Mobile Chrome] › e2e/focus-system.spec.ts:78:9 › Focus system › every tab stop on /km/books has exactly one focus indicator
+[480/796] [Mobile Chrome] › e2e/focus-system.spec.ts:91:7 › Focus system › a search shell owns the indicator; its input draws nothing
+[481/796] [Mobile Chrome] › e2e/focus-system.spec.ts:118:7 › Focus system › a pointer click gets the border shift but not the keyboard halo
+[482/796] [Mobile Chrome] › e2e/focus-system.spec.ts:150:7 › Focus system › the focus halo survives forced-colors mode as a real outline
+[483/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:48:9 › phone footer at 360 px (en) › one compact block: a one-line mission, four essential links, no overflow
+[484/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:78:9 › phone footer at 360 px (en) › at the bottom of the page, no footer control is covered by a floating one
+[485/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:124:9 › phone footer at 360 px (en) › More links folds every other link away — still in the DOM — and opens them all
+[486/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:48:9 › phone footer at 360 px (km) › one compact block: a one-line mission, four essential links, no overflow
+[487/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:78:9 › phone footer at 360 px (km) › at the bottom of the page, no footer control is covered by a floating one
+[488/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:124:9 › phone footer at 360 px (km) › More links folds every other link away — still in the DOM — and opens them all
+[489/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:158:7 › phone footer in the installed app › the brand block steps out and every link stays
+[490/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:218:7 › phone footer without JavaScript › More links still opens — a tap before hydration is never lost
+[491/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:248:9 › from 768 px the footer is the four-column layout › at 768 px
+[492/796] [Mobile Chrome] › e2e/footer-mobile.spec.ts:248:9 › from 768 px the footer is the four-column layout › at 1280 px
+[493/796] [Mobile Chrome] › e2e/journal-article.spec.ts:73:7 › journal article: header › answers what, who, where, DOI and how — in that order
+[494/796] [Mobile Chrome] › e2e/journal-article.spec.ts:100:7 › journal article: header › one h1, then h2 sections — no skipped level
+[495/796] [Mobile Chrome] › e2e/journal-article.spec.ts:109:7 › journal article: header › the DOI resolves at doi.org and the journal chain links to real pages
+[496/796] [Mobile Chrome] › e2e/journal-article.spec.ts:124:7 › journal article: actions follow the access decision › downloadable: Read + PDF, and the PDF goes through the counted route
+[497/796] [Mobile Chrome] › e2e/journal-article.spec.ts:136:7 › journal article: actions follow the access decision › read online only: no PDF anywhere, and the librarian's reason is stated
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:31:34.654Z","type":"download_blocked","severity":4,"risk":0,"fingerprint":"download_blocked:/api/publications/:id/file","service":"delivery","where":"/api/publications/[slug]/file?download","result":"blocked","actorType":"anonymous"}
+[498/796] [Mobile Chrome] › e2e/journal-article.spec.ts:146:7 › journal article: actions follow the access decision › third-party rights: readable, never downloadable
+[499/796] [Mobile Chrome] › e2e/journal-article.spec.ts:152:7 › journal article: actions follow the access decision › citation-only (no PDF, has a DOI): the primary action is the publisher
+[500/796] [Mobile Chrome] › e2e/journal-article.spec.ts:169:7 › journal article: navigation › every 'On this page' entry lands on a section that exists
+[501/796] [Mobile Chrome] › e2e/journal-article.spec.ts:185:7 › journal article: navigation › desktop: the rail stays in view while reading
+[502/796] [Mobile Chrome] › e2e/journal-article.spec.ts:196:7 › journal article: navigation › phone: no sideways scroll, and the action dock appears only after the header
+[503/796] [Mobile Chrome] › e2e/journal-article.spec.ts:213:7 › journal article: citation dialog › opens from Cite, closes on Escape, and returns focus
+[504/796] [Mobile Chrome] › e2e/journal-article.spec.ts:232:7 › journal article: locales and accessibility › Khmer: the page is translated, the English title keeps its own language
+[505/796] [Mobile Chrome] › e2e/journal-article.spec.ts:239:7 › journal article: locales and accessibility › each utility is drawn once, wherever the width puts it
+[506/796] [Mobile Chrome] › e2e/journal-article.spec.ts:250:7 › journal article: locales and accessibility › no WCAG A/AA violations on the article
+[507/796] [Mobile Chrome] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /publications → /journals
+[508/796] [Mobile Chrome] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /en/publications → /journals
+[509/796] [Mobile Chrome] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /km/publications → /km/journals
+[510/796] [Mobile Chrome] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /publications/first-posting-graduates-longitudinal → /journals/articles/first-posting-graduates-longitudinal
+[511/796] [Mobile Chrome] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /en/publications/first-posting-graduates-longitudinal → /journals/articles/first-posting-graduates-longitudinal
+[512/796] [Mobile Chrome] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /km/publications/first-posting-graduates-longitudinal → /km/journals/articles/first-posting-graduates-longitudinal
+[513/796] [Mobile Chrome] › e2e/journals.spec.ts:26:9 › legacy /publications URLs: one 301 hop, locale kept › /publications?journal=Journal%20of%20Chemical%20Education → /journals?journal=Journal%20of%20Chemical%20Education
+[514/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals → 200
+[515/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /km/journals → 200
+[516/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education → 200
+[517/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education/issues → 200
+[518/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education/issues/vol-7-issue-2 → 200
+[519/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /km/journals/cambodian-journal-of-teacher-education/issues/vol-7-issue-2 → 200
+[520/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/articles/first-posting-graduates-longitudinal → 200
+[521/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/cambodian-journal-of-teacher-education/issues/vol-7-issue-3 → 404
+[522/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/ptec-working-papers → 404
+[523/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/articles/multigrade-teaching-working-paper → 404
+[524/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/no-such-journal → 404
+[525/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/no-such-journal/issues → 404
+[526/796] [Mobile Chrome] › e2e/journals.spec.ts:55:9 › journal routes answer real statuses › /journals/articles/no-such-article → 404
+[527/796] [Mobile Chrome] › e2e/journals.spec.ts:63:7 › the article sits inside the journal graph › canonical, Scholar tags and the Issue → Volume → Periodical chain
+[528/796] [Mobile Chrome] › e2e/journals.spec.ts:78:7 › the article sits inside the journal graph › the journal page is a Periodical and links its issues
+[529/796] [Mobile Chrome] › e2e/journals.spec.ts:89:7 › navigation: Journals inside, Publications ↗ outside › desktop menu and footer
+[530/796] [Mobile Chrome] › e2e/journals.spec.ts:108:7 › sitemap › advertises journal, issue and article URLs and no /publications URL
+[531/796] [Mobile Chrome] › e2e/journals.spec.ts:127:7 › journal page: identity, contents and trust › a library translation is labelled and is never the journal's name
+[532/796] [Mobile Chrome] › e2e/journals.spec.ts:137:7 › journal page: identity, contents and trust › an official Khmer title IS the name on /km, and an open journal claims free access
+[533/796] [Mobile Chrome] › e2e/journals.spec.ts:145:7 › journal page: identity, contents and trust › the current issue's table of contents leads, and nothing is listed twice
+[534/796] [Mobile Chrome] › e2e/journals.spec.ts:159:7 › journal page: identity, contents and trust › the rail starts level with the masthead, and states quality and access
+[535/796] [Mobile Chrome] › e2e/journals.spec.ts:171:7 › journal page: identity, contents and trust › PTEC authors in this journal comes from the staff flag
+[536/796] [Mobile Chrome] › e2e/journals.spec.ts:179:7 › journal page: identity, contents and trust › labelled ISSN chips: print and online are different numbers
+[537/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:33:7 › Physical Library → library account › the landing view links to the account, as an external link
+[538/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:43:7 › Physical Library → library account › Khmer gets the same absolute address — never /km on the OPAC
+[539/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:50:7 › Physical Library → library account › a search or filter hides the strip; the footer still links to the account
+[540/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:67:7 › Physical Library → library account › the keyboard reaches the account link
+[541/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:80:7 › Physical Library → library account › it opens the OPAC in a new tab and leaves the catalogue where it was
+[542/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:88:7 › Physical Library → library account › an OPAC that does not answer costs the e-Library nothing
+[543/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:99:7 › record page → its Koha record › a record Koha knows links to /bib/<id>, nofollow, in a new tab
+[544/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:108:7 › record page → its Koha record › a record without a Koha id gets no OPAC link at all
+[545/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:115:7 › record page → its Koha record › the Khmer record page links to the same OPAC record
+[546/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:121:7 › record page → its Koha record › passes axe (WCAG 2.1 A/AA)
+[547/796] [Mobile Chrome] › e2e/koha-opac-links.spec.ts:130:7 › phone Explore sheet › lists the library account beside the Physical Library, as external
+[548/796] [Mobile Chrome] › e2e/learning-paths.spec.ts:8:7 › Learning Paths — public catalogue › renders the hero and breadcrumbs on server render
+[549/796] [Mobile Chrome] › e2e/learning-paths.spec.ts:18:7 › Learning Paths — public catalogue › server-rendered filtering reflects in initial HTML payload
+[550/796] [Mobile Chrome] › e2e/learning-paths.spec.ts:25:7 › Learning Paths — public catalogue › renders SSR empty state when search yields 0 matches or catalogue is unseeded
+[551/796] [Mobile Chrome] › e2e/learning-paths.spec.ts:30:7 › Learning Paths — public catalogue › a draft/unknown path slug is not publicly reachable
+[552/796] [Mobile Chrome] › e2e/learning-paths.spec.ts:35:7 › Learning Paths — public catalogue › Khmer catalogue renders under /km with localized breadcrumbs
+[553/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:63:7 › reading progress › is CSS only and follows the scroll position
+[554/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:87:7 › reading progress › is not drawn for a reader who prefers reduced motion
+[555/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:96:7 › startup screen › covers the first document of a session only, with a 2 s failsafe
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[556/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:109:7 › connectivity › says so when the connection drops and when it returns, clear of the tab bar
+[557/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:138:7 › recently viewed › a book you opened is listed on the downloads page and the offline fallback
+[558/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:166:7 › cover fade-in › never leaves a loaded cover transparent
+[559/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:324:7 › scroll reveal › a card below the fold is transparent until it arrives, and opaque 140 px in
+[560/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:337:7 › scroll reveal › every .reveal on the homepage is driven by the page's scroll, not a box that never scrolls
+[561/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:358:7 › scroll reveal › under reduced motion nothing is hidden and nothing moves
+[562/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:369:7 › page transitions › a tab-bar navigation animates nothing; a link in the page fades
+[563/796] [Mobile Chrome] › e2e/mobile-motion.spec.ts:439:7 › page transitions › no blank frame between two pages — in-app, back and forward — and direct loads render
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[564/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:33:7 › phone shell at 360 px › five labelled tabs, Search in the centre, every target at least 44 px
+[565/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:53:7 › phone shell at 360 px › the indicator slides, by transform only, to the tab that owns the route
+[566/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:74:7 › phone shell at 360 px › Search opens the overlay with the field focused — one tap, no navigation
+[567/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:91:7 › phone shell at 360 px › the top bar's search button opens the same overlay
+[568/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:99:7 › phone shell at 360 px › a submitted query goes to the search page
+[569/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:109:7 › phone shell at 360 px › the top bar is sticky, steps aside on scroll-down and returns on scroll-up
+[570/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:140:7 › phone shell at 360 px › Explore leads with Learning Paths; Saved and More carry what the drawer did
+[571/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:167:7 › phone shell at 360 px › a direct load of a Khmer URL lights the right tab, labelled in Khmer
+[572/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:204:7 › pushed screens at 390 px: Back and the page title › Back on a pushed screen, and never on a tab root
+[573/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:217:7 › pushed screens at 390 px: Back and the page title › landed from outside the site: Back goes UP to the collection
+[574/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:224:7 › pushed screens at 390 px: Back and the page title › arrived from inside the site: Back is a history Back, to where the reader was
+[575/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:233:7 › pushed screens at 390 px: Back and the page title › without the Navigation API, a count of in-app navigations decides the same way
+[576/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:248:7 › pushed screens at 390 px: Back and the page title › once the heading is under the bar, the bar carries the page's title — its first line
+[577/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:282:7 › pushed screens at 390 px: Back and the page title › Khmer: the Back label and the title are Khmer
+[578/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:323:7 › sheets pull down to close › a long pull closes the sheet; a short one springs back
+[579/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:335:7 › sheets pull down to close › a fast, short flick closes it; the same pull held before the lift does not
+[580/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:349:7 › sheets pull down to close › a list scrolled down scrolls first; the sheet does not move
+[581/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:369:7 › sheets pull down to close › the close button and Escape still close it
+[582/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:403:7 › tab bar: tapping the current tab goes to the top › Home on Home scrolls to the top, with no navigation
+[583/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:423:7 › tab bar: tapping the current tab goes to the top › under reduced motion the jump is instant
+[584/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:431:7 › tab bar: tapping the current tab goes to the top › a modified click on the current tab is left to the browser
+[585/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:453:7 › tab bar: tapping the current tab goes to the top › a long press on a tab selects nothing and opens no link menu
+[586/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:472:7 › desktop at 1280 px is untouched › a pushed screen draws no Back and no title swap
+[587/796] [Mobile Chrome] › e2e/mobile-shell.spec.ts:479:7 › desktop at 1280 px is untouched › no tab bar, no sticky phone header, the full navigation
+[588/796] [Mobile Chrome] › e2e/navbar-responsive.spec.ts:32:7 › Responsive navbar › km @1366: no overflow, actions stay on-screen
+[589/796] [Mobile Chrome] › e2e/navbar-responsive.spec.ts:41:7 › Responsive navbar › km @1024: overflow items collapse into More and stay reachable
+[590/796] [Mobile Chrome] › e2e/navbar-responsive.spec.ts:73:7 › Responsive navbar › en @1280: every top-level item fits without a More menu
+[591/796] [Mobile Chrome] › e2e/navbar-responsive.spec.ts:96:7 › Responsive navbar › resizing while More is open removes it cleanly
+[592/796] [Mobile Chrome] › e2e/navbar-responsive.spec.ts:110:7 › Responsive navbar › km @390: compact header — the brand and search, no drawer, no overflow
+[593/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:137:9 › offline reading › saving › stores a VERIFIED copy under ?offline=1, findable by the bare reader URL
+[594/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:161:9 › offline reading › saving › a failing download leaves NO record and NO partial cache entry
+
+[WebServer] [browser] Offline save failed: OfflineSaveError: HTTP 500
+[WebServer]     at downloadOfflineBook (lib/offline.ts:535:27)
+[WebServer]     at async OfflineSaveButton.useCallback[save] (components/ui/pwa/OfflineSaveButton.tsx:68:7)
+[WebServer]     at async handleClick (components/ui/pwa/OfflineSaveButton.tsx:114:5)
+[WebServer]   533 |   }
+[WebServer]   534 |
+[WebServer] > 535 |   if (!response.ok) throw new OfflineSaveError("server", `HTTP ${response.status}`);
+[WebServer]       |                           ^
+[WebServer]   536 |
+[WebServer]   537 |   // An HTML body here means a login page or an error page, not a book. Storing
+[WebServer]   538 |   // it would produce a "saved" book that renders as a broken document. (components/ui/pwa/OfflineSaveButton.tsx:87:15)
+[595/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:184:9 › offline reading › saving › reading a book ONLINE does not put it in offline storage
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames
+[596/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:205:9 › offline reading › the offline library › lists a saved book as available and links to the offline reader
+[597/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:218:9 › offline reading › the offline library › detects a record whose bytes are gone and offers a re-download
+[598/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:228:9 › offline reading › the offline library › removing a book deletes the cached bytes, not just the record
+[599/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:245:9 › offline reading › the offline reader › renders the saved PDF from Cache Storage with the file endpoint dead
+[600/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:266:9 › offline reading › the offline reader › page navigation works on the saved copy
+[601/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:282:9 › offline reading › the offline reader › explains itself when the bytes are missing instead of failing blankly
+[602/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:290:9 › offline reading › the offline reader › an unknown id is a clear message, not a crash
+[603/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:295:9 › offline reading › the offline reader › fits a phone viewport without sideways scrolling
+[604/796] [Mobile Chrome] › e2e/offline-reading.spec.ts:310:9 › offline reading › with the network switched off › reloads and reads a saved book with no connection
+[605/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /
+[606/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/
+[607/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /books
+[608/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/books
+[609/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /theses
+[610/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/theses
+[611/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /catalogs
+[612/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/catalogs
+[613/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /contact
+[614/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 320px: /km/contact
+[615/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /
+[616/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/
+[617/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /books
+[618/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/books
+[619/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /theses
+[620/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/theses
+[621/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /catalogs
+[622/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/catalogs
+[623/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /contact
+[624/796] [Mobile Chrome] › e2e/overflow.spec.ts:17:11 › no horizontal overflow at 390px: /km/contact
+[625/796] [Mobile Chrome] › e2e/reader-interaction.spec.ts:73:7 › reader interaction cost › zoom stays bounded and re-sharpens the page being read first
+[Mobile Chrome] › e2e/reader-interaction.spec.ts:73:7 › reader interaction cost › zoom stays bounded and re-sharpens the page being read first
+
+[reader-zoom Mobile Chrome] 75%: 144ms 5p 17.2MB | 100%: 102ms 4p 30.6MB | 125%: 219ms 4p 47.8MB | 100%: 159ms 4p 15.6MB | 75%: 124ms 4p 8.9MB | 50%: 124ms 5p 6.1MB
+
+[626/796] [Mobile Chrome] › e2e/reader-interaction.spec.ts:117:7 › reader interaction cost › rotation keeps the page, the page count and the mounted window
+[627/796] [Mobile Chrome] › e2e/reader-interaction.spec.ts:147:7 › reader interaction cost › the thumbnail panel renders a window, not a book
+[Mobile Chrome] › e2e/reader-interaction.spec.ts:147:7 › reader interaction cost › the thumbnail panel renders a window, not a book
+
+[reader-thumbs Mobile Chrome] before 10 canvases → peak 16 (25.8 MB) → after 10
+
+[628/796] [Mobile Chrome] › e2e/reader-interaction.spec.ts:183:7 › reader interaction cost › search over 500 pages stays cancellable and never blocks the reader
+[Mobile Chrome] › e2e/reader-interaction.spec.ts:183:7 › reader interaction cost › search over 500 pages stays cancellable and never blocks the reader
+
+[reader-search Mobile Chrome] refined search over 500 pages: 717 ms, 9 pages mounted, 1.5 MB canvas
+
+[629/796] [Mobile Chrome] › e2e/reader-interaction.spec.ts:216:7 › reader interaction cost › touch gestures: swipe turns a page, double tap zooms, a zoomed swipe pans
+[630/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:205:7 › PDF reader — production performance › long session on a 500-page book stays bounded and does not download the book
+[Mobile Chrome] › e2e/reader-performance.spec.ts:205:7 › PDF reader — production performance › long session on a 500-page book stays bounded and does not download the book
+
+[reader-perf Mobile Chrome] open: mounted=9 canvases=10/25.3MB nodes=3328 listeners=785 heap=16.7MB objURLs=0 timers=4 reqs=4 MB=3.65 (4364 ms)
+  page 20: mounted=9 canvases=10/25.3MB nodes=3355 listeners=789 heap=17MB objURLs=0 timers=4 reqs=5 MB=4.15 (197 ms)
+  page 50: mounted=9 canvases=10/25.3MB nodes=3355 listeners=789 heap=17.2MB objURLs=0 timers=4 reqs=7 MB=5.15 (152 ms)
+  page 100: mounted=9 canvases=10/25.3MB nodes=3355 listeners=789 heap=17.3MB objURLs=0 timers=4 reqs=9 MB=6.15 (165 ms)
+  page 200: mounted=9 canvases=10/25.3MB nodes=3355 listeners=789 heap=17.4MB objURLs=0 timers=4 reqs=11 MB=7.15 (168 ms)
+  page 300: mounted=9 canvases=10/25.3MB nodes=3355 listeners=789 heap=17.5MB objURLs=0 timers=4 reqs=12 MB=7.65 (209 ms)
+  page 400: mounted=9 canvases=10/25.3MB nodes=3355 listeners=789 heap=17.5MB objURLs=0 timers=4 reqs=14 MB=8.65 (233 ms)
+  page 500: mounted=8 canvases=9/22.5MB nodes=3341 listeners=789 heap=17.5MB objURLs=0 timers=4 reqs=15 MB=9.15 (150 ms)
+  zoom ×2: mounted=7 canvases=8/53.5MB nodes=3329 listeners=789 heap=17.6MB objURLs=0 timers=3 reqs=15 MB=9.15 (804 ms)
+  rotate 90°: mounted=7 canvases=6/38.2MB nodes=3333 listeners=790 heap=17.5MB objURLs=0 timers=3 reqs=15 MB=9.15 (714 ms)
+  search: mounted=5 canvases=3/15.3MB nodes=3345 listeners=810 heap=18.4MB objURLs=0 timers=7 reqs=31 MB=17.15 (1905 ms)
+  panel closed: mounted=5 canvases=6/38.2MB nodes=3271 listeners=797 heap=18.3MB objURLs=0 timers=5 reqs=31 MB=17.15
+  back to 400: mounted=8 canvases=9/61.2MB nodes=3358 listeners=803 heap=18.6MB objURLs=0 timers=5 reqs=40 MB=21.65 (244 ms)
+
+[631/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 10 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[Mobile Chrome] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 10 MB scanned book paints page 1 for a bounded number of bytes and stops there
+
+[reader-perf Mobile Chrome] 10 MB: first paint 9718 ms, open cost 15 requests / 7.63 MB, then 0 requests / 0 MB while idle
+
+[632/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 25 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[Mobile Chrome] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 25 MB scanned book paints page 1 for a bounded number of bytes and stops there
+
+[reader-perf Mobile Chrome] 25 MB: first paint 14061 ms, open cost 10 requests / 5.14 MB, then 0 requests / 0 MB while idle
+
+[633/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 50 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[634/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 75 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[635/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:334:9 › PDF reader — production performance › a 100 MB scanned book paints page 1 for a bounded number of bytes and stops there
+[636/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:382:7 › PDF reader — production performance › a document whose page dictionaries are scattered is walked at load — a pdf.js property, recorded
+[637/796] [Mobile Chrome] › e2e/reader-performance.spec.ts:417:7 › PDF reader — production performance › network drop: the current page stays, nothing is spammed, and reading resumes when the link returns
+
+[WebServer] [browser] Warning: UnknownErrorException: Failed to fetch 
+
+[WebServer] [browser] Warning: UnknownErrorException: Failed to fetch 
+
+[WebServer] [browser] Warning: UnknownErrorException: Failed to fetch 
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[638/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:108:7 › PDF reader › paints page 1 promptly and never mounts the whole book
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[639/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:138:7 › PDF reader › HUD hides after inactivity, returns on movement, and is inert while hidden
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[640/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:173:7 › PDF reader › page navigation: keyboard, Go to page with clamping, Escape
+[641/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:195:7 › PDF reader › focus reading mode fills the viewport and Escape leaves it
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[642/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:207:7 › PDF reader › search finds text across pages and highlights the active match
+[643/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:218:7 › PDF reader › bookmarks persist and resume returns to the exact page with a prompt
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[644/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:248:7 › PDF reader › every HUD control is touch-sized on a phone and the panel is a bottom sheet
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[645/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:271:7 › PDF reader › HUD buttons obey their breakpoint classes at both widths
+[646/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:318:7 › PDF reader › no horizontal overflow at the narrow phone widths
+[647/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:368:7 › PDF reader on touch › a tap on the page toggles the controls
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[648/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:384:7 › PDF reader on touch › a finger scroll down hides the controls; scrolling back up does not return them
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[649/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:403:7 › PDF reader on touch › a finger scroll does not bring hidden controls back
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[650/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:412:7 › PDF reader on touch › focus mode takes the whole screen, and leaving fullscreen leaves focus mode
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[651/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:427:7 › PDF reader on touch › single-page mode: a tap on the page edge turns the page
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[652/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:460:7 › PDF reader scrubber on phones › a finger drag to three quarters lands there, once, and the bars stay up
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[653/796] [Mobile Chrome] › e2e/reader-ux.spec.ts:489:7 › PDF reader scrubber on phones › ArrowRight on the focused slider commits one page
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[654/796] [Mobile Chrome] › e2e/reader-zoom-anchor.spec.ts:118:7 › reader zoom keeps the text under the fingers › a pinch at page 150 of 300 stays on the same spot of page 150
+[655/796] [Mobile Chrome] › e2e/reader-zoom-anchor.spec.ts:134:7 › reader zoom keeps the text under the fingers › stepping the zoom presets keeps the page (the 75 % → 100 % case)
+[656/796] (retries) [Mobile Chrome] › e2e/reader-zoom-anchor.spec.ts:134:7 › reader zoom keeps the text under the fingers › stepping the zoom presets keeps the page (the 75 % → 100 % case) (retry #1)
+  2) [Mobile Chrome] › e2e/reader-zoom-anchor.spec.ts:134:7 › reader zoom keeps the text under the fingers › stepping the zoom presets keeps the page (the 75 % → 100 % case) 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 0.03
+    Received:   0.235
+
+      150 |     const after = await pointAt(page, centre.x, centre.y);
+      151 |     expect(after.page).toBe(DEEP);
+    > 152 |     expect(Math.abs(after.down - before.down)).toBeLessThan(0.03);
+          |                                                ^
+      153 |   });
+      154 |
+      155 |   // Zooming OUT is the direction that also SHRINKS the scroll content, and
+        at /Users/mac/Downloads/e-library-ptec/.claude/worktrees/seo-fix-baseline/e2e/reader-zoom-anchor.spec.ts:152:48
+
+    Error Context: test-results/reader-zoom-anchor-reader--d0561-the-page-the-75-→-100-case--Mobile-Chrome/error-context.md
+
+
+[657/796] [Mobile Chrome] › e2e/reader-zoom-anchor.spec.ts:163:7 › reader zoom keeps the text under the fingers › zooming OUT deep in the book keeps the page (the content shrinks under it)
+[658/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:136:7 › homepage statistics › the total equals the sum of the categories shown beside it
+[659/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:153:7 › homepage statistics › no statistic renders two numbers run together
+[660/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:168:7 › homepage statistics › statistics are a labelled description list for assistive tech
+[661/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:179:7 › homepage statistics › renders in Khmer with the same figures
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[662/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:201:7 › listing totals match the homepage categories › /books total equals the homepage E-books figure
+[663/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:213:7 › listing totals match the homepage categories › /theses total equals the homepage Theses figure
+[664/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:225:7 › listing totals match the homepage categories › /journals total equals the homepage journal-articles figure
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+[665/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:240:7 › filtered counts are distinguished from global totals › /books shows 'N of M' once a filter narrows the list
+[666/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:260:7 › filtered counts are distinguished from global totals › paging does not change the stated total
+[667/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:268:7 › filtered counts are distinguished from global totals › the physical catalog is counted separately from digital resources
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[668/796] [Mobile Chrome] › e2e/resource-stats.spec.ts:280:7 › search results reflect the query, not the collection › a narrow query does not report the global total
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[669/796] [Mobile Chrome] › e2e/search-facets.spec.ts:71:7 › Search facets › filtering narrows results, updates counts, survives refresh, back undoes it
+[670/796] [Mobile Chrome] › e2e/search-facets.spec.ts:108:7 › Search facets › a shared filtered URL loads pre-filtered
+[671/796] [Mobile Chrome] › e2e/search-facets.spec.ts:165:7 › Search — Learning Paths › a learning path appears in All results with its badge and metadata
+[672/796] [Mobile Chrome] › e2e/search-facets.spec.ts:182:7 › Search — Learning Paths › the Learning Paths tab filters to ?type=learning_path
+[673/796] [Mobile Chrome] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security sends an anonymous visitor to the admin login
+[674/796] [Mobile Chrome] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security/incidents sends an anonymous visitor to the admin login
+[675/796] [Mobile Chrome] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security/incidents/SEC-20260831-001 sends an anonymous visitor to the admin login
+[676/796] [Mobile Chrome] › e2e/security-console.spec.ts:33:9 › security console is not reachable without a session › /admin/security/events sends an anonymous visitor to the admin login
+[677/796] [Mobile Chrome] › e2e/security-console.spec.ts:48:7 › security console is not reachable without a session › the console is never indexable
+[678/796] [Mobile Chrome] › e2e/security-console.spec.ts:65:7 › security APIs refuse unauthenticated callers › the detection pass refuses an unauthenticated caller
+
+[WebServer] [/api/cron/security-scan] CRON_SECRET is not configured
+[679/796] [Mobile Chrome] › e2e/security-console.spec.ts:76:7 › security APIs refuse unauthenticated callers › a wrong bearer secret is refused too
+
+[WebServer] [/api/cron/security-scan] CRON_SECRET is not configured
+[680/796] [Mobile Chrome] › e2e/security-console.spec.ts:83:7 › security APIs refuse unauthenticated callers › the pass never runs for an unauthenticated caller
+
+[WebServer] [/api/cron/security-scan] CRON_SECRET is not configured
+[681/796] [Mobile Chrome] › e2e/security-console.spec.ts:96:7 › unrouted API paths are refused tersely › an unknown API path returns a bare 404
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:46:25.250Z","type":"enumeration","severity":4,"risk":1,"fingerprint":"enumeration:/api/v1/users","service":"api","where":"/api/v1/users","result":"blocked","actorType":"anonymous","detail":"unrouted API path (GET)","requestId":"7fe8ede2-8ebc-45d7-93c9-0406d62805e2"}
+[682/796] [Mobile Chrome] › e2e/security-console.spec.ts:107:7 › unrouted API paths are refused tersely › a path matching an attack signature gets the same terse 404
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:46:25.299Z","type":"enumeration","severity":4,"risk":1,"fingerprint":"enumeration:/api/nothing-here","service":"api","where":"/api/nothing-here","result":"blocked","actorType":"anonymous","detail":"unrouted API path (GET)","requestId":"118d0f1b-0a4c-44cb-8f88-41ed2ebb9917"}
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:46:25.331Z","type":"injection_pattern","severity":3,"risk":30,"fingerprint":"injection:scanner.wellknown_probe:/api/.env","service":"api","where":"/api/.env","result":"blocked","actorType":"anonymous","target":"scanner.wellknown_probe","detail":"matched 1 signature class(es) on an unrouted API path","requestId":"3a628e99-a012-4eb0-83fc-59d9b82c75d1"}
+[683/796] [Mobile Chrome] › e2e/security-console.spec.ts:116:7 › unrouted API paths are refused tersely › a real API route is not shadowed by the catch-all
+[684/796] [Mobile Chrome] › e2e/seo.spec.ts:14:7 › canonical homepage › /home 308-redirects to /
+[685/796] [Mobile Chrome] › e2e/seo.spec.ts:20:7 › canonical homepage › /km/home 308-redirects to /km
+[686/796] [Mobile Chrome] › e2e/seo.spec.ts:26:7 › canonical homepage › /en and /en/home collapse to / in a single hop
+[687/796] [Mobile Chrome] › e2e/seo.spec.ts:34:7 › canonical homepage › / renders the homepage with a self-canonical and hreflang pair
+[688/796] [Mobile Chrome] › e2e/seo.spec.ts:50:7 › canonical homepage › /km renders the Khmer homepage with a /km canonical (no trailing slash)
+[689/796] [Mobile Chrome] › e2e/seo.spec.ts:60:7 › indexing controls › homepage is indexable in production-shaped output
+[690/796] [Mobile Chrome] › e2e/seo.spec.ts:68:7 › indexing controls › admin login is noindex via meta and X-Robots-Tag
+[691/796] [Mobile Chrome] › e2e/seo.spec.ts:74:7 › indexing controls › auth login is noindex
+[692/796] [Mobile Chrome] › e2e/seo.spec.ts:80:7 › indexing controls › internal search results are noindex, follow
+[693/796] [Mobile Chrome] › e2e/seo.spec.ts:87:7 › indexing controls › account surfaces send X-Robots-Tag noindex
+[694/796] [Mobile Chrome] › e2e/seo.spec.ts:94:7 › indexing controls › filtered listings are noindex,follow; deep pages keep self-canonicals
+[695/796] [Mobile Chrome] › e2e/seo.spec.ts:110:7 › robots.txt and sitemap › robots.txt allows crawling, disallows private paths, references the sitemap
+[696/796] [Mobile Chrome] › e2e/seo.spec.ts:122:7 › robots.txt and sitemap › sitemap.xml lists the root homepage and never /home or private paths
+[697/796] [Mobile Chrome] › e2e/seo.spec.ts:147:9 › subject and author hubs › /subjects is a real page with one H1 and reciprocal hreflang
+[698/796] [Mobile Chrome] › e2e/seo.spec.ts:147:9 › subject and author hubs › /authors is a real page with one H1 and reciprocal hreflang
+[699/796] [Mobile Chrome] › e2e/seo.spec.ts:169:7 › subject and author hubs › the Khmer hubs resolve and declare lang=km
+[700/796] [Mobile Chrome] › e2e/seo.spec.ts:177:7 › subject and author hubs › both hubs are reachable from every page's footer
+[701/796] [Mobile Chrome] › e2e/seo.spec.ts:187:7 › subject and author hubs › a subject page's breadcrumb points at the subject hub, in nav and JSON-LD
+[702/796] [Mobile Chrome] › e2e/seo.spec.ts:216:7 › subject and author hubs › a subject hub below the depth bar is noindex, follow and out of the sitemap
+[703/796] [Mobile Chrome] › e2e/seo.spec.ts:237:7 › subject and author hubs › every subject in the sitemap renders resources, not an empty page
+[704/796] [Mobile Chrome] › e2e/seo.spec.ts:332:7 › Open Graph contract › / carries the full contract in English
+[705/796] [Mobile Chrome] › e2e/seo.spec.ts:336:7 › Open Graph contract › /km carries the full contract in Khmer
+[706/796] [Mobile Chrome] › e2e/seo.spec.ts:340:7 › Open Graph contract › a listing page carries it
+[707/796] [Mobile Chrome] › e2e/seo.spec.ts:344:7 › Open Graph contract › the authors hub and an author profile carry it
+[708/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about carries it
+[709/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/team carries it
+[710/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/rules carries it
+[711/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/timings carries it
+[712/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/collection carries it
+[713/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/our-journey carries it
+[714/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /about/committee carries it
+[715/796] [Mobile Chrome] › e2e/seo.spec.ts:370:9 › Open Graph contract › /contact carries it
+[716/796] [Mobile Chrome] › e2e/seo.spec.ts:375:7 › Open Graph contract › the shared card declares the size it really is
+[717/796] [Mobile Chrome] › e2e/seo.spec.ts:387:7 › Open Graph contract › a page serving the landscape card does not ask for a square crop
+
+[WebServer] ⨯ Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET',
+[WebServer]   digest: '3306081583'
+[WebServer] }
+
+[WebServer] Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException: Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+
+[WebServer] ⨯ uncaughtException:  Error: aborted
+[WebServer]     at ignore-listed frames {
+[WebServer]   code: 'ECONNRESET'
+[WebServer] }
+[718/796] [Mobile Chrome] › e2e/smoke.spec.ts:4:7 › PTEC Library Smoke Tests › homepage has expected elements
+[719/796] [Mobile Chrome] › e2e/smoke.spec.ts:15:7 › PTEC Library Smoke Tests › catalogs page loads
+[720/796] [Mobile Chrome] › e2e/smoke.spec.ts:22:7 › PTEC Library Smoke Tests › journals page loads
+[721/796] [Mobile Chrome] › e2e/smoke.spec.ts:29:7 › PTEC Library Smoke Tests › unknown journal article slug shows not-found page
+[722/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238023578 → ស្រាវជ្រាវ
+[723/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238023578 → ស្រាវជ្រាវ
+[724/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238033853 → គរុកោសល្យ
+[725/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238033853 → គរុកោសល្យ
+[726/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238024978 → ស្រាវជ្រាវប្រតិបត្តិ
+[727/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238024978 → ស្រាវជ្រាវប្រតិបត្តិ
+[728/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238124806 → វិទ្យាសាស្ត្រ
+[729/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238124806 → វិទ្យាសាស្ត្រ
+[730/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238075501 → គណិតវិទ្យា
+[731/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238075501 → គណិតវិទ្យា
+[732/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238041127 → ភាសាអង់គ្លេសសិក្សា
+[733/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238041127 → ភាសាអង់គ្លេសសិក្សា
+[734/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238035277 → ស្រាវជ្រាវបែបគុណភាព
+[735/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238035277 → ស្រាវជ្រាវបែបគុណភាព
+[736/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238028353 → ស្ថិតិ-និងវិភាគទិន្នន័យ
+[737/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238028353 → ស្ថិតិ-និងវិភាគទិន្នន័យ
+[738/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781238123460 → កម្មវិធីសិក្សា
+[739/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781238123460 → កម្មវិធីសិក្សា
+[740/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /…/subjects/book-1781239299098 → កញ្ជប់គណិតវិទ្យា
+[741/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:27:9 › retired subject slugs 301 to their Khmer slug › /km…/subjects/book-1781239299098 → កញ្ជប់គណិតវិទ្យា
+[742/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:56:9 › the redirect is a single hop › /subjects/book-1781238023578 resolves in exactly one redirect
+[743/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:56:9 › the redirect is a single hop › /subjects/book-1781238033853 resolves in exactly one redirect
+[744/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:56:9 › the redirect is a single hop › /subjects/book-1781238024978 resolves in exactly one redirect
+[745/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:71:7 › only the retired slugs are redirected › a live Khmer subject slug is served, not redirected
+[746/796] [Mobile Chrome] › e2e/subject-slug-redirect.spec.ts:78:7 › only the retired slugs are redirected › an unrelated book-prefixed slug is not caught by a stray wildcard
+[747/796] [Mobile Chrome] › e2e/thesis-abstract-reader.spec.ts:41:7 › Thesis abstract reader › opens fullscreen, traps focus, persists zoom, and closes with Escape
+[748/796] [Mobile Chrome] › e2e/thesis-abstract-reader.spec.ts:63:7 › Thesis abstract reader › has no horizontal overflow and keeps 44px controls across viewports
+[749/796] [Mobile Chrome] › e2e/thesis-abstract-reader.spec.ts:103:7 › Thesis abstract reader › exposes the Khmer reader and passes an open-dialog axe scan
+[750/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:90:7 › thesis record: every drawn action is one the server honours › anonymous, readable: sign in to read — and the file route agrees it must
+[751/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:100:7 › thesis record: every drawn action is one the server honours › profile incomplete: read online, no download — each exactly as the routes answer
+
+[WebServer] [theses/file] legacy R2 key "research/seed/reading-fluency-grade-3.pdf" but R2 is not configured
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:51:04.693Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/download","result":"blocked","actorType":"user","userId":"44444444-4444-4444-4444-444444444444"}
+[752/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:114:7 › thesis record: every drawn action is one the server honours › open: read online and download — both authorized
+
+[WebServer] [theses/file] legacy R2 key "research/seed/reading-fluency-grade-3.pdf" but R2 is not configured
+[753/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:124:7 › thesis record: every drawn action is one the server honours › Top 10: says why, draws no read control, and the file route refuses even a signed-in reader
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:51:11.822Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/file","result":"blocked","actorType":"user","userId":"55555555-5555-5555-5555-555555555555"}
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:51:12.129Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/download","result":"blocked","actorType":"user","userId":"55555555-5555-5555-5555-555555555555"}
+[754/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:140:7 › thesis record: every drawn action is one the server honours › library block: says so without inventing a rank, and the file route refuses
+
+[WebServer] {"evt":"security","ts":"2026-10-07T13:51:14.770Z","type":"auth_forbidden","severity":4,"risk":3,"fingerprint":"auth_attack:public","service":"delivery","where":"/api/theses/[id]/file","result":"blocked","actorType":"user","userId":"55555555-5555-5555-5555-555555555555"}
+[755/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:149:7 › thesis record: every drawn action is one the server honours › no file: says so, offers to request a copy, lists no full-text section
+[756/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:165:7 › thesis record: the page › one fact, one place: identity on the title page, the rest in the facts grid
+[757/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:177:7 › thesis record: the page › the section chips list only sections this record has, with counts
+[758/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:186:7 › thesis record: the page › the HTML carries no storage key — citations are built on the server
+[759/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:195:7 › thesis record: the page › the staff Edit link follows the registry: a librarian sees it
+[760/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:205:7 › thesis record: the page › …and a reader does not
+[761/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:213:7 › thesis record: the page › reads in Khmer on /km
+[762/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:221:7 › thesis record: phone › the first screen holds the title and the access panel's primary button
+[763/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:245:7 › thesis record: phone › once the panel scrolls away, the dock repeats its verb — and only its verb
+[764/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › sign in: no WCAG 2.1 A/AA violations
+[765/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › protected: no WCAG 2.1 A/AA violations
+[766/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › no file: no WCAG 2.1 A/AA violations
+[767/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:269:9 › thesis record: accessibility at this project's viewport › Khmer: no WCAG 2.1 A/AA violations
+[768/796] [Mobile Chrome] › e2e/thesis-record.spec.ts:275:7 › thesis record: accessibility at this project's viewport › signed in (profile incomplete): no WCAG 2.1 A/AA violations
+[769/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /books/<unknown> → 404
+[770/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/books/<unknown> → 404
+[771/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /theses/<unknown> → 404
+[772/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/theses/<unknown> → 404
+[773/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /journals/articles/<unknown> → 404
+[774/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/journals/articles/<unknown> → 404
+[775/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /journals/<unknown> → 404
+[776/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/journals/<unknown> → 404
+[777/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:26:9 › detail routes return real 404s for unknown slugs › /catalogs/<unknown> → 404
+[778/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:31:9 › detail routes return real 404s for unknown slugs › /km/catalogs/<unknown> → 404
+[779/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:40:9 › retired /publications detail URLs › /publications/<unknown> → one 301 to /journals/articles/<unknown>, which is a real 404
+[780/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:40:9 › retired /publications detail URLs › /km/publications/<unknown> → one 301 to /km/journals/articles/<unknown>, which is a real 404
+[781/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:53:7 › legacy thesis id URLs › unknown UUID id → 404 (no 500, no redirect loop)
+[782/796] [Mobile Chrome] › e2e/thesis-redirect.spec.ts:58:7 › legacy thesis id URLs › a published thesis's UUID 301s to its canonical slug
+[783/796] [Mobile Chrome] › e2e/unified-discovery.spec.ts:77:7 › Unified discovery — one search over both libraries › All blends both libraries with format badges; a print card sends the reader to the desk
+[784/796] [Mobile Chrome] › e2e/unified-discovery.spec.ts:92:7 › Unified discovery — one search over both libraries › the Physical library scope asks for print only and survives a refresh
+[785/796] [Mobile Chrome] › e2e/unified-discovery.spec.ts:109:7 › Unified discovery — one search over both libraries › an old ?type=catalog link lands in the Physical library
+[786/796] [Mobile Chrome] › e2e/unified-discovery.spec.ts:115:7 › Unified discovery — one search over both libraries › Load more APPENDS the next page, without a navigation
+[787/796] [Mobile Chrome] › e2e/unified-discovery.spec.ts:132:7 › Unified discovery — one search over both libraries › Subject is one DDC class filter over both libraries
+[788/796] [Mobile Chrome] › e2e/unified-discovery.spec.ts:151:7 › Unified discovery — the first page is server-rendered › a document load arrives with results, and the client does not search it again
+[789/796] [Mobile Chrome] › e2e/unified-discovery.spec.ts:162:7 › Unified discovery — the first page is server-rendered › without the app bundle: results, the scope switch and the search form all work
+[790/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:29:7 › the edge answers a retired URL › a 301 lands on a live page in one hop
+[791/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:38:7 › the edge answers a retired URL › the locale and the query string survive the redirect
+[792/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:46:7 › the edge answers a retired URL › a Khmer old slug redirects, encoded once
+[793/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:53:7 › the edge answers a retired URL › a deliberate removal is a 410 with noindex, in both languages
+[794/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:64:7 › the edge answers a retired URL › an unknown slug is still a 404
+[795/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:69:7 › the edge answers a retired URL › a live book is untouched
+[796/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:98:7 › the triggers capture every way a URL dies › a category rename leaves a 301, and renaming it back succeeds (C2)
+[797/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:123:7 › the triggers capture every way a URL dies › a book that leaves the site is queued, with its aliases; coming back clears them
+[798/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:157:7 › the triggers capture every way a URL dies › a chain X → A, A → B collapses to X → B
+[799/796] [Mobile Chrome] › e2e/url-redirects.spec.ts:176:7 › the triggers capture every way a URL dies › anon reads the decision and nothing else
+  1 failed
+    [chromium] › e2e/reader-performance.spec.ts:417:7 › PDF reader — production performance › network drop: the current page stays, nothing is spammed, and reading resumes when the link returns 
+  1 flaky
+    [Mobile Chrome] › e2e/reader-zoom-anchor.spec.ts:134:7 › reader zoom keeps the text under the fingers › stepping the zoom presets keeps the page (the 75 % → 100 % case) 
+  46 skipped
+  748 passed (1.3h)
+EXIT 1

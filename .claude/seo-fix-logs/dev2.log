@@ -1,0 +1,111 @@
+▲ Next.js 16.3.8 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.0.152:3100
+- Environments: .env.local
+✓ Ready in 974ms
+✓ Running next.config.ts took 3.9s
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+[env-check] CRITICAL: Zima Storage (file uploads/downloads) is missing: ZIMA_API_URL, ZIMA_API_KEY — related features will fail.
+[env-check] Legacy R2 storage (old book/thesis records) is missing: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID, R2_BUCKET_NAME — related features will fail.
+[env-check] AI search & assistant is missing: GEMINI_API_KEY — related features will fail.
+[env-check] Contact form (Turnstile CAPTCHA + Gmail delivery) is missing: SMTP_USER, SMTP_PASS — related features will fail.
+[env-check] Security alerting (Telegram) is missing: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — related features will fail.
+[env-check] Web push notifications is missing: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY — related features will fail.
+[env-check] Cron cleanup is missing: CRON_SECRET — related features will fail.
+- Experiments (use with caution):
+  ✓ authInterrupts
+  ✓ globalNotFound
+  · optimizePackageImports
+  · serverActions
+
+ GET /robots.txt 200 in 1151ms (next.js: 1093ms, application-code: 58ms)
+○ Compiling /[locale] ...
+ GET / 200 in 20.0s (next.js: 11.5s, proxy.ts: 166ms, generate-params: 1591ms, application-code: 6.8s)
+ GET / 200 in 2.2s (next.js: 31ms, proxy.ts: 8ms, generate-params: 4ms, application-code: 2.1s)
+○ Compiling /[locale]/books/[slug] ...
+ GET /books/foundations-of-education 200 in 8.2s (next.js: 6.0s, proxy.ts: 5ms, application-code: 2.2s)
+ GET /books/no-such-book-anywhere-e2e 404 in 2.5s (next.js: 2.2s, proxy.ts: 23ms, application-code: 274ms)
+ GET /books/foundations-of-education 200 in 1568ms (next.js: 36ms, proxy.ts: 18ms, application-code: 1513ms)
+⨯ ./app/actions/reader-events.ts:3:1
+Error: Module not found: Can't resolve '@/lib/analytics/entry-class-server'
+  [90m1 |[0m [32m"use server"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { entryClassForLog } [36mfrom[0m [32m"@/lib/analytics/entry-class-server"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { logReaderOpen } [36mfrom[0m [32m"@/lib/analytics/events"[0m;
+  [90m5 |[0m
+  [90m6 |[0m [36mconst[0m [33mUUID_RE[0m = [35m/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i[0m;
+
+Import map: aliased to relative './lib/analytics/entry-class-server' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./app/actions/reader-events.ts:3:1
+Error: Module not found: Can't resolve '@/lib/analytics/entry-class-server'
+  [90m1 |[0m [32m"use server"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { entryClassForLog } [36mfrom[0m [32m"@/lib/analytics/entry-class-server"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { logReaderOpen } [36mfrom[0m [32m"@/lib/analytics/events"[0m;
+  [90m5 |[0m
+  [90m6 |[0m [36mconst[0m [33mUUID_RE[0m = [35m/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i[0m;
+
+Import map: aliased to relative './lib/analytics/entry-class-server' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./app/actions/view-count.ts:8:1
+Error: Module not found: Can't resolve '@/lib/analytics/entry-class-server'
+  [90m 6 |[0m [36mimport[0m { decideLifetimeCount, viewerIdentity } [36mfrom[0m [32m"@/lib/analytics/counting"[0m;
+  [90m 7 |[0m [36mimport[0m { viewCountedWithinWindow } [36mfrom[0m [32m"@/lib/analytics/lifetime-counters"[0m;
+[31m[1m>[0m [90m 8 |[0m [36mimport[0m { entryClassForLog } [36mfrom[0m [32m"@/lib/analytics/entry-class-server"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 9 |[0m
+  [90m10 |[0m /**
+  [90m11 |[0m  * [33mCalled[0m [36mfrom[0m the book detail page[32m's view ping (one call per detail view).[0m
+
+Import map: aliased to relative './lib/analytics/entry-class-server' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./app/actions/view-count.ts:8:1
+Error: Module not found: Can't resolve '@/lib/analytics/entry-class-server'
+  [90m 6 |[0m [36mimport[0m { decideLifetimeCount, viewerIdentity } [36mfrom[0m [32m"@/lib/analytics/counting"[0m;
+  [90m 7 |[0m [36mimport[0m { viewCountedWithinWindow } [36mfrom[0m [32m"@/lib/analytics/lifetime-counters"[0m;
+[31m[1m>[0m [90m 8 |[0m [36mimport[0m { entryClassForLog } [36mfrom[0m [32m"@/lib/analytics/entry-class-server"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 9 |[0m
+  [90m10 |[0m /**
+  [90m11 |[0m  * [33mCalled[0m [36mfrom[0m the book detail page[32m's view ping (one call per detail view).[0m
+
+Import map: aliased to relative './lib/analytics/entry-class-server' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+ GET /books/foundations-of-education 200 in 4.6s (next.js: 381ms, proxy.ts: 114ms, application-code: 4.1s)
+ POST /books/foundations-of-education 200 in 316ms (next.js: 85ms, proxy.ts: 17ms, application-code: 214ms)
+  └─ ƒ incrementViewCount("33333333-3333-4333-8333-333333333301", "search") in 62ms app/actions/view-count.ts
+ GET /api/me 200 in 1763ms (next.js: 1603ms, proxy.ts: 12ms, application-code: 148ms)
+ GET /books/foundations-of-education 200 in 1604ms (next.js: 66ms, proxy.ts: 5ms, application-code: 1534ms)
+ GET /api/me 200 in 50ms (next.js: 14ms, proxy.ts: 8ms, application-code: 28ms)
+ POST /books/foundations-of-education 200 in 268ms (next.js: 21ms, proxy.ts: 9ms, application-code: 239ms)
+  └─ ƒ incrementViewCount("33333333-3333-4333-8333-333333333301", "search") in 196ms app/actions/view-count.ts
+ GET /books/assessment-for-learning 200 in 1457ms (next.js: 14ms, proxy.ts: 4ms, application-code: 1440ms)
+ GET /api/me 200 in 21ms (next.js: 4ms, proxy.ts: 4ms, application-code: 13ms)
+ POST /books/assessment-for-learning 200 in 162ms (next.js: 17ms, proxy.ts: 14ms, application-code: 131ms)
+  └─ ƒ incrementViewCount("33333333-3333-4333-8333-333333333304", "search") in 99ms app/actions/view-count.ts
+✓ Compiled in 3.4s
+[?25h

@@ -1,0 +1,11 @@
+
+ RUN  v4.1.11 /Users/mac/Downloads/e-library-ptec/.claude/worktrees/seo-fix-baseline
+
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+
+ Test Files  500 passed | 3 skipped (503)
+      Tests  9773 passed | 89 skipped (9865)
+   Start at  20:33:47
+   Duration  291.31s (transform 28.16s, setup 123.89s, import 101.16s, tests 191.42s, environment 1379.84s)
+

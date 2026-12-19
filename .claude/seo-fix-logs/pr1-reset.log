@@ -1,0 +1,424 @@
+WARN: config section [inbucket] is deprecated. Please use [local_smtp] instead.
+WARN: api.auto_expose_new_tables is deprecated and will be removed on 2026-10-30. Remove the field or set it to false to adopt the new default of revoking Data API privileges on new entities in the public schema.
+WARN: environment variable is unset: SMTP_PASS
+Resetting local database...
+Recreating database...
+Initialising schema...
+Seeding globals from roles.sql...
+Applying migration 00000000000000_initial_schema.sql...
+NOTICE (00000): trigger "on_auth_user_created" for relation "auth.users" does not exist, skipping
+Applying migration 0053_publications_search.sql...
+Applying migration 0054_publication_subscriptions.sql...
+Applying migration 0055_programs_faculties_to_db.sql...
+Applying migration 0056_publication_detail_enrichment.sql...
+Applying migration 0057_book_publisher.sql...
+Applying migration 0058_search_queries_log.sql...
+Applying migration 0059_fuzzy_search.sql...
+Applying migration 0060_content_hash.sql...
+Applying migration 0061_review_status.sql...
+Applying migration 0062_trust_fields.sql...
+Applying migration 0063_learning_paths.sql...
+Applying migration 0064_search_result_count.sql...
+Applying migration 0065_file_health.sql...
+Applying migration 0066_book_pages.sql...
+Applying migration 0067_thesis_slugs.sql...
+NOTICE (00000): trigger "research_reports_set_slug" for relation "public.research_reports" does not exist, skipping
+Applying migration 0068_reserved_domain_signup_guard.sql...
+NOTICE (00000): trigger "trg_block_reserved_domain_signup" for relation "auth.users" does not exist, skipping
+Applying migration 0069_fix_check_rate_limit.sql...
+Applying migration 0070_team_directory.sql...
+NOTICE (00000): trigger "team_sections_updated_at" for relation "public.team_sections" does not exist, skipping
+NOTICE (00000): view "team_members_public" does not exist, skipping
+Applying migration 0071_team_members_close_anon.sql...
+Applying migration 0072_analytics_tracking.sql...
+NOTICE (00000): trigger "download_logs_fill_content_trg" for relation "public.download_logs" does not exist, skipping
+NOTICE (00000): trigger "view_logs_bump_daily_trg" for relation "public.view_logs" does not exist, skipping
+NOTICE (00000): trigger "download_logs_bump_daily_trg" for relation "public.download_logs" does not exist, skipping
+NOTICE (00000): trigger "profiles_bump_daily_signups_trg" for relation "public.profiles" does not exist, skipping
+NOTICE (00000): policy "Admins can read daily content views" for relation "public.daily_content_views" does not exist, skipping
+NOTICE (00000): policy "Admins can read daily content downloads" for relation "public.daily_content_downloads" does not exist, skipping
+NOTICE (00000): policy "Admins can read daily user signups" for relation "public.daily_user_signups" does not exist, skipping
+Applying migration 0073_posts_cms_upgrade.sql...
+NOTICE (00000): trigger "posts_sync_publish_status" for relation "public.posts" does not exist, skipping
+Applying migration 0074_post_drafts.sql...
+NOTICE (00000): trigger "trg_post_drafts_updated_at" for relation "public.post_drafts" does not exist, skipping
+Applying migration 0075_thesis_status_upgrade.sql...
+NOTICE (00000): trigger "research_reports_updated_at" for relation "public.research_reports" does not exist, skipping
+Applying migration 0076_thesis_form_upgrade.sql...
+NOTICE (00000): trigger "trg_thesis_drafts_updated_at" for relation "public.thesis_drafts" does not exist, skipping
+Applying migration 0077_ebook_admin.sql...
+Applying migration 0078_contact_inbox.sql...
+Applying migration 0079_contact_inbox_workflow.sql...
+NOTICE (00000): trigger "contact_reply_drafts_set_updated_at" for relation "public.contact_reply_drafts" does not exist, skipping
+Applying migration 0080_advanced_search_engine.sql...
+Applying migration 0081_push_notification_hardening.sql...
+NOTICE (00000): trigger "push_subscriptions_set_updated_at" for relation "public.push_subscriptions" does not exist, skipping
+Applying migration 0082_chunk_embeddings.sql...
+Applying migration 0083_author_credentials.sql...
+Applying migration 0084_search_queries_rls.sql...
+Applying migration 0085_publication_authoring_workspace.sql...
+NOTICE (00000): trigger "trg_publication_drafts_updated_at" for relation "public.publication_drafts" does not exist, skipping
+NOTICE (00000): policy "Admins can manage publication drafts" for relation "public.publication_drafts" does not exist, skipping
+Applying migration 0086_metadata_verification.sql...
+Applying migration 0087_search_governance.sql...
+Applying migration 0088_ops_events.sql...
+Applying migration 0089_user_profile_fields.sql...
+Applying migration 0090_dashboard_analytics.sql...
+Applying migration 0091_book_slug_redirects.sql...
+NOTICE (00000): policy "book_slug_redirects_public_read" for relation "public.book_slug_redirects" does not exist, skipping
+Applying migration 0092_publication_academic_metadata.sql...
+Applying migration 0093_thesis_download_access.sql...
+Applying migration 0094_activity_events.sql...
+Applying migration 0095_catalog_inventory.sql...
+NOTICE (00000): trigger "trg_catalog_copies_touch" for relation "public.catalog_copies" does not exist, skipping
+NOTICE (00000): trigger "trg_catalog_copies_sync_counts" for relation "public.catalog_copies" does not exist, skipping
+Applying migration 0096_catalog_import_jobs.sql...
+Applying migration 0097_collection_stats_rule.sql...
+Applying migration 0098_system_settings.sql...
+Applying migration 0099_post_events.sql...
+Applying migration 0100_announcement_center.sql...
+NOTICE (00000): trigger "announcements_set_updated_at" for relation "public.announcements" does not exist, skipping
+NOTICE (00000): trigger "announcement_delivery_jobs_set_updated_at" for relation "public.announcement_delivery_jobs" does not exist, skipping
+NOTICE (00000): trigger "announcement_push_deliveries_set_updated_at" for relation "public.announcement_push_deliveries" does not exist, skipping
+NOTICE (00000): trigger "announcement_templates_set_updated_at" for relation "public.announcement_templates" does not exist, skipping
+Applying migration 0101_storage_permissions.sql...
+Applying migration 0102_settings_backfill_seo_fields.sql...
+Applying migration 0103_public_resource_statistics.sql...
+Applying migration 0104_organizations_foundation.sql...
+NOTICE (00000): policy "Public can view organizations" for relation "public.organizations" does not exist, skipping
+NOTICE (00000): policy "Super admins can manage organizations" for relation "public.organizations" does not exist, skipping
+NOTICE (00000): trigger "trg_organizations_touch" for relation "public.organizations" does not exist, skipping
+Applying migration 0105_contributors.sql...
+NOTICE (00000): policy "Contributors are viewable by everyone" for relation "public.contributors" does not exist, skipping
+NOTICE (00000): policy "Admins can manage contributors" for relation "public.contributors" does not exist, skipping
+NOTICE (00000): policy "Public can view credits of published resources" for relation "public.resource_contributors" does not exist, skipping
+NOTICE (00000): policy "Admins can manage resource contributors" for relation "public.resource_contributors" does not exist, skipping
+NOTICE (00000): trigger "trg_contributors_touch" for relation "public.contributors" does not exist, skipping
+Applying migration 0106_storage_objects_files.sql...
+NOTICE (00000): policy "Public can view public storage objects" for relation "public.storage_objects" does not exist, skipping
+NOTICE (00000): policy "Admins can manage storage objects" for relation "public.storage_objects" does not exist, skipping
+NOTICE (00000): policy "Public can view files of published resources" for relation "public.resource_files" does not exist, skipping
+NOTICE (00000): policy "Admins can manage resource files" for relation "public.resource_files" does not exist, skipping
+Applying migration 0107_subjects_keywords.sql...
+NOTICE (00000): policy "Subjects are viewable by everyone" for relation "public.subjects" does not exist, skipping
+NOTICE (00000): policy "Admins can manage subjects" for relation "public.subjects" does not exist, skipping
+NOTICE (00000): policy "Public can view subjects of published resources" for relation "public.resource_subjects" does not exist, skipping
+NOTICE (00000): policy "Admins can manage resource subjects" for relation "public.resource_subjects" does not exist, skipping
+NOTICE (00000): policy "Public can view keywords of published resources" for relation "public.resource_keywords" does not exist, skipping
+NOTICE (00000): policy "Admins can manage resource keywords" for relation "public.resource_keywords" does not exist, skipping
+NOTICE (00000): trigger "trg_subjects_touch" for relation "public.subjects" does not exist, skipping
+Applying migration 0108_references_relations.sql...
+NOTICE (00000): policy "Public can view references of published resources" for relation "public.resource_references" does not exist, skipping
+NOTICE (00000): policy "Admins can manage resource references" for relation "public.resource_references" does not exist, skipping
+NOTICE (00000): policy "Public can view relations of published resources" for relation "public.resource_relations" does not exist, skipping
+NOTICE (00000): policy "Admins can manage resource relations" for relation "public.resource_relations" does not exist, skipping
+NOTICE (00000): trigger "trg_resource_references_touch" for relation "public.resource_references" does not exist, skipping
+Applying migration 0109_canonical_backfill_health.sql...
+Applying migration 0110_fuzzy_search_publications_paths.sql...
+NOTICE (42P07): relation "publications_title_trgm_idx" already exists, skipping
+NOTICE (42P07): relation "publications_title_km_trgm_idx" already exists, skipping
+Applying migration 0111_learning_paths_curriculum.sql...
+NOTICE (00000): constraint "learning_paths_difficulty_chk" of relation "learning_paths" does not exist, skipping
+NOTICE (00000): constraint "learning_paths_language_chk" of relation "learning_paths" does not exist, skipping
+NOTICE (00000): constraint "learning_paths_estimated_minutes_chk" of relation "learning_paths" does not exist, skipping
+NOTICE (00000): trigger "trg_learning_paths_sync_status" for relation "public.learning_paths" does not exist, skipping
+Applying migration 0112_seo_overrides_books_publications_catalog.sql...
+Applying migration 0113_update_site_title.sql...
+Applying migration 0114_refresh_publications_with_stats_view.sql...
+Applying migration 0115_team_member_slugs.sql...
+Applying migration 0116_team_members_public_updated_at.sql...
+Applying migration 0117_public_read_grants.sql...
+WARNING (01007): no privileges were granted for "vector_add"
+WARNING (01007): no privileges were granted for "vector_sub"
+WARNING (01007): no privileges were granted for "vector_mul"
+WARNING (01007): no privileges were granted for "vector_norm"
+WARNING (01007): no privileges were granted for "l2_normalize"
+WARNING (01007): no privileges were granted for "binary_quantize"
+WARNING (01007): no privileges were granted for "subvector"
+WARNING (01007): no privileges were granted for "vector_concat"
+WARNING (01007): no privileges were granted for "vector_lt"
+WARNING (01007): no privileges were granted for "vector_le"
+WARNING (01007): no privileges were granted for "vector_eq"
+WARNING (01007): no privileges were granted for "vector_ne"
+WARNING (01007): no privileges were granted for "vector_ge"
+WARNING (01007): no privileges were granted for "vector_gt"
+WARNING (01007): no privileges were granted for "vector_cmp"
+WARNING (01007): no privileges were granted for "vector_l2_squared_distance"
+WARNING (01007): no privileges were granted for "vector_negative_inner_product"
+WARNING (01007): no privileges were granted for "vector_spherical_distance"
+WARNING (01007): no privileges were granted for "vector_accum"
+WARNING (01007): no privileges were granted for "vector_avg"
+WARNING (01007): no privileges were granted for "vector_combine"
+WARNING (01007): no privileges were granted for "avg"
+WARNING (01007): no privileges were granted for "sum"
+WARNING (01007): no privileges were granted for "vector"
+WARNING (01007): no privileges were granted for "array_to_vector"
+WARNING (01007): no privileges were granted for "array_to_vector"
+WARNING (01007): no privileges were granted for "array_to_vector"
+WARNING (01007): no privileges were granted for "array_to_vector"
+WARNING (01007): no privileges were granted for "ivfflat_bit_support"
+WARNING (01007): no privileges were granted for "vector_to_float4"
+WARNING (01007): no privileges were granted for "ivfflathandler"
+WARNING (01007): no privileges were granted for "hnswhandler"
+WARNING (01007): no privileges were granted for "ivfflat_halfvec_support"
+WARNING (01007): no privileges were granted for "hnsw_halfvec_support"
+WARNING (01007): no privileges were granted for "hnsw_bit_support"
+WARNING (01007): no privileges were granted for "halfvec_send"
+WARNING (01007): no privileges were granted for "hnsw_sparsevec_support"
+WARNING (01007): no privileges were granted for "halfvec_in"
+WARNING (01007): no privileges were granted for "halfvec_out"
+WARNING (01007): no privileges were granted for "halfvec_typmod_in"
+WARNING (01007): no privileges were granted for "halfvec_recv"
+WARNING (01007): no privileges were granted for "l2_distance"
+WARNING (01007): no privileges were granted for "inner_product"
+WARNING (01007): no privileges were granted for "cosine_distance"
+WARNING (01007): no privileges were granted for "l1_distance"
+WARNING (01007): no privileges were granted for "vector_dims"
+WARNING (01007): no privileges were granted for "l2_norm"
+WARNING (01007): no privileges were granted for "l2_normalize"
+WARNING (01007): no privileges were granted for "binary_quantize"
+WARNING (01007): no privileges were granted for "subvector"
+WARNING (01007): no privileges were granted for "halfvec_add"
+WARNING (01007): no privileges were granted for "halfvec_sub"
+WARNING (01007): no privileges were granted for "halfvec_mul"
+WARNING (01007): no privileges were granted for "gtrgm_out"
+WARNING (01007): no privileges were granted for "gtrgm_consistent"
+WARNING (01007): no privileges were granted for "gtrgm_distance"
+WARNING (01007): no privileges were granted for "gtrgm_in"
+WARNING (01007): no privileges were granted for "gtrgm_compress"
+WARNING (01007): no privileges were granted for "gtrgm_decompress"
+WARNING (01007): no privileges were granted for "gtrgm_penalty"
+WARNING (01007): no privileges were granted for "gtrgm_picksplit"
+WARNING (01007): no privileges were granted for "gtrgm_union"
+WARNING (01007): no privileges were granted for "gtrgm_same"
+WARNING (01007): no privileges were granted for "gin_extract_value_trgm"
+WARNING (01007): no privileges were granted for "gin_extract_query_trgm"
+WARNING (01007): no privileges were granted for "gin_trgm_consistent"
+WARNING (01007): no privileges were granted for "gin_trgm_triconsistent"
+WARNING (01007): no privileges were granted for "strict_word_similarity"
+WARNING (01007): no privileges were granted for "strict_word_similarity_op"
+WARNING (01007): no privileges were granted for "strict_word_similarity_commutator_op"
+WARNING (01007): no privileges were granted for "strict_word_similarity_dist_op"
+WARNING (01007): no privileges were granted for "vector_in"
+WARNING (01007): no privileges were granted for "strict_word_similarity_dist_commutator_op"
+WARNING (01007): no privileges were granted for "gtrgm_options"
+WARNING (01007): no privileges were granted for "vector_out"
+WARNING (01007): no privileges were granted for "vector_typmod_in"
+WARNING (01007): no privileges were granted for "vector_recv"
+WARNING (01007): no privileges were granted for "vector_send"
+WARNING (01007): no privileges were granted for "l2_distance"
+WARNING (01007): no privileges were granted for "inner_product"
+WARNING (01007): no privileges were granted for "cosine_distance"
+WARNING (01007): no privileges were granted for "l1_distance"
+WARNING (01007): no privileges were granted for "vector_dims"
+WARNING (01007): no privileges were granted for "set_limit"
+WARNING (01007): no privileges were granted for "show_limit"
+WARNING (01007): no privileges were granted for "show_trgm"
+WARNING (01007): no privileges were granted for "similarity"
+WARNING (01007): no privileges were granted for "similarity_op"
+WARNING (01007): no privileges were granted for "word_similarity"
+WARNING (01007): no privileges were granted for "word_similarity_op"
+WARNING (01007): no privileges were granted for "word_similarity_commutator_op"
+WARNING (01007): no privileges were granted for "similarity_dist"
+WARNING (01007): no privileges were granted for "word_similarity_dist_op"
+WARNING (01007): no privileges were granted for "word_similarity_dist_commutator_op"
+WARNING (01007): no privileges were granted for "halfvec_concat"
+WARNING (01007): no privileges were granted for "halfvec_lt"
+WARNING (01007): no privileges were granted for "halfvec_le"
+WARNING (01007): no privileges were granted for "halfvec_eq"
+WARNING (01007): no privileges were granted for "halfvec_ne"
+WARNING (01007): no privileges were granted for "halfvec_ge"
+WARNING (01007): no privileges were granted for "halfvec_gt"
+WARNING (01007): no privileges were granted for "halfvec_cmp"
+WARNING (01007): no privileges were granted for "halfvec_l2_squared_distance"
+WARNING (01007): no privileges were granted for "halfvec_negative_inner_product"
+WARNING (01007): no privileges were granted for "halfvec_spherical_distance"
+WARNING (01007): no privileges were granted for "halfvec_accum"
+WARNING (01007): no privileges were granted for "halfvec_avg"
+WARNING (01007): no privileges were granted for "halfvec_combine"
+WARNING (01007): no privileges were granted for "avg"
+WARNING (01007): no privileges were granted for "sum"
+WARNING (01007): no privileges were granted for "halfvec"
+WARNING (01007): no privileges were granted for "halfvec_to_vector"
+WARNING (01007): no privileges were granted for "vector_to_halfvec"
+WARNING (01007): no privileges were granted for "array_to_halfvec"
+WARNING (01007): no privileges were granted for "array_to_halfvec"
+WARNING (01007): no privileges were granted for "array_to_halfvec"
+WARNING (01007): no privileges were granted for "array_to_halfvec"
+WARNING (01007): no privileges were granted for "halfvec_to_float4"
+WARNING (01007): no privileges were granted for "hamming_distance"
+WARNING (01007): no privileges were granted for "jaccard_distance"
+WARNING (01007): no privileges were granted for "sparsevec_in"
+WARNING (01007): no privileges were granted for "sparsevec_out"
+WARNING (01007): no privileges were granted for "sparsevec_typmod_in"
+WARNING (01007): no privileges were granted for "sparsevec_recv"
+WARNING (01007): no privileges were granted for "sparsevec_send"
+WARNING (01007): no privileges were granted for "l2_distance"
+WARNING (01007): no privileges were granted for "inner_product"
+WARNING (01007): no privileges were granted for "cosine_distance"
+WARNING (01007): no privileges were granted for "l1_distance"
+WARNING (01007): no privileges were granted for "l2_norm"
+WARNING (01007): no privileges were granted for "l2_normalize"
+WARNING (01007): no privileges were granted for "sparsevec_lt"
+WARNING (01007): no privileges were granted for "sparsevec_le"
+WARNING (01007): no privileges were granted for "sparsevec_eq"
+WARNING (01007): no privileges were granted for "sparsevec_ne"
+WARNING (01007): no privileges were granted for "sparsevec_ge"
+WARNING (01007): no privileges were granted for "sparsevec_gt"
+WARNING (01007): no privileges were granted for "sparsevec_cmp"
+WARNING (01007): no privileges were granted for "sparsevec_l2_squared_distance"
+WARNING (01007): no privileges were granted for "sparsevec_negative_inner_product"
+WARNING (01007): no privileges were granted for "sparsevec"
+WARNING (01007): no privileges were granted for "vector_to_sparsevec"
+WARNING (01007): no privileges were granted for "sparsevec_to_vector"
+WARNING (01007): no privileges were granted for "halfvec_to_sparsevec"
+WARNING (01007): no privileges were granted for "sparsevec_to_halfvec"
+WARNING (01007): no privileges were granted for "array_to_sparsevec"
+WARNING (01007): no privileges were granted for "array_to_sparsevec"
+WARNING (01007): no privileges were granted for "array_to_sparsevec"
+WARNING (01007): no privileges were granted for "array_to_sparsevec"
+Applying migration 0118_homepage_photos.sql...
+NOTICE (00000): trigger "homepage_photos_set_updated_at" for relation "public.homepage_photos" does not exist, skipping
+NOTICE (00000): policy "Public can view active homepage photos" for relation "public.homepage_photos" does not exist, skipping
+Applying migration 0119_book_requests_kind.sql...
+Applying migration 0120_catalog_slug_redirects.sql...
+NOTICE (00000): policy "catalog_slug_redirects_public_read" for relation "public.catalog_slug_redirects" does not exist, skipping
+Applying migration 0121_search_analytics_aggregates.sql...
+Applying migration 0122_ptec_library_brand.sql...
+Applying migration 0123_learning_paths_service_role_auth.sql...
+Applying migration 0124_reconcile_schema_drift.sql...
+NOTICE (42P07): relation "contact_rate_limit" already exists, skipping
+NOTICE (42701): column "created_at" of relation "categories" already exists, skipping
+Applying migration 0125_author_profiles_and_access.sql...
+NOTICE (00000): trigger "trg_publication_authors_updated_at" for relation "public.publication_authors" does not exist, skipping
+NOTICE (42701): column "created_at" of relation "authors" already exists, skipping
+NOTICE (00000): policy "Public can view figures of published publications" for relation "public.publication_figures" does not exist, skipping
+Applying migration 0126_author_profiles_public_view.sql...
+NOTICE (00000): view "author_profiles_public" does not exist, skipping
+Applying migration 0127_security_monitoring.sql...
+NOTICE (00000): trigger "security_incidents_set_updated_at" for relation "public.security_incidents" does not exist, skipping
+Applying migration 0128_books_storage_folder.sql...
+Applying migration 0129_book_import_runs.sql...
+NOTICE (00000): trigger "book_import_runs_touch" for relation "public.book_import_runs" does not exist, skipping
+Applying migration 0130_book_duplicate_detection.sql...
+Applying migration 0131_books_allow_download.sql...
+Applying migration 0132_upload_sessions.sql...
+NOTICE (00000): trigger "upload_sessions_touch_trg" for relation "public.upload_sessions" does not exist, skipping
+Applying migration 0133_resource_index_state.sql...
+Applying migration 0134_index_state_retry_and_staleness.sql...
+NOTICE (42710): extension "pgcrypto" already exists, skipping
+Applying migration 0135_match_record_chunks.sql...
+Applying migration 0136_reading_list_items.sql...
+NOTICE (00000): policy "owner_all_list_items" for relation "public.reading_list_items" does not exist, skipping
+NOTICE (00000): policy "public_read_list_items" for relation "public.reading_list_items" does not exist, skipping
+NOTICE (00000): trigger "reading_list_items_updated_at" for relation "public.reading_list_items" does not exist, skipping
+Applying migration 0137_resource_semantic_insights.sql...
+Applying migration 0138_reader_performance_events.sql...
+Applying migration 0139_file_health_reset_rate_limited.sql...
+Applying migration 0140_catalog_books_ddc.sql...
+Applying migration 0141_reader_position_and_bookmarks.sql...
+NOTICE (00000): policy "owner_all_reader_bookmarks" for relation "public.reader_bookmarks" does not exist, skipping
+NOTICE (00000): trigger "reader_bookmarks_updated_at" for relation "public.reader_bookmarks" does not exist, skipping
+Applying migration 0142_subject_slug_cleanup.sql...
+NOTICE (00000): subject slug cleanup: 0 renamed, 9 already clean or absent
+Applying migration 0143_subject_slug_cleanup_tenth.sql...
+NOTICE (00000): subject slug cleanup (tenth): 0 renamed, 1 already clean or absent
+Applying migration 0144_team_members_anon_published_read.sql...
+NOTICE (00000): policy "team_members_anon_published_read" for relation "public.team_members" does not exist, skipping
+Applying migration 0145_books_language_normalization.sql...
+NOTICE (00000): books.language normalized: 0 -> Khmer, 0 -> English; 0 row(s) left outside the canonical vocabulary (reported, not rewritten)
+Applying migration 0146_subjects_canonical_backfill.sql...
+NOTICE (00000): 0146: 0 subject rows re-synced to their category
+NOTICE (00000): 0146: 0 subject rows created for previously uncovered categories
+NOTICE (00000): 0146: 0 parent links set
+NOTICE (00000): 0146: 0 primary book→subject edges written
+NOTICE (00000): 0146: 0 PISA secondary edges written
+NOTICE (00000): 0146: 7 hierarchy pair(s) did NOT resolve and were skipped: ស្រាវជ្រាវបែបគុណភាព → ស្រាវជ្រាវ; ស្រាវជ្រាវប្រតិបត្តិ → ស្រាវជ្រាវ; ស្ថិតិ និងវិភាគទិន្នន័យ → ស្រាវជ្រាវ; គីមីវិទ្យា → វិទ្យាសាស្ត្រ; ជីវវិទ្យា → វិទ្យាសាស្ត្រ; រូបវិទ្យា → វិទ្យាសាស្ត្រ; កញ្ជប់គណិតវិទ្យា → គណិតវិទ្យា
+Applying migration 0147_composite_author_split.sql...
+NOTICE (00000): table "composite_split" does not exist, skipping
+NOTICE (00000): 0147: 0 split contributor(s), 0 credit edge(s)
+Applying migration 0148_journals.sql...
+NOTICE (00000): trigger "trg_journals_keys_unique" for relation "public.journals" does not exist, skipping
+NOTICE (00000): trigger "trg_journals_updated_at" for relation "public.journals" does not exist, skipping
+NOTICE (00000): trigger "trg_journal_volumes_updated_at" for relation "public.journal_volumes" does not exist, skipping
+NOTICE (00000): trigger "trg_journal_issues_updated_at" for relation "public.journal_issues" does not exist, skipping
+NOTICE (00000): trigger "trg_journal_issues_fill_slug" for relation "public.journal_issues" does not exist, skipping
+NOTICE (00000): trigger "trg_publications_sync_journal_refs" for relation "public.publications" does not exist, skipping
+NOTICE (00000): trigger "trg_journals_propagate_names" for relation "public.journals" does not exist, skipping
+NOTICE (00000): trigger "trg_journal_volumes_propagate_names" for relation "public.journal_volumes" does not exist, skipping
+NOTICE (00000): trigger "trg_journal_issues_propagate_names" for relation "public.journal_issues" does not exist, skipping
+NOTICE (00000): policy "Public can view published journals" for relation "public.journals" does not exist, skipping
+NOTICE (00000): policy "Public can view volumes of published journals" for relation "public.journal_volumes" does not exist, skipping
+NOTICE (00000): policy "Public can view issues of published journals" for relation "public.journal_issues" does not exist, skipping
+NOTICE (00000): view "journal_issues_public" does not exist, skipping
+NOTICE (00000): view "journal_mapping_report" does not exist, skipping
+NOTICE (00000): 0148 backfill: 0 journal(s) created, 0 article(s) mapped
+Applying migration 0149_books_featured.sql...
+NOTICE (00000): constraint "books_featured_consistent" of relation "books" does not exist, skipping
+NOTICE (00000): index "books_featured_position_key" does not exist, skipping
+NOTICE (00000): index "books_featured_order_idx" does not exist, skipping
+Applying migration 0150_library_committee.sql...
+NOTICE (00000): trigger "committee_sections_updated_at" for relation "public.committee_sections" does not exist, skipping
+NOTICE (00000): trigger "committee_members_updated_at" for relation "public.committee_members" does not exist, skipping
+NOTICE (00000): view "committee_members_public" does not exist, skipping
+Applying migration 0151_books_file_access.sql...
+NOTICE (00000): trigger "books_file_access_mirror" for relation "public.books" does not exist, skipping
+Applying migration 0152_provider_avatar_sync.sql...
+Applying migration 0153_duplicate_dismissals.sql...
+Applying migration 0154_lifetime_counter_dedupe_indexes.sql...
+Applying migration 0155_lifetime_counter_backfill.sql...
+NOTICE (00000): table "counter_repair_views" does not exist, skipping
+NOTICE (00000): table "counter_repair_downloads" does not exist, skipping
+Applying migration 0156_isbn_metadata_cache.sql...
+Applying migration 0157_koha_sync.sql...
+Applying migration 0158_catalog_books_nullable_drift.sql...
+Applying migration 0159_koha_patron_links.sql...
+Applying migration 0160_thesis_bilingual_contents.sql...
+NOTICE (00000): constraint "research_reports_table_of_contents_shape" of relation "research_reports" does not exist, skipping
+Applying migration 0161_subject_hub_fields.sql...
+WARNING (25P01): SET LOCAL can only be used in transaction blocks
+Applying migration 0162_author_profile_fields.sql...
+WARNING (25P01): SET LOCAL can only be used in transaction blocks
+Applying migration 0163_thesis_open_access.sql...
+WARNING (25P01): SET LOCAL can only be used in transaction blocks
+Applying migration 0164_book_description_review.sql...
+WARNING (25P01): SET LOCAL can only be used in transaction blocks
+Applying migration 0165_description_draft_source_claude.sql...
+WARNING (25P01): SET LOCAL can only be used in transaction blocks
+Applying migration 0166_journal_profile.sql...
+NOTICE (00000): constraint "journals_title_km_source_check" of relation "journals" does not exist, skipping
+NOTICE (00000): constraint "journals_access_model_check" of relation "journals" does not exist, skipping
+NOTICE (00000): constraint "journals_peer_review_check" of relation "journals" does not exist, skipping
+NOTICE (00000): constraint "journals_start_year_check" of relation "journals" does not exist, skipping
+NOTICE (00000): constraint "journals_metadata_source_check" of relation "journals" does not exist, skipping
+NOTICE (00000): constraint "publications_issue_position_check" of relation "publications" does not exist, skipping
+Applying migration 0167_publication_source_url.sql...
+NOTICE (00000): constraint "publications_source_url_check" of relation "publications" does not exist, skipping
+Applying migration 0168_clear_trial_catalog_keywords.sql...
+Applying migration 0169_catalog_review_state.sql...
+WARNING (25P01): SET LOCAL can only be used in transaction blocks
+Applying migration 0170_url_redirects.sql...
+WARNING (25P01): SET LOCAL can only be used in transaction blocks
+NOTICE (00000): policy "url_redirects_read_decision" for relation "public.url_redirects" does not exist, skipping
+NOTICE (00000): trigger "books_url_slug_change" for relation "public.books" does not exist, skipping
+NOTICE (00000): trigger "books_url_live_insert" for relation "public.books" does not exist, skipping
+NOTICE (00000): trigger "books_url_live_update" for relation "public.books" does not exist, skipping
+NOTICE (00000): trigger "books_url_retire_delete" for relation "public.books" does not exist, skipping
+NOTICE (00000): trigger "books_url_retire_unpublish" for relation "public.books" does not exist, skipping
+NOTICE (00000): trigger "books_url_alias_delete" for relation "public.books" does not exist, skipping
+NOTICE (00000): trigger "books_url_alias_update" for relation "public.books" does not exist, skipping
+NOTICE (00000): trigger "research_reports_url_slug_change" for relation "public.research_reports" does not exist, skipping
+NOTICE (00000): trigger "research_reports_url_live_insert" for relation "public.research_reports" does not exist, skipping
+NOTICE (00000): trigger "research_reports_url_live_update" for relation "public.research_reports" does not exist, skipping
+NOTICE (00000): trigger "research_reports_url_retire_delete" for relation "public.research_reports" does not exist, skipping
+NOTICE (00000): trigger "research_reports_url_retire_unpublish" for relation "public.research_reports" does not exist, skipping
+NOTICE (00000): trigger "categories_url_slug_change" for relation "public.categories" does not exist, skipping
+NOTICE (00000): trigger "categories_url_live_insert" for relation "public.categories" does not exist, skipping
+NOTICE (00000): trigger "categories_url_live_update" for relation "public.categories" does not exist, skipping
+NOTICE (00000): trigger "categories_url_retire_delete" for relation "public.categories" does not exist, skipping
+NOTICE (00000): trigger "book_slug_redirects_resolve_retirement" for relation "public.book_slug_redirects" does not exist, skipping
+Seeding data from supabase/seed.sql...
+Restarting containers...
+Finished supabase db reset on branch main.
+A new version of Supabase CLI is available: v2.120.0 (currently installed v2.108.0)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli

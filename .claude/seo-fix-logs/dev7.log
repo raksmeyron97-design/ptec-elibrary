@@ -1,0 +1,47 @@
+▲ Next.js 16.3.8 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.0.100:3100
+- Environments: .env.local
+✓ Ready in 1018ms
+✓ Running next.config.ts took 3.3s
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+[env-check] CRITICAL: Zima Storage (file uploads/downloads) is missing: ZIMA_API_URL, ZIMA_API_KEY — related features will fail.
+[env-check] Legacy R2 storage (old book/thesis records) is missing: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID, R2_BUCKET_NAME — related features will fail.
+[env-check] AI search & assistant is missing: GEMINI_API_KEY — related features will fail.
+[env-check] Contact form (Turnstile CAPTCHA + Gmail delivery) is missing: SMTP_USER, SMTP_PASS — related features will fail.
+[env-check] Security alerting (Telegram) is missing: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — related features will fail.
+[env-check] Web push notifications is missing: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY — related features will fail.
+[env-check] Cron cleanup is missing: CRON_SECRET — related features will fail.
+- Experiments (use with caution):
+  ✓ authInterrupts
+  ✓ globalNotFound
+  · optimizePackageImports
+  · serverActions
+
+ GET /robots.txt 200 in 750ms (next.js: 554ms, application-code: 196ms)
+ GET /admin/login 200 in 1247ms (next.js: 336ms, proxy.ts: 354ms, application-code: 557ms)
+[rate-limit] DB error: TypeError: fetch failed
+{"evt":"security","ts":"2026-10-08T11:25:39.342Z","type":"rate_limiter_degraded","severity":2,"risk":40,"fingerprint":"rate_limiter_degraded:lib/rate-limit","service":"app","where":"lib/rate-limit","result":"failed","actorType":"anonymous","detail":"TypeError: fetch failed"}
+[rate-limit] DB error: TypeError: fetch failed
+[TypeError: fetch failed] {
+  [cause]: Error: connect ECONNREFUSED 127.0.0.1:54331
+      at <unknown> (Error: connect ECONNREFUSED 127.0.0.1:54331) {
+    errno: -61,
+    code: 'ECONNREFUSED',
+    syscall: 'connect',
+    address: '127.0.0.1',
+    port: 54331
+  }
+}
+[security-sink] dropped 1 security event(s) after 3 attempts: TypeError: fetch failed
+{"evt":"security","ts":"2026-10-08T11:25:46.388Z","type":"login_failed","severity":4,"risk":13,"fingerprint":"auth_attack:admin","service":"admin","where":"/admin/login","result":"blocked","actorType":"anonymous","target":"unknown:226a954fb072","detail":"provider_unreachable","requestId":"9bb0a16b-959c-42c5-9875-95bf2ba3030f"}
+ POST /admin/login 200 in 7.1s (next.js: 6ms, proxy.ts: 12ms, application-code: 7.1s)
+  └─ ƒ signInWithPassword({"captchaToken":"XXXX.DUMMY.TOKEN.XXXX","email":"admin@ptec.local","password":"Password123!","...":"1 item not stringified"}) in 7071ms app/actions/sign-in.ts
+[security-sink] dropped 1 security event(s) after 3 attempts: TypeError: fetch failed
+ GET /subjects/old-probe-hub 404 in 16.2s (next.js: 1800ms, proxy.ts: 14ms, application-code: 14.3s)
+[?25h

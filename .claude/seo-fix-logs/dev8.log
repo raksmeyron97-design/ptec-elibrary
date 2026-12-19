@@ -1,0 +1,60 @@
+▲ Next.js 16.3.8 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.0.100:3100
+- Environments: .env.local
+✓ Ready in 836ms
+✓ Running next.config.ts took 823ms
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+[env-check] CRITICAL: Zima Storage (file uploads/downloads) is missing: ZIMA_API_URL, ZIMA_API_KEY — related features will fail.
+[env-check] Legacy R2 storage (old book/thesis records) is missing: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID, R2_BUCKET_NAME — related features will fail.
+[env-check] AI search & assistant is missing: GEMINI_API_KEY — related features will fail.
+[env-check] Contact form (Turnstile CAPTCHA + Gmail delivery) is missing: SMTP_USER, SMTP_PASS — related features will fail.
+[env-check] Security alerting (Telegram) is missing: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — related features will fail.
+[env-check] Web push notifications is missing: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY — related features will fail.
+[env-check] Cron cleanup is missing: CRON_SECRET — related features will fail.
+- Experiments (use with caution):
+  ✓ authInterrupts
+  ✓ globalNotFound
+  · optimizePackageImports
+  · serverActions
+
+ GET /robots.txt 200 in 458ms (next.js: 401ms, application-code: 57ms)
+ GET /admin/login 200 in 1145ms (next.js: 336ms, proxy.ts: 168ms, application-code: 641ms)
+{"evt":"security","ts":"2026-10-08T11:30:37.664Z","type":"login_succeeded","severity":4,"risk":27,"fingerprint":"login_succeeded:/admin/login","service":"admin","where":"/admin/login","result":"success","actorType":"user","userId":"11111111-1111-1111-1111-111111111111","target":"11111111-1111-1111-1111-111111111111","requestId":"1daefc64-11c7-46f0-844d-2caf8f91164e"}
+ POST /admin/login 200 in 379ms (next.js: 35ms, proxy.ts: 20ms, application-code: 324ms)
+  └─ ƒ signInWithPassword({"captchaToken":"XXXX.DUMMY.TOKEN.XXXX","email":"admin@ptec.local","password":"Password123!","...":"1 item not stringified"}) in 241ms app/actions/sign-in.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-08T11:30:38.420Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin 200 in 685ms (next.js: 124ms, proxy.ts: 172ms, application-code: 389ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-08T11:30:38.751Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin 200 in 552ms (next.js: 9ms, proxy.ts: 225ms, application-code: 318ms)
+ GET /admin/mfa/verify 200 in 419ms (next.js: 36ms, proxy.ts: 164ms, application-code: 219ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-08T11:30:41.590Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin/books/retired-urls?tab=redirects 307 in 2.9s (next.js: 1935ms, proxy.ts: 152ms, application-code: 796ms)
+ GET /admin/mfa/verify 200 in 273ms (next.js: 4ms, proxy.ts: 110ms, application-code: 159ms)
+ POST /admin/mfa/verify 200 in 620ms (next.js: 4ms, proxy.ts: 109ms, application-code: 506ms)
+  └─ ƒ verifyMfa({"code":"219035","factorId":"7cf86f90-65e6-472e-8370-ed13359b0adf"}) in 435ms app/actions/sign-in.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin 200 in 2.3s (next.js: 5ms, proxy.ts: 158ms, application-code: 2.1s)
+ GET /admin 200 in 2.1s (next.js: 564ms, proxy.ts: 222ms, application-code: 1264ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin 200 in 597ms (next.js: 252ms, proxy.ts: 277ms, application-code: 68ms)
+ GET /admin/books/retired-urls?tab=redirects 200 in 1289ms (next.js: 6ms, proxy.ts: 146ms, application-code: 1137ms)
+ POST /admin/books/retired-urls?tab=redirects 200 in 265ms (next.js: 9ms, proxy.ts: 126ms, application-code: 130ms)
+  └─ ƒ getUnreadCount() in 119ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin/books/retired-urls?tab=redirects 200 in 935ms (next.js: 4ms, proxy.ts: 126ms, application-code: 804ms)
+  └─ ƒ addUrlRedirect({"from":"https://library.ptec.edu.kh/km/subjects/old-probe-hub","to":"/books/foundations-of-education"}) in 164ms app/actions/retired-urls.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/books/retired-urls?tab=redirects 200 in 714ms (next.js: 49ms, proxy.ts: 249ms, application-code: 417ms)
+ POST /admin/books/retired-urls?tab=redirects 200 in 286ms (next.js: 4ms, proxy.ts: 130ms, application-code: 153ms)
+  └─ ƒ addUrlRedirect({"from":"/books/foundations-of-education","to":"/books/assessment-for-learning"}) in 140ms app/actions/retired-urls.ts
+[?25h

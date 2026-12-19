@@ -1,0 +1,167 @@
+▲ Next.js 16.3.8 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.0.152:3100
+- Environments: .env.local
+✓ Ready in 1131ms
+✓ Running next.config.ts took 1116ms
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+[env-check] CRITICAL: Zima Storage (file uploads/downloads) is missing: ZIMA_API_URL, ZIMA_API_KEY — related features will fail.
+[env-check] Legacy R2 storage (old book/thesis records) is missing: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID, R2_BUCKET_NAME — related features will fail.
+[env-check] AI search & assistant is missing: GEMINI_API_KEY — related features will fail.
+[env-check] Contact form (Turnstile CAPTCHA + Gmail delivery) is missing: SMTP_USER, SMTP_PASS — related features will fail.
+[env-check] Security alerting (Telegram) is missing: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — related features will fail.
+[env-check] Web push notifications is missing: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY — related features will fail.
+[env-check] Cron cleanup is missing: CRON_SECRET — related features will fail.
+- Experiments (use with caution):
+  ✓ authInterrupts
+  ✓ globalNotFound
+  · optimizePackageImports
+  · serverActions
+
+○ Compiling /robots.txt ...
+ GET /robots.txt 200 in 6.3s (next.js: 6.2s, application-code: 120ms)
+ GET /books/never-existed 404 in 1259ms (next.js: 641ms, proxy.ts: 28ms, application-code: 591ms)
+ GET /books/assessment-for-learning 200 in 4.5s (next.js: 2.3s, proxy.ts: 6ms, application-code: 2.2s)
+ GET /admin/login 200 in 432ms (next.js: 109ms, proxy.ts: 19ms, application-code: 304ms)
+{"evt":"security","ts":"2026-10-07T12:13:58.387Z","type":"login_succeeded","severity":4,"risk":27,"fingerprint":"login_succeeded:/admin/login","service":"admin","where":"/admin/login","result":"success","actorType":"user","userId":"11111111-1111-1111-1111-111111111111","target":"11111111-1111-1111-1111-111111111111","requestId":"8bd72fd2-f710-45af-9c54-0a0d2515e9b0"}
+ POST /admin/login 200 in 726ms (next.js: 4ms, proxy.ts: 11ms, application-code: 710ms)
+  └─ ƒ signInWithPassword({"captchaToken":"XXXX.DUMMY.TOKEN.XXXX","email":"admin@ptec.local","password":"Password123!","...":"1 item not stringified"}) in 319ms app/actions/sign-in.ts
+○ Compiling /admin ...
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-07T12:14:05.326Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin 200 in 6.9s (next.js: 5.4s, proxy.ts: 409ms, application-code: 1151ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-07T12:14:07.542Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin 200 in 2.3s (next.js: 57ms, proxy.ts: 265ms, application-code: 1980ms)
+ GET /admin/mfa/verify 200 in 1985ms (next.js: 1700ms, proxy.ts: 217ms, application-code: 68ms)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+{"evt":"security","ts":"2026-10-07T12:14:11.173Z","type":"mfa_required","severity":4,"risk":15,"fingerprint":"auth_attack:admin","service":"admin","where":"admin/(protected)/layout","result":"blocked","actorType":"user","userId":"11111111-1111-1111-1111-111111111111"}
+ GET /admin/books/retired-urls 307 in 3.7s (next.js: 2.4s, proxy.ts: 212ms, application-code: 1100ms)
+ GET /admin/mfa/verify 200 in 584ms (next.js: 6ms, proxy.ts: 220ms, application-code: 359ms)
+ POST /admin/mfa/verify 200 in 1549ms (next.js: 8ms, proxy.ts: 524ms, application-code: 1017ms)
+  └─ ƒ verifyMfa({"code":"170331","factorId":"a65c06d7-b2a9-4124-b43c-c21a589c907b"}) in 909ms app/actions/sign-in.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin 200 in 8.6s (next.js: 8ms, proxy.ts: 299ms, application-code: 8.3s)
+ GET /admin 200 in 8.2s (next.js: 243ms, proxy.ts: 1197ms, application-code: 6.8s)
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin 200 in 2.6s (next.js: 571ms, proxy.ts: 1467ms, application-code: 561ms)
+  └─ ƒ getUnreadCount() in 512ms app/actions/notifications.ts
+ GET /admin/books/retired-urls 200 in 3.6s (next.js: 27ms, proxy.ts: 344ms, application-code: 3.2s)
+ POST /admin/books/retired-urls 200 in 594ms (next.js: 8ms, proxy.ts: 196ms, application-code: 391ms)
+  └─ ƒ getUnreadCount() in 262ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/books/retired-urls?tab=resolved 200 in 1611ms (next.js: 12ms, proxy.ts: 220ms, application-code: 1380ms)
+ POST /admin/books/retired-urls?tab=resolved 200 in 1201ms (next.js: 9ms, proxy.ts: 165ms, application-code: 1027ms)
+  └─ ƒ getUnreadCount() in 839ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/books/retired-urls?tab=redirects 200 in 2.1s (next.js: 18ms, proxy.ts: 155ms, application-code: 1972ms)
+✓ Finished filesystem cache database compaction in 12.5s
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/books/retired-urls 200 in 8.0s (next.js: 5.2s, proxy.ts: 252ms, application-code: 2.6s)
+ POST /admin/books/retired-urls 200 in 1025ms (next.js: 25ms, proxy.ts: 186ms, application-code: 813ms)
+  └─ ƒ getUnreadCount() in 591ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin/books/retired-urls 200 in 2.6s (next.js: 16ms, proxy.ts: 292ms, application-code: 2.3s)
+  └─ ƒ redirectRetiredUrl({"path":"/books/ថ្នាក់ទី៩-សិក្ាសង្គម","target":"/books/assessment-for-learning"}) in 381ms app/actions/retired-urls.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/books/retired-urls 200 in 3.6s (next.js: 32ms, proxy.ts: 243ms, application-code: 3.3s)
+ GET /admin/books/retired-urls 200 in 3.8s (next.js: 309ms, proxy.ts: 461ms, application-code: 3.0s)
+ POST /admin/books/retired-urls 200 in 485ms (next.js: 6ms, proxy.ts: 276ms, application-code: 203ms)
+  └─ ƒ getUnreadCount() in 170ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin/books/retired-urls 200 in 4.3s (next.js: 7ms, proxy.ts: 255ms, application-code: 4.0s)
+  └─ ƒ markRetiredUrlGone({"path":"/books/classroom-management-basics","reason":"rights_removal"}) in 306ms app/actions/retired-urls.ts
+ GET /admin/books/retired-urls 200 in 3.3s (next.js: 579ms, proxy.ts: 437ms, application-code: 2.3s)
+ GET /admin/books/retired-urls 200 in 3.2s (next.js: 694ms, proxy.ts: 748ms, application-code: 1726ms)
+ POST /admin/books/retired-urls 200 in 489ms (next.js: 25ms, proxy.ts: 254ms, application-code: 209ms)
+  └─ ƒ getUnreadCount() in 191ms app/actions/notifications.ts
+ POST /admin/books/retired-urls 200 in 417ms (next.js: 5ms, proxy.ts: 177ms, application-code: 235ms)
+  └─ ƒ searchRedirectTargets("Foundations") in 218ms app/actions/retired-urls.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ POST /admin/books/retired-urls 200 in 2.2s (next.js: 5ms, proxy.ts: 195ms, application-code: 1953ms)
+  └─ ƒ redirectRetiredUrl({"path":"/books/effective-school-management","target":"/books/foundations-of-education"}) in 258ms app/actions/retired-urls.ts
+ GET /admin/books/retired-urls 200 in 1990ms (next.js: 51ms, proxy.ts: 324ms, application-code: 1615ms)
+ GET /admin/books/retired-urls 200 in 2.0s (next.js: 110ms, proxy.ts: 235ms, application-code: 1698ms)
+ POST /admin/books/retired-urls 200 in 903ms (next.js: 16ms, proxy.ts: 219ms, application-code: 668ms)
+  └─ ƒ getUnreadCount() in 455ms app/actions/notifications.ts
+Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server.
+ GET /admin/books/retired-urls?tab=redirects 200 in 2.6s (next.js: 16ms, proxy.ts: 256ms, application-code: 2.3s)
+ GET /books/classroom-management-basics 404 in 363ms (next.js: 177ms, proxy.ts: 86ms, application-code: 100ms)
+ GET /books/foundations-of-education 200 in 2.5s (next.js: 229ms, proxy.ts: 3ms, application-code: 2.2s)
+ GET /km/books/foundations-of-education 200 in 1293ms (next.js: 10ms, proxy.ts: 3ms, application-code: 1280ms)
+ GET /books/assessment-for-learning 200 in 1437ms (next.js: 10ms, proxy.ts: 3ms, application-code: 1424ms)
+ GET /km/books/assessment-for-learning 200 in 1350ms (next.js: 15ms, proxy.ts: 5ms, application-code: 1329ms)
+ GET /books/assessment-for-learning 200 in 1204ms (next.js: 15ms, proxy.ts: 3ms, application-code: 1186ms)
+ GET /km/books/assessment-for-learning 200 in 2.2s (next.js: 50ms, proxy.ts: 6ms, application-code: 2.2s)
+ GET /books/khmer-teaching-methods 200 in 4.1s (next.js: 55ms, proxy.ts: 4ms, application-code: 4.0s)
+ GET /km/books/khmer-teaching-methods 200 in 2.7s (next.js: 70ms, proxy.ts: 33ms, application-code: 2.6s)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C 404 in 147ms (next.js: 15ms, proxy.ts: 36ms, application-code: 96ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C 404 in 213ms (next.js: 35ms, proxy.ts: 24ms, application-code: 155ms)
+ GET /subjects/%E1%9E%82%E1%9E%9A%E1%9E%BB%E1%9E%80%E1%9F%84%E1%9E%9F%E1%9E%9B%E1%9F%92%E1%9E%99 404 in 148ms (next.js: 17ms, proxy.ts: 36ms, application-code: 94ms)
+ GET /km/subjects/%E1%9E%82%E1%9E%9A%E1%9E%BB%E1%9E%80%E1%9F%84%E1%9E%9F%E1%9E%9B%E1%9F%92%E1%9E%99 404 in 319ms (next.js: 22ms, proxy.ts: 12ms, application-code: 284ms)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%92%E1%9E%9A%E1%9E%8F%E1%9E%B7%E1%9E%94%E1%9E%8F%E1%9F%92%E1%9E%8F%E1%9E%B7 404 in 142ms (next.js: 32ms, proxy.ts: 20ms, application-code: 90ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%92%E1%9E%9A%E1%9E%8F%E1%9E%B7%E1%9E%94%E1%9E%8F%E1%9F%92%E1%9E%8F%E1%9E%B7 404 in 120ms (next.js: 23ms, proxy.ts: 17ms, application-code: 80ms)
+ GET /subjects/%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%9F%E1%9F%92%E1%9E%8F%E1%9F%92%E1%9E%9A 404 in 118ms (next.js: 19ms, proxy.ts: 18ms, application-code: 81ms)
+ GET /km/subjects/%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%9F%E1%9F%92%E1%9E%8F%E1%9F%92%E1%9E%9A 404 in 110ms (next.js: 20ms, proxy.ts: 15ms, application-code: 75ms)
+ GET /subjects/%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 149ms (next.js: 61ms, proxy.ts: 13ms, application-code: 75ms)
+ GET /km/subjects/%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 119ms (next.js: 38ms, proxy.ts: 15ms, application-code: 65ms)
+ GET /subjects/%E1%9E%97%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%A2%E1%9E%84%E1%9F%8B%E1%9E%82%E1%9F%92%E1%9E%9B%E1%9F%81%E1%9E%9F%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 146ms (next.js: 20ms, proxy.ts: 13ms, application-code: 113ms)
+ GET /km/subjects/%E1%9E%97%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%A2%E1%9E%84%E1%9F%8B%E1%9E%82%E1%9F%92%E1%9E%9B%E1%9F%81%E1%9E%9F%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 103ms (next.js: 19ms, proxy.ts: 16ms, application-code: 68ms)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%82%E1%9E%94%E1%9E%82%E1%9E%BB%E1%9E%8E%E1%9E%97%E1%9E%B6%E1%9E%96 404 in 126ms (next.js: 12ms, proxy.ts: 15ms, application-code: 99ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%82%E1%9E%94%E1%9E%82%E1%9E%BB%E1%9E%8E%E1%9E%97%E1%9E%B6%E1%9E%96 404 in 233ms (next.js: 29ms, proxy.ts: 10ms, application-code: 194ms)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%90%E1%9E%B7%E1%9E%8F%E1%9E%B7-%E1%9E%93%E1%9E%B7%E1%9E%84%E1%9E%9C%E1%9E%B7%E1%9E%97%E1%9E%B6%E1%9E%82%E1%9E%91%E1%9E%B7%E1%9E%93%E1%9F%92%E1%9E%93%E1%9E%93%E1%9F%90%E1%9E%99 404 in 332ms (next.js: 33ms, proxy.ts: 51ms, application-code: 249ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%90%E1%9E%B7%E1%9E%8F%E1%9E%B7-%E1%9E%93%E1%9E%B7%E1%9E%84%E1%9E%9C%E1%9E%B7%E1%9E%97%E1%9E%B6%E1%9E%82%E1%9E%91%E1%9E%B7%E1%9E%93%E1%9F%92%E1%9E%93%E1%9E%93%E1%9F%90%E1%9E%99 404 in 177ms (next.js: 24ms, proxy.ts: 24ms, application-code: 128ms)
+ GET /subjects/%E1%9E%80%E1%9E%98%E1%9F%92%E1%9E%98%E1%9E%9C%E1%9E%B7%E1%9E%92%E1%9E%B8%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 202ms (next.js: 39ms, proxy.ts: 14ms, application-code: 149ms)
+ GET /km/subjects/%E1%9E%80%E1%9E%98%E1%9F%92%E1%9E%98%E1%9E%9C%E1%9E%B7%E1%9E%92%E1%9E%B8%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 181ms (next.js: 31ms, proxy.ts: 27ms, application-code: 123ms)
+ GET /subjects/%E1%9E%80%E1%9E%89%E1%9F%92%E1%9E%87%E1%9E%94%E1%9F%8B%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 471ms (next.js: 52ms, proxy.ts: 20ms, application-code: 399ms)
+ GET /km/subjects/%E1%9E%80%E1%9E%89%E1%9F%92%E1%9E%87%E1%9E%94%E1%9F%8B%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 520ms (next.js: 21ms, proxy.ts: 14ms, application-code: 485ms)
+ GET /books/foundations-of-education 200 in 1589ms (next.js: 14ms, proxy.ts: 4ms, application-code: 1570ms)
+ GET /km/books/foundations-of-education 200 in 1426ms (next.js: 24ms, proxy.ts: 3ms, application-code: 1399ms)
+ GET /books/assessment-for-learning 200 in 2.5s (next.js: 21ms, proxy.ts: 6ms, application-code: 2.4s)
+ GET /km/books/assessment-for-learning 200 in 1279ms (next.js: 12ms, proxy.ts: 4ms, application-code: 1263ms)
+ GET /books/assessment-for-learning 200 in 1196ms (next.js: 12ms, proxy.ts: 3ms, application-code: 1181ms)
+ GET /km/books/assessment-for-learning 200 in 1696ms (next.js: 34ms, proxy.ts: 4ms, application-code: 1658ms)
+ GET /books/khmer-teaching-methods 200 in 1540ms (next.js: 35ms, proxy.ts: 4ms, application-code: 1501ms)
+ GET /km/books/khmer-teaching-methods 200 in 7.6s (next.js: 269ms, proxy.ts: 3ms, application-code: 7.3s)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C 404 in 1037ms (next.js: 71ms, proxy.ts: 54ms, application-code: 911ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C 404 in 767ms (next.js: 42ms, proxy.ts: 82ms, application-code: 643ms)
+ GET /subjects/%E1%9E%82%E1%9E%9A%E1%9E%BB%E1%9E%80%E1%9F%84%E1%9E%9F%E1%9E%9B%E1%9F%92%E1%9E%99 404 in 332ms (next.js: 63ms, proxy.ts: 175ms, application-code: 95ms)
+ GET /km/subjects/%E1%9E%82%E1%9E%9A%E1%9E%BB%E1%9E%80%E1%9F%84%E1%9E%9F%E1%9E%9B%E1%9F%92%E1%9E%99 404 in 460ms (next.js: 44ms, proxy.ts: 134ms, application-code: 282ms)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%92%E1%9E%9A%E1%9E%8F%E1%9E%B7%E1%9E%94%E1%9E%8F%E1%9F%92%E1%9E%8F%E1%9E%B7 404 in 721ms (next.js: 35ms, proxy.ts: 21ms, application-code: 665ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%92%E1%9E%9A%E1%9E%8F%E1%9E%B7%E1%9E%94%E1%9E%8F%E1%9F%92%E1%9E%8F%E1%9E%B7 404 in 425ms (next.js: 106ms, proxy.ts: 44ms, application-code: 275ms)
+ GET /subjects/%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%9F%E1%9F%92%E1%9E%8F%E1%9F%92%E1%9E%9A 404 in 624ms (next.js: 70ms, proxy.ts: 52ms, application-code: 502ms)
+ GET /km/subjects/%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%9F%E1%9F%92%E1%9E%8F%E1%9F%92%E1%9E%9A 404 in 208ms (next.js: 43ms, proxy.ts: 22ms, application-code: 144ms)
+ GET /subjects/%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 177ms (next.js: 34ms, proxy.ts: 36ms, application-code: 107ms)
+ GET /km/subjects/%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 461ms (next.js: 36ms, proxy.ts: 50ms, application-code: 375ms)
+ GET /subjects/%E1%9E%97%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%A2%E1%9E%84%E1%9F%8B%E1%9E%82%E1%9F%92%E1%9E%9B%E1%9F%81%E1%9E%9F%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 282ms (next.js: 42ms, proxy.ts: 28ms, application-code: 212ms)
+ GET /km/subjects/%E1%9E%97%E1%9E%B6%E1%9E%9F%E1%9E%B6%E1%9E%A2%E1%9E%84%E1%9F%8B%E1%9E%82%E1%9F%92%E1%9E%9B%E1%9F%81%E1%9E%9F%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 362ms (next.js: 42ms, proxy.ts: 16ms, application-code: 304ms)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%82%E1%9E%94%E1%9E%82%E1%9E%BB%E1%9E%8E%E1%9E%97%E1%9E%B6%E1%9E%96 404 in 419ms (next.js: 59ms, proxy.ts: 70ms, application-code: 289ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%87%E1%9F%92%E1%9E%9A%E1%9E%B6%E1%9E%9C%E1%9E%94%E1%9F%82%E1%9E%94%E1%9E%82%E1%9E%BB%E1%9E%8E%E1%9E%97%E1%9E%B6%E1%9E%96 404 in 738ms (next.js: 81ms, proxy.ts: 165ms, application-code: 491ms)
+ GET /subjects/%E1%9E%9F%E1%9F%92%E1%9E%90%E1%9E%B7%E1%9E%8F%E1%9E%B7-%E1%9E%93%E1%9E%B7%E1%9E%84%E1%9E%9C%E1%9E%B7%E1%9E%97%E1%9E%B6%E1%9E%82%E1%9E%91%E1%9E%B7%E1%9E%93%E1%9F%92%E1%9E%93%E1%9E%93%E1%9F%90%E1%9E%99 404 in 302ms (next.js: 100ms, proxy.ts: 99ms, application-code: 103ms)
+ GET /km/subjects/%E1%9E%9F%E1%9F%92%E1%9E%90%E1%9E%B7%E1%9E%8F%E1%9E%B7-%E1%9E%93%E1%9E%B7%E1%9E%84%E1%9E%9C%E1%9E%B7%E1%9E%97%E1%9E%B6%E1%9E%82%E1%9E%91%E1%9E%B7%E1%9E%93%E1%9F%92%E1%9E%93%E1%9E%93%E1%9F%90%E1%9E%99 404 in 550ms (next.js: 30ms, proxy.ts: 25ms, application-code: 495ms)
+ GET /subjects/%E1%9E%80%E1%9E%98%E1%9F%92%E1%9E%98%E1%9E%9C%E1%9E%B7%E1%9E%92%E1%9E%B8%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 202ms (next.js: 49ms, proxy.ts: 38ms, application-code: 116ms)
+ GET /km/subjects/%E1%9E%80%E1%9E%98%E1%9F%92%E1%9E%98%E1%9E%9C%E1%9E%B7%E1%9E%92%E1%9E%B8%E1%9E%9F%E1%9E%B7%E1%9E%80%E1%9F%92%E1%9E%9F%E1%9E%B6 404 in 266ms (next.js: 49ms, proxy.ts: 22ms, application-code: 195ms)
+ GET /subjects/%E1%9E%80%E1%9E%89%E1%9F%92%E1%9E%87%E1%9E%94%E1%9F%8B%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 347ms (next.js: 44ms, proxy.ts: 123ms, application-code: 180ms)
+ GET /km/subjects/%E1%9E%80%E1%9E%89%E1%9F%92%E1%9E%87%E1%9E%94%E1%9F%8B%E1%9E%82%E1%9E%8E%E1%9E%B7%E1%9E%8F%E1%9E%9C%E1%9E%B7%E1%9E%91%E1%9F%92%E1%9E%99%E1%9E%B6 404 in 242ms (next.js: 75ms, proxy.ts: 29ms, application-code: 138ms)
+ GET / 200 in 10.6s (next.js: 721ms, proxy.ts: 74ms, generate-params: 1907ms, application-code: 7.9s)
+ GET / 200 in 1852ms (next.js: 23ms, proxy.ts: 4ms, generate-params: 9ms, application-code: 1816ms)
+ GET /books/foundations-of-education-first-printing 404 in 131ms (next.js: 18ms, proxy.ts: 48ms, application-code: 65ms)
+ GET /books/no-such-book-anywhere-e2e 404 in 90ms (next.js: 18ms, proxy.ts: 11ms, application-code: 60ms)
+ GET /books/foundations-of-education 200 in 1441ms (next.js: 29ms, proxy.ts: 4ms, application-code: 1408ms)
+ GET / 200 in 1493ms (next.js: 208ms, proxy.ts: 3ms, generate-params: 3ms, application-code: 1279ms)
+ GET / 200 in 1217ms (next.js: 11ms, proxy.ts: 6ms, generate-params: 4ms, application-code: 1197ms)
+ GET /books/foundations-of-education 200 in 772ms (next.js: 13ms, proxy.ts: 3ms, application-code: 756ms)
+ GET /books/no-such-book-anywhere-e2e 404 in 77ms (next.js: 7ms, proxy.ts: 12ms, application-code: 58ms)
+ GET /books/foundations-of-education 200 in 933ms (next.js: 9ms, proxy.ts: 3ms, application-code: 921ms)
+[?25h

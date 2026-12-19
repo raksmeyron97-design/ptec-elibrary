@@ -1,0 +1,93 @@
+▲ Next.js 16.3.8 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.0.152:3100
+- Environments: .env.local
+✓ Ready in 1393ms
+✓ Running next.config.ts took 801ms
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+[env-check] CRITICAL: Zima Storage (file uploads/downloads) is missing: ZIMA_API_URL, ZIMA_API_KEY — related features will fail.
+[env-check] Legacy R2 storage (old book/thesis records) is missing: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID, R2_BUCKET_NAME — related features will fail.
+[env-check] AI search & assistant is missing: GEMINI_API_KEY — related features will fail.
+[env-check] Contact form (Turnstile CAPTCHA + Gmail delivery) is missing: SMTP_USER, SMTP_PASS — related features will fail.
+[env-check] Security alerting (Telegram) is missing: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — related features will fail.
+[env-check] Web push notifications is missing: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY — related features will fail.
+[env-check] Cron cleanup is missing: CRON_SECRET — related features will fail.
+- Experiments (use with caution):
+  ✓ authInterrupts
+  ✓ globalNotFound
+  · optimizePackageImports
+  · serverActions
+
+ GET /robots.txt 200 in 889ms (next.js: 771ms, application-code: 118ms)
+ GET / 200 in 7.4s (next.js: 914ms, proxy.ts: 270ms, generate-params: 1398ms, application-code: 4.8s)
+[browser] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <SegmentViewNode type="page" pagePath="[locale]/(...">
+      <SegmentTrieNode>
+      <HomePage>
+        <div className="min-h-scre...">
+          <script>
+          <section className="hero-ink r...">
+            <div>
+            <HeroConstellation>
+            <div className="relative m...">
+              <div className="grid items...">
+                <div className="hero-stagg...">
+                  <div>
+                  <h1>
+                  <p>
+                  <div className="relative z...">
+                    <AskLibraryHero trending={[...]} prompts={[...]} askLabel="Search" hint="Search tit..." ...>
+                      <div className="w-full max...">
+                        <form role="search" className="relative z..." onSubmit={function onSubmit}>
+                          <div>
+                          <div className="relative r...">
+                            <div className="focus-shel...">
+                              <div>
+                              <span>
+                              <span>
+                              <div className="relative z...">
+                                <input
+                                  ref={{current:null}}
+                                  type="search"
+                                  aria-label="Search"
+                                  value=""
+                                  onChange={function onChange}
+                                  onFocus={function onFocus}
+                                  onBlur={function onBlur}
+                                  className={"h-14 w-full bg-transparent text-base text-white outline-none placeholde..."}
+-                                 style={{caret-color:"transparent"}}
+                                >
+                                ...
+                              ...
+                        ...
+                  ...
+                ...
+            ...
+          ...
+    ...
+ 
+ GET /api/me 200 in 1847ms (next.js: 1251ms, proxy.ts: 511ms, application-code: 85ms)
+ POST / 200 in 2.0s (next.js: 1781ms, proxy.ts: 159ms, generate-params: 10ms, application-code: 71ms)
+  └─ ƒ getMyPathProgress() in 18ms app/actions/learning-paths.ts
+ GET /km 200 in 3.2s (next.js: 22ms, proxy.ts: 7ms, generate-params: 6ms, application-code: 3.2s)
+ GET /api/me 200 in 40ms (next.js: 11ms, proxy.ts: 7ms, application-code: 23ms)
+ POST /km 200 in 65ms (next.js: 30ms, proxy.ts: 12ms, generate-params: 4ms, application-code: 19ms)
+  └─ ƒ getMyPathProgress() in 3ms app/actions/learning-paths.ts
+[?25h
