@@ -177,6 +177,12 @@ export function isObsoleteCache(name: string): boolean {
  *     /_next/image?url=/about/… rather than the file itself, so a precached
  *     copy could never even be served. Fetched from the network on that page.
  *
+ *   • /home/** — the homepage's photographs (~4.8 MB, scripts/
+ *     optimize-home-photos.mjs). Same reasoning as /about: next/image asks for
+ *     /_next/image?url=/home/…, never the file, and the two band backgrounds
+ *     are viewport-sized <picture> sources a phone would never request at
+ *     their desktop width. Precaching them would multiply the install.
+ *
  *   • Files the page never requests. Measured from a real install: the
  *     precache held ~1.5 MB of images no runtime code fetches. Open Graph
  *     images are read by social crawlers off an absolute URL; the schema.org
@@ -197,6 +203,7 @@ const NEVER_PRECACHED = [
   "/pwa/splash/",
   "/pwa/screenshots/",
   "/about/",
+  "/home/",
 ] as const;
 
 /** Exact paths in public/ that no runtime request ever asks the worker for. */

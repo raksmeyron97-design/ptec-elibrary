@@ -197,18 +197,22 @@ describe("the public aggregate exposes numbers and nothing else", () => {
 // 4. The display defects that started this
 // ─────────────────────────────────────────────────────────────────────────────
 
+// The homepage's statistics list. It lived in SignupCta.tsx until the 2026-12
+// redesign moved it into the Explore section's "By collection" column.
+const HOME_STATS = "components/ui/home/ExploreSection.tsx";
+
 describe("display defects stay fixed", () => {
   it("no component pairs a rounded figure with an exact one in adjacent spans", () => {
     // `<span aria-hidden>110+</span><span className="sr-only">115</span>` has
     // no separator in the DOM's text content — copy/paste, search snippets and
     // any CSS-less render concatenated it to "110+115".
-    const src = read("components/ui/home/SignupCta.tsx");
+    const src = read(HOME_STATS);
     expect(src).not.toContain("formatApproximateCount");
     expect(src).not.toMatch(/aria-hidden>\{value\}<\/span>\s*<span className="sr-only">/);
   });
 
   it("the homepage states the resource count under exactly one label", () => {
-    const src = read("components/ui/home/SignupCta.tsx");
+    const src = read(HOME_STATS);
     // "N educational resources" in prose PLUS "N Digital resources" in the
     // stat strip read as two different, disagreeing metrics.
     expect(src).not.toContain('t("ctaBody"');

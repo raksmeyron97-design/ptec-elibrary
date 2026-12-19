@@ -13,6 +13,7 @@
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "./supabase/public";
 import { TAGS } from "./cache/revalidate";
+import { HOMEPAGE_PHOTO_LIMIT } from "./home/photos";
 import {
   localizePhoto,
   isPhotoCategory,
@@ -21,10 +22,10 @@ import {
 
 const REVALIDATE = 300; // seconds — matches the other homepage fetchers
 
-/** Hard ceiling on what the homepage will render. The gallery uses three
- *  photos in the mosaic and three in the narrative cards; anything past that
- *  is counted for the "+N more" badge but never serialized into the page. */
-export const HOMEPAGE_PHOTO_LIMIT = 12;
+/** Hard ceiling on what the homepage will render — every slot the placement
+ *  plan in lib/home/photos.ts can fill (collage + panels + ribbons), and not
+ *  one row more, so an editor's 40th upload is never serialized into the page. */
+export { HOMEPAGE_PHOTO_LIMIT };
 
 type Row = {
   id: string;
@@ -63,7 +64,7 @@ const getActivePhotoRowsCached = unstable_cache(
     }
     return (data ?? []) as Row[];
   },
-  ["homepage-photos-active"],
+  ["homepage-photos-active", String(HOMEPAGE_PHOTO_LIMIT)],
   { revalidate: REVALIDATE, tags: [TAGS.homepagePhotos] },
 );
 

@@ -40,7 +40,7 @@ export type GoalDefinition = {
    * Lowercase substrings matched against a path's NAME fields only
    * (title / title_km / subject / tags). Khmer entries are matched on a
    * prefix that survives both valid subscript orderings, same rule as
-   * CategoryGrid's KEYWORD_THEME.
+   * the retired homepage CategoryGrid's KEYWORD_THEME.
    */
   match: string[];
   /** Always-valid library route used when no published path matches. */

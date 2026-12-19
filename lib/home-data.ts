@@ -9,7 +9,6 @@
 // Per-user data (auth state, ContinueReading) must NOT move here.
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
-import { pagedScan } from "@/lib/db/paged-scan";
 import { mapRowToBook, BOOK_SELECT, type Book } from "@/lib/books";
 import {
   academicTextToPlainText,
@@ -18,10 +17,6 @@ import {
 import type { PublicationReference } from "@/lib/publications";
 
 const REVALIDATE = 300; // seconds
-
-/** Ceiling on how far the department-count sweep will PAGE. See DIRECTORY_SCAN_CAP
- *  in lib/authors/directory.ts for why a `.limit()` is not this. */
-const DEPARTMENT_SCAN_CAP = 100_000;
 
 // ── Trending books (hero stack + featured + browse tabs) ──────────────────
 export const getTrendingBooksCached = unstable_cache(
@@ -79,52 +74,7 @@ export const getTrendingTermsCached = unstable_cache(
   { revalidate: REVALIDATE, tags: ["home-books"] }
 );
 
-// ── Department tiles with counts (CategoryGrid) ────────────────────────────
-export const getDepartmentCountsCached = unstable_cache(
-  async (): Promise<{ name: string; count: number }[]> => {
-    const db = createServiceClient();
-    // Paged, and ordered on the primary key so the pages tile the table exactly
-    // once. One request cannot return more than 1000 rows whatever it asks for,
-    // and this is a COUNT over every published book: the homepage tiles read
-    // "Science 256 items" against 749 books and "Mathematics 142" against 369
-    // (SEO corpus audit, 2026-09-23, F-A1).
-    const { data, error, truncated } = await pagedScan<{
-      departments: { name: string } | null;
-    }>(
-      (from, to) =>
-        db
-          .from("books")
-          .select("id, departments!inner(name)")
-          .eq("is_published", true)
-          .order("id", { ascending: true })
-          .range(from, to),
-      DEPARTMENT_SCAN_CAP,
-    );
-    if (error || truncated) {
-      // An INCOMPLETE scan is refused for the same reason a failed one is: the
-      // tile publishes a number, and a number that is quietly a fraction of the
-      // truth is worse than a section that does not render.
-      console.error(
-        "[home-data] department counts:",
-        error?.message ?? `scan hit the ${DEPARTMENT_SCAN_CAP}-row ceiling`,
-      );
-      return [];
-    }
-    const counts = new Map<string, number>();
-    for (const row of data) {
-      const name = (row.departments as unknown as { name: string } | null)?.name;
-      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    return [...counts.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 7);
-  },
-  ["home-department-counts"],
-  { revalidate: REVALIDATE, tags: ["home-books"] }
-);
-
-// ── Recently added + department shelves (BrowseBooksSection) ───────────────
+// ── Recently added (the Popular shelf's "Recently added" tab) ─────────────
 export const getRecentlyAddedCached = unstable_cache(
   async (): Promise<Book[]> => {
     const db = createServiceClient();
@@ -143,38 +93,6 @@ export const getRecentlyAddedCached = unstable_cache(
     return (data ?? []).map(mapRowToBook);
   },
   ["home-recently-added"],
-  { revalidate: REVALIDATE, tags: ["home-books"] }
-);
-
-export const getDeptBooksCached = unstable_cache(
-  async (): Promise<{ depts: string[]; deptBooks: Record<string, Book[]> }> => {
-    const db = createServiceClient();
-    const { data, error } = await db
-      .from("books")
-      .select(BOOK_SELECT)
-      .eq("is_published", true)
-      .order("download_count", { ascending: false })
-      .limit(60);
-    if (error) {
-      console.error("[home-data] dept books:", error.message);
-      return { depts: [], deptBooks: {} };
-    }
-    const books = (data ?? []).map(mapRowToBook);
-    const deptMap = new Map<string, Book[]>();
-    for (const book of books) {
-      const dept = book.department;
-      if (dept && dept !== "General") {
-        if (!deptMap.has(dept)) deptMap.set(dept, []);
-        const arr = deptMap.get(dept)!;
-        if (arr.length < 12) arr.push(book);
-      }
-    }
-    return {
-      depts: [...deptMap.keys()].slice(0, 6),
-      deptBooks: Object.fromEntries(deptMap.entries()),
-    };
-  },
-  ["home-dept-books"],
   { revalidate: REVALIDATE, tags: ["home-books"] }
 );
 
@@ -306,8 +224,8 @@ export const getMostViewedBooksCached = unstable_cache(
 
 // ── Latest posts (the homepage News & Events band) ──────────────────────────
 //
-// Four rows, not one: <LatestPosts> renders a featured card plus three
-// secondary cards. `status` is the source of truth for posts (migration 0073;
+// Six rows: the homepage News section (<NewsSection>) shows a featured post,
+// two more with photos and the rest as a list. `status` is the source of truth for posts (migration 0073;
 // a BEFORE trigger keeps the older `is_published` flag in lock-step) — never
 // filter this on `is_published`, which is the mirror rather than the source.
 //
@@ -316,6 +234,8 @@ export const getMostViewedBooksCached = unstable_cache(
 // band; that band was replaced by <GrowTheCollection> and the sibling went
 // with it, which also removes the risk of the two disagreeing about which
 // posts are live.
+const LATEST_POSTS = 6;
+
 export type LatestPostCardRow = {
   id: string;
   title: string;
@@ -352,7 +272,7 @@ export const getLatestPostsCached = unstable_cache(
       .eq("status", "published")
       .order("published_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
-      .limit(4);
+      .limit(LATEST_POSTS);
 
     if (error) {
       // Degrade quietly: the band hides itself rather
@@ -389,7 +309,9 @@ export const getLatestPostsCached = unstable_cache(
       };
     });
   },
-  ["home-latest-posts"],
+  // The row count is in the key: an entry cached under the old count is a
+  // different answer, not a stale one.
+  ["home-latest-posts", String(LATEST_POSTS)],
   { revalidate: REVALIDATE, tags: ["home-posts"] }
 );
 
@@ -562,4 +484,25 @@ export const getContributionCountCached = unstable_cache(
   },
   ["home-contribution-count"],
   { revalidate: REVALIDATE, tags: ["home-contributions"] }
+);
+
+// ── Registered members (the hero's stats panel) ──────────────────────────────
+// Accounts on this site (`profiles`), all roles. NOT a resource count, so it
+// sits beside the contribution counter rather than in lib/collection-stats.ts.
+// A failed read is `null`, never 0: lib/home/hero-stats.ts drops the figure
+// for an unknown, where a 0 would be published as a fact about the library.
+export const getMemberCountCached = unstable_cache(
+  async (): Promise<number | null> => {
+    const db = createServiceClient();
+    const { count, error } = await db
+      .from("profiles")
+      .select("id", { count: "exact", head: true });
+    if (error) {
+      console.error("[home-data] member count:", error.message);
+      return null;
+    }
+    return count ?? null;
+  },
+  ["home-member-count"],
+  { revalidate: 3600, tags: ["home-members"] }
 );

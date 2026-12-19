@@ -54,6 +54,6 @@ describe("unified discovery on the page", () => {
   });
 
   it("the homepage hero can search the Physical library", () => {
-    expect(read("components/ui/home/AskLibraryHero.tsx")).toMatch(/\{ id: "catalog", labelKey: "tabCatalog" \}/);
+    expect(read("lib/home/search-scopes.ts")).toMatch(/\{ id: "catalog", labelKey: "tabCatalog" \}/);
   });
 });

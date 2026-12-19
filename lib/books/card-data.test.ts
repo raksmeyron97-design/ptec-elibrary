@@ -58,22 +58,31 @@ function walk(dir: string, out: string[] = []): string[] {
 const sourceFiles = ["app", "components", "lib"].flatMap((d) => walk(join(ROOT, d)));
 const rel = (f: string) => f.slice(ROOT.length + 1);
 
-/** Files that render the shared book card. */
+/**
+ * Files that render a book card: the shared `BookCard`, or the homepage's
+ * `HomeBookTile`, which takes the same branded `BookCardData` and must obey
+ * the same rule — the homepage shelves stopped drawing `BookCard` in the
+ * 2026-12 redesign, and leaving them out would have let the scan lose the
+ * most-visited page in the library without failing.
+ */
 const cardCallSites = sourceFiles.filter((f) => {
   if (/\.test\.tsx?$/.test(f)) return false;
   const src = readFileSync(f, "utf8");
   // The skeleton is a different component whose name shares the prefix.
-  return (
-    src.includes('from "@/components/ui/books/BookCard"') &&
-    /<BookCard[\s/>]/.test(src)
-  );
+  const rendersBookCard =
+    src.includes('from "@/components/ui/books/BookCard"') && /<BookCard[\s/>]/.test(src);
+  const rendersHomeTile =
+    /from "(\.\/|@\/components\/ui\/home\/)HomeBookTile"/.test(src) && /<HomeBookTile[\s/>]/.test(src);
+  return rendersBookCard || rendersHomeTile;
 });
 
 describe("the card's prop type is produced, never asserted", () => {
   it("finds the call sites at all", () => {
     // A scan that matches nothing passes forever. If the import path or the
-    // component name changes, this is the assertion that says so.
-    expect(cardCallSites.length).toBeGreaterThanOrEqual(8);
+    // component name changes, this is the assertion that says so. The floor
+    // is the number of real renderers today: it went from 8 to 7 when the
+    // unused components/ui/home/ContinueReading.tsx was deleted (2026-12).
+    expect(cardCallSites.length).toBeGreaterThanOrEqual(7);
   });
 
   it("every call site goes through the mapper, or inherits the card's own prop type", () => {

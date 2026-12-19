@@ -85,8 +85,9 @@ the condition that retires it.
 
 ## Populate the physical catalogue (`catalog_books`)
 
-**Deferred by:** the `PHYSICAL_CATALOG_MIN_DISPLAY` floor in
-`components/ui/home/TrustBar.tsx` (2026-09-17).
+**Deferred by:** the `PHYSICAL_CATALOG_MIN_DISPLAY` floor, now in
+`lib/home/hero-stats.ts` — the homepage hero's stats panel (2026-09-17; moved
+from the retired `TrustBar` in the homepage redesign).
 
 Production held **6** active `catalog_books` rows on 2026-09-17, against 1,732
 books and 1,734 digital resources. The homepage trust band therefore advertised
@@ -126,4 +127,4 @@ recommendation — put the rule in `getCollectionStats()` — was deliberately N
 followed, for the reason in the paragraph above; the single-source-of-truth
 concern it raises is met instead by the tile's floor and its rendered value
 being the same field of the same read, pinned by
-`components/ui/home/TrustBar.test.tsx`.
+`lib/home/hero-stats.test.ts`.

@@ -39,8 +39,8 @@ export const PWA_SPLASH_DARK = "#0E1220";
  */
 export const PWA_THEME_COLOR = "#172554";
 
-/** PTEC ink — `.hero-ink`. Still the colour the homepage hero paints, and what
- *  the maskable icons and iOS launch images are plated with. */
+/** PTEC ink — `.hero-ink`. The colour the maskable icons and iOS launch
+ *  images are plated with (the homepage hero now paints the `plate` token). */
 export const PWA_INK = "#060B1A";
 
 /**

@@ -350,6 +350,8 @@ describe("service worker caching policy", () => {
       "/pwa/splash/iphone-430x932-portrait.png",
       "/pwa/screenshots/home.png",
       "/about/fair-team.webp",
+      "/home/open-shelves.webp",
+      "/home/bands/library-building-1440.avif",
       "/og-default.png",
       "/og-default-v2.png",
       "/logo.png",
