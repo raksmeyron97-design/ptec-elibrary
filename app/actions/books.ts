@@ -25,17 +25,24 @@ export type BookCardSlice = {
  */
 export async function loadMoreBooks(
   params: BooksListParams,
-  cursor: BookCursor
+  cursor: BookCursor,
+  limit?: number
 ): Promise<BookCardSlice> {
   // Re-validate shapes at the trust boundary: this is a public endpoint and
   // the cursor/params arrive from the client.
   const safeParams: BooksListParams = {
     q: typeof params?.q === "string" ? params.q.slice(0, 200) : undefined,
-    dept: typeof params?.dept === "string" ? params.dept.slice(0, 100) : undefined,
+    // Several comma-separated departments (lib/books/listing.ts).
+    dept: typeof params?.dept === "string" ? params.dept.slice(0, 1000) : undefined,
     format: typeof params?.format === "string" ? params.format.slice(0, 20) : undefined,
     language: typeof params?.language === "string" ? params.language.slice(0, 50) : undefined,
     sort: typeof params?.sort === "string" ? params.sort.slice(0, 20) : undefined,
+    // Bucket ids; the data layer ignores anything it does not recognise.
+    added: typeof params?.added === "string" ? params.added.slice(0, 20) : undefined,
+    rating: typeof params?.rating === "string" ? params.rating.slice(0, 4) : undefined,
   };
+  // The listing's own page sizes (24/48/96); anything else is the default.
+  const safeLimit = [24, 48, 96].includes(Number(limit)) ? Number(limit) : undefined;
 
   const safeCursor: BookCursor = {
     v:
@@ -46,6 +53,6 @@ export async function loadMoreBooks(
     offset: Math.max(0, Math.min(Number(cursor?.offset) || 0, 100_000)),
   };
 
-  const slice = await getBooksAfter(safeParams, safeCursor);
+  const slice = await getBooksAfter(safeParams, safeCursor, safeLimit);
   return { books: toBookCardList(slice.books), nextCursor: slice.nextCursor };
 }
