@@ -19,6 +19,15 @@ import type { BookCursor, BooksListParams } from "@/lib/books-data";
 import type { BookCardData } from "@/lib/books/card-data";
 import { listingNumber } from "@/lib/books/listing";
 
+/** "{name}" placeholders filled from `values` (message templates arrive raw). */
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? "");
+}
+
+/**
+ * Keyed by the listing URL at the call site: a new filter, sort or page is a
+ * new list, so the slices appended to the old one must not survive it.
+ */
 export default function ResultsGrid({
   id,
   labelledBy,
@@ -51,8 +60,6 @@ export default function ResultsGrid({
 
   const count = shown + extra.length;
   const remaining = Math.max(0, total - count);
-  const fill = (s: string, values: Record<string, string>) =>
-    s.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? "");
 
   const more = () => {
     if (!next) return;

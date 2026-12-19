@@ -345,7 +345,7 @@ export default function BookCard({ book, variant = "browse", priority = false }:
             <span className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border-strong text-[14px] font-semibold text-brand transition-colors duration-200 group-hover:border-brand group-hover:bg-brand group-hover:text-brand-contrast in-data-[view=list]:w-auto in-data-[view=list]:self-start in-data-[view=list]:px-5">
               {tc("view")}
               <svg
-                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

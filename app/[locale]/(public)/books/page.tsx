@@ -181,8 +181,9 @@ export default async function BooksPage({
   // Every language in the collection (the facet rows are read past the
   // 1,000-row cap; the cached list is the fallback when they are not there).
   const collectionLanguages = facetRows
-    ? [...new Set(facetRows.map((r) => r.language).filter((l): l is string => !!l))].sort((a, b) => a.localeCompare(b))
+    ? [...new Set(facetRows.map((r) => r.language).filter((l): l is string => !!l))].toSorted((a, b) => a.localeCompare(b))
     : languageValues;
+  const languageCounts = new Map(facets?.languages.map((l) => [l.value, l.count]));
   const langValues = [...new Set([...collectionLanguages, ...(query.language ? [query.language] : [])])];
   const addedBuckets = facets ? offeredAddedBuckets(facets, query.added) : [...ADDED_BUCKETS];
   const ratingBuckets = facets && facets.rated > 0 ? offeredRatingBuckets(facets, query.rating) : query.rating ? [query.rating] : [];
@@ -192,7 +193,7 @@ export default async function BooksPage({
     languages: langValues.map((value) => ({
       value,
       label: languageLabel(value),
-      count: count(facets?.languages.find((l) => l.value === value)?.count),
+      count: count(languageCounts.get(value)),
     })),
     added: addedBuckets.map((bucket) => ({ bucket, label: t(`added_${bucket}`), count: count(facets?.added[bucket]) })),
     addedAnyCount: count(facets?.anyAdded),
@@ -353,6 +354,7 @@ export default async function BooksPage({
               ) : (
                 <>
                   <ResultsGrid
+                    key={listingHref(basePath, query, { page: query.page ?? null })}
                     id={resultsId}
                     labelledBy="eb-results-title"
                     params={listParams}
