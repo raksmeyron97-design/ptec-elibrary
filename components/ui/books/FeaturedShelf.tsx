@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Sparkles } from "lucide-react";
+import { Eyebrow } from "@/components/about/primitives";
 
 import BookCard from "@/components/ui/books/BookCard";
 import { toBookCardList } from "@/lib/books/card-data";
@@ -14,7 +14,7 @@ import type { Book } from "@/lib/books";
  * out of `books_with_stats` on purpose) — the credit is institutional, which
  * is both the truthful framing and the one that survives a staff change.
  *
- * Rendered only on the clean, unfiltered first page. A reader who has typed a
+ * Rendered only on the clean, unfiltered first page, below the results. A reader who has typed a
  * search or narrowed by department has told us what they want; leading with
  * something else would be the site talking over them. It is also why this
  * carries no JSON-LD of its own: these books are already in the page's
@@ -22,35 +22,46 @@ import type { Book } from "@/lib/books";
  * duplicate structured data for a merchandising strip.
  *
  * The cards are the ordinary BookCard — same cover, title, author and metrics
- * as the collection below, because a reader should recognise them as the same
+ * as the collection above, because a reader should recognise them as the same
  * kind of thing. Only the section heading marks them as chosen.
  */
-export default async function FeaturedShelf({ books }: { books: (Book & { reviewCount?: number })[] }) {
+export default async function FeaturedShelf({
+  books,
+  locale,
+}: {
+  books: (Book & { reviewCount?: number })[];
+  locale: string;
+}) {
   if (books.length === 0) return null;
   const t = await getTranslations("books.featured");
+  const km = locale === "km";
 
+  // Below the results on the clean first page (the E-Books design): the
+  // reader meets the collection first, then the librarians' picks. Named by
+  // the eyebrow AND the heading, so the region still announces the library's
+  // credit ("Featured by PTEC Library") before the line that sells it.
   return (
-    <section aria-labelledby="featured-books-heading" className="mb-8">
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2
-          id="featured-books-heading"
-          className="inline-flex items-center gap-2 font-khmer-serif text-lg font-bold text-text-heading"
-        >
-          <Sparkles className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
-          {t("title")}
-        </h2>
-        <p className="text-sm text-text-muted">{t("subtitle")}</p>
-      </div>
+    <section aria-labelledby="featured-books-eyebrow featured-books-heading" className="page-container pb-16 pt-4 lg:pb-20">
+      <Eyebrow id="featured-books-eyebrow" className="mb-2">
+        {t("title")}
+      </Eyebrow>
+      <h2
+        id="featured-books-heading"
+        className={`font-record font-bold text-brand ${km ? "text-[30px] leading-[1.5] lg:text-[36px]" : "text-[34px] leading-tight lg:text-[44px]"}`}
+      >
+        {t("headingLead")} <span className="text-accent-text">{t("headingKey")}</span>
+      </h2>
+      <p className={`mt-2 max-w-[640px] text-[16px] text-text-muted ${km ? "font-kh leading-[1.85]" : "leading-relaxed"}`}>
+        {t("intro")}
+      </p>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-        {toBookCardList(books).map((book, i) => (
-          <BookCard key={book.slug} book={book} priority={i < 6} />
+      <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        {toBookCardList(books).map((book) => (
+          <li key={book.slug}>
+            <BookCard book={book} variant="listing" />
+          </li>
         ))}
-      </div>
-
-      {/* A rule, not a heading: the shelf and the collection are two readings
-          of one library, and a second <h2> would suggest otherwise. */}
-      <hr className="mt-8 border-divider" />
+      </ul>
     </section>
   );
 }
