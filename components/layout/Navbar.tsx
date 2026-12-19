@@ -11,6 +11,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import PriorityNav, { type PriorityNavEntry } from "./PriorityNav";
 import { getSiteConfig } from "@/lib/system-settings/config";
 import { compactHoursLabel } from "@/lib/library-hours";
+import { formatCount, getCollectionStats } from "@/lib/collection-stats";
 
 // ── SVG Icons (outline style) ─────────────────────────────────────────────────
 const HomeIcon = (
@@ -49,18 +50,30 @@ const PostsIcon = (
 );
 
 export default async function Navbar() {
-  const t = await getTranslations("nav");
-  const footerT = await getTranslations("footer");
-  const locale = (await getLocale()) as "en" | "km";
-  // Published system settings — contact strip + social links live here.
-  const cfg = await getSiteConfig();
+  // Published system settings — contact strip + social links live here —
+  // and the collection counts, for the Digital Library menu's live figure
+  // (the one source of public counts, cached under "collection-stats").
+  const [t, footerT, rawLocale, cfg, stats] = await Promise.all([
+    getTranslations("nav"),
+    getTranslations("footer"),
+    getLocale(),
+    getSiteConfig(),
+    getCollectionStats(),
+  ]);
+  const locale = rawLocale as "en" | "km";
+  const resourceCount = stats
+    ? {
+        value: stats.totalDigitalResources,
+        display: formatCount(stats.totalDigitalResources, locale),
+      }
+    : null;
 
   // Priority order: items collapse into the "More" menu from the END of this
   // list when horizontal space runs out (PriorityNav), so put the most
   // important destinations first.
   const navEntries: PriorityNavEntry[] = [
     { kind: "link", href: "/", label: t("home"), icon: HomeIcon },
-    { kind: "digitalLibrary" },
+    { kind: "digitalLibrary", resourceCount },
     { kind: "link", href: "/catalogs", label: t("booksInLibrary"), icon: BooksIcon },
     { kind: "link", href: "/posts", label: t("posts"), icon: PostsIcon },
     { kind: "about" },

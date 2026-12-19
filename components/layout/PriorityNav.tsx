@@ -34,8 +34,9 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { NAV_TRIGGER_CLASS, NAV_TRIGGER_FOCUS_CLASS } from "./nav-chrome";
 import { computeVisibleCount } from "./priority-nav-core";
-import DigitalLibraryDropdown from "./DigitalLibraryDropdown";
+import DigitalLibraryDropdown, { type DigitalResourceCount } from "./DigitalLibraryDropdown";
 import AboutDropdown from "./AboutDropdown";
+import { NavMenuProvider } from "./nav-menu";
 import {
   DIGITAL_LIBRARY_ITEMS,
   isDigitalLibraryItemActive,
@@ -61,7 +62,9 @@ export type PriorityNavLinkEntry = {
 
 export type PriorityNavEntry =
   | PriorityNavLinkEntry
-  | { kind: "digitalLibrary" }
+  // The count the menu's feature column shows; null when the database did
+  // not answer, and the menu then omits it rather than showing a zero.
+  | { kind: "digitalLibrary"; resourceCount: DigitalResourceCount | null }
   | { kind: "about" };
 
 function isEntryActive(entry: PriorityNavEntry, pathname: string) {
@@ -458,7 +461,10 @@ export default function PriorityNav({
         </div>
       </div>
 
-      {/* Real row */}
+      {/* Real row. NavMenuProvider lets the two mega-menus know about each
+          other (hover moves straight from one to the next) and owns the
+          scrim behind them. */}
+      <NavMenuProvider>
       <nav
         aria-label={t("primaryLabel")}
         className={cx(
@@ -518,7 +524,7 @@ export default function PriorityNav({
               )}
             >
               {entry.kind === "digitalLibrary" ? (
-                <DigitalLibraryDropdown />
+                <DigitalLibraryDropdown resourceCount={entry.resourceCount} />
               ) : (
                 <AboutDropdown />
               )}
@@ -535,6 +541,7 @@ export default function PriorityNav({
           <MoreMenu entries={overflowEntries} />
         </div>
       </nav>
+      </NavMenuProvider>
     </div>
   );
 }
