@@ -269,15 +269,18 @@ export default function BookCard({ book, variant = "browse", priority = false }:
   );
 
   const listingCard = variant === "listing" ? (
-    // The original hover, kept: lift, a brand-indigo border, a soft navy
-    // shadow, the View button filling navy and its arrow nudging right.
-    <article className="group relative flex h-full flex-col rounded-xl border border-divider bg-bg-surface p-2 transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:border-[color-mix(in_srgb,var(--ptec-indigo)_45%,transparent)] hover:shadow-[0_16px_32px_-16px_color-mix(in_srgb,var(--ptec-plate)_55%,transparent)] pointer-coarse:active:scale-[0.98] in-data-[view=list]:flex-row in-data-[view=list]:gap-4 lg:transform-gpu">
+    // Every hover, focus, press and entrance state of this card lives in
+    // books-motion.css (.eb-card and its parts), not in utilities here: a
+    // utility sits in a later layer and would silently beat it.
+    <article className="eb-card group relative flex h-full flex-col rounded-xl border bg-bg-surface p-2 in-data-[view=list]:flex-row in-data-[view=list]:gap-4">
       <Link
         href={`/books/${book.slug}`}
         prefetch={false}
-        className="flex h-full flex-col rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 in-data-[view=list]:flex-row in-data-[view=list]:gap-4"
+        // The focus ring is drawn on the card (.eb-card:has(:focus-visible)),
+        // so the link draws none — one indicator per component.
+        className="flex h-full flex-col rounded-[10px] focus-visible:outline-none in-data-[view=list]:flex-row in-data-[view=list]:gap-4"
       >
-        <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden rounded-lg bg-paper in-data-[view=list]:w-[104px] sm:in-data-[view=list]:w-[120px]">
+        <div className="eb-cover relative aspect-[3/4] w-full shrink-0 overflow-hidden rounded-lg bg-paper in-data-[view=list]:w-[104px] sm:in-data-[view=list]:w-[120px]">
           <SmartBookCover
             coverUrl={book.coverUrl}
             title={book.title}
@@ -289,7 +292,7 @@ export default function BookCard({ book, variant = "browse", priority = false }:
             // 176–240px column of the desktop grid.
             sizes="(max-width:640px) 46vw, (max-width:1024px) 30vw, 240px"
             priority={priority}
-            imgClassName="object-top transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            imgClassName="eb-cover-media object-top"
           />
           {isNew && (
             <span
@@ -315,7 +318,7 @@ export default function BookCard({ book, variant = "browse", priority = false }:
         <div className="flex min-w-0 flex-1 flex-col px-1.5 pb-1 pt-3 in-data-[view=list]:pt-1">
           <h3
             lang={isKhmer(book.title) ? "km" : undefined}
-            className={`line-clamp-2 text-[15px] font-semibold text-text-heading ${
+            className={`eb-title line-clamp-2 text-[15px] font-semibold ${
               isKhmer(book.title) ? "min-h-[3.5em] font-kh leading-[1.75]" : "min-h-[2.8em] leading-[1.4]"
             } in-data-[view=list]:min-h-0`}
           >
@@ -342,10 +345,10 @@ export default function BookCard({ book, variant = "browse", priority = false }:
                 )}
               </div>
             )}
-            <span className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border-strong text-[14px] font-semibold text-brand transition-colors duration-200 group-hover:border-brand group-hover:bg-brand group-hover:text-brand-contrast in-data-[view=list]:w-auto in-data-[view=list]:self-start in-data-[view=list]:px-5">
+            <span className="eb-view flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border text-[14px] font-semibold in-data-[view=list]:w-auto in-data-[view=list]:self-start in-data-[view=list]:px-5">
               {tc("view")}
               <svg
-                className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                className="eb-view-arrow size-3.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
