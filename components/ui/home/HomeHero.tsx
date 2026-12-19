@@ -45,6 +45,9 @@ const COLLAGE_CELLS = [
   "",
 ] as const;
 
+/** The hero renders once per page, so a fixed id is unique. */
+const COLLAGE_CAPTION_ID = "home-hero-collage-caption";
+
 export default async function HomeHero({
   locale,
   institution,
@@ -190,8 +193,16 @@ export default async function HomeHero({
 
           <figure className="m-0 min-w-0">
             {/* Phones: a sideways strip that snaps photo by photo. From lg:
-                the offset 2×3 wall. */}
-            <div className="hm-collage -mx-[var(--page-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--page-gutter)] scroll-px-[var(--page-gutter)] pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-2 lg:grid-rows-[150px_150px_150px] lg:gap-3.5 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-rows-[170px_170px_170px]">
+                the offset 2×3 wall.
+                Focusable because it scrolls below lg: a scrolling region a
+                keyboard cannot reach fails WCAG 2.1.1 (axe
+                scrollable-region-focusable) — the photo ribbons' rule. Named
+                by its own caption, so no second string can drift from it. */}
+            <div
+              role="group"
+              aria-labelledby={COLLAGE_CAPTION_ID}
+              tabIndex={0}
+              className="hm-collage focus-field -mx-[var(--page-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--page-gutter)] scroll-px-[var(--page-gutter)] pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-2 lg:grid-rows-[150px_150px_150px] lg:gap-3.5 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-rows-[170px_170px_170px]">
               {collage.map((photo, i) => (
                 <div
                   key={photo.key}
@@ -209,7 +220,7 @@ export default async function HomeHero({
                 </div>
               ))}
             </div>
-            <figcaption className="about-wrap mt-4 text-[13px] text-white/75 lg:mt-[18px]">
+            <figcaption id={COLLAGE_CAPTION_ID} className="about-wrap mt-4 text-[13px] text-white/75 lg:mt-[18px]">
               {t("heroCollageCaption")}
             </figcaption>
           </figure>
