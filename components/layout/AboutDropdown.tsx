@@ -33,16 +33,8 @@ import {
   isAboutItemActive,
   isAboutSectionActive,
 } from "./about-nav";
-import {
-  NAV_MENU_FOCUS_CLASS,
-  NavMenuGroupLabel,
-  NavMenuItem,
-  NavMenuPanel,
-  cx,
-  staggerStyle,
-  useNavMenu,
-  type NavMenuPlacement,
-} from "./nav-menu";
+import { NavMenuGroupLabel, NavMenuItem, NavMenuPanel, useNavMenu } from "./nav-menu";
+import { NAV_MENU_FOCUS_CLASS, cx, staggerStyle, type NavMenuPlacement } from "./nav-menu-core";
 
 const FEATURE_WIDTH = 270;
 
@@ -85,6 +77,7 @@ export default function AboutDropdown() {
   return (
     <div {...menu.rootProps} className="relative flex h-full items-center">
       <button
+        type="button"
         {...menu.triggerProps}
         onPointerEnter={(event) => {
           setWarm(true);

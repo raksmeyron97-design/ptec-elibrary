@@ -50,13 +50,17 @@ const PostsIcon = (
 );
 
 export default async function Navbar() {
-  const t = await getTranslations("nav");
-  const footerT = await getTranslations("footer");
-  const locale = (await getLocale()) as "en" | "km";
   // Published system settings — contact strip + social links live here —
   // and the collection counts, for the Digital Library menu's live figure
   // (the one source of public counts, cached under "collection-stats").
-  const [cfg, stats] = await Promise.all([getSiteConfig(), getCollectionStats()]);
+  const [t, footerT, rawLocale, cfg, stats] = await Promise.all([
+    getTranslations("nav"),
+    getTranslations("footer"),
+    getLocale(),
+    getSiteConfig(),
+    getCollectionStats(),
+  ]);
+  const locale = rawLocale as "en" | "km";
   const resourceCount = stats
     ? {
         value: stats.totalDigitalResources,

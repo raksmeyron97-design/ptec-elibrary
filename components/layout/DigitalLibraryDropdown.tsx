@@ -28,15 +28,8 @@ import {
   isDigitalLibraryItemActive,
   isDigitalLibrarySectionActive,
 } from "./digital-library-nav";
-import {
-  NavMenuGroupLabel,
-  NavMenuItem,
-  NavMenuPanel,
-  cx,
-  staggerStyle,
-  useNavMenu,
-  type NavMenuPlacement,
-} from "./nav-menu";
+import { NavMenuGroupLabel, NavMenuItem, NavMenuPanel, useNavMenu } from "./nav-menu";
+import { cx, staggerStyle, type NavMenuPlacement } from "./nav-menu-core";
 
 /** The live count, formatted on the server with formatCount(). */
 export type DigitalResourceCount = { value: number; display: string };
@@ -72,6 +65,7 @@ export default function DigitalLibraryDropdown({
   return (
     <div {...menu.rootProps} className="relative flex h-full items-center">
       <button
+        type="button"
         {...menu.triggerProps}
         className={cx(
           // NAV_TRIGGER_CLASS keeps this box in sync with PriorityNav's
@@ -199,7 +193,7 @@ export default function DigitalLibraryDropdown({
           >
             {t("digitalLibraryFeatureBody")}
           </p>
-          {resourceCount && (
+          {resourceCount !== null && (
             <p style={staggerStyle(3)} className="nm-stagger mt-4 flex flex-col gap-1.5">
               <span className="font-serif text-[44px] font-bold leading-none text-gold-200">
                 {resourceCount.display}

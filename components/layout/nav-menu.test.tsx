@@ -6,9 +6,12 @@ import enMessages from "@/messages/en.json";
 
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
-  Link: ({ children, prefetch: _prefetch, ...props }: { children: ReactNode; prefetch?: boolean }) => (
-    <a {...props}>{children}</a>
-  ),
+  // next-intl's Link, minus the router: `prefetch` is not an <a> attribute.
+  Link: ({ children, ...props }: { children: ReactNode; prefetch?: boolean }) => {
+    const anchorProps: Record<string, unknown> = { ...props };
+    delete anchorProps.prefetch;
+    return <a {...anchorProps}>{children}</a>;
+  },
 }));
 
 vi.mock("next/image", () => ({
@@ -18,7 +21,8 @@ vi.mock("next/image", () => ({
 
 import DigitalLibraryDropdown from "./DigitalLibraryDropdown";
 import AboutDropdown from "./AboutDropdown";
-import { CLOSE_DELAY, NavMenuProvider, OPEN_DELAY } from "./nav-menu";
+import { NavMenuProvider } from "./nav-menu";
+import { CLOSE_DELAY, OPEN_DELAY } from "./nav-menu-core";
 
 function renderMenus(resourceCount: { value: number; display: string } | null = null) {
   return render(
