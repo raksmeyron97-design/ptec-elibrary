@@ -1,0 +1,199 @@
+/* components/layout/nav-menu.css
+ *
+ * The header's two mega-menus (Digital Library, About): how a panel opens and
+ * closes, and how its rows answer a pointer. Imported by nav-menu.tsx.
+ *
+ * State lives on the panel as data-state="open|closed" (never a class
+ * toggled by hand), so the same attribute drives the panel, its staggered
+ * children, the photo and the scrim, and an e2e test can read it.
+ *
+ * Everything here is in @layer components, BELOW Tailwind's utilities: a
+ * utility on the same element wins. So the properties these rules animate
+ * (opacity, transform, visibility, background of a tile) are never also set
+ * by a utility on that element.
+ *
+ * Only transform and opacity animate (plus a tile's colours on hover). Under
+ * prefers-reduced-motion: reduce every transform and every stagger goes, and
+ * what remains is a 100ms opacity fade.
+ */
+
+@layer components {
+  /* ── The panel ────────────────────────────────────────────────────────── */
+  .nm-panel {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px) scale(0.98);
+    /* Closing: quicker, accelerating out, no stagger. Visibility flips only
+       once the fade has finished, so the panel leaves the hit-test and the
+       accessibility tree after it has disappeared rather than before. */
+    transition:
+      opacity 160ms ease,
+      transform 200ms cubic-bezier(0.4, 0, 1, 1),
+      visibility 0s linear 200ms;
+  }
+  .nm-panel[data-state="open"] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    transition:
+      opacity 200ms ease,
+      transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s;
+  }
+
+  /* An invisible bridge over the gap between the bar and the panel, so a
+     pointer travelling from the trigger down into the panel never "leaves". */
+  .nm-panel::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 14px;
+  }
+
+  /* ── Staggered children: the rows and the feature column ─────────────── */
+  .nm-stagger {
+    opacity: 0;
+    transform: translateY(6px);
+    /* Closing: everything together. !important beats the per-item inline
+       transition-delay, which is only meant for the way in. */
+    transition:
+      opacity 160ms ease,
+      transform 160ms ease;
+    transition-delay: 0ms !important;
+  }
+  .nm-panel[data-state="open"] .nm-stagger {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 280ms ease,
+      transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* ── The About photo: a slow zoom while the menu is open ─────────────── */
+  .nm-photo {
+    transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .nm-panel[data-state="open"] .nm-photo {
+    transform: scale(1.04);
+  }
+
+  /* ── Rows ─────────────────────────────────────────────────────────────── */
+  .nm-item {
+    transition: background-color 180ms ease;
+  }
+  .nm-item:hover,
+  .nm-item:focus-visible,
+  .nm-item[aria-current="page"] {
+    background-color: var(--ptec-surface-brand-soft);
+  }
+
+  .nm-tile {
+    background-color: var(--ptec-surface-brand-soft);
+    color: var(--ptec-brand);
+    transition:
+      background-color 180ms ease,
+      color 180ms ease,
+      transform 180ms ease;
+  }
+  /* The row turns the tile's own colour on hover, so the tile fills. */
+  .nm-item:hover .nm-tile,
+  .nm-item:focus-visible .nm-tile,
+  .nm-item[aria-current="page"] .nm-tile {
+    background-color: var(--ptec-brand);
+    color: var(--ptec-brand-contrast);
+  }
+  .nm-item:hover .nm-tile,
+  .nm-item:focus-visible .nm-tile {
+    transform: scale(1.06);
+  }
+  /* A logo tile (SVA) keeps its picture: no fill behind an image. */
+  .nm-tile--image,
+  .nm-item:hover .nm-tile--image,
+  .nm-item:focus-visible .nm-tile--image,
+  .nm-item[aria-current="page"] .nm-tile--image {
+    background-color: var(--ptec-surface-brand-soft);
+  }
+
+  .nm-ext {
+    color: var(--ptec-text-muted);
+    transition:
+      transform 180ms ease,
+      color 180ms ease;
+  }
+  .nm-item:hover .nm-ext,
+  .nm-item:focus-visible .nm-ext {
+    color: var(--ptec-brand);
+    transform: translate(2px, -2px);
+  }
+
+  .nm-cta-arrow {
+    transition: transform 180ms ease;
+  }
+  .nm-cta:hover .nm-cta-arrow,
+  .nm-cta:focus-visible .nm-cta-arrow {
+    transform: translateX(4px);
+  }
+
+  /* ── The trigger's chevron ────────────────────────────────────────────── */
+  .nm-chevron {
+    transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .nm-chevron[data-state="open"] {
+    transform: rotate(180deg);
+  }
+
+  /* ── The scrim over the page behind ───────────────────────────────────── */
+  .nm-scrim {
+    opacity: 0;
+    pointer-events: none;
+    background: rgb(14 27 63 / 0.16);
+    transition: opacity 200ms ease;
+  }
+  .nm-scrim[data-state="open"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nm-panel,
+    .nm-panel[data-state="open"],
+    .nm-stagger,
+    .nm-panel[data-state="open"] .nm-stagger,
+    .nm-scrim,
+    .nm-scrim[data-state="open"] {
+      transform: none;
+      transition:
+        opacity 100ms ease,
+        visibility 0s linear 100ms;
+      transition-delay: 0ms !important;
+    }
+    .nm-panel[data-state="open"] {
+      transition:
+        opacity 100ms ease,
+        visibility 0s;
+    }
+    .nm-photo,
+    .nm-panel[data-state="open"] .nm-photo,
+    .nm-tile,
+    .nm-item:hover .nm-tile,
+    .nm-item:focus-visible .nm-tile,
+    .nm-ext,
+    .nm-item:hover .nm-ext,
+    .nm-item:focus-visible .nm-ext,
+    .nm-cta-arrow,
+    .nm-cta:hover .nm-cta-arrow,
+    .nm-cta:focus-visible .nm-cta-arrow {
+      transform: none;
+    }
+    /* The chevron still points the other way while open — that is state,
+       not motion — it just gets there without turning. */
+    .nm-photo,
+    .nm-cta-arrow,
+    .nm-chevron {
+      transition: none;
+    }
+  }
+}
