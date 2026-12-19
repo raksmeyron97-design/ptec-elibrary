@@ -13,7 +13,15 @@ const TRIGGER =
   "focus-field inline-flex items-center gap-2 rounded-[12px] border border-divider bg-paper px-4 py-2.5 " +
   "text-[13px] font-semibold text-text-body outline-none transition-colors hover:border-brand/50 hover:text-brand";
 
-export default function RequestBookButton() {
+export default function RequestBookButton({ className }: { className?: string } = {}) {
   const t = useTranslations("home");
-  return <ContributeDialog kind="acquisition" triggerClassName={TRIGGER} triggerLabel={t("growRequestTitle")} />;
+  // `className` replaces the default treatment — the E-Books hero and help
+  // band draw it as a ghost button on navy.
+  return (
+    <ContributeDialog
+      kind="acquisition"
+      triggerClassName={className ?? TRIGGER}
+      triggerLabel={t("growRequestTitle")}
+    />
+  );
 }
