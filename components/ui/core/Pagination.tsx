@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { FilterLink, RowsPerPageSelect } from "@/components/ui/books/ClientNavWrapper";
 
@@ -20,6 +21,17 @@ type PaginationProps = {
    * reset the other (the Search Insights page uses "page" and "apage").
    */
   pageParam?: string;
+  /**
+   * "default" (every listing) or "bar": the E-Books listing's single light
+   * bar — summary left, the stepper in the middle, rows per page right. Both
+   * draw the same links, the same `rel`, the same `aria-current` and the same
+   * jump strip; only the arrangement and the treatment differ.
+   */
+  variant?: "default" | "bar";
+  /** How a number is written (Khmer numerals on /km/books). Defaults to plain digits. */
+  formatNumber?: (n: number) => string;
+  /** Replaces the "Showing X–Y of Z" sentence (the bar's bolded version). */
+  summary?: ReactNode;
 };
 
 /** Build a href preserving existing filters, overriding the page param. */
@@ -145,6 +157,9 @@ export default function Pagination({
   pageSizeOptions,
   pageSizeParam = "size",
   pageParam = "page",
+  variant = "default",
+  formatNumber = String,
+  summary,
 }: PaginationProps) {
   // useTranslations works in both Server and Client components — Pagination is
   // consumed from both (listing pages are RSC, admin UsersClient is client).
@@ -166,6 +181,106 @@ export default function Pagination({
 
   const prevHref = pageHref(searchParams, page - 1, basePath, pageParam);
   const nextHref = pageHref(searchParams, page + 1, basePath, pageParam);
+
+  const jumpStrip = totalPages > JUMP_STRIP_MIN_PAGES && (
+    <nav
+      aria-label={t("jumpToPage")}
+      className="mt-3 flex w-full flex-wrap items-center justify-center gap-1.5 border-t border-divider pt-3"
+    >
+      <span className="mr-1 text-[12px] font-semibold text-text-muted">{t("jumpToPage")}</span>
+      {jumpPages(totalPages).map((p) => (
+        <FilterLink
+          key={`jump-${p}`}
+          href={pageHref(searchParams, p, basePath, pageParam)}
+          aria-label={t("goToPage", { page: p })}
+          aria-current={p === page ? "page" : undefined}
+          className={`inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] px-2 text-[12.5px] font-medium tabular-nums ${interactive}`}
+        >
+          {formatNumber(p)}
+        </FilterLink>
+      ))}
+    </nav>
+  );
+
+  if (variant === "bar") {
+    const step =
+      "inline-flex size-11 items-center justify-center rounded-[10px] transition-[background-color,color,transform] duration-150 lg:size-10";
+    const live = `${step} border border-divider bg-bg-surface text-text-body hover:border-brand hover:text-brand active:scale-[0.93] ${focusRing}`;
+    const dead = `${step} border border-divider text-text-muted opacity-50 cursor-not-allowed`;
+    return (
+      <nav aria-label={t("paginationLabel")} className="mt-10">
+        <div className="flex flex-col items-center gap-4 rounded-[14px] border border-divider bg-paper px-4 py-3 md:flex-row md:justify-between">
+          <p className="text-[14px] text-text-muted tabular-nums" aria-live="polite" data-results-total={totalItems}>
+            {summary ?? t("showing", { from, to, total: totalItems })}
+          </p>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              {hasPrev ? (
+                <FilterLink href={prevHref} rel="prev" className={live} aria-label={t("previousPage")}>
+                  <ChevronLeftIcon />
+                </FilterLink>
+              ) : (
+                <span aria-disabled="true" className={dead}>
+                  <ChevronLeftIcon />
+                </span>
+              )}
+              <span className="px-2 text-[14px] text-text-muted tabular-nums sm:hidden">
+                {t("pageOf", { page: formatNumber(page), total: formatNumber(totalPages) })}
+              </span>
+              <div className="hidden items-center gap-1 sm:flex">
+                {pages.map((p, i) =>
+                  p === "ellipsis" ? (
+                    <span key={`ellipsis-${i}`} aria-hidden="true" className="inline-flex w-7 justify-center text-text-muted">
+                      …
+                    </span>
+                  ) : p === page ? (
+                    <span
+                      key={p}
+                      aria-current="page"
+                      aria-label={t("currentPage", { page: p })}
+                      className="inline-flex h-11 min-w-11 items-center justify-center rounded-[10px] bg-brand px-3 text-[14px] font-semibold tabular-nums text-brand-contrast shadow-[0_6px_16px_-6px_color-mix(in_srgb,var(--ptec-brand)_70%,transparent)] lg:h-10 lg:min-w-10"
+                    >
+                      {formatNumber(p)}
+                    </span>
+                  ) : (
+                    <FilterLink
+                      key={p}
+                      href={pageHref(searchParams, p, basePath, pageParam)}
+                      aria-label={t("goToPage", { page: p })}
+                      className={`inline-flex h-11 min-w-11 items-center justify-center rounded-[10px] px-3 text-[14px] font-medium tabular-nums text-text-body transition-[background-color,color,transform] duration-150 hover:bg-bg-surface hover:text-brand active:scale-[0.93] lg:h-10 lg:min-w-10 ${focusRing}`}
+                    >
+                      {formatNumber(p)}
+                    </FilterLink>
+                  )
+                )}
+              </div>
+              {hasNext ? (
+                <FilterLink href={nextHref} rel="next" className={live} aria-label={t("nextPage")}>
+                  <ChevronRightIcon />
+                </FilterLink>
+              ) : (
+                <span aria-disabled="true" className={dead}>
+                  <ChevronRightIcon />
+                </span>
+              )}
+            </div>
+          )}
+          {showRowsPerPage && (
+            <RowsPerPageSelect
+              value={pageSize}
+              options={pageSizeOptions!}
+              optionLabels={pageSizeOptions!.map(formatNumber)}
+              param={pageSizeParam}
+              basePath={basePath}
+              id="pagination-rows-per-page"
+              label={t("rowsPerPage")}
+            />
+          )}
+        </div>
+        {jumpStrip}
+      </nav>
+    );
+  }
 
   return (
     <nav
@@ -277,25 +392,7 @@ export default function Pagination({
           label: it is a different affordance from the page stepper above,
           and a screen-reader user tabbing past "Pagination" should be told
           what this second group of links is. */}
-      {totalPages > JUMP_STRIP_MIN_PAGES && (
-        <nav
-          aria-label={t("jumpToPage")}
-          className="mt-3 flex w-full flex-wrap items-center justify-center gap-1.5 border-t border-divider pt-3"
-        >
-          <span className="mr-1 text-[12px] font-semibold text-text-muted">{t("jumpToPage")}</span>
-          {jumpPages(totalPages).map((p) => (
-            <FilterLink
-              key={`jump-${p}`}
-              href={pageHref(searchParams, p, basePath, pageParam)}
-              aria-label={t("goToPage", { page: p })}
-              aria-current={p === page ? "page" : undefined}
-              className={`inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] px-2 text-[12.5px] font-medium tabular-nums ${interactive}`}
-            >
-              {p}
-            </FilterLink>
-          ))}
-        </nav>
-      )}
+      {jumpStrip}
     </nav>
   );
 }
