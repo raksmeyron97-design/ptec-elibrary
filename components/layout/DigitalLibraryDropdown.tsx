@@ -2,250 +2,97 @@
 
 // components/layout/DigitalLibraryDropdown.tsx
 //
-// The header's "Digital Library" popover. Same visual language and the same
-// accessibility contract as AboutDropdown — navy tile + gold edge in the
-// header, solid-navy tile + gold rail on the current page, and each item
-// named by its LABEL only (`aria-labelledby`) with the blurb attached as a
-// description, so a screen reader hears "Books" rather than a sentence and
-// `{ name: /^Books/ }` locators keep matching.
+// The header's "Digital Library" menu: a 900px panel under its trigger. On
+// the left, a navy feature column — "Open 24/7", the section's name, one
+// line, the LIVE digital resource count and the way into everything; on the
+// right the collections in two columns, "In the library" above "Elsewhere".
 //
-// The one difference from About: the last item is an external library. It
-// opens in a new tab, says so in its accessible name, and shows the external
-// icon where the others show a chevron.
+// Opening, closing, keyboard and placement are nav-menu.tsx's; this file is
+// only what the menu says. Accessibility notes that are load-bearing:
+//
+//   • The pages come FIRST in the DOM and the grid puts the feature column to
+//     their left, so the first Tab after opening lands on Books.
+//   • The panel is a <nav> named by the feature column's title, "Digital
+//     Library".
+//   • Elsewhere links open in a new tab, show ↗, and say so to a screen
+//     reader. SVA keeps its logo in the tile.
 
 import Image from "next/image";
-import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, ExternalLink, LibraryBig } from "lucide-react";
+import { useId } from "react";
+import { ArrowRight, ChevronDown, LibraryBig } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { NAV_TRIGGER_CLASS, NAV_TRIGGER_FOCUS_CLASS } from "./nav-chrome";
 import {
   DIGITAL_LIBRARY_ITEMS,
-  type DigitalLibraryItem,
   isDigitalLibraryItemActive,
   isDigitalLibrarySectionActive,
 } from "./digital-library-nav";
+import {
+  NavMenuGroupLabel,
+  NavMenuItem,
+  NavMenuPanel,
+  cx,
+  staggerStyle,
+  useNavMenu,
+  type NavMenuPlacement,
+} from "./nav-menu";
 
-function cx(...classes: Array<string | false | null | undefined>) {
-  return classes.filter(Boolean).join(" ");
-}
+/** The live count, formatted on the server with formatCount(). */
+export type DigitalResourceCount = { value: number; display: string };
 
-const ITEM_FOCUS_CLASS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface";
+const FEATURE_WIDTH = 280;
 
-type DigitalLibraryMenuItemProps = {
-  item: DigitalLibraryItem;
-  active: boolean;
-  opensNewTabLabel: string;
-  onNavigate: () => void;
-};
+/** The caret points at the trigger from 250px into the panel, over the navy
+ *  column (the reference artboard, docs/navbar/Dropdowns.dc.html). */
+const PLACEMENT: NavMenuPlacement = { width: 900, caretFrom: "start", caretOffset: 250 };
 
-function DigitalLibraryMenuItem({
-  item,
-  active,
-  opensNewTabLabel,
-  onNavigate,
-}: DigitalLibraryMenuItemProps) {
-  const t = useTranslations("nav");
-  const labelId = useId();
-  const descriptionId = useId();
-  const newTabId = useId();
-  const ItemIcon = item.icon;
+const FEATURE = { side: "start", width: FEATURE_WIDTH, caretClassName: "bg-plate" } as const;
 
-  const className = cx(
-    "group relative flex min-h-12 items-center gap-3 rounded-[10px] py-2 pl-3 pr-2.5 text-left transition-colors duration-150 motion-reduce:transition-none",
-    ITEM_FOCUS_CLASS,
-    active
-      ? "bg-brand/[0.08] ring-1 ring-brand/15 dark:bg-brand/15 dark:ring-brand/25"
-      : "hover:bg-paper dark:hover:bg-white/[0.06]",
-  );
-
-  const content = (
-    <>
-      {/* Gold rail: the "you are here" cue shared with the About menu and
-          the trigger's own underline. */}
-      <span
-        aria-hidden="true"
-        className={cx(
-          "absolute left-0 top-1/2 w-[3px] -translate-y-1/2 rounded-r-full transition-[height,background-color] duration-150 motion-reduce:transition-none",
-          active ? "h-7 bg-accent" : "h-0 bg-brand/30 group-hover:h-5",
-        )}
-      />
-
-      <span
-        aria-hidden="true"
-        className={cx(
-          "flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] transition-colors duration-150 motion-reduce:transition-none",
-          active
-            ? "bg-brand text-brand-contrast shadow-[0_6px_14px_-6px_rgba(30,58,138,0.55)]"
-            : "bg-paper text-text-muted group-hover:bg-brand/10 group-hover:text-brand dark:bg-white/[0.06]",
-        )}
-      >
-        {item.imageSrc ? (
-          <Image
-            src={item.imageSrc}
-            alt=""
-            width={36}
-            height={36}
-            className="h-9 w-9 object-cover"
-          />
-        ) : (
-          <ItemIcon className="h-[18px] w-[18px]" strokeWidth={2} />
-        )}
-      </span>
-
-      <span className="min-w-0 flex-1">
-        <span
-          id={labelId}
-          className={cx(
-            "block break-words text-[14.5px] font-semibold leading-5 transition-colors duration-150 motion-reduce:transition-none",
-            active ? "text-brand" : "text-text-heading group-hover:text-brand",
-          )}
-        >
-          {t(item.labelKey)}
-        </span>
-        <span
-          id={descriptionId}
-          className="mt-0.5 line-clamp-2 block text-[12px] leading-[1.4] text-text-muted"
-        >
-          {t(item.descriptionKey)}
-        </span>
-      </span>
-
-      {item.external ? (
-        <>
-          <ExternalLink
-            aria-hidden="true"
-            className="h-4 w-4 shrink-0 text-text-muted transition-colors group-hover:text-brand motion-reduce:transition-none"
-            strokeWidth={2}
-          />
-          <span id={newTabId} className="sr-only">
-            {opensNewTabLabel}
-          </span>
-        </>
-      ) : (
-        <ChevronRight
-          aria-hidden="true"
-          className={cx(
-            "h-4 w-4 shrink-0 transition-[opacity,transform] duration-150 motion-reduce:transition-none",
-            active
-              ? "translate-x-0 text-brand opacity-100"
-              : "-translate-x-1 text-text-muted opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100",
-          )}
-          strokeWidth={2}
-        />
-      )}
-    </>
-  );
-
-  if (item.external) {
-    return (
-      <a
-        href={item.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-labelledby={`${labelId} ${newTabId}`}
-        aria-describedby={descriptionId}
-        className={className}
-        onClick={onNavigate}
-      >
-        {content}
-      </a>
-    );
-  }
-
-  return (
-    <Link
-      href={item.href}
-      aria-current={active ? "page" : undefined}
-      aria-labelledby={labelId}
-      aria-describedby={descriptionId}
-      className={className}
-      onClick={onNavigate}
-    >
-      {content}
-    </Link>
-  );
-}
-
-export default function DigitalLibraryDropdown() {
+export default function DigitalLibraryDropdown({
+  resourceCount,
+}: {
+  resourceCount: DigitalResourceCount | null;
+}) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const [openPath, setOpenPath] = useState<string | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  const headingId = useId();
+  const titleId = useId();
+  const menu = useNavMenu("digitalLibrary", PLACEMENT);
 
-  const open = openPath === pathname;
   const active = isDigitalLibrarySectionActive(pathname);
-  const close = () => setOpenPath(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpenPath(null);
-      }
-    }
-
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpenPath(null);
-      triggerRef.current?.focus();
-    }
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  const lit = menu.open || active;
 
   const internalItems = DIGITAL_LIBRARY_ITEMS.filter((item) => !item.external);
   const externalItems = DIGITAL_LIBRARY_ITEMS.filter((item) => item.external);
 
+  // Reading order for the entrance: the feature column top to bottom (0–4),
+  // and beside it, from 1, each label and page in turn.
+  const elsewhereLabelOrder = 2 + internalItems.length;
+
   return (
-    <div ref={rootRef} className="relative flex h-full items-center">
+    <div {...menu.rootProps} className="relative flex h-full items-center">
       <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="true"
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() =>
-          setOpenPath((value) => (value === pathname ? null : pathname))
-        }
+        {...menu.triggerProps}
         className={cx(
           // NAV_TRIGGER_CLASS keeps this box in sync with PriorityNav's
           // measuring clones — don't add width-affecting classes here.
           NAV_TRIGGER_CLASS,
           NAV_TRIGGER_FOCUS_CLASS,
           "transition-colors duration-150 motion-reduce:transition-none",
-          open || active
+          lit
             ? "bg-brand/10 text-brand"
             : "text-text-body hover:bg-brand/5 hover:text-text-heading dark:hover:bg-white/[0.06]",
         )}
       >
         <LibraryBig
-          className={cx(
-            "h-5 w-5 shrink-0",
-            open || active ? "text-brand" : "text-text-muted",
-          )}
+          className={cx("h-5 w-5 shrink-0", lit ? "text-brand" : "text-text-muted")}
           aria-hidden="true"
           strokeWidth={2}
         />
         <span className="whitespace-nowrap">{t("eResources")}</span>
         <ChevronDown
-          className={cx(
-            "h-4 w-4 shrink-0 text-text-muted transition-transform duration-150 motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
+          data-state={menu.state}
+          className="nm-chevron h-4 w-4 shrink-0 text-text-muted"
           aria-hidden="true"
           strokeWidth={2.4}
         />
@@ -258,99 +105,125 @@ export default function DigitalLibraryDropdown() {
         />
       )}
 
-      <div
-        id={menuId}
-        inert={!open}
-        aria-hidden={!open}
-        className={cx(
-          "absolute left-0 top-[calc(100%+7px)] z-[100] w-[344px] max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-2xl border border-divider bg-bg-surface shadow-[0_14px_36px_rgba(15,23,42,0.12),0_2px_8px_rgba(15,23,42,0.06)] ring-1 ring-black/5",
-          "transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none dark:shadow-[0_18px_42px_rgba(0,0,0,0.36)]",
-          open
-            ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-1.5 scale-[0.98] opacity-0",
-        )}
+      <NavMenuPanel
+        panelProps={menu.panelProps}
+        position={menu.position}
+        feature={FEATURE}
+        labelledBy={titleId}
+        className="grid-cols-[280px_minmax(0,1fr)]"
       >
-        {/* Header: navy tile + gold edge, matching the About menu. */}
-        <div className="relative flex items-center gap-3 border-b border-divider bg-brand/[0.05] px-4 py-3.5 dark:bg-white/[0.04]">
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-0.5 bg-accent"
-          />
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-contrast shadow-[0_8px_18px_-8px_rgba(30,58,138,0.7)]"
-          >
-            <LibraryBig className="h-5 w-5" strokeWidth={2} />
-          </span>
-          <div className="min-w-0">
-            <p
-              id={headingId}
-              className="break-words text-[14px] font-bold leading-5 text-text-heading"
-            >
-              {t("digitalLibraryTitle")}
-            </p>
-            <p className="mt-0.5 text-[12.5px] leading-5 text-text-muted">
-              {t("digitalLibrarySubtitle")}
-            </p>
-          </div>
-        </div>
-
-        <nav aria-labelledby={headingId}>
-          <div className="p-2">
-            <ul className="space-y-0.5">
-              {internalItems.map((item) => (
-                <li key={item.href}>
-                  <DigitalLibraryMenuItem
-                    item={item}
+        {/* The pages. First in the DOM, second on screen. */}
+        <div className="col-start-2 row-start-1 px-5 py-[22px]">
+          <NavMenuGroupLabel index={1}>{t("digitalLibraryInLibraryGroup")}</NavMenuGroupLabel>
+          <ul className="grid grid-cols-2 gap-0.5">
+            {internalItems.map((item, index) => {
+              const ItemIcon = item.icon;
+              return (
+                <li key={item.href} className="nm-stagger" style={staggerStyle(2 + index)}>
+                  <NavMenuItem
+                    href={item.href}
+                    title={t(item.labelKey)}
+                    description={t(item.descriptionKey)}
+                    icon={<ItemIcon className="size-[18px]" strokeWidth={2} />}
                     active={isDigitalLibraryItemActive(pathname, item)}
-                    opensNewTabLabel={t("opensNewTab")}
-                    onNavigate={close}
+                    onNavigate={menu.close}
                   />
                 </li>
-              ))}
-            </ul>
+              );
+            })}
+          </ul>
 
-            {externalItems.length > 0 && (
-              <>
-                <p className="flex items-center gap-2.5 px-3 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-                  <span>{t("digitalLibraryExternalGroup")}</span>
-                  <span aria-hidden="true" className="h-px flex-1 bg-divider" />
-                </p>
-                <ul className="space-y-0.5">
-                  {externalItems.map((item) => (
-                    <li key={item.href}>
-                      <DigitalLibraryMenuItem
-                        item={item}
-                        active={false}
-                        opensNewTabLabel={t("opensNewTab")}
-                        onNavigate={close}
+          {externalItems.length > 0 && (
+            <>
+              <div aria-hidden="true" className="mx-3.5 mb-3.5 mt-3 h-px bg-divider" />
+              <NavMenuGroupLabel index={elsewhereLabelOrder}>
+                {t("digitalLibraryElsewhereGroup")}
+              </NavMenuGroupLabel>
+              <ul className="grid grid-cols-2 gap-0.5">
+                {externalItems.map((item, index) => {
+                  const ItemIcon = item.icon;
+                  return (
+                    <li
+                      key={item.href}
+                      className="nm-stagger"
+                      style={staggerStyle(elsewhereLabelOrder + 1 + index)}
+                    >
+                      <NavMenuItem
+                        href={item.href}
+                        title={t(item.labelKey)}
+                        description={t(item.descriptionKey)}
+                        image={Boolean(item.imageSrc)}
+                        icon={
+                          item.imageSrc ? (
+                            <Image
+                              src={item.imageSrc}
+                              alt=""
+                              width={38}
+                              height={38}
+                              className="size-[38px] object-cover"
+                            />
+                          ) : (
+                            <ItemIcon className="size-[18px]" strokeWidth={2} />
+                          )
+                        }
+                        external={{ label: t("opensNewTab") }}
+                        onNavigate={menu.close}
                       />
                     </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
 
-          <div className="border-t border-divider bg-paper/70 p-2 dark:bg-white/[0.03]">
+        {/* The feature column. */}
+        <div className="col-start-1 row-start-1 flex flex-col gap-2.5 bg-plate p-7 text-white">
+          <p
+            style={staggerStyle(0)}
+            className="nm-stagger flex items-center gap-2 text-[12px] font-semibold leading-normal text-gold-200"
+          >
+            <span aria-hidden="true" className="h-0.5 w-6 shrink-0 bg-gold-300" />
+            {t("digitalLibraryEyebrow")}
+          </p>
+          <p
+            id={titleId}
+            style={staggerStyle(1)}
+            className="nm-stagger font-serif text-[28px] font-bold leading-tight [&:lang(km)]:font-khmer-serif [&:lang(km)]:text-[24px] [&:lang(km)]:leading-normal"
+          >
+            {t("digitalLibraryTitle")}
+          </p>
+          <p
+            style={staggerStyle(2)}
+            className="nm-stagger text-[14px] leading-[1.55] text-white/75 [&:lang(km)]:leading-[1.7]"
+          >
+            {t("digitalLibraryFeatureBody")}
+          </p>
+          {resourceCount && (
+            <p style={staggerStyle(3)} className="nm-stagger mt-4 flex flex-col gap-1.5">
+              <span className="font-serif text-[44px] font-bold leading-none text-gold-200">
+                {resourceCount.display}
+              </span>
+              <span className="text-[13px] leading-normal text-white/75">
+                {t("digitalLibraryResourceLabel", { count: resourceCount.value })}
+              </span>
+            </p>
+          )}
+          <div style={staggerStyle(4)} className="nm-stagger mt-auto pt-4">
             <Link
               href="/search"
-              onClick={close}
+              onClick={menu.close}
               className={cx(
-                "group flex min-h-10 items-center justify-between gap-3 rounded-[10px] px-3 text-[13px] font-semibold text-brand transition-colors duration-150 hover:bg-brand/[0.07] motion-reduce:transition-none dark:hover:bg-white/[0.06]",
-                ITEM_FOCUS_CLASS,
+                "nm-cta flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-white px-4 text-[15px] font-semibold text-plate transition-colors duration-150 hover:bg-gold-50 motion-reduce:transition-none",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-plate",
               )}
             >
-              <span className="min-w-0 break-words">{t("digitalLibrarySearchAll")}</span>
-              <ArrowRight
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                strokeWidth={2}
-              />
+              {t("digitalLibraryBrowseAll")}
+              <ArrowRight aria-hidden="true" className="nm-cta-arrow size-[15px] shrink-0" strokeWidth={2} />
             </Link>
           </div>
-        </nav>
-      </div>
+        </div>
+      </NavMenuPanel>
     </div>
   );
 }
