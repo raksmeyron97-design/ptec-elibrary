@@ -24,9 +24,18 @@ export type DigitalLibraryDescriptionKey =
   | "digitalLibrarySvaDescription"
   | "digitalLibraryPtecPublicationsDescription";
 
+/** The desktop menu's own copy for an item (the reference mockup's). It is
+ *  longer than `labelKey` / `descriptionKey`, which the More menu, the phone
+ *  Explore sheet and the homepage's collection grid keep using. */
+type DigitalLibraryMenuId = "Ebooks" | "Theses" | "Journals" | "Paths" | "Sva" | "PtecPublications";
+export type DigitalLibraryMenuTitleKey = `digitalLibraryMenu${DigitalLibraryMenuId}`;
+export type DigitalLibraryMenuDescriptionKey = `digitalLibraryMenu${DigitalLibraryMenuId}Description`;
+
 export type DigitalLibraryItem = {
   labelKey: DigitalLibraryLabelKey;
   descriptionKey: DigitalLibraryDescriptionKey;
+  menuTitleKey: DigitalLibraryMenuTitleKey;
+  menuDescriptionKey: DigitalLibraryMenuDescriptionKey;
   href: string;
   icon: LucideIcon;
   imageSrc?: string;
@@ -36,12 +45,16 @@ export type DigitalLibraryItem = {
 export const DIGITAL_LIBRARY_ITEMS = [
   {
     labelKey: "eBooks",
+    menuTitleKey: "digitalLibraryMenuEbooks",
+    menuDescriptionKey: "digitalLibraryMenuEbooksDescription",
     descriptionKey: "digitalLibraryBooksDescription",
     href: "/books",
     icon: BookOpen,
   },
   {
     labelKey: "theses",
+    menuTitleKey: "digitalLibraryMenuTheses",
+    menuDescriptionKey: "digitalLibraryMenuThesesDescription",
     descriptionKey: "digitalLibraryThesesDescription",
     href: "/theses",
     icon: GraduationCap,
@@ -51,18 +64,24 @@ export const DIGITAL_LIBRARY_ITEMS = [
   // publications page, which is the external item at the end of this list.
   {
     labelKey: "journals",
+    menuTitleKey: "digitalLibraryMenuJournals",
+    menuDescriptionKey: "digitalLibraryMenuJournalsDescription",
     descriptionKey: "digitalLibraryJournalsDescription",
     href: JOURNALS_PATH,
     icon: Newspaper,
   },
   {
     labelKey: "learningPaths",
+    menuTitleKey: "digitalLibraryMenuPaths",
+    menuDescriptionKey: "digitalLibraryMenuPathsDescription",
     descriptionKey: "digitalLibraryPathsDescription",
     href: "/paths",
     icon: Waypoints,
   },
   {
     labelKey: "svaLibrary",
+    menuTitleKey: "digitalLibraryMenuSva",
+    menuDescriptionKey: "digitalLibraryMenuSvaDescription",
     descriptionKey: "digitalLibrarySvaDescription",
     href: "https://svacamelib.org/",
     icon: BookOpen,
@@ -76,6 +95,8 @@ export const DIGITAL_LIBRARY_ITEMS = [
   // this origin. lib/journals/urls.test.ts pins the URL.
   {
     labelKey: "ptecPublications",
+    menuTitleKey: "digitalLibraryMenuPtecPublications",
+    menuDescriptionKey: "digitalLibraryMenuPtecPublicationsDescription",
     descriptionKey: "digitalLibraryPtecPublicationsDescription",
     href: PTEC_PUBLICATIONS_URL,
     icon: Landmark,

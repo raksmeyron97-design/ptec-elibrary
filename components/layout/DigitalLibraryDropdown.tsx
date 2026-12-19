@@ -116,8 +116,8 @@ export default function DigitalLibraryDropdown({
                 <li key={item.href} className="nm-stagger" style={staggerStyle(2 + index)}>
                   <NavMenuItem
                     href={item.href}
-                    title={t(item.labelKey)}
-                    description={t(item.descriptionKey)}
+                    title={t(item.menuTitleKey)}
+                    description={t(item.menuDescriptionKey)}
                     icon={<ItemIcon className="size-[18px]" strokeWidth={2} />}
                     active={isDigitalLibraryItemActive(pathname, item)}
                     onNavigate={menu.close}
@@ -144,8 +144,8 @@ export default function DigitalLibraryDropdown({
                     >
                       <NavMenuItem
                         href={item.href}
-                        title={t(item.labelKey)}
-                        description={t(item.descriptionKey)}
+                        title={t(item.menuTitleKey)}
+                        description={t(item.menuDescriptionKey)}
                         image={Boolean(item.imageSrc)}
                         icon={
                           item.imageSrc ? (

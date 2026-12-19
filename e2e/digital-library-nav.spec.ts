@@ -16,7 +16,9 @@ test.describe("Digital Library navigation", () => {
     const libraryNav = page.getByRole("navigation", {
       name: "Digital Library",
     });
-    const booksLink = libraryNav.getByRole("link", { name: /^Books/i });
+    // The desktop menu's own title (nav.digitalLibraryMenu); the phone sheet
+    // below keeps the short "Books".
+    const booksLink = libraryNav.getByRole("link", { name: /^E-books$/i });
     await expect(booksLink).toBeVisible();
     await expect(booksLink).toHaveAttribute("aria-current", "page");
 
