@@ -13,10 +13,12 @@ import { activeFilterCount, listingHref, listingNumber, type ListingQuery } from
 type SortOption = { value: string; label: string };
 
 /**
- * Phone-only (`md:hidden`) toolbar + bottom filter sheet for /books.
+ * Toolbar + bottom filter sheet for /books below `lg`, where the desktop
+ * filter panel is hidden — so a tablet reader can filter too.
  *
  * The toolbar sticks under the site's top bar: Filters (with the number of
  * active filters), the sort as a native select, and the grid/list toggle.
+ * From `lg` the panel and the results toolbar take over all three.
  *
  * The sheet holds the SAME sections as the desktop panel (FilterSections) plus
  * the sort. Filters stay URL-driven: every selection navigates immediately
@@ -83,7 +85,7 @@ export default function MobileFilterSheet({
   const key = listingHref(basePath, query, { page: query.page ?? null });
 
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       {/* ── Sticky toolbar ── */}
       <div className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mb-4 flex items-center gap-2 border-b border-divider bg-bg-body/95 px-[var(--page-gutter)] py-2.5 backdrop-blur-sm max-lg:backdrop-blur-none">
         <button

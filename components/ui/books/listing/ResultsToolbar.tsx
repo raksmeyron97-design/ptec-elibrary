@@ -39,7 +39,11 @@ export default function ResultsToolbar({
   resultsId: string;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 border-b border-divider pb-5 md:flex-row md:items-end md:justify-between">
+    // Sort and view live in the phone/tablet bar (MobileFilterSheet) below
+    // lg, beside the filter panel's own breakpoint. Between lg and xl the
+    // results column is too narrow for the count and the tabs side by side,
+    // so the tabs take a row of their own there.
+    <div className="mb-6 flex flex-col gap-4 border-b border-divider pb-5 xl:flex-row xl:items-end xl:justify-between">
       <div className="min-w-0">
         {showing && <p className="text-[14px] text-text-muted">{showing}</p>}
         <h2
@@ -52,7 +56,7 @@ export default function ResultsToolbar({
           </span>
         </h2>
       </div>
-      <div className="hidden min-w-0 items-center gap-2 md:flex">
+      <div className="hidden min-w-0 items-center gap-2 lg:flex">
         <nav aria-label={sortLabel} className="min-w-0 overflow-x-auto [scrollbar-width:none]">
           <ul className="flex gap-0.5 rounded-[10px] bg-paper p-1">
             {sortOptions.map((o) => {
