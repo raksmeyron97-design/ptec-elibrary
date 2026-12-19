@@ -2,9 +2,10 @@
 
 // components/layout/MobileAboutAccordion.tsx
 //
-// The drawer's About section: the same groups, order and active cues as the
-// desktop popover (AboutDropdown), minus the per-page blurbs — a drawer on a
-// 390px screen has no room for seven of them.
+// The More sheet's About section: the same groups, order, titles and one-line
+// descriptions as the desktop menu (AboutDropdown), so a page is described
+// the same way on every screen. Each row is named by its title alone; the
+// line is attached as its description.
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Info } from "lucide-react";
@@ -31,6 +32,7 @@ export default function MobileAboutAccordion({
   onNavigate,
 }: MobileAboutAccordionProps) {
   const t = useTranslations("nav");
+  const tAbout = useTranslations("about");
   const panelId = useId();
   const activeLinkRef = useRef<HTMLAnchorElement | null>(null);
   const sectionActive = isAboutSectionActive(pathname);
@@ -106,6 +108,8 @@ export default function MobileAboutAccordion({
                     (item) => {
                       const ItemIcon = item.icon;
                       const active = isAboutItemActive(pathname, item);
+                      const titleId = `${panelId}-${item.labelKey}`;
+                      const descriptionId = `${titleId}-line`;
 
                       return (
                         <li key={item.href}>
@@ -113,6 +117,8 @@ export default function MobileAboutAccordion({
                             ref={active ? activeLinkRef : undefined}
                             href={item.href}
                             aria-current={active ? "page" : undefined}
+                            aria-labelledby={titleId}
+                            aria-describedby={descriptionId}
                             className={cx(
                               "group relative flex min-h-12 items-center gap-3 rounded-lg py-2 pl-3 pr-3 text-[14.5px] font-medium transition-colors",
                               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface",
@@ -140,13 +146,22 @@ export default function MobileAboutAccordion({
                             >
                               <ItemIcon className="h-[17px] w-[17px]" />
                             </span>
-                            <span
-                              className={cx(
-                                "min-w-0 flex-1 break-words",
-                                active && "font-semibold",
-                              )}
-                            >
-                              {t(item.labelKey)}
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <span
+                                id={titleId}
+                                className={cx(
+                                  "break-words",
+                                  active && "font-semibold",
+                                )}
+                              >
+                                {t(item.labelKey)}
+                              </span>
+                              <span
+                                id={descriptionId}
+                                className="text-[13px] font-normal leading-[1.45] text-text-muted [&:lang(km)]:leading-[1.6]"
+                              >
+                                {tAbout(item.descriptionKey)}
+                              </span>
                             </span>
                           </Link>
                         </li>
