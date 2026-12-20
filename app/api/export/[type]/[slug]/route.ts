@@ -10,6 +10,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import {
   EXPORT_CONTENT_TYPES,
   EXPORT_SCHEMA_VERSION,
@@ -56,7 +57,7 @@ export async function GET(
   const ip = clientIp(req.headers);
   const { limit, windowMs } = ratePolicy("export");
   if (!(await rateLimit(`export:${ip}`, limit, windowMs)).success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/export", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/export", ip, ...requestSignals(req.headers) });
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 

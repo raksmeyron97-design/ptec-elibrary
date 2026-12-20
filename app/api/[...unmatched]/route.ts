@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIp } from "@/lib/client-ip";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { classifySignatures } from "@/lib/security/model";
 import { isVerifiedGoogleCrawler } from "@/lib/security/crawler";
 
@@ -68,6 +69,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
       type: "injection_pattern",
       where: path,
       ip,
+      ...requestSignals(request.headers),
       requestId: request.headers.get("x-request-id") ?? undefined,
       target: signatures[0],
       detail: `matched ${signatures.length} signature class(es) on an unrouted API path`,
@@ -83,6 +85,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
       type: "enumeration",
       where: path,
       ip,
+      ...requestSignals(request.headers),
       requestId: request.headers.get("x-request-id") ?? undefined,
       detail: `unrouted API path (${request.method})`,
       metadata: { method: request.method, crawler: crawler ? "verified" : undefined },

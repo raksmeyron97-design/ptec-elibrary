@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { zimaFetch } from "@/lib/zima";
 import { lockdownResponse } from "@/lib/security/lockdown";
 import { resolveDownloadAccess } from "@/lib/publications/access";
@@ -47,7 +48,7 @@ export async function GET(
     windowMs,
   );
   if (!rl.success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/publications/[slug]/file", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/publications/[slug]/file", ip, ...requestSignals(request.headers) });
     return NextResponse.json(
       { error: "Too many requests. Please try again later." },
       { status: 429 },

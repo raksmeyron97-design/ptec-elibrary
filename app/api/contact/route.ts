@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { rateLimit } from "@/lib/rate-limit";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { validateContactInput, type ContactInput } from "@/lib/contact/validate";
 import { sendGmail, GmailSendError } from "@/lib/gmail";
 import { adminNotificationEmail, userConfirmationEmail } from "@/lib/email/contact-templates";
@@ -125,14 +126,14 @@ export async function POST(req: NextRequest) {
 
   // 0. CAPTCHA (enforced only when TURNSTILE_SECRET_KEY is configured)
   if (!(await verifyTurnstile(turnstileToken, ip))) {
-    logSecurityEvent({ type: "captcha_failed", where: "/api/contact", ip });
+    logSecurityEvent({ type: "captcha_failed", where: "/api/contact", ip, ...requestSignals(req.headers) });
     return NextResponse.json({ error: "Captcha verification failed." }, { status: 403 });
   }
 
   // 1. In-memory DDoS protection (fast fail)
   const memLimit = await rateLimit(ip, 10, 60 * 1000); // Max 10 requests per minute per IP
   if (!memLimit.success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/contact", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/contact", ip, ...requestSignals(req.headers) });
     return NextResponse.json(
       { error: "Too many rapid requests. Please slow down.", secondsLeft: Math.ceil((memLimit.reset - Date.now()) / 1000) },
       { status: 429 }

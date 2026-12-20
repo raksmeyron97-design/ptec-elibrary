@@ -58,6 +58,13 @@ export interface SecurityEvent {
   metadata?: Record<string, unknown>;
   /** How many raw occurrences this stands for (derived/aggregated events). */
   count?: number;
+  /**
+   * Raw User-Agent — reduced to a family at write time and never stored. Use
+   * `requestSignals(headers)` from `lib/security/request-signals.ts`.
+   */
+  userAgent?: string | null;
+  /** Cloudflare `cf-ipcountry` — stored only when SECURITY_CAPTURE_COUNTRY is on. */
+  country?: string | null;
 }
 
 // ── Durable sink ─────────────────────────────────────────────────────────────
@@ -240,6 +247,8 @@ function trackSpike(type: SecurityEventType, where: string): void {
     logSecurityEvent({
       type: "security_spike",
       where,
+      // The bursting type scopes the fingerprint (security_spike:<type>:<route>).
+      target: type,
       detail: `${type} fired ${s.count}x within ${SPIKE_WINDOW_MS / 1000}s (threshold ${SPIKE_THRESHOLD})`,
       count: s.count,
       metadata: { spikeType: type, windowSeconds: SPIKE_WINDOW_MS / 1000 },

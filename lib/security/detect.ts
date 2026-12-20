@@ -30,6 +30,7 @@ import {
   eventFamily,
   fingerprint as fingerprintOf,
   riskBand,
+  routeScope,
   scoreRisk,
   type ActorType,
   type EventResult,
@@ -45,6 +46,7 @@ import {
   baselineMinSamples,
   captchaStormThreshold,
   credentialStuffingAccounts,
+  distributedClientThreshold,
   downloadAbuseThreshold,
   enumerationThreshold,
   enumerationWindowSeconds,
@@ -52,10 +54,14 @@ import {
   mfaFailureThreshold,
   rateLimitAlertThreshold,
   rateLimitAlertWindowSeconds,
+  rateLimitStormEscalateFactor,
+  rateLimitStormEscalateSeconds,
+  rateLimitStormRefusedRatio,
   suspiciousSuccessAfterFailures,
   uploadAbuseThreshold,
   uploadAbuseWindowSeconds,
 } from "./config";
+import { computeProfile, type AttackerProfile } from "./profile";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -95,6 +101,13 @@ export interface DetectionContext {
   now: number;
   events: SecurityEventRecord[];
   baselines?: Map<string, Baseline>;
+  /**
+   * `first_seen` (epoch ms) of each LIVE incident, by fingerprint. Lets a
+   * detector reason about how long an attack has been running, which the
+   * one-hour event window alone cannot show: "the storm has lasted 2 h" is a
+   * fact about the incident, not about the last 60 minutes of events.
+   */
+  incidentFirstSeen?: Map<string, number>;
 }
 
 export interface Finding {
@@ -130,6 +143,18 @@ export interface Finding {
    * reported as an attempt rather than as a possible breach.
    */
   succeeded: boolean;
+  /**
+   * Who was behind the evidence: distinct clients, the busiest client's
+   * handle, rate, user-agent and country mix. Counts and closed labels only
+   * (lib/security/profile.ts). Absent when no event carried a client signal.
+   */
+  profile?: AttackerProfile;
+  /**
+   * A downgraded finding (a fully refused storm on a low-impact route) that is
+   * delivered ONCE without a notification sound, instead of being dropped as
+   * below threshold. Owner decision 2026-12-20; see `decideAlert`.
+   */
+  quiet?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -243,6 +268,8 @@ function makeFinding(args: {
   target?: string;
   result?: EventResult;
   severityOverride?: Severity;
+  quiet?: boolean;
+  profile?: AttackerProfile;
 }): Finding {
   const { firstSeen, lastSeen } = span(args.events);
   const count = weight(args.events);
@@ -258,6 +285,7 @@ function makeFinding(args: {
   });
 
   const succeeded = args.result === "success" || args.result === "allowed";
+  const profile = args.profile ?? profileOf(args.events);
 
   // Severity floor is the catalog's. It is raised ONLY when the evidence
   // includes something that WORKED — never by volume alone.
@@ -289,7 +317,21 @@ function makeFinding(args: {
     firstSeen,
     lastSeen,
     runbook: runbookFor(args.type),
+    ...(profile ? { profile } : {}),
+    ...(args.quiet ? { quiet: true } : {}),
   };
+}
+
+/**
+ * The attacker summary for a set of events, or undefined when none of them
+ * carries a client signal (system events, infrastructure ingest).
+ */
+function profileOf(events: SecurityEventRecord[]): AttackerProfile | undefined {
+  const signal = events.some(
+    (e) => e.ipHash || e.metadata?.uaFamily !== undefined || e.metadata?.country !== undefined,
+  );
+  if (!signal) return undefined;
+  return computeProfile(events, { distributedThreshold: distributedClientThreshold() });
 }
 
 /** "in the last 15 minutes" — responders read minutes, not seconds. */
@@ -539,6 +581,82 @@ const privilegeEscalation: Detector = {
   },
 };
 
+/**
+ * Routes where a refused storm cannot hurt anyone but the client being
+ * refused: public read surfaces whose answer is cheap to withhold. Downloads,
+ * auth and admin are deliberately absent (owner decision 2026-12-20).
+ */
+const NEVER_LOW_IMPACT = new Set(["admin", "auth", "delivery", "uploads", "cron"]);
+
+export function isLowImpactRoute(service: string, where: string): boolean {
+  if (NEVER_LOW_IMPACT.has(service)) return false;
+  return service === "search" || /\/catalogs?(\/|$|\?)/i.test(where);
+}
+
+/**
+ * Signals that the limiter or the site itself is hurting, read from the same
+ * window. There is no direct 5xx signal in the event stream; these are the
+ * proxies that exist: the limiter erroring (same rule as the
+ * `rate_limiter_degraded` detector — two heartbeats in 10 minutes) and an
+ * outage or dependency failure ingested from ops.
+ */
+function impactSignals(ctx: DetectionContext, windowSec: number): { limiterDegraded: boolean; outage: boolean } {
+  return {
+    limiterDegraded: ofType(within(ctx, 600), "rate_limiter_degraded").length >= 2,
+    outage: ofType(within(ctx, windowSec), "site_down", "dependency_degraded").length > 0,
+  };
+}
+
+/** Pure severity rule for a rate-limit storm — exported for the tests. */
+export function stormSeverity(input: {
+  lowImpact: boolean;
+  count: number;
+  threshold: number;
+  refusedShare: number;
+  distinctClients: number;
+  durationMs: number;
+  limiterDegraded: boolean;
+  outage: boolean;
+  baseSeverity: Severity;
+}): { severity: Severity; quiet: boolean; why: string } {
+  if (input.limiterDegraded) {
+    return { severity: 1, quiet: false, why: "The rate limiter is degraded to its in-memory fallback during the storm: Sev 1." };
+  }
+  if (input.outage) {
+    return { severity: 1, quiet: false, why: "An outage or dependency failure was reported during the storm: Sev 1." };
+  }
+  if (!input.lowImpact) return { severity: input.baseSeverity, quiet: false, why: "" };
+
+  const pct = Math.round(input.refusedShare * 100);
+  const factor = rateLimitStormEscalateFactor();
+  const escalateMs = rateLimitStormEscalateSeconds() * 1000;
+  if (input.refusedShare < rateLimitStormRefusedRatio()) {
+    return { severity: 2, quiet: false, why: `Only ${pct} % of the storm's requests were refused: Sev 2.` };
+  }
+  if (input.distinctClients >= distributedClientThreshold()) {
+    return { severity: 2, quiet: false, why: `${input.distinctClients} distinct clients (distributed): Sev 2.` };
+  }
+  if (input.count > factor * input.threshold) {
+    return {
+      severity: 2,
+      quiet: false,
+      why: `${pct} % refused by the rate limiter, but ${input.count} refusals is more than ${factor}× the threshold: Sev 2.`,
+    };
+  }
+  if (input.durationMs > escalateMs) {
+    return {
+      severity: 2,
+      quiet: false,
+      why: `${pct} % refused by the rate limiter, but it has lasted longer than ${humanWindow(escalateMs / 1000)}: Sev 2.`,
+    };
+  }
+  return {
+    severity: 3,
+    quiet: true,
+    why: `${pct} % refused by the rate limiter, no limiter degradation and no outage signal: Sev 3 (no user impact seen).`,
+  };
+}
+
 /** Catalog `rate-limit-storm`: rate limits firing far above normal. */
 const rateLimitStorm: Detector = {
   name: "rate_limit_storm",
@@ -546,7 +664,9 @@ const rateLimitStorm: Detector = {
   run(ctx) {
     const windowSec = rateLimitAlertWindowSeconds();
     const threshold = rateLimitAlertThreshold();
-    const events = excludeVerifiedCrawlers(ofType(within(ctx, windowSec), "rate_limited"));
+    const windowEvents = within(ctx, windowSec);
+    const events = excludeVerifiedCrawlers(ofType(windowEvents, "rate_limited"));
+    const impact = impactSignals(ctx, windowSec);
     const findings: Finding[] = [];
 
     // Grouped by route shape: a storm on /api/search and one on the download
@@ -557,20 +677,58 @@ const rateLimitStorm: Detector = {
       const limit = isDelivery ? downloadAbuseThreshold() : threshold;
       if (count < limit) continue;
 
+      const type: SecurityEventType = isDelivery ? "download_abuse" : "rate_limit_storm";
+      const service = group[0].service;
+      const where = group[0].where;
+
+      // "Refused" is measured over EVERYTHING the storm's clients did in the
+      // window, not only the refusals that define the storm (which are 100 %
+      // refused by construction). A client that was also let through
+      // somewhere else lowers it.
+      const clients = new Set(group.map((e) => e.ipHash).filter((h): h is string => Boolean(h)));
+      const clientEvents = clients.size
+        ? windowEvents.filter((e) => e.ipHash !== null && clients.has(e.ipHash))
+        : group;
+      const refused = weight(clientEvents.filter((e) => e.result === "blocked"));
+      const refusedShare = weight(clientEvents) ? refused / weight(clientEvents) : 1;
+      const profile = computeProfile(group, {
+        distributedThreshold: distributedClientThreshold(),
+        refusedShare,
+      });
+
+      const fp = fingerprintOf({ type, where, service });
+      const { firstSeen, lastSeen } = span(group);
+      const startedAt = Math.min(firstSeen, ctx.incidentFirstSeen?.get(fp) ?? firstSeen);
+      const rule = stormSeverity({
+        lowImpact: !isDelivery && isLowImpactRoute(service, where),
+        count,
+        threshold: limit,
+        refusedShare,
+        distinctClients: profile.distinctClients,
+        durationMs: lastSeen - startedAt,
+        limiterDegraded: impact.limiterDegraded,
+        outage: impact.outage,
+        baseSeverity: baseSeverity(type),
+      });
+
       const baselineNote = describeBaseline(ctx, route, count, windowSec);
       findings.push(
         makeFinding({
           detector: "rate_limit_storm",
-          type: isDelivery ? "download_abuse" : "rate_limit_storm",
+          type,
           events: group,
-          where: group[0].where,
+          where,
           title: isDelivery
             ? "Download rate limits firing repeatedly"
             : "Rate-limit storm on one route",
           detectionReason:
             `${count} rate-limit refusals on ${route} in the last ${humanWindow(windowSec)} ` +
-            `(threshold ${limit})${baselineNote}. Verified crawlers are excluded from this count.`,
+            `(threshold ${limit})${baselineNote}. Verified crawlers are excluded from this count.` +
+            (rule.why ? ` ${rule.why}` : ""),
           result: "blocked",
+          severityOverride: rule.severity === baseSeverity(type) && !rule.quiet ? undefined : rule.severity,
+          quiet: rule.quiet,
+          profile,
         }),
       );
     }
@@ -834,28 +992,42 @@ const lockdownActive: Detector = {
   },
 };
 
-/** The in-process spike detector's meta-event, promoted to an incident. */
+/**
+ * The in-process spike detector's meta-event, promoted to an incident — one
+ * per bursting TYPE per route (`security_spike:<type>:<route>`), so a
+ * rate-limit burst and an auth-failure burst never share an incident (F3).
+ * A spike whose type is already counted by a live durable incident on the
+ * same service is suppressed by {@link spikeSuppressor} (F2).
+ */
 const spikePromoter: Detector = {
   name: "security_spike",
   describes: "One event type bursting within a single process",
   run(ctx) {
     const events = ofType(within(ctx, 3600), "security_spike");
-    if (!events.length) return [];
-    const kinds = new Set(events.map((e) => String(e.metadata?.spikeType ?? "unknown")));
-    return [
-      makeFinding({
-        detector: "security_spike",
-        type: "security_spike",
-        events,
-        where: events[0].where,
-        title: `Event burst: ${[...kinds].join(", ")}`,
-        detectionReason:
-          `${events.length} in-process burst(s) recorded in the last hour for: ` +
-          `${[...kinds].join(", ")}. The in-process detector fires at its own threshold ` +
-          `(SECURITY_SPIKE_THRESHOLD) within a 60-second window.`,
-        result: "blocked",
-      }),
-    ];
+    const findings: Finding[] = [];
+    const groups = groupBy(
+      events,
+      (e) => `${String(e.metadata?.spikeType ?? e.target ?? "unknown")}|${routeScope(e.where)}`,
+    );
+    for (const [key, group] of groups) {
+      const spikeType = key.split("|")[0];
+      findings.push(
+        makeFinding({
+          detector: "security_spike",
+          type: "security_spike",
+          events: group,
+          where: group[0].where,
+          target: spikeType,
+          title: `Event burst: ${spikeType}`,
+          detectionReason:
+            `${group.length} in-process burst(s) of ${spikeType} recorded on ${routeScope(group[0].where)} ` +
+            `in the last hour. The in-process detector fires at its own threshold ` +
+            `(SECURITY_SPIKE_THRESHOLD) within a 60-second window.`,
+          result: "blocked",
+        }),
+      );
+    }
+    return findings;
   },
 };
 
@@ -1018,6 +1190,64 @@ export function parentSuppressor(
   if (!parent.live) return null;
   if (parent.service !== child.service) return null;
   return parent.reference;
+}
+
+/**
+ * The raw event types each durable incident type COUNTS. A spike of one of
+ * these types is the in-process first stage of the same signal, so while the
+ * durable incident is live the spike adds nothing (plan F2). Keyed by type and
+ * by fingerprint family, because pre-Phase-1 incidents carry no stored type
+ * and their fingerprint prefix is the family (`auth_attack:admin`).
+ */
+export const SOURCE_EVENT_TYPES: Readonly<Record<string, readonly SecurityEventType[]>> = {
+  rate_limit_storm: ["rate_limited"],
+  download_abuse: ["rate_limited"],
+  api_abuse: ["rate_limited"],
+  captcha_storm: ["captcha_failed"],
+  brute_force: ["login_failed"],
+  credential_stuffing: ["login_failed"],
+  auth_anomaly: ["login_failed"],
+  admin_auth_anomaly: ["login_failed", "auth_forbidden", "mfa_required"],
+  mfa_failure_spike: ["mfa_failed"],
+  auth_attack: ["login_failed", "mfa_failed", "auth_forbidden", "mfa_required"],
+  enumeration: ["enumeration"],
+  injection_pattern: ["injection_pattern"],
+  injection: ["injection_pattern"],
+  upload_abuse: ["upload_rejected"],
+  malware_upload: ["virus_scan_blocked", "virus_scan_error", "virus_scan_skipped"],
+  malware: ["virus_scan_blocked", "virus_scan_error", "virus_scan_skipped"],
+  cron_auth_failed: ["cron_auth_failed"],
+  lockdown_blocked: ["lockdown_blocked"],
+};
+
+/** The bursting type a spike incident's fingerprint names, or null. */
+export function spikeTypeOf(fingerprint: string): string | null {
+  const match = /^security_spike:([a-z_]+):/.exec(fingerprint);
+  return match ? match[1] : null;
+}
+
+/**
+ * Should a spike incident stay quiet because a live DURABLE incident on the
+ * same service already counts the very events that burst? Returns that
+ * incident's reference (named in the suppression reason), or null.
+ *
+ * Pure: the caller supplies the live incidents with their type (stored on the
+ * incident's metadata; the fingerprint prefix for older rows).
+ */
+export function spikeSuppressor(
+  child: { fingerprint: string; service: string },
+  live: readonly { reference: string; fingerprint: string; service: string; type: string }[],
+): string | null {
+  const spikeType = spikeTypeOf(child.fingerprint);
+  if (!spikeType) return null;
+  for (const incident of live) {
+    if (incident.fingerprint === child.fingerprint) continue;
+    if (incident.type === "security_spike" || incident.fingerprint.startsWith("security_spike:")) continue;
+    if (incident.service !== child.service) continue;
+    const sources = SOURCE_EVENT_TYPES[incident.type] ?? [];
+    if ((sources as readonly string[]).includes(spikeType)) return incident.reference;
+  }
+  return null;
 }
 
 /**

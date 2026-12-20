@@ -21,6 +21,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { clientIp } from "@/lib/client-ip";
 import { isMissingColumn } from "@/lib/db/missing-column";
 import {
@@ -72,7 +73,7 @@ export async function GET(request: Request) {
   const { limit, windowMs } = ratePolicy("offlineStatus");
   const rl = await rateLimit(`offline-status:${ip}`, limit, windowMs);
   if (!rl.success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/books/offline-status", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/books/offline-status", ip, ...requestSignals(request.headers) });
     return NextResponse.json({ error: "Too many requests." }, { status: 429, headers: NO_STORE });
   }
 

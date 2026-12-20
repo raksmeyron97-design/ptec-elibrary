@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy, isExpensiveSearchDisabled } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { clientIp } from "@/lib/client-ip";
 import { withinBudget } from "@/lib/search/budgets";
 
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
   const limit = await rateLimit(ip, rlLimit, windowMs);
 
   if (!limit.success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/books/suggestions", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/books/suggestions", ip, ...requestSignals(req.headers) });
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 

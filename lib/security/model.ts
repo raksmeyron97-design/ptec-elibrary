@@ -20,6 +20,8 @@
  * (`lib/security/policy-parity.test.ts` checks the ones that can be checked).
  */
 
+import { captureCountry } from "./config";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Taxonomy
 // ─────────────────────────────────────────────────────────────────────────────
@@ -164,6 +166,16 @@ export interface SecurityEventInput {
   metadata?: Record<string, unknown>;
   /** How many raw occurrences this event stands for (derived events only). */
   count?: number;
+  /**
+   * The request's raw User-Agent. NEVER persisted: {@link normalizeEvent}
+   * reduces it to a family label (`metadata.uaFamily`) and drops the string.
+   */
+  userAgent?: string | null;
+  /**
+   * Cloudflare's `cf-ipcountry` two-letter code. Kept only when
+   * `SECURITY_CAPTURE_COUNTRY` is on and the value is a well-formed code.
+   */
+  country?: string | null;
   /** Injectable clock for deterministic tests. */
   at?: number;
 }
@@ -560,6 +572,11 @@ export function fingerprint(input: FingerprintInput): string {
       return `injection:${input.target ?? "unclassified"}:${routeScope(input.where ?? "unknown")}`;
     case "malware":
       return `malware:${input.service ?? "uploads"}`;
+    case "security_spike":
+      // One incident per BURSTING TYPE per route. Folding every kind into one
+      // fingerprint mixed a rate-limit burst and an auth-failure burst into
+      // one incident with one title (plan F3). `target` carries the type.
+      return `security_spike:${input.target ?? "unknown"}:${routeScope(input.where ?? "unknown")}`;
     default:
       return `${input.type}:${routeScope(input.where ?? input.service ?? "unknown")}`;
   }
@@ -739,7 +756,78 @@ export function signatureEventType(classes: SignatureClass[]): SecurityEventType
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 8. Normalization — the one entry point
+// 8. Client signals — reduced at write time, never stored raw
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// An operator looking at a storm needs to tell "one python script" from "many
+// browsers". The raw User-Agent would answer that, but it is a fingerprinting
+// input and can carry anything a client chooses to send, so it is reduced to a
+// family from a CLOSED list here and the string itself goes nowhere. The same
+// goes for the client: the daily `ip_hash` is the identity, and the only part
+// of it that is ever shown is its first four characters.
+
+export const UA_FAMILIES = [
+  "python-requests",
+  "curl",
+  "Go-http-client",
+  "headless-chrome",
+  "browser",
+  "verified crawler",
+  "other",
+  "unknown",
+] as const;
+
+export type UaFamily = (typeof UA_FAMILIES)[number];
+
+/**
+ * Reduce a User-Agent to a family. `verifiedCrawler` comes from the DNS proof
+ * in `lib/security/crawler.ts` — a UA that merely CLAIMS to be Googlebot is
+ * "other", because anyone can send that string.
+ */
+export function classifyUserAgent(
+  userAgent: string | null | undefined,
+  verifiedCrawler = false,
+): UaFamily {
+  if (verifiedCrawler) return "verified crawler";
+  const ua = (userAgent ?? "").trim();
+  if (!ua) return "unknown";
+  if (/python-requests|python-urllib|aiohttp|httpx|scrapy/i.test(ua)) return "python-requests";
+  if (/^curl\/|\bcurl\/|^wget\//i.test(ua)) return "curl";
+  if (/Go-http-client/i.test(ua)) return "Go-http-client";
+  if (/HeadlessChrome|puppeteer|playwright|phantomjs|selenium/i.test(ua)) return "headless-chrome";
+  if (/bot|crawl|spider|slurp/i.test(ua)) return "other";
+  if (/^Mozilla\/5\.0 /.test(ua) && /(Chrome|Firefox|Safari|Edg|OPR)\//.test(ua)) return "browser";
+  return "other";
+}
+
+/** Read a stored family back, refusing anything that is not on the list. */
+export function readUaFamily(value: unknown): UaFamily {
+  return (UA_FAMILIES as readonly string[]).includes(value as string) ? (value as UaFamily) : "unknown";
+}
+
+/**
+ * A two-character Cloudflare country code, or null. Cloudflare also sends
+ * `XX` (unknown) and `T1` (Tor), which are kept: both are useful and neither
+ * identifies anyone.
+ */
+export function normalizeCountry(value: string | null | undefined): string | null {
+  const code = (value ?? "").trim().toUpperCase();
+  return /^[A-Z][A-Z0-9]$/.test(code) ? code : null;
+}
+
+/**
+ * The short client handle shown to operators: `#` + the first four characters
+ * of the daily hash. Four hex characters cannot be reversed to an address and
+ * cannot be correlated across days (the hash itself rotates), but two clients
+ * in one storm are told apart. Null when the hash is absent or not hex.
+ */
+export function clientHandle(ipHash: string | null | undefined): string | null {
+  if (!ipHash || !/^[0-9a-f]{4}/i.test(ipHash)) return null;
+  return `#${ipHash.slice(0, 4).toLowerCase()}`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 9. Normalization — the one entry point
 // ─────────────────────────────────────────────────────────────────────────────
 
 function inferActorType(input: SecurityEventInput): ActorType {
@@ -832,6 +920,26 @@ export function normalizeEvent(input: SecurityEventInput): NormalizedSecurityEve
       actorId: input.userId,
     }),
     timestamp: new Date(input.at ?? Date.now()).toISOString(),
-    metadata: sanitizeMetadata(input.metadata),
+    metadata: clientMetadata(input),
   };
+}
+
+/**
+ * Sanitized caller metadata plus the write-time client signals. The derived
+ * keys are set AFTER sanitizing, from closed vocabularies, so a caller cannot
+ * smuggle a value into them and the raw User-Agent never reaches a row.
+ */
+function clientMetadata(input: SecurityEventInput): Record<string, unknown> {
+  const metadata = sanitizeMetadata(input.metadata);
+  const verified = metadata.crawler === "verified";
+  if (input.userAgent !== undefined || verified) {
+    metadata.uaFamily = classifyUserAgent(input.userAgent, verified);
+  } else {
+    delete metadata.uaFamily;
+  }
+  const country = captureCountry() ? normalizeCountry(input.country) : null;
+  if (country) metadata.country = country;
+  else delete metadata.country;
+  if (input.where) metadata.route = routeScope(input.where);
+  return metadata;
 }
