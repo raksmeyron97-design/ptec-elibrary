@@ -93,32 +93,20 @@
     border: 1px dashed var(--ptec-border-strong);
     background-color: var(--ptec-bg-app);
   }
-  .eb-card:hover .cat-callno,
-  .eb-card:focus-within .cat-callno {
+  .eb-card:is(:hover, :has(:focus-visible)) .cat-callno {
     border-color: color-mix(in srgb, var(--ptec-brand) 35%, transparent);
     background-color: var(--ptec-surface-brand-soft);
   }
 
   /* ── Borrowing tile ─────────────────────────────────────────────────
      It fills the cells a non-full last row leaves empty, at every column
-     count the grid has. The page computes the span for each breakpoint
-     (--cb-span-N, 0 = the row is full and the tile is not drawn) and this
-     reads the one that applies. */
+     count the grid has from `lg` (below it the visit card, after the
+     results, carries the account instead). The page computes the span for each
+     column count (--cb-span-N, with --cb-show-N none when the row is full)
+     and this reads the one that applies. The breakpoints are the grid's own
+     (ResultsGrid's catalog columns: lg 3, xl 4, 84rem 5). */
   .cat-tile {
-    grid-column: span var(--cb-span-2, 2) / span var(--cb-span-2, 2);
-    display: var(--cb-show-2, flex);
-  }
-  @media (min-width: 40rem) {
-    .cat-tile {
-      grid-column: span var(--cb-span-3) / span var(--cb-span-3);
-      display: var(--cb-show-3);
-    }
-  }
-  @media (min-width: 48rem) {
-    .cat-tile {
-      grid-column: span var(--cb-span-4) / span var(--cb-span-4);
-      display: var(--cb-show-4);
-    }
+    display: none;
   }
   @media (min-width: 64rem) {
     .cat-tile {
@@ -132,7 +120,7 @@
       display: var(--cb-show-4);
     }
   }
-  @media (min-width: 85rem) {
+  @media (min-width: 84rem) {
     .cat-tile {
       grid-column: span var(--cb-span-5) / span var(--cb-span-5);
       display: var(--cb-show-5);

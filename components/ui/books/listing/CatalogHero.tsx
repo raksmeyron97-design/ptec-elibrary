@@ -17,6 +17,9 @@ import HeroHeading, { HeroBreadcrumb, type HeroHeadingLabels } from "./HeroHeadi
 import HeroPills, { type HeroPill } from "./HeroPills";
 import PhotoBand from "./PhotoBand";
 
+/** The catalog's content width: every section of the page sits in 1280px. */
+export const CATALOG_CONTAINER = "page-container max-w-[calc(1280px+2*var(--page-gutter))]";
+
 export default function CatalogHero({
   locale,
   otherLocale,
@@ -53,7 +56,7 @@ export default function CatalogHero({
         />
       }
     >
-      <div className="page-container pb-8 pt-6 sm:pt-8 lg:pb-12 lg:pt-9">
+      <div className={`${CATALOG_CONTAINER} pb-8 pt-6 sm:pt-8 lg:pb-12 lg:pt-9`}>
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
           <div className="min-w-0 max-w-[780px] flex-1">
             <HeroBreadcrumb home={labels.home} section={labels.section} title={labels.title} />
