@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Form from "next/form";
 import { useTranslations } from "next-intl";
 import { FilterLink, RowsPerPageSelect } from "@/components/ui/books/ClientNavWrapper";
 
@@ -32,6 +33,16 @@ type PaginationProps = {
   formatNumber?: (n: number) => string;
   /** Replaces the "Showing X–Y of Z" sentence (the bar's bolded version). */
   summary?: ReactNode;
+  /**
+   * The bar with a "Go to page" field (the Physical Library catalog): rows
+   * per page left, the stepper in the middle, the field right. The field is
+   * a GET form, so it works without JavaScript, and it replaces the jump
+   * strip — on a listing whose records are never indexed (catalogue records
+   * are finding aids, lib/catalogs/indexability.ts) the strip's only job,
+   * crawl depth, does not apply, and a reader types the page they want.
+   * The results summary moves to the listing's own toolbar.
+   */
+  goTo?: boolean;
 };
 
 /** Build a href preserving existing filters, overriding the page param. */
@@ -160,6 +171,7 @@ export default function Pagination({
   variant = "default",
   formatNumber = String,
   summary,
+  goTo = false,
 }: PaginationProps) {
   // useTranslations works in both Server and Client components — Pagination is
   // consumed from both (listing pages are RSC, admin UsersClient is client).
@@ -207,12 +219,27 @@ export default function Pagination({
       "inline-flex size-11 items-center justify-center rounded-[10px] transition-[background-color,color,transform] duration-150 lg:size-10";
     const live = `${step} border border-divider bg-bg-surface text-text-body hover:border-brand hover:text-brand active:scale-[0.93] ${focusRing}`;
     const dead = `${step} border border-divider text-text-muted opacity-50 cursor-not-allowed`;
+    const rows = showRowsPerPage && (
+      <RowsPerPageSelect
+        value={pageSize}
+        options={pageSizeOptions!}
+        optionLabels={pageSizeOptions!.map(formatNumber)}
+        param={pageSizeParam}
+        basePath={basePath}
+        id="pagination-rows-per-page"
+        label={t("rowsPerPage")}
+      />
+    );
     return (
-      <nav aria-label={t("paginationLabel")} className="mt-10">
+      <nav aria-label={t("paginationLabel")} className="mt-10" data-results-total={goTo ? totalItems : undefined}>
         <div className="flex flex-col items-center gap-4 rounded-[14px] border border-divider bg-paper px-4 py-3 md:flex-row md:justify-between">
-          <p className="text-[14px] text-text-muted tabular-nums" aria-live="polite" data-results-total={totalItems}>
-            {summary ?? t("showing", { from, to, total: totalItems })}
-          </p>
+          {goTo ? (
+            <div className="md:min-w-[200px]">{rows}</div>
+          ) : (
+            <p className="text-[14px] text-text-muted tabular-nums" aria-live="polite" data-results-total={totalItems}>
+              {summary ?? t("showing", { from, to, total: totalItems })}
+            </p>
+          )}
           {totalPages > 1 && (
             <div className="flex items-center gap-1">
               {hasPrev ? (
@@ -265,19 +292,41 @@ export default function Pagination({
               )}
             </div>
           )}
-          {showRowsPerPage && (
-            <RowsPerPageSelect
-              value={pageSize}
-              options={pageSizeOptions!}
-              optionLabels={pageSizeOptions!.map(formatNumber)}
-              param={pageSizeParam}
-              basePath={basePath}
-              id="pagination-rows-per-page"
-              label={t("rowsPerPage")}
-            />
+          {goTo ? (
+            totalPages > 1 ? (
+              <Form action={basePath} className="flex items-center gap-2 md:min-w-[200px] md:justify-end">
+                {Object.entries(searchParams).map(([k, v]) =>
+                  v && k !== pageParam ? <input key={k} type="hidden" name={k} value={v} /> : null,
+                )}
+                <label htmlFor="pagination-go-to" className="whitespace-nowrap text-[14px] text-text-muted">
+                  {t("goToLabel")}
+                </label>
+                <input
+                  id="pagination-go-to"
+                  name={pageParam}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={totalPages}
+                  defaultValue={page}
+                  required
+                  className="focus-field h-11 w-[72px] rounded-[10px] border border-divider bg-bg-surface px-2 text-center text-base tabular-nums text-text-heading lg:h-10 lg:text-[14px]"
+                />
+                <button
+                  type="submit"
+                  className={`inline-flex h-11 items-center rounded-[10px] px-3.5 text-[14px] font-semibold lg:h-10 ${interactive}`}
+                >
+                  {t("goSubmit")}
+                </button>
+              </Form>
+            ) : (
+              <span className="hidden md:block md:min-w-[200px]" />
+            )
+          ) : (
+            rows
           )}
         </div>
-        {jumpStrip}
+        {!goTo && jumpStrip}
       </nav>
     );
   }

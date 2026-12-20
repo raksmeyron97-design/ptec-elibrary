@@ -5,10 +5,8 @@ import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
 import { CATALOG_SCAN_CAP, type CatalogBook, type CopyStatusRow } from "@/lib/catalog";
 import { pagedScan } from "@/lib/db/paged-scan";
-import CatalogCard from "@/components/ui/books/CatalogCard";
 import CatalogSearchForm from "@/components/ui/search/CatalogSearchForm";
 import RequestBookButton from "@/components/ui/books/RequestBookButton";
-import LibraryVisitStrip from "@/components/ui/books/LibraryVisitStrip";
 import LibraryAccountStrip from "@/components/ui/books/LibraryAccountStrip";
 import CatalogAvailabilityNotice from "@/components/ui/books/CatalogAvailabilityNotice";
 import { resolveLibraryStatus } from "@/lib/about/status";
@@ -38,6 +36,29 @@ import {
   type FacetSourceRow,
 } from "@/lib/catalogs/facets";
 import HubIntro from "@/components/seo/HubIntro";
+import CatalogHero from "@/components/ui/books/listing/CatalogHero";
+import VisitCard, { type VisitInfo } from "@/components/ui/books/listing/VisitCard";
+import { parseCatalogSubject, subjectPill } from "@/lib/catalogs/subject-label";
+import { listingNumber } from "@/lib/books/listing";
+import { plusJakarta } from "@/app/fonts";
+import Image from "next/image";
+import { BookOpen } from "lucide-react";
+import MobileFilterSheet from "@/components/ui/books/MobileFilterSheet";
+import FilterPanel from "@/components/ui/books/listing/FilterPanel";
+import ResultsToolbar from "@/components/ui/books/listing/ResultsToolbar";
+import ResultsGrid from "@/components/ui/books/listing/ResultsGrid";
+import HelpBand from "@/components/ui/books/listing/HelpBand";
+import BorrowTile from "@/components/ui/books/listing/BorrowTile";
+import AvailabilitySwitch from "@/components/ui/books/listing/AvailabilitySwitch";
+import PhysicalCard, { type PhysicalCardLabels } from "@/components/ui/books/listing/PhysicalCard";
+import CatalogFilterSections, {
+  type CatalogFilterLabels,
+  type CatalogFilterModel,
+} from "@/components/ui/books/listing/CatalogFilterSections";
+import { GHOST_ON_NAVY } from "@/components/ui/books/listing/EbooksHero";
+import { toPhysicalCardData } from "@/lib/catalogs/card-data";
+import "@/components/ui/books/listing/listing-motion.css";
+import "./catalogs.css";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 
 export const revalidate = 3600;
@@ -321,29 +342,17 @@ const fetchFacetCells = unstable_cache(
 );
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function buildHref(sp: SearchParams, overrides: Partial<SearchParams>) {
+/**
+ * A listing URL with `overrides` applied. Without `base` it is the
+ * locale-less path the locale-aware <Link> expects; the hero's pills
+ * navigate through FilterLink, which takes the prefixed `basePath`.
+ */
+function buildHref(sp: SearchParams, overrides: Partial<SearchParams>, base = "/catalogs") {
   const merged = { ...sp, ...overrides };
   const p = new URLSearchParams();
   Object.entries(merged).forEach(([k, v]) => { if (v) p.set(k, v); });
   const qs = p.toString();
-  return `/catalogs${qs ? `?${qs}` : ""}`;
-}
-
-function pillClass(active: boolean) {
-  return `inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
-    active
-      ? "bg-brand border-brand text-brand-contrast shadow-sm"
-      : "border-divider bg-bg-surface text-text-body hover:border-brand hover:text-brand"
-  }`;
-}
-
-const NUMBER_FORMAT = { en: new Intl.NumberFormat("en"), km: new Intl.NumberFormat("km") } as const;
-
-const CHIP_CLASS =
-  "inline-flex items-center gap-1.5 rounded-full bg-brand/5 py-1 pl-3 pr-2 text-[12px] font-semibold text-brand transition hover:bg-brand/10";
-
-function RemoveMark() {
-  return <span aria-hidden className="flex h-4 w-4 items-center justify-center rounded-full bg-brand/15 text-[11px]">×</span>;
+  return `${base}${qs ? `?${qs}` : ""}`;
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -354,7 +363,14 @@ export default async function CatalogsPage({
   searchParams: Promise<SearchParams>;
   params: Promise<{ locale: string }>;
 }) {
-  const [t, params, { locale }] = await Promise.all([getTranslations('catalogs'), searchParams, routeParams]);
+  const [params, { locale }] = await Promise.all([searchParams, routeParams]);
+  const otherLocale = locale === "km" ? "en" : "km";
+  const [t, tOther, tNav, tBooks] = await Promise.all([
+    getTranslations("catalogs"),
+    getTranslations({ locale: otherLocale, namespace: "catalogs" }),
+    getTranslations("nav"),
+    getTranslations("books"),
+  ]);
   const basePath = locale === "km" ? "/km/catalogs" : "/catalogs";
   const query = listingQuery(params);
   const [{ books, total, page, facetCells }, catalogueCells, cfg, stats] = await Promise.all([
@@ -394,10 +410,6 @@ export default async function CatalogsPage({
         ? t("booksCountFiltered", { count: countChoice.count, total: countChoice.total })
         : t(countChoice.count === 1 ? "booksCount" : "booksCountPlural", { count: countChoice.count });
 
-  const fmt = NUMBER_FORMAT[locale === "km" ? "km" : "en"];
-  // Set apart by weight, not by fading: an opacity-75 count failed AA
-  // contrast on every inactive pill (axe, 16 nodes on /catalogs).
-  const count = (n: number) => <span className="tabular-nums font-normal">{fmt.format(n)}</span>;
   const langLabel = (value: string) => t(`detail.${languageLabelKey(value)}`);
 
   // The selected category stays reachable even when the other filters leave
@@ -408,306 +420,447 @@ export default async function CatalogsPage({
   }
   const sortKey = query.sortKey;
   const searchedIn = query.scope === "all" ? null : t(`scope.${query.scope}`);
+  const km = locale === "km";
+  const num = (n: number) => listingNumber(n, locale);
+  const href = (overrides: Partial<SearchParams>) => buildHref(params, { ...overrides, page: undefined }, basePath);
+  const from = total > 0 ? (page - 1) * pageSize + 1 : 0;
+  const to = Math.min(page * pageSize, total);
+  const resultsId = "cat-results";
+  // Loans, due dates and holds live in the Koha OPAC: the account block shows
+  // on the landing view only. Once a reader is searching or filtering, the
+  // results matter more, and every record page and the footer still link to
+  // the account.
+  const landing = !hasFilters && page === 1;
+
+  // "Browse by subject": the Dewey classes ordered by how many records each
+  // holds, each pill a link that sets the one `category` parameter.
+  const subjectPills = categoryFacets
+    .slice()
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+    .map(({ value, count: n }) => ({
+      key: value,
+      label: subjectPill(parseCatalogSubject(value)),
+      count: n,
+      href: href({ category: value }),
+      active: params.category === value,
+    }));
+
+  // The panel's subject rows: in class order (000 … 900), the shelves
+  // outside the classes (fiction, textbooks) after them.
+  const subjectRows = categoryFacets
+    .map(({ value, count: n }) => ({ value, n, label: parseCatalogSubject(value) }))
+    .sort((a, b) =>
+      a.label.code && b.label.code
+        ? a.label.code.localeCompare(b.label.code)
+        : a.label.code
+          ? -1
+          : b.label.code
+            ? 1
+            : a.value.localeCompare(b.value),
+    )
+    .map(({ value, n, label }) => ({
+      value,
+      code: label.code,
+      label: label.name,
+      count: facets ? n : null,
+      href: href({ category: value }),
+    }));
+
+  // "All" in the language rows: every record the other selections leave.
+  const anyLanguage = cells
+    ? cells.reduce((sum, c) => (matchesSelection(c, query.sel, "language") ? sum + c.count : sum), 0)
+    : null;
+  const availableNext = params.availability === "available" ? undefined : "available";
+
+  const filterModel: CatalogFilterModel = {
+    availability: { href: href({ availability: availableNext }), checked: params.availability === "available", count: facets?.available ?? null },
+    subjectAll: { value: "", label: t("subjectAll"), count: facets?.anyCategory ?? null, href: href({ category: undefined }) },
+    subjects: subjectRows,
+    subject: params.category ?? "",
+    languageAll: { value: "", label: t("allLanguages"), count: anyLanguage, href: href({ language: undefined }) },
+    languages: (facets?.languages ?? []).map(({ value, count: n }) => ({
+      value,
+      label: langLabel(value),
+      count: n,
+      href: href({ language: value }),
+    })),
+    language: query.sel.language ?? "",
+    keep: { q: params.q, in: params.in, availability: params.availability, sort: params.sort, size: params.size },
+  };
+  const filterLabels: CatalogFilterLabels = {
+    availability: t("filterAvailability"),
+    availableNow: t("availableNow"),
+    subject: t("filterSubject"),
+    subjectFind: t("subjectFind"),
+    subjectNoMatch: t("subjectNoMatch"),
+    subjectShowAll: t("subjectShowAll", { count: num(subjectRows.length) }),
+    subjectShowFewer: t("subjectShowFewer"),
+    language: t("filterLanguage"),
+    apply: tBooks("applyFilters"),
+  };
+  const activeFilters = [params.category, params.language, params.availability].filter(Boolean).length;
+  // Clear all keeps the search, the sort and the page size.
+  const clearHref = href({ category: undefined, language: undefined, availability: undefined });
+  // Keyed by the URL: a navigation from anywhere redraws the controls from it.
+  const filtersKey = buildHref(params, {});
+
+  // Sort — links, so it works without JavaScript and on a phone.
+  const sortOptions = ([
+    ["newest", t("sortNewest")],
+    ["title_asc", t("sortTitleAsc")],
+    ["available", t("sortAvailable")],
+  ] as const).map(([value, label]) => ({ value, label, href: href({ sort: value === "newest" ? undefined : value }) }));
+
+  const cardLabels: PhysicalCardLabels = {
+    available: t("card.available"),
+    askAtDesk: t("card.askAtDesk"),
+    copies: t("card.copies"),
+    callNo: t("card.callNo"),
+    shelf: t("card.shelf"),
+    details: t("card.details"),
+    noAuthor: t("detail.noAuthorListed"),
+    collection: t("card.collection"),
+  };
+  const records = books.map(toPhysicalCardData);
+
+  // The phone's "Show 18 more": the next numbered page through the same
+  // cached query this page renders.
+  async function loadMoreRecords(nextPage: number) {
+    "use server";
+    const next = listingQuery({ ...params, page: String(Math.max(1, Math.floor(nextPage))) });
+    const result = await fetchCatalogBooks(next);
+    return result.books.map(toPhysicalCardData);
+  }
+
+  // Can I go there now? — the top bar's own status logic, server-seeded.
+  const visit: VisitInfo = {
+    initialStatus: resolveLibraryStatus(new Date(), cfg.hours.openingHoursSpec, cfg.hours.closures),
+    spec: [...cfg.hours.openingHoursSpec],
+    closures: cfg.hours.closures,
+    hours: km ? cfg.hours.km : cfg.hours.en,
+    address: km ? cfg.address.km : cfg.address.en,
+    mapHref: cfg.links.mapPlace,
+  };
+  const visitLabels = {
+    region: t("visitLabel"),
+    hours: t("visitHours"),
+    address: t("visitAddress"),
+    opensNewTab: tNav("opensNewTab"),
+  };
 
   return (
     <ClientNavWrapper>
       {/* The page's one JSON-LD document: the site graph (SEO Phase 4). */}
       <PageJsonLd />
-    <div className="min-h-screen bg-paper">
-
-      {/* ── Header ── */}
-      <div className="border-b border-divider bg-bg-surface py-6">
-        <div className="page-container space-y-4">
-
-          {/* Title row */}
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="font-khmer-serif text-2xl font-bold text-text-heading">{t('title')}</h1>
-              <p className="mt-0.5 text-sm text-text-muted">
-                {t('subtitle')}
-              </p>
-              <HubIntro hub="catalogs" locale={locale} show={!hasFilters && page === 1} className="mt-3" />
-            </div>
-            {/* "0 books" with no context reads as broken — the empty state
-                below explains the situation instead. */}
-            {!catalogEmpty && countLabel && (
-              <p className="text-sm text-text-muted" aria-live="polite">
-                {countLabel}
-                {query.q && <> {t('resultsFor')} &ldquo;{query.q}&rdquo;</>}
-              </p>
-            )}
-          </div>
-
-          {/* Loans, due dates and holds live in the Koha OPAC. On the landing
-              view only, like the intro above: once a reader is searching or
-              filtering, the facets below matter more, and every record page
-              and the footer still link to the account. Shown even while the
-              catalogue is empty: a reader's account exists either way. */}
-          {!hasFilters && page === 1 && <LibraryAccountStrip />}
-
-          {catalogEmpty ? null : (
-          <>
-          {/* Can I go there now? — the empty state below carries the same
-              facts at length, so this only shows once there are records. */}
-          <LibraryVisitStrip
-            initialStatus={resolveLibraryStatus(new Date(), cfg.hours.openingHoursSpec, cfg.hours.closures)}
-            spec={[...cfg.hours.openingHoursSpec]}
-            closures={cfg.hours.closures}
-            locale={locale === "km" ? "km" : "en"}
-            mapHref={cfg.links.mapPlace}
-            directionsLabel={t("emptyVisitCta")}
+    <div className={`${plusJakarta.variable} min-h-screen bg-bg-body font-ui`}>
+      <CatalogHero
+        locale={locale}
+        otherLocale={otherLocale}
+        labels={{
+          home: tNav("home"),
+          section: tNav("booksInLibrary"),
+          title: t("navTitle"),
+          eyebrow: tNav("booksInLibrary"),
+          otherTitle: tOther("navTitle"),
+          titleLead: t("heroTitleLead"),
+          titleKey: t("heroTitleKey"),
+          intro: t("heroIntro"),
+          countLine: stats?.physicalCatalogs ? t("heroCountLine", { count: num(stats.physicalCatalogs) }) : null,
+          browseBySubject: t("browseBySubject"),
+        }}
+        search={
+          catalogEmpty ? null : (
+            <CatalogSearchForm
+              action={basePath}
+              q={query.q}
+              scope={query.scope}
+              keep={{
+                category: params.category,
+                language: params.language,
+                availability: params.availability,
+                sort: params.sort,
+                size: params.size,
+              }}
+            />
+          )
+        }
+        visitCard={
+          <VisitCard
+            placement="hero"
+            locale={km ? "km" : "en"}
+            visit={visit}
+            labels={visitLabels}
+            account={!hasFilters && page === 1 && <LibraryAccountStrip />}
           />
+        }
+        subjects={
+          catalogEmpty || subjectPills.length === 0
+            ? null
+            : {
+                all: {
+                  label: t("all"),
+                  count: facets ? facets.anyCategory : null,
+                  href: href({ category: undefined }),
+                  active: !params.category,
+                },
+                pills: subjectPills,
+              }
+        }
+      />
 
-          {/* The copy counts on every card below are not live yet. */}
-          <CatalogAvailabilityNotice text={t("availabilityNotice")} />
+      <div className="page-container pb-12 pt-6 md:pt-10 lg:pb-20">
+        <HubIntro hub="catalogs" locale={locale} show={landing} className="mb-8" />
 
-          <CatalogSearchForm
-            action={basePath}
-            q={query.q}
-            scope={query.scope}
-            keep={{
-              category: params.category,
-              language: params.language,
-              availability: params.availability,
-              sort: params.sort,
-              size: params.size,
-            }}
-          />
-
-          {/* Subject (category) facet */}
-          {categoryFacets.length > 0 && (
-            <div role="group" aria-label={t("facetSubject")} className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-              <Link href={buildHref(params, { category: undefined, page: undefined })}
-                 aria-current={!params.category ? "true" : undefined}
-                 className={pillClass(!params.category)}>
-                {t('all')}
-                {facets && count(facets.anyCategory)}
-              </Link>
-              {categoryFacets.map(({ value, count: n }) => (
-                <Link key={value}
-                   href={buildHref(params, { category: value, page: undefined })}
-                   aria-current={params.category === value ? "true" : undefined}
-                   className={pillClass(params.category === value)}>
-                  {value}
-                  {facets && count(n)}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            {/* Language + availability */}
-            <div role="group" aria-label={t("facetLanguage")} className="flex flex-wrap items-center gap-2">
-              {facets && facets.languages.length > 1 && (
-                <>
-                  <Link href={buildHref(params, { language: undefined, page: undefined })}
-                     aria-current={!query.sel.language ? "true" : undefined}
-                     className={pillClass(!query.sel.language)}>
-                    {t('allLanguages')}
-                  </Link>
-                  {facets.languages.map(({ value, count: n }) => (
-                    <Link key={value}
-                       href={buildHref(params, { language: value, page: undefined })}
-                       aria-current={query.sel.language === value ? "true" : undefined}
-                       className={pillClass(query.sel.language === value)}>
-                      {langLabel(value)}
-                      {count(n)}
-                    </Link>
-                  ))}
-                </>
-              )}
-
-              {/* Available only — a toggle; green is the semantic "on the shelf". */}
-              <Link
-                href={buildHref(params, {
-                  availability: params.availability === "available" ? undefined : "available",
-                  page: undefined,
-                })}
-                aria-current={params.availability === "available" ? "true" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                  params.availability === "available"
-                    ? "border-success-line bg-success-soft text-success-text"
-                    : "border-divider bg-bg-surface text-text-body hover:border-success-line hover:text-success-text"
-                }`}
-              >
-                <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
-                {t('availableOnly')}
-                {facets && count(facets.available)}
-              </Link>
-            </div>
-
-            {/* Sort — links, so it works without JavaScript and on a phone. */}
-            <div role="group" aria-label={t("sort")} className="flex flex-wrap items-center gap-2">
-              <span aria-hidden className="text-[12px] font-medium text-text-muted">{t('sort')}</span>
-              {([
-                ["newest",    t('sortNewest')],
-                ["title_asc", t('sortTitleAsc')],
-                ["available", t('sortAvailable')],
-              ] as const).map(([key, label]) => (
-                <Link
-                  key={key}
-                  href={buildHref(params, { sort: key === "newest" ? undefined : key, page: undefined })}
-                  aria-current={sortKey === key ? "true" : undefined}
-                  className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                    sortKey === key
-                      ? "bg-brand border-brand text-brand-contrast"
-                      : "border-divider bg-bg-surface text-text-muted hover:border-brand hover:text-brand"
-                  }`}
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Active filter chips */}
-          {hasFilters && (
-            <div className="flex flex-wrap items-center gap-2">
-              {query.q && (
-                <Link href={buildHref(params, { q: undefined, in: undefined, page: undefined })}
-                   aria-label={t('removeFilter', { filter: `${searchedIn ? `${searchedIn}: ` : ""}${query.q}` })}
-                   className={CHIP_CLASS}>
-                  {searchedIn && <span className="font-medium opacity-75">{searchedIn}:</span>}
-                  &ldquo;{query.q}&rdquo;
-                  <RemoveMark />
-                </Link>
-              )}
-              {params.category && (
-                <Link href={buildHref(params, { category: undefined, page: undefined })}
-                   aria-label={t('removeFilter', { filter: params.category })}
-                   className={CHIP_CLASS}>
-                  {params.category}
-                  <RemoveMark />
-                </Link>
-              )}
-              {params.language && (
-                <Link href={buildHref(params, { language: undefined, page: undefined })}
-                   aria-label={t('removeFilter', { filter: langLabel(params.language) })}
-                   className={CHIP_CLASS}>
-                  {langLabel(params.language)}
-                  <RemoveMark />
-                </Link>
-              )}
-              {params.availability && (
-                <Link href={buildHref(params, { availability: undefined, page: undefined })}
-                   aria-label={t('removeFilter', { filter: t('availableOnly') })}
-                   className={CHIP_CLASS}>
-                  {t('availableOnly')}
-                  <RemoveMark />
-                </Link>
-              )}
-              <Link href="/catalogs" className="text-[12px] font-semibold text-text-muted underline decoration-dotted underline-offset-2 hover:text-brand">
-                {t('clearFilters')}
-              </Link>
-            </div>
-          )}
-          </>
-          )}
-        </div>
-      </div>
-
-      {/* ── Grid ── */}
-      <div className="page-container py-6">
-        {books.length === 0 ? (
-          <div className="flex min-h-[360px] flex-col items-center justify-center rounded-2xl border border-dashed border-divider bg-bg-surface p-10 text-center">
-            <svg className="mb-4 h-12 w-12 text-text-muted/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-            </svg>
-            {!hasFilters ? (
-              /* Catalog genuinely empty — the collection is still being catalogued.
-                 Turn the dead end into a useful "visit the library" page. */
-              <>
-                <h2 className="font-khmer-serif text-xl font-bold text-text-heading">{t('emptyPreparingTitle')}</h2>
-                <p className="mt-2 max-w-md text-sm text-text-muted">{t('emptyPreparingBody')}</p>
-
-                <div className="mt-6 grid w-full max-w-lg gap-3 text-left sm:grid-cols-2">
-                  <div className="rounded-xl border border-divider bg-paper p-4">
-                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-text-muted">{t('emptyHoursLabel')}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-text-body" lang={locale}>
-                      {locale === "km" ? cfg.hours.km : cfg.hours.en}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-divider bg-paper p-4">
-                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-text-muted">{t('emptyVisitLabel')}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-text-body" lang={locale}>
-                      {locale === "km" ? cfg.address.km : cfg.address.en}
-                    </p>
-                    <a
-                      href={cfg.links.mapPlace}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-block text-sm font-semibold text-brand underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-hover"
-                    >
-                      {t('emptyVisitCta')}
-                    </a>
-                  </div>
-                </div>
-                <p className="mt-3 max-w-lg text-sm text-text-muted">{t('emptyBorrowNote')}</p>
-
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                  <Link href="/books" className="inline-flex h-11 items-center rounded-xl bg-brand px-6 text-sm font-semibold text-brand-contrast transition hover:bg-brand-hover">
-                    {t('emptyPreparingCtaBooks')}
-                  </Link>
-                  <Link href="/contact" className="inline-flex h-11 items-center rounded-xl border border-divider px-6 text-sm font-semibold text-text-heading transition hover:bg-bg-muted">
-                    {t('emptyPreparingCtaContact')}
-                  </Link>
-                </div>
-              </>
-            ) : (
-              /* Nothing on the shelf matches. Three ways on: loosen the search,
-                 look in the digital library, or ask the library to get it. */
-              <>
-                <h2 className="font-khmer-serif text-xl font-bold text-text-heading">{t('noBooksFound')}</h2>
-                <p className="mt-2 max-w-sm text-sm text-text-muted">
-                  {query.q ? t('emptyMatchQuery', { query: query.q }) : t('emptyHintFilters')}
-                </p>
-                {query.q && searchedIn && (
-                  <p className="mt-1 max-w-sm text-sm text-text-muted">
-                    {t('emptyScopedHint', { scope: searchedIn })}{" "}
-                    <Link href={buildHref(params, { in: undefined, page: undefined })} className="font-semibold text-brand underline decoration-dotted underline-offset-2 hover:text-brand-hover">
-                      {t('emptySearchAllFields')}
-                    </Link>
-                  </p>
-                )}
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                  <Link href="/catalogs" className="inline-flex h-10 items-center rounded-xl bg-brand px-6 text-sm font-semibold text-brand-contrast transition hover:bg-brand-hover">
-                    {t('clearFilters')}
-                  </Link>
-                  {query.q && (
-                    <Link
-                      href={`/search?q=${encodeURIComponent(query.q)}`}
-                      className="inline-flex h-10 items-center rounded-xl border border-divider px-5 text-sm font-semibold text-text-heading transition hover:bg-bg-muted"
-                    >
-                      {t('emptySearchDigital')}
-                    </Link>
-                  )}
-                  <RequestBookButton />
-                </div>
-              </>
-            )}
-          </div>
+        {catalogEmpty ? (
+          <EmptyCatalog t={t} locale={locale} cfg={cfg} />
         ) : (
           <>
-            {/* 2 → 3 → 4 → 5 → 6 cols */}
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
-              {books.map((book) => (
-                <CatalogCard key={book.slug} book={book} />
-              ))}
-            </div>
-
-            <Pagination
-              currentPage={page}
-              totalPages={totalPages}
-              totalItems={total}
-              pageSize={pageSize}
-              searchParams={params as Record<string, string | undefined>}
-              basePath={basePath}
-              pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
+            <MobileFilterSheet
+              sections={
+                <CatalogFilterSections key={filtersKey} action={basePath} model={filterModel} labels={filterLabels} locale={locale} idPrefix="cat-sheet" />
+              }
+              toolbarEnd={
+                <AvailabilitySwitch
+                  key={filtersKey}
+                  href={filterModel.availability!.href}
+                  checked={filterModel.availability!.checked}
+                  label={t("availableSwitchShort")}
+                  locale={locale}
+                  compact
+                />
+              }
+              activeCount={activeFilters}
+              clearHref={clearHref}
+              countLabel={countLabel ?? ""}
+              showLabel={t("sheetShow", { count: total, n: num(total) })}
+              sortOptions={sortOptions}
+              activeSort={sortKey}
+              sortLabel={t("sortGroupLabel")}
             />
+
+            <div className="lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-7">
+              <FilterPanel
+                title={tBooks("filtersAction")}
+                asideLabel={t("filtersLabel")}
+                clearAll={tBooks("clearAll")}
+                clearHref={activeFilters > 0 ? clearHref : null}
+              >
+                <CatalogFilterSections key={filtersKey} action={basePath} model={filterModel} labels={filterLabels} locale={locale} idPrefix="cat-panel" />
+              </FilterPanel>
+
+              <section aria-labelledby="cat-results-title" className="min-w-0">
+                <ResultsToolbar
+                  titleId="cat-results-title"
+                  sortOptions={sortOptions}
+                  activeSort={sortKey}
+                  showing={total > 0 ? t("toolbarShowing", { from: num(from), to: num(to), total: num(total) }) : null}
+                  count={num(total)}
+                  noun={t("countNoun", { count: total })}
+                  km={km}
+                  sortLabel={t("sortGroupLabel")}
+                  resultsId={resultsId}
+                />
+                {/* The filtered count against the whole catalogue, and what was searched. */}
+                {countLabel && (hasFilters || query.q) && (
+                  <p className="-mt-3 mb-5 text-[15px] text-text-muted" aria-live="polite">
+                    {countLabel}
+                    {query.q && (
+                      <>
+                        {" "}
+                        {t("resultsFor")} <span className="font-semibold text-text-heading">&ldquo;{query.q}&rdquo;</span>
+                      </>
+                    )}
+                  </p>
+                )}
+
+                {/* The copy counts on every card below are not live yet. */}
+                <CatalogAvailabilityNotice text={t("availabilityNotice")} />
+
+                {books.length === 0 ? (
+                  /* Nothing on the shelf matches. Three ways on: loosen the search,
+                     look in the digital library, or ask the library to get it. */
+                  <div className="mt-6 flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-dashed border-divider bg-bg-surface p-10 text-center">
+                    <BookOpen aria-hidden className="mb-4 size-12 text-text-muted/40" strokeWidth={1.5} />
+                    <h2 className="font-record text-[22px] font-bold text-text-heading">{t("noBooksFound")}</h2>
+                    <p className="mt-2 max-w-sm text-[15px] text-text-muted">
+                      {query.q ? t("emptyMatchQuery", { query: query.q }) : t("emptyHintFilters")}
+                    </p>
+                    {query.q && searchedIn && (
+                      <p className="mt-1 max-w-sm text-[15px] text-text-muted">
+                        {t("emptyScopedHint", { scope: searchedIn })}{" "}
+                        <Link href={buildHref(params, { in: undefined, page: undefined })} className="font-semibold text-brand underline decoration-dotted underline-offset-2 hover:text-brand-hover">
+                          {t("emptySearchAllFields")}
+                        </Link>
+                      </p>
+                    )}
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                      <Link href="/catalogs" className="inline-flex min-h-11 items-center rounded-[10px] bg-brand px-6 text-[15px] font-semibold text-brand-contrast transition hover:bg-brand-hover">
+                        {t("clearFilters")}
+                      </Link>
+                      {query.q && (
+                        <Link
+                          href={`/search?q=${encodeURIComponent(query.q)}`}
+                          className="inline-flex min-h-11 items-center rounded-[10px] border border-divider px-5 text-[15px] font-semibold text-text-heading transition hover:bg-paper"
+                        >
+                          {t("emptySearchDigital")}
+                        </Link>
+                      )}
+                      <RequestBookButton />
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-5">
+                      <ResultsGrid
+                        key={filtersKey}
+                        id={resultsId}
+                        labelledBy="cat-results-title"
+                        source={{ kind: "catalog", load: loadMoreRecords, page, cardLabels }}
+                        pageSize={pageSize}
+                        shown={records.length}
+                        total={total}
+                        locale={locale}
+                        labels={{
+                          showing: tBooks.raw("phoneShowing") as string,
+                          more: tBooks.raw("showMore") as string,
+                          loading: tBooks("loadingMore"),
+                          error: tBooks("loadMoreError"),
+                        }}
+                        after={
+                          landing && (
+                            <BorrowTile count={records.length}>
+                              <LibraryAccountStrip variant="tile" />
+                            </BorrowTile>
+                          )
+                        }
+                      >
+                        {records.map((record, i) => (
+                          // The first page's cards rise in on load (listing-motion.css).
+                          <li key={record.slug} className={page === 1 ? "eb-rise" : undefined} style={{ ["--eb-i" as string]: Math.min(i, 12) }}>
+                            {/* No cover preloads: the hero photo is the LCP element on
+                                every width, and five eager covers would compete with it. */}
+                            <PhysicalCard record={record} locale={locale} labels={cardLabels} />
+                          </li>
+                        ))}
+                      </ResultsGrid>
+                    </div>
+                    {/* One pagination for every width. On a phone it is hidden and
+                        "Show 18 more" appends in place (ResultsGrid) — the
+                        numbered links stay in the document. */}
+                    <div className="max-md:hidden">
+                      <Pagination
+                        variant="bar"
+                        goTo
+                        currentPage={page}
+                        totalPages={totalPages}
+                        totalItems={total}
+                        pageSize={pageSize}
+                        searchParams={params as Record<string, string | undefined>}
+                        basePath={basePath}
+                        pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
+                        formatNumber={num}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {/* Below lg — where the hero has no right column — the visit card
+                    comes after the results, with the help band's two actions
+                    (the band is hidden there). */}
+                <VisitCard
+                  placement="phone"
+                  locale={km ? "km" : "en"}
+                  visit={visit}
+                  labels={visitLabels}
+                  account={landing && <LibraryAccountStrip />}
+                  className="mt-8 lg:hidden"
+                >
+                  <div className="mt-4 grid grid-cols-2 gap-2.5">
+                    <Link
+                      href="/contact"
+                      className={`focus-field inline-flex min-h-11 items-center justify-center rounded-[10px] border border-white/35 px-3 text-center text-[14px] font-semibold text-white [--focus-color:var(--color-white)] ${km ? "font-kh leading-[1.6]" : ""}`}
+                    >
+                      {tBooks("askLibrarian")}
+                    </Link>
+                    <RequestBookButton className={`${GHOST_ON_NAVY} !min-h-11 !w-full !px-3 !text-[14px]`} />
+                  </div>
+                </VisitCard>
+              </section>
+            </div>
           </>
         )}
       </div>
+
+      {!catalogEmpty && (
+        <HelpBand
+          km={km}
+          className="cat-help max-lg:hidden"
+          photo={<Image src="/images/catalogs/catalog-shelves.jpg" alt="" fill sizes="100vw" quality={70} className="object-cover" />}
+          labels={{
+            eyebrow: tBooks("helpEyebrow"),
+            title: tBooks("helpTitle"),
+            text: tBooks("helpText"),
+            ask: tBooks("askLibrarian"),
+          }}
+        />
+      )}
     </div>
     </ClientNavWrapper>
+  );
+}
+
+/**
+ * The catalogue holds no records yet (and nothing was filtered out): the
+ * collection is still being catalogued. Turn the dead end into a useful
+ * "visit the library" page.
+ */
+function EmptyCatalog({
+  t,
+  locale,
+  cfg,
+}: {
+  t: Awaited<ReturnType<typeof getTranslations<"catalogs">>>;
+  locale: string;
+  cfg: Awaited<ReturnType<typeof getSiteConfig>>;
+}) {
+  return (
+    <div className="flex min-h-[360px] flex-col items-center justify-center rounded-2xl border border-dashed border-divider bg-bg-surface p-10 text-center">
+      <BookOpen aria-hidden className="mb-4 size-12 text-text-muted/40" strokeWidth={1.5} />
+      <h2 className="font-record text-[22px] font-bold text-text-heading">{t("emptyPreparingTitle")}</h2>
+      <p className="mt-2 max-w-md text-[15px] text-text-muted">{t("emptyPreparingBody")}</p>
+
+      <div className="mt-6 grid w-full max-w-lg gap-3 text-left sm:grid-cols-2">
+        <div className="rounded-xl border border-divider bg-paper p-4">
+          <h3 className="text-[12px] font-bold text-text-muted">{t("emptyHoursLabel")}</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-text-body" lang={locale}>
+            {locale === "km" ? cfg.hours.km : cfg.hours.en}
+          </p>
+        </div>
+        <div className="rounded-xl border border-divider bg-paper p-4">
+          <h3 className="text-[12px] font-bold text-text-muted">{t("emptyVisitLabel")}</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-text-body" lang={locale}>
+            {locale === "km" ? cfg.address.km : cfg.address.en}
+          </p>
+          <a
+            href={cfg.links.mapPlace}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-block text-sm font-semibold text-brand underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-hover"
+          >
+            {t("emptyVisitCta")}
+          </a>
+        </div>
+      </div>
+      <p className="mt-3 max-w-lg text-sm text-text-muted">{t("emptyBorrowNote")}</p>
+
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <Link href="/books" className="inline-flex min-h-11 items-center rounded-[10px] bg-brand px-6 text-sm font-semibold text-brand-contrast transition hover:bg-brand-hover">
+          {t("emptyPreparingCtaBooks")}
+        </Link>
+        <Link href="/contact" className="inline-flex min-h-11 items-center rounded-[10px] border border-divider px-6 text-sm font-semibold text-text-heading transition hover:bg-paper">
+          {t("emptyPreparingCtaContact")}
+        </Link>
+      </div>
+    </div>
   );
 }

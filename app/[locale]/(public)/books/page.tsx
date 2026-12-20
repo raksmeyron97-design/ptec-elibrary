@@ -23,7 +23,8 @@ import FilterPanel from "@/components/ui/books/listing/FilterPanel";
 import ResultsToolbar, { type SortOption } from "@/components/ui/books/listing/ResultsToolbar";
 import ResultsGrid from "@/components/ui/books/listing/ResultsGrid";
 import HelpBand from "@/components/ui/books/listing/HelpBand";
-import type { FilterLabels, FilterModel } from "@/components/ui/books/listing/FilterSections";
+import FilterSections, { type FilterLabels, type FilterModel } from "@/components/ui/books/listing/FilterSections";
+import ViewToggle from "@/components/ui/books/listing/ViewToggle";
 import { buildListingMetadata, parsePageParam } from "@/lib/seo/listing-metadata";
 import { booksCollectionJsonLd, FALLBACK_OG_IMAGE } from "@/lib/seo/book-seo";
 import PageJsonLd from "@/components/seo/PageJsonLd";
@@ -33,6 +34,7 @@ import { getCollectionStats } from "@/lib/collection-stats";
 import { chooseCountLabel } from "@/lib/listing-count";
 import {
   ADDED_BUCKETS,
+  activeFilterCount,
   SORT_KEYS,
   computeFacets,
   hasNarrowing,
@@ -46,7 +48,7 @@ import {
 } from "@/lib/books/listing";
 import { HERO_PHOTO_PRELOADS } from "@/lib/books/hero-photo";
 import { plusJakarta } from "@/app/fonts";
-import "./books-motion.css";
+import "@/components/ui/books/listing/listing-motion.css";
 
 // The route renders per-request (it reads searchParams), but every Supabase
 // read is served from unstable_cache in lib/books-data.ts (tag: "books"),
@@ -130,7 +132,7 @@ export default async function BooksPage({
   const basePath = km ? "/km/books" : "/books";
   const num = (n: number) => listingNumber(n, locale);
 
-  // The band photo is a CSS background (books-motion.css); preload the same
+  // The band photo is a CSS background (listing-motion.css); preload the same
   // file under the same media query so it is fetched with the document.
   for (const p of HERO_PHOTO_PRELOADS) {
     preload(p.href, { as: "image", type: "image/avif", media: p.media, fetchPriority: "low" });
@@ -221,6 +223,7 @@ export default async function BooksPage({
   // Only orders the data can answer: "Highest rated" needs at least one
   // reviewed book, and is otherwise an order by nothing.
   const activeSort = (SORT_KEYS as readonly string[]).includes(query.sort ?? "") ? query.sort! : "newest";
+  const sortHref = (value: string) => listingHref(basePath, query, { sort: value === "newest" ? null : value });
   const sortOptions: SortOption[] = [
     { value: "newest", label: t("sortTabNewest") },
     { value: "views", label: t("sortViews") },
@@ -228,7 +231,11 @@ export default async function BooksPage({
     ...((facets?.rated ?? 0) > 0 || activeSort === "rating" ? [{ value: "rating", label: t("sortRating") }] : []),
     { value: "title_asc", label: t("sortTabTitle") },
     { value: "oldest", label: t("sortTabOldest") },
-  ];
+  ].map((o) => ({ ...o, href: sortHref(o.value) }));
+  // Clear all keeps the search, the sort and the page size.
+  const clearHref = listingHref(basePath, query, { dept: [], language: null, format: null, added: null, rating: null });
+  const filtersKey = listingHref(basePath, query, { page: query.page ?? null });
+  const activeFilters = activeFilterCount(query);
 
   // Structured data only for the clean, indexable listing (no filter/search/
   // sort params): the schema URL must equal the page's canonical URL, and
@@ -304,35 +311,39 @@ export default async function BooksPage({
           <HubIntro hub="books" locale={locale} show={!hasFilters && requestedPage === 1} className="mb-8" />
 
           <MobileFilterSheet
-            basePath={basePath}
-            query={query}
-            model={model}
-            labels={filterLabels}
-            locale={locale}
-            total={total}
+            sections={
+              <FilterSections key={filtersKey} basePath={basePath} query={query} model={model} labels={filterLabels} locale={locale} idPrefix="eb-sheet" />
+            }
+            toolbarEnd={<ViewToggle target={resultsId} label={t("viewLabel")} gridLabel={t("viewGrid")} listLabel={t("viewList")} />}
+            activeCount={activeFilters}
+            clearHref={clearHref}
             countLabel={countLabel}
+            showLabel={t("sheetShow", { count: total, n: num(total) })}
             sortOptions={sortOptions}
             activeSort={activeSort}
-            resultsId={resultsId}
           />
 
           <div className="lg:grid lg:grid-cols-[268px_minmax(0,1fr)] lg:items-start lg:gap-8">
             <FilterPanel
-              basePath={basePath}
-              query={query}
-              model={model}
-              labels={filterLabels}
-              locale={locale}
               title={t("filtersAction")}
               asideLabel={t("filtersLabel")}
               clearAll={t("clearAll")}
-              pdfNote={t("pdfNote")}
-            />
+              clearHref={activeFilters > 0 ? clearHref : null}
+            >
+              {/* Keyed by the URL: a navigation from anywhere redraws the controls from it. */}
+              <FilterSections key={filtersKey} basePath={basePath} query={query} model={model} labels={filterLabels} locale={locale} idPrefix="eb-panel" />
+              {/* In place of a Format filter — every book here is a PDF, so a
+                  format choice would be a control that changes nothing. */}
+              <p className="mt-2 flex items-center gap-2 border-t border-divider pt-4 text-[13px] text-text-muted">
+                <span className="rounded-[5px] bg-gold-50 px-1.5 py-0.5 text-[11px] font-bold text-gold-800 dark:bg-accent/15 dark:text-accent-text">
+                  PDF
+                </span>
+                {t("pdfNote")}
+              </p>
+            </FilterPanel>
 
             <section aria-labelledby="eb-results-title" className="min-w-0">
               <ResultsToolbar
-                basePath={basePath}
-                query={query}
                 sortOptions={sortOptions}
                 activeSort={activeSort}
                 showing={total > 0 ? t("toolbarShowing", { from: num(from), to: num(to) }) : null}
@@ -357,8 +368,7 @@ export default async function BooksPage({
                     key={listingHref(basePath, query, { page: query.page ?? null })}
                     id={resultsId}
                     labelledBy="eb-results-title"
-                    params={listParams}
-                    cursor={nextCursor}
+                    source={{ kind: "books", params: listParams, cursor: nextCursor }}
                     pageSize={pageSize}
                     shown={books.length}
                     total={total}
@@ -371,7 +381,7 @@ export default async function BooksPage({
                     }}
                   >
                     {toBookCardList(books).map((book, i) => (
-                      // The first page's cards rise in on load (books-motion.css).
+                      // The first page's cards rise in on load (listing-motion.css).
                       <li key={book.slug} className={requestedPage === 1 ? "eb-rise" : undefined} style={{ ["--eb-i" as string]: i }}>
                         <BookCard book={book} variant="listing" priority={i < 5} />
                       </li>

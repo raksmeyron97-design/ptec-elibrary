@@ -11,21 +11,25 @@ import AxeBuilder from "@axe-core/playwright";
  *
  * Search is exercised with the app's JavaScript bundle BLOCKED: it is a GET
  * form, and a reader on a slow phone whose bundle has not arrived yet — or
- * never does — must still be able to search. Not with JavaScript disabled
- * outright: the route streams behind loading.tsx, and swapping the skeleton
- * for the content is itself an inline script, so with scripts off no streamed
- * public page ever shows its content.
+ * never does — must still be able to search.
+ *
+ * The page's layout (docs/catalogs-redesign-assets): subject pills in the
+ * hero ("Browse by subject"), the filter panel beside the results from lg
+ * (an aside, "Filter the catalog"), the sort as links from lg and as a
+ * select in the sticky bar below it.
  */
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 const HANDBOOK = "Teaching Practice Handbook";
+/** The filter panel is beside the results from lg; below it the filters are in a sheet. */
+const DESKTOP = { width: 1280, height: 900 };
 const STATS = "Educational Statistics with Examples";
 
 async function cardTitles(page: Page): Promise<string[]> {
-  // Every card links to a record page. Its title is the heading-coloured line;
-  // a generated cover prints the title too, in its own font-khmer-serif line.
-  return page.locator('a[href*="/catalogs/"] p.font-khmer-serif.text-text-heading').allInnerTexts();
+  // Every card links to a record page and names it in its heading; a
+  // generated cover prints the title too, but not as a heading.
+  return page.locator('#cat-results a[href*="/catalogs/"] h3').allInnerTexts();
 }
 
 test.describe("search before the app bundle loads", () => {
@@ -73,34 +77,74 @@ test.describe("search before the app bundle loads", () => {
 });
 
 test.describe("facets", () => {
-  test("category pills carry counts and filter to what they count", async ({ page }) => {
+  test("subject pills carry counts and filter to what they count", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
     await page.goto("/catalogs");
-    const subjects = page.getByRole("group", { name: "Subject" });
+    const subjects = page.getByRole("list", { name: "Browse by subject" });
     const maths = subjects.getByRole("link", { name: /^Mathematics\s*1$/ });
     await expect(maths).toBeVisible();
     await maths.click();
     await expect(page).toHaveURL(/category=Mathematics/);
     await expect.poll(() => cardTitles(page), { timeout: 60_000 }).toEqual([STATS]);
-    await expect(page.getByRole("group", { name: "Subject" }).getByRole("link", { name: /^Mathematics/ }))
+    await expect(page.getByRole("list", { name: "Browse by subject" }).getByRole("link", { name: /^Mathematics/ }))
       .toHaveAttribute("aria-current", "true");
+    // The panel's subject row says the same.
+    await expect(page.getByRole("complementary", { name: "Filter the catalog" }).getByRole("radio", { name: /^Mathematics/ }))
+      .toBeChecked();
   });
 
-  test("language pills are disjunctive: choosing one keeps the other's count", async ({ page }) => {
+  test("language filters are disjunctive: choosing one keeps the other's count", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
     await page.goto("/catalogs");
-    const group = page.getByRole("group", { name: "Language and availability" });
-    await group.getByRole("link", { name: /^Khmer\s*1$/ }).click();
+    const panel = page.getByRole("complementary", { name: "Filter the catalog" });
+    await panel.locator("label").filter({ hasText: /^Khmer\s*1$/ }).click();
+    await expect(page).toHaveURL(/language=km/);
     await expect.poll(() => cardTitles(page), { timeout: 60_000 }).toEqual(["អក្សរសាស្ត្រខ្មែរសម័យទំនើប"]);
-    await expect(page.getByRole("group", { name: "Language and availability" }).getByRole("link", { name: /^English\s*2$/ }))
+    await expect(page.getByRole("complementary", { name: "Filter the catalog" }).locator("label").filter({ hasText: /^English\s*2$/ }))
       .toBeVisible();
+  });
+
+  test("the availability switch is a switch, and filters to copies on the shelf", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/catalogs");
+    const toggle = page.getByRole("complementary", { name: "Filter the catalog" }).getByRole("switch", { name: /Available to borrow now/ });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await toggle.click();
+    await expect(page).toHaveURL(/availability=available/);
+    await expect(page.getByRole("complementary", { name: "Filter the catalog" }).getByRole("switch", { name: /Available to borrow now/ }))
+      .toHaveAttribute("aria-checked", "true");
+  });
+
+  test("on a phone the same filters open in a sheet", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/catalogs");
+    await page.getByRole("button", { name: "Filters" }).click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    await sheet.locator("label").filter({ hasText: /^Khmer\s*1$/ }).click();
+    await expect(page).toHaveURL(/language=km/);
+    await expect.poll(() => cardTitles(page), { timeout: 60_000 }).toEqual(["អក្សរសាស្ត្រខ្មែរសម័យទំនើប"]);
+    // The sheet stays open across the navigation, and the switch rides in the bar.
+    await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
   });
 
   test("every sort is reachable on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/catalogs");
-    const sort = page.getByRole("group", { name: "Sort" });
-    for (const name of ["Newest", "A–Z", "Available first"]) {
-      await expect(sort.getByRole("link", { name })).toBeVisible();
+    const sort = page.getByRole("combobox", { name: "Sort by" });
+    await expect(sort).toBeVisible();
+    for (const name of ["Newest", "Title A–Z", "Available first"]) {
+      await expect(sort.getByRole("option", { name })).toHaveCount(1);
     }
+  });
+
+  test("Go to page keeps the filters and lands on that page", async ({ page }) => {
+    await page.goto("/catalogs?size=18&sort=title_asc");
+    const field = page.getByLabel("Go to page");
+    test.skip((await field.count()) === 0, "the seeded catalogue fits on one page");
+    await field.fill("2");
+    await page.getByRole("button", { name: "Go", exact: true }).click();
+    await expect(page).toHaveURL(/[?&]page=2/);
+    await expect(page).toHaveURL(/[?&]sort=title_asc/);
   });
 });
 
