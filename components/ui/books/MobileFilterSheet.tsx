@@ -37,6 +37,7 @@ export default function MobileFilterSheet({
   showLabel,
   sortOptions,
   activeSort,
+  sortLabel,
 }: {
   /** The listing's filter sections, keyed by the URL at the call site. */
   sections: ReactNode;
@@ -53,6 +54,8 @@ export default function MobileFilterSheet({
   showLabel: string;
   sortOptions: SortOption[];
   activeSort: string;
+  /** The sort select's label; defaults to the E-Books "Sort books". */
+  sortLabel?: string;
 }) {
   const t = useTranslations("books");
   const { navigate } = useClientNav();
@@ -108,7 +111,7 @@ export default function MobileFilterSheet({
           )}
         </button>
         <label htmlFor={sortId} className="sr-only">
-          {t("sortGroupLabel")}
+          {sortLabel ?? t("sortGroupLabel")}
         </label>
         <span className="relative inline-flex min-w-0">
           <ArrowUpDown aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />

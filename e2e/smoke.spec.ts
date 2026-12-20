@@ -14,9 +14,9 @@ test.describe('PTEC Library Smoke Tests', () => {
 
   test('catalogs page loads', async ({ page }) => {
     await page.goto('/catalogs');
-    // en.json catalogs.title — the page h1 (level-scoped: the empty-state h2
-    // "The physical library catalog is being prepared" also matches the text).
-    await expect(page.getByRole('heading', { level: 1, name: /Physical Library/i })).toBeVisible();
+    // en.json catalogs.heroTitleLead + heroTitleKey — the page h1 (the
+    // section, "Physical Library", is its eyebrow and the nav item).
+    await expect(page.getByRole('heading', { level: 1, name: /Book catalog/i })).toBeVisible();
   });
 
   test('journals page loads', async ({ page }) => {

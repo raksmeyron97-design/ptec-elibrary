@@ -635,6 +635,7 @@ export default async function CatalogsPage({
               showLabel={t("sheetShow", { count: total, n: num(total) })}
               sortOptions={sortOptions}
               activeSort={sortKey}
+              sortLabel={t("sortGroupLabel")}
             />
 
             <div className="lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-7">
