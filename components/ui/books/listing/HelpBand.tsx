@@ -24,7 +24,6 @@ export default function HelpBand({
   labels,
   photo,
   className = "",
-  container = "page-container",
 }: {
   km: boolean;
   labels: { eyebrow: string; title: string; text: string; ask: string };
@@ -32,12 +31,10 @@ export default function HelpBand({
   photo?: ReactNode;
   /** Extra classes on the band — a page's own wash, or a breakpoint to hide it at. */
   className?: string;
-  /** The content container (the catalog's is 1280px wide). */
-  container?: string;
 }) {
   return (
     <PhotoBand labelledBy="eb-help-title" className={`eb-help ${className}`} photo={photo}>
-      <div className={`${container} flex flex-col gap-7 py-14 lg:flex-row lg:items-center lg:justify-between lg:py-16`}>
+      <div className={`page-container flex flex-col gap-7 py-14 lg:flex-row lg:items-center lg:justify-between lg:py-16`}>
         <div className="min-w-0">
           <Eyebrow tone="onDark" className="mb-3 !text-gold-200">
             {labels.eyebrow}

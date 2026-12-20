@@ -36,7 +36,7 @@ import {
   type FacetSourceRow,
 } from "@/lib/catalogs/facets";
 import HubIntro from "@/components/seo/HubIntro";
-import CatalogHero, { CATALOG_CONTAINER } from "@/components/ui/books/listing/CatalogHero";
+import CatalogHero from "@/components/ui/books/listing/CatalogHero";
 import VisitCard, { type VisitInfo } from "@/components/ui/books/listing/VisitCard";
 import { parseCatalogSubject, subjectPill } from "@/lib/catalogs/subject-label";
 import { listingNumber } from "@/lib/books/listing";
@@ -608,7 +608,7 @@ export default async function CatalogsPage({
         }
       />
 
-      <div className={`${CATALOG_CONTAINER} pb-12 pt-6 md:pt-10 lg:pb-20`}>
+      <div className="page-container pb-12 pt-6 md:pt-10 lg:pb-20">
         <HubIntro hub="catalogs" locale={locale} show={landing} className="mb-8" />
 
         {catalogEmpty ? (
@@ -795,7 +795,6 @@ export default async function CatalogsPage({
         <HelpBand
           km={km}
           className="cat-help max-lg:hidden"
-          container={CATALOG_CONTAINER}
           photo={<Image src="/images/catalogs/catalog-shelves.jpg" alt="" fill sizes="100vw" quality={70} className="object-cover" />}
           labels={{
             eyebrow: tBooks("helpEyebrow"),
