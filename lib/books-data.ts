@@ -18,15 +18,29 @@ import {
 import { getDepartments } from "@/app/actions/departments";
 import { getLanguages, getFormats, getCategories } from "@/app/actions/filters";
 import { PUBLIC_FEATURED_RENDER_LIMIT } from "@/lib/books/featured";
+import { pagedScan } from "@/lib/db/paged-scan";
+import {
+  ADDED_BUCKETS,
+  RATING_BUCKETS,
+  addedRange,
+  parseDeptParam,
+  type AddedBucket,
+  type FacetRow,
+} from "@/lib/books/listing";
 
 export const BOOKS_PAGE_SIZE = 18;
 
 export type BooksListParams = {
   q?: string;
+  /** One department name, or several comma-separated (lib/books/listing.ts). */
   dept?: string;
   format?: string;
   language?: string;
   sort?: string;
+  /** A "year added" bucket over `published_at` (ADDED_BUCKETS). */
+  added?: string;
+  /** A minimum average review rating (RATING_BUCKETS). */
+  rating?: string;
 };
 
 // Cursor for keyset ("load more") pagination. `v` is the value of the active
@@ -47,11 +61,18 @@ type SortDef = { column: string; ascending: boolean; keyset: boolean };
 
 // title_asc uses offset pagination: titles are arbitrary user text and cannot
 // be safely embedded in a PostgREST or() expression (commas, parens, quotes).
+//
+// `rating` sorts by `avg_rating` — the mean of real reviews, the number the
+// card shows. It used to sort by `books.rating`, a column that defaults to
+// 5.0 and that mapRowToBook() deliberately ignores, so "highest rated" was
+// an order by a constant. A book with no reviews has a null average and sorts
+// last, which the keyset predicate already expects.
 const SORT_MAP: Record<string, SortDef> = {
   newest: { column: "published_at", ascending: false, keyset: true },
   oldest: { column: "published_at", ascending: true, keyset: true },
+  views: { column: "view_count", ascending: false, keyset: true },
   downloads: { column: "download_count", ascending: false, keyset: true },
-  rating: { column: "rating", ascending: false, keyset: true },
+  rating: { column: "avg_rating", ascending: false, keyset: true },
   title_asc: { column: "title", ascending: true, keyset: false },
 };
 
@@ -102,13 +123,23 @@ async function buildListingQuery(
 ) {
   const q = sanitizeQuery(params.q);
   const dept = params.dept?.trim();
+  // Several departments are OR'ed. The raw string rides along as one more
+  // candidate so a department whose own name contains a comma still matches
+  // a link that names only it.
+  const depts = dept ? [...new Set([...parseDeptParam(dept), ...(dept.includes(",") ? [dept] : [])])] : [];
   const language = params.language?.trim();
+  const added = (ADDED_BUCKETS as readonly string[]).includes(params.added ?? "")
+    ? (params.added as AddedBucket)
+    : undefined;
+  const rating = (RATING_BUCKETS as readonly string[]).includes(params.rating ?? "")
+    ? Number(params.rating)
+    : undefined;
   const format = params.format?.trim();
   const { def } = resolveSort(params.sort);
 
   let query = supabase
     .from("books_with_stats")
-    .select(listingSelect(!!dept, opts.fileColumn), opts.count ? { count: opts.count } : undefined)
+    .select(listingSelect(depts.length > 0, opts.fileColumn), opts.count ? { count: opts.count } : undefined)
     .eq("is_published", true)
     // nullsFirst:false keeps rows with a null sort value at the end for both
     // directions, which the keyset predicate below relies on.
@@ -134,8 +165,17 @@ async function buildListingQuery(
     ];
     query = query.or(orParts.join(","));
   }
-  if (dept) query = query.eq("departments.name", dept);
+  if (depts.length === 1) query = query.eq("departments.name", depts[0]);
+  else if (depts.length > 1) query = query.in("departments.name", depts);
   if (language) query = query.eq("language", language);
+  if (added) {
+    // The same bounds the facet counts use (lib/books/listing.ts), so a
+    // bucket's count and its result list cannot disagree.
+    const { from, before } = addedRange(added, new Date());
+    if (from) query = query.gte("published_at", from);
+    if (before) query = query.lt("published_at", before);
+  }
+  if (rating !== undefined) query = query.gte("avg_rating", rating);
   if (format) {
     const { data: bf } = await supabase
       .from("book_files")
@@ -220,8 +260,10 @@ export const getBooksPage = unstable_cache(
  */
 export async function getBooksAfter(
   params: BooksListParams,
-  cursor: BookCursor
+  cursor: BookCursor,
+  limit: number = BOOKS_PAGE_SIZE
 ): Promise<BooksSlice> {
+  const size = Math.max(1, Math.min(Math.floor(limit) || BOOKS_PAGE_SIZE, 96));
   const supabase = createPublicClient();
   const { def } = resolveSort(params.sort);
 
@@ -252,11 +294,11 @@ export async function getBooksAfter(
           ].join(",")
         );
       }
-      query = query.limit(BOOKS_PAGE_SIZE);
+      query = query.limit(size);
     } else {
       // title sort (or malformed cursor): fall back to offset.
       const from = Math.max(0, cursor.offset);
-      query = query.range(from, from + BOOKS_PAGE_SIZE - 1);
+      query = query.range(from, from + size - 1);
     }
 
     return query;
@@ -271,8 +313,62 @@ export async function getBooksAfter(
   const rows = data ?? [];
   return {
     books: rows.map(mapRowToBook),
-    nextCursor: buildCursor(rows, def.column, cursor.offset),
+    nextCursor: buildCursor(rows, def.column, cursor.offset, size),
   };
+}
+
+/**
+ * Every published book, reduced to the four facts the listing's filter counts
+ * need (lib/books/listing.ts → computeFacets). One read of a few thousand
+ * narrow rows, cached under the "books" tag, so a count costs no query.
+ *
+ * Read through pagedScan(): PostgREST clips every response at 1,000 rows, and
+ * a facet built from the first thousand would understate every count.
+ * `null` — never an empty list — when the read fails or is cut short, so the
+ * page hides its counts rather than printing zeros it cannot stand behind.
+ */
+export const getBookFacetRows = unstable_cache(
+  async (): Promise<FacetRow[] | null> => {
+    const supabase = createPublicClient();
+    const { data, error, truncated } = await pagedScan<{
+      language: string | null;
+      published_at: string | null;
+      avg_rating: number | string | null;
+      departments: { name: string | null } | null;
+    }>(
+      (from, to) =>
+        supabase
+          .from("books_with_stats")
+          .select("id, language, published_at, avg_rating, departments(name)")
+          .eq("is_published", true)
+          .order("id", { ascending: true })
+          .range(from, to),
+      20_000,
+    );
+    if (error || truncated) {
+      // Thrown, not returned: unstable_cache would otherwise keep the failure
+      // for five minutes. The caller catches it and shows no counts.
+      throw new Error(`[books-data] facet rows: ${error?.message ?? "truncated"}`);
+    }
+    return data.map((r) => ({
+      department: r.departments?.name ?? null,
+      language: r.language ?? null,
+      publishedAt: r.published_at ?? null,
+      avgRating: r.avg_rating == null ? null : Number(r.avg_rating),
+    }));
+  },
+  ["books-facet-rows"],
+  { revalidate: 300, tags: ["books"] }
+);
+
+/** {@link getBookFacetRows}, or `null` when it could not be read. */
+export async function getBookFacetRowsSafe(): Promise<FacetRow[] | null> {
+  try {
+    return await getBookFacetRows();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /**

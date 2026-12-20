@@ -204,6 +204,9 @@ const NEVER_PRECACHED = [
   "/pwa/screenshots/",
   "/about/",
   "/home/",
+  // The E-Books band photo (scripts/optimize-ebooks-hero.mjs): up to 4K, a
+  // page background, not offline content.
+  "/books/",
 ] as const;
 
 /** Exact paths in public/ that no runtime request ever asks the worker for. */

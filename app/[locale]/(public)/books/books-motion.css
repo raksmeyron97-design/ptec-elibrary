@@ -1,0 +1,404 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   E-Books listing (/books) — the photo bands and every keyframe and motion
+   rule the page uses, in one file (imported by ./page.tsx only, so no other
+   route pays for it). Design: docs/ebooks-redesign.
+
+   The homepage's three rules (home-motion.css) hold here too:
+
+   1. The resting state is the FINAL state. A start state (transparent,
+      shifted) exists only inside `@media (prefers-reduced-motion:
+      no-preference)`. With reduced motion, or with no JavaScript, every word,
+      pill and card is simply there — none of this needs a script to run.
+   2. Only transform, opacity and background-position are animated.
+   3. Layered (`@layer components`): these classes sit on elements that also
+      carry utilities (`hidden`, `lg:flex`), and an unlayered rule would beat
+      every one of them. Keyframes are global names, so each is prefixed `eb-`.
+
+   The band photo is a CSS background here, not the homepage's <picture>,
+   because the design asks it to DRIFT (background-position) — and
+   `background-attachment` is left at `scroll`, as asked: `fixed` repaints
+   the whole layer on every scroll frame in Chrome and iOS ignores it. The
+   page preloads the same candidates with the same media queries
+   (lib/books/hero-photo.ts), so the photo is fetched as early as an <img>.
+   ────────────────────────────────────────────────────────────────────────── */
+
+@layer components {
+  /* The one easing of the book card's motion. */
+  :root {
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ── Bands: the hero and the "Can't find the book" band ──────────────── */
+  .eb-band {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background-color: var(--ptec-plate);
+  }
+  .eb-band-photo {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: -2;
+    height: var(--eb-photo-h, 300px);
+    background-color: var(--ptec-plate);
+    background-image: url("/books/ebooks-hero-shelves-1200.webp");
+    background-image: image-set(
+      url("/books/ebooks-hero-shelves-1200.avif") type("image/avif"),
+      url("/books/ebooks-hero-shelves-1200.webp") type("image/webp")
+    );
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: 50% 40%;
+  }
+  @media (min-width: 64rem) {
+    .eb-band-photo {
+      inset: 0;
+      height: auto;
+      background-image: url("/books/ebooks-hero-shelves-2400.webp");
+      background-image: image-set(
+        url("/books/ebooks-hero-shelves-2400.avif") type("image/avif"),
+        url("/books/ebooks-hero-shelves-2400.webp") type("image/webp")
+      );
+    }
+  }
+  /* A wide screen at 2x: the 4K original's own width, never upscaled. */
+  @media (min-width: 75rem) and (min-resolution: 1.5dppx) {
+    .eb-band-photo {
+      background-image: url("/books/ebooks-hero-shelves-3840.webp");
+      background-image: image-set(
+        url("/books/ebooks-hero-shelves-3840.avif") type("image/avif"),
+        url("/books/ebooks-hero-shelves-3840.webp") type("image/webp")
+      );
+    }
+  }
+
+  .eb-band-veil {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--eb-veil-mobile);
+  }
+  @media (min-width: 64rem) {
+    .eb-band-veil {
+      background-image: var(--eb-veil-desktop);
+    }
+  }
+
+  /* The hero: the home hero's veil — a left-to-right navy wash that keeps the
+     text column dark and lets the shelves show on the right, plus a bottom
+     darkening under the department pills. Phones get the photo as a strip on
+     top, fading into solid navy behind the text. */
+  .eb-hero {
+    --eb-photo-h: 300px;
+    --eb-veil-mobile: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ptec-plate) 62%, transparent) 0,
+      color-mix(in srgb, var(--ptec-plate) 90%, transparent) 190px,
+      var(--ptec-plate) 300px
+    );
+    --eb-veil-desktop:
+      linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--ptec-plate) 85%, transparent) 100%),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ptec-plate) 95%, transparent) 0%,
+        color-mix(in srgb, var(--ptec-plate) 82%, transparent) 38%,
+        color-mix(in srgb, var(--ptec-plate) 35%, transparent) 62%,
+        color-mix(in srgb, var(--ptec-plate) 12%, transparent) 100%
+      );
+  }
+
+  /* The help band: text runs from the left edge, so the wash is heavy there
+     and still ≥ 35% on the right, where the two buttons sit. */
+  .eb-help {
+    --eb-photo-h: 100%;
+    --eb-veil-mobile: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 96%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 90%, transparent) 100%
+    );
+    --eb-veil-desktop: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 96%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 88%, transparent) 40%,
+      color-mix(in srgb, var(--ptec-plate) 55%, transparent) 75%,
+      color-mix(in srgb, var(--ptec-plate) 35%, transparent) 100%
+    );
+  }
+  .eb-help .eb-band-photo {
+    inset: 0;
+    height: auto;
+  }
+
+  /* A faint 64px grid behind the text, faded out towards the photo. */
+  .eb-grid {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 30% 40%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse 70% 80% at 30% 40%, #000 20%, transparent 75%);
+  }
+
+  /* The soft gold glow, off to the right of the text. */
+  .eb-glow {
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--ptec-accent) 26%, transparent),
+      transparent
+    );
+  }
+
+  /* The 2px gold line under each band. */
+  .eb-rule {
+    background: linear-gradient(90deg, transparent, var(--ptec-accent) 30%, var(--ptec-accent) 70%, transparent);
+  }
+
+  /* ── Hero search: a white bar inside a frosted frame ─────────────────── */
+  .eb-search-frame {
+    padding: 6px;
+    border-radius: 18px;
+    background: rgb(255 255 255 / 0.12);
+    border: 1px solid rgb(255 255 255 / 0.2);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  }
+  .eb-search-frame:focus-within {
+    background: color-mix(in srgb, var(--color-gold-200) 22%, transparent);
+    border-color: color-mix(in srgb, var(--color-gold-200) 70%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-gold-200) 30%, transparent);
+  }
+  .eb-search-submit {
+    transition: background-color 160ms ease, transform 120ms ease;
+  }
+  .eb-search-submit:active {
+    transform: scale(0.97);
+  }
+
+  /* ── Department pills on navy ────────────────────────────────────────── */
+  .eb-pill {
+    position: relative;
+    overflow: clip;
+    transition:
+      transform 200ms cubic-bezier(0.2, 0.7, 0.3, 1),
+      box-shadow 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease,
+      background-color 200ms ease;
+  }
+  .eb-pill:hover {
+    border-color: var(--color-gold-200);
+    color: var(--color-gold-200);
+    box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--color-gold-200) 55%, transparent);
+  }
+  .eb-pill:hover .eb-pill-count {
+    background-color: var(--color-gold-200);
+    color: var(--ptec-plate);
+  }
+  .eb-pill:active {
+    transform: scale(0.97);
+  }
+  .eb-pill-count {
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+  /* The one shine sweep: a soft band that crosses the pill once per hover. */
+  .eb-pill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.28) 50%, transparent 65%);
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+
+  /* ── Custom checkbox / radio: the tick or the dot pops in ────────────── */
+  .eb-mark-tick,
+  .eb-mark-dot {
+    opacity: 0;
+  }
+  input:checked + .eb-mark .eb-mark-tick,
+  input:checked + .eb-mark .eb-mark-dot {
+    opacity: 1;
+  }
+
+  /* Small press for the toolbar and pagination controls. */
+  .eb-press {
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+  }
+  .eb-press:active {
+    transform: scale(0.93);
+  }
+
+  /* ── Book card: colour states (no motion, so reduced motion keeps them) ──
+     BookCard's "listing" variant. Every state of the card is here, and the
+     markup carries no hover/colour utility for these properties: one would
+     sit in the later utilities layer and win. */
+  .eb-card {
+    border-color: var(--color-divider);
+    transition: border-color 0.3s var(--ease-spring);
+  }
+  .eb-card:is(:hover, :has(:focus-visible)) {
+    border-color: var(--color-indigo-200, oklch(87% 0.065 274.04));
+    box-shadow:
+      0 2px 4px rgb(14 27 63 / 0.06),
+      0 22px 40px -18px rgb(30 58 138 / 0.45);
+  }
+  /* The link inside draws no ring; the card does, once. */
+  .eb-card:has(:focus-visible) {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+  .eb-title {
+    color: var(--color-text-heading);
+    transition: color 0.25s var(--ease-spring);
+  }
+  .eb-card:is(:hover, :has(:focus-visible)) .eb-title {
+    color: var(--color-brand);
+  }
+  .eb-view {
+    border-color: var(--color-border-strong);
+    background-color: transparent;
+    color: var(--color-brand);
+    transition:
+      background-color 0.3s var(--ease-spring),
+      border-color 0.3s var(--ease-spring),
+      color 0.3s var(--ease-spring);
+  }
+  /* Filled navy with white text and arrow (brand-contrast; in dark mode the
+     brand lightens and its contrast colour darkens with it). */
+  .eb-card:is(:hover, :has(:focus-visible)) .eb-view {
+    border-color: var(--color-brand);
+    background-color: var(--color-brand);
+    color: var(--color-brand-contrast);
+  }
+
+  /* ── Motion — only for readers who have not asked for less ───────────── */
+  @media (prefers-reduced-motion: no-preference) {
+    /* The hero's text and search arrive in order. */
+    .eb-in {
+      animation: eb-fade-up 640ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+      animation-delay: var(--eb-d, 0ms);
+    }
+    /* Department pills, one after another. */
+    .eb-pill-in {
+      animation: eb-fade-up 520ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+      animation-delay: calc(240ms + var(--eb-i, 0) * 40ms);
+    }
+    .eb-pill:hover {
+      transform: translateY(-3px);
+    }
+    .eb-pill:active {
+      transform: translateY(-1px) scale(0.97);
+    }
+    .eb-pill:hover::after {
+      animation: eb-shine 700ms ease-out 1 forwards;
+    }
+    /* The filter panel settles in once the hero has. */
+    .eb-panel-in {
+      animation: eb-fade-up 560ms cubic-bezier(0.2, 0.7, 0.3, 1) 300ms backwards;
+    }
+    /* The first page's cards rise in sequence (capped, so a 96-row page
+       does not take four seconds to finish arriving). On the list item, and
+       `backwards` rather than `both`: once it ends it holds no transform, so
+       the card's own hover lift is never pinned by a finished animation. */
+    .eb-rise {
+      animation: eb-rise 0.7s var(--ease-spring) backwards;
+      animation-delay: calc(320ms + min(var(--eb-i, 0), 15) * 45ms);
+    }
+
+    /* Book card: lift on hover and keyboard focus, settle on press. */
+    .eb-card {
+      will-change: transform;
+      transition:
+        transform 0.45s var(--ease-spring),
+        box-shadow 0.45s var(--ease-spring),
+        border-color 0.3s var(--ease-spring);
+    }
+    .eb-card:is(:hover, :has(:focus-visible)) {
+      transform: translateY(-6px);
+    }
+    .eb-card:active {
+      transform: translateY(-3px) scale(0.99);
+      transition-duration: 0.12s;
+    }
+    /* The cover zooms inside its frame; the tag and badge (z-index 4) sit
+       above the overlay and outside the zoom. */
+    .eb-cover {
+      isolation: isolate;
+    }
+    .eb-cover-media {
+      transition: transform 0.8s var(--ease-spring);
+    }
+    .eb-card:is(:hover, :has(:focus-visible)) .eb-cover-media {
+      transform: scale(1.06);
+    }
+    /* A diagonal shine crossing once, over a fade at the foot. At rest the
+       shine waits off the right edge; it jumps back only after the overlay
+       has faded out, so the return is never seen. */
+    .eb-cover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%),
+        linear-gradient(180deg, transparent 55%, rgb(15 23 42 / 0.28));
+      background-size: 250% 100%, 100% 100%;
+      background-position: 120% 0, 0 0;
+      background-repeat: no-repeat;
+      opacity: 0;
+      transition:
+        opacity 0.35s var(--ease-spring),
+        background-position 0s linear 0.35s;
+    }
+    .eb-card:is(:hover, :has(:focus-visible)) .eb-cover::after {
+      opacity: 1;
+      background-position: -120% 0, 0 0;
+      transition:
+        opacity 0.35s var(--ease-spring),
+        background-position 0.9s var(--ease-spring);
+    }
+    .eb-view-arrow {
+      transition: transform 0.3s var(--ease-spring);
+    }
+    .eb-card:is(:hover, :has(:focus-visible)) .eb-view-arrow {
+      transform: translateX(4px);
+    }
+    /* The photo drifts and the glow breathes, always. */
+    .eb-band-photo {
+      animation: eb-drift 24s ease-in-out infinite alternate;
+    }
+    .eb-glow {
+      animation: eb-breathe 7s ease-in-out infinite;
+    }
+    input:checked + .eb-mark .eb-mark-tick,
+    input:checked + .eb-mark .eb-mark-dot {
+      animation: eb-pop 220ms cubic-bezier(0.3, 1.5, 0.6, 1);
+    }
+  }
+}
+
+@keyframes eb-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes eb-rise {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+}
+@keyframes eb-drift {
+  from { background-position: 50% 34%; }
+  to { background-position: 50% 46%; }
+}
+@keyframes eb-breathe {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes eb-shine {
+  0% { opacity: 1; transform: translateX(-120%); }
+  100% { opacity: 1; transform: translateX(120%); }
+}
+@keyframes eb-pop {
+  from { opacity: 0; transform: scale(0.4); }
+}

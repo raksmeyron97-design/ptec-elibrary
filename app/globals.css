@@ -577,6 +577,12 @@
   --font-record: var(--font-var-serif), "Crimson Pro", "Hanuman", var(--font-var-hanuman), Georgia, serif;
   --font-title: var(--font-var-angkor);
   --font-body: "Hanuman", var(--font-var-hanuman);
+  /* The E-Books listing's UI face (`font-ui`). `--font-var-ui` is declared
+     only where the page applies `plusJakarta.variable`; anywhere else the
+     var() FALLBACK resolves it to Inter (an undefined var() with no fallback
+     would void the whole declaration), so a stray `font-ui` fetches nothing.
+     Khmer falls through to Hanuman. */
+  --font-ui: var(--font-var-ui, var(--font-var-sans)), "Hanuman", var(--font-var-hanuman), system-ui, sans-serif;
   
   /* Shape, elevation */
   --radius-sm: 4px;

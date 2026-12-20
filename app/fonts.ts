@@ -9,12 +9,15 @@
 //                  so it is NOT preloaded on every route)
 //   Koulen       → Khmer DISPLAY face for the homepage hero headline only
 //                  (font-khmer-display — likewise not preloaded)
+//   Plus Jakarta → Latin UI face of the E-Books listing (/books) only, as
+//                  `font-ui`. Its variable is applied by that page, not by
+//                  RootShell, so no other route declares or preloads it.
 //
 // next/font handles the rest of the loading strategy for us:
 // font-display: swap, per-subset unicode-range, size-adjusted fallback
 // metrics (CLS-safe), and immutable /_next/static caching.
 // ──────────────────────────────────────────────────────────────────
-import { Angkor, Inter, Hanuman, Crimson_Pro, Koulen } from "next/font/google";
+import { Angkor, Inter, Hanuman, Crimson_Pro, Koulen, Plus_Jakarta_Sans } from "next/font/google";
 
 export const crimsonPro = Crimson_Pro({
   subsets: ["latin"],
@@ -67,4 +70,18 @@ export const hanuman = Hanuman({
   subsets: ["khmer"],
   display: "swap",
   variable: "--font-var-hanuman",
+});
+
+// The E-Books listing's English UI and body face (docs/ebooks-redesign). One
+// variable file (latin) covers every weight the page uses. Khmer is not in it:
+// `--font-ui` falls through to Hanuman for Khmer runs, so a Khmer word on the
+// page is never set in a Latin face's fallback.
+//
+// Applied with `plusJakarta.variable` on the page's own wrapper — NOT on
+// <html> in RootShell — because only /books uses it. Declaring it on <html>
+// would put its preload link on every route.
+export const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-var-ui",
 });
