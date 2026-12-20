@@ -54,10 +54,12 @@ export default function AvailabilitySwitch({
       onKeyDown={(e) => {
         if (e.key === " ") toggle(e);
       }}
-      className={`focus-field flex min-h-11 items-center gap-3 rounded-[10px] ${
+      className={`focus-field flex min-h-11 items-center rounded-[10px] ${
         compact
-          ? "shrink-0 border border-divider bg-bg-surface pl-3 pr-2.5 text-[15px] font-semibold text-text-heading"
-          : "w-full px-2.5 text-[15px] text-text-heading hover:bg-surface-brand-soft lg:min-h-[42px]"
+          ? // A bare label + track, as in the phone mockup: a bordered box here
+            // left the sort select too narrow to show "Newest" at 375–390px.
+            "shrink-0 gap-2 px-1 text-[15px] font-semibold text-text-heading"
+          : "w-full gap-3 px-2.5 text-[15px] text-text-heading hover:bg-surface-brand-soft lg:min-h-[42px]"
       }`}
     >
       <span className={`min-w-0 ${compact ? "" : "flex-1"} ${km ? "font-kh leading-[1.75]" : "leading-snug"}`}>{label}</span>

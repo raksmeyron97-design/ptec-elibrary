@@ -97,7 +97,7 @@ export default function MobileFilterSheet({
           // nothing in the resting state. `aria-expanded` still answers
           // `open`: that is a question about the control, not about the DOM.
           aria-controls={sheet.mounted ? sheetId : undefined}
-          className="focus-field inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] border border-divider bg-bg-surface px-3.5 text-[15px] font-semibold text-text-heading"
+          className="focus-field inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] border border-divider bg-bg-surface px-3.5 text-[15px] max-[25rem]:px-3 font-semibold text-text-heading"
         >
           <SlidersHorizontal className="size-4" aria-hidden="true" />
           {t("filtersAction")}
@@ -114,12 +114,14 @@ export default function MobileFilterSheet({
           {sortLabel ?? t("sortGroupLabel")}
         </label>
         <span className="relative inline-flex min-w-0">
-          <ArrowUpDown aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+          {/* Decorative, and dropped below 400px: at 375 it cost the select the
+              room to show "Newest". The chevron stays — it is what says "select". */}
+          <ArrowUpDown aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted max-[25rem]:hidden" />
           <select
             id={sortId}
             value={activeSort}
             onChange={(e) => navigate(sortHref(e.target.value))}
-            className="focus-field min-h-11 min-w-0 cursor-pointer appearance-none truncate rounded-[10px] border border-divider bg-bg-surface pl-9 pr-8 text-base font-medium text-text-heading"
+            className="focus-field min-h-11 min-w-0 cursor-pointer appearance-none truncate rounded-[10px] border border-divider bg-bg-surface pl-8 pr-7 text-base font-medium max-[25rem]:pl-3 text-text-heading"
           >
             {sortOptions.map((o) => (
               <option key={o.value} value={o.value}>
