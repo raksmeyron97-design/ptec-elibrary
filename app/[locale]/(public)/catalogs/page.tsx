@@ -737,7 +737,9 @@ export default async function CatalogsPage({
                         {records.map((record, i) => (
                           // The first page's cards rise in on load (listing-motion.css).
                           <li key={record.slug} className={page === 1 ? "eb-rise" : undefined} style={{ ["--eb-i" as string]: Math.min(i, 12) }}>
-                            <PhysicalCard record={record} locale={locale} labels={cardLabels} priority={i < 5} />
+                            {/* No cover preloads: the hero photo is the LCP element on
+                                every width, and five eager covers would compete with it. */}
+                            <PhysicalCard record={record} locale={locale} labels={cardLabels} />
                           </li>
                         ))}
                       </ResultsGrid>

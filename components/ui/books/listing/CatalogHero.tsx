@@ -50,8 +50,11 @@ export default function CatalogHero({
           alt=""
           fill
           preload
+          // The LCP element on every width — the same hint the homepage hero carries.
+          fetchPriority="high"
           sizes="100vw"
-          quality={75}
+          // Always under a navy veil (≥ 45%), so 70 is indistinguishable from 75.
+          quality={70}
           className="object-cover object-[50%_35%]"
         />
       }

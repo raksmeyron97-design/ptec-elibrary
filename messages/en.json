@@ -898,7 +898,6 @@
     "filtersLabel": "Filter the catalog",
     "filterAvailability": "Availability",
     "availableNow": "Available to borrow now",
-    "availableNowCount": "{count, plural, one {{n} book} other {{n} books}}",
     "availableSwitchShort": "Available",
     "filterSubject": "Subject (Dewey class)",
     "subjectAll": "All subjects",

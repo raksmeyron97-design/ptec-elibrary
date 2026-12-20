@@ -903,7 +903,6 @@
     "filtersLabel": "ត្រងបញ្ជីសៀវភៅ",
     "filterAvailability": "ស្ថានភាព",
     "availableNow": "អាចខ្ចីបានឥឡូវនេះ",
-    "availableNowCount": "{count, plural, other {{n} ក្បាល}}",
     "availableSwitchShort": "មាន",
     "filterSubject": "ប្រធានបទ (ថ្នាក់ឌូវី)",
     "subjectAll": "គ្រប់ប្រធានបទ",
