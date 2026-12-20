@@ -993,6 +993,34 @@ export function suppressorFor(
 }
 
 /**
+ * Should a correlated child incident stay quiet because its PARENT already
+ * paged someone?
+ *
+ * `correlate()` links findings that overlap in time into one narrative, and
+ * the console has always shown those children as "suppressed". But the alert
+ * decision only consulted the static {@link SUPPRESSION} table, so a child was
+ * still sent: on 2026-12-20 a rate-limit storm on /search (SEC-20261220-001)
+ * and the in-process burst for the very same refusals (SEC-20261220-002)
+ * paged twice in the same minute.
+ *
+ * Deliberately narrower than `correlate()`: a child is only silenced when it
+ * is on the SAME service as a parent that is still live. Correlation is by
+ * time window alone, so an unrelated attack that happens to overlap (a brute
+ * force on sign-in during a search storm) is a different service and still
+ * alerts. Pure: the caller supplies both rows.
+ */
+export function parentSuppressor(
+  child: { parentIncidentId: string | null; service: string },
+  parent: { id: string; reference: string; service: string; live: boolean } | null | undefined,
+): string | null {
+  if (!child.parentIncidentId || !parent) return null;
+  if (parent.id !== child.parentIncidentId) return null;
+  if (!parent.live) return null;
+  if (parent.service !== child.service) return null;
+  return parent.reference;
+}
+
+/**
  * Correlate findings into an attack narrative: findings that share a client
  * hash or a time window and belong to the reconnaissance → probing →
  * exploitation progression are reported as one story rather than five alerts.

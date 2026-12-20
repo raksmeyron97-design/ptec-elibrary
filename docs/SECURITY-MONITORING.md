@@ -51,7 +51,8 @@ REQUEST PATH (synchronous, must stay fast)
     → in-process spike counter       catches a burst inside one second
     → sink: buffer + batch insert    lib/security/sink.ts — an array push
 
-DETECTION PASS (out of band, every 5 min via cron.yml)
+DETECTION PASS (out of band, every 5 min: ptec-security-scan.timer on the box,
+                cron.yml as the off-box backstop)
   GET /api/cron/security-scan
     → flush the sink buffer
     → load the window (60 min) + live incidents + baselines
@@ -190,6 +191,28 @@ evidence that we stopped it.
 **Suppression pairs** (`SUPPRESSION` in `detect.ts`): a live
 `site_down:production` suppresses dependency, limiter and abuse children; a
 live `auth_attack:admin` suppresses `auth_attack:public`.
+
+**Correlated children** (`parentSuppressor` in `detect.ts`): a child that
+`correlate()` linked to a parent is not notified while that parent is live
+**and on the same service**. Correlation is by time window alone, so a child
+on a different service (a sign-in attack during a search storm) still alerts.
+Before 2026-12-20 the console labelled every child "suppressed" but the alert
+decision never looked at the link, so a storm and its own in-process burst
+paged twice (SEC-20261220-001/002).
+
+**Reads are paged.** PostgREST caps one response at 1,000 rows
+(`PGRST_DB_MAX_ROWS`), and `.limit()` does not override it. The detection
+pass and the console read `security_events` through `fetchAllPages()`
+(`lib/security/paginate.ts`); before that, a storm larger than 1,000 events
+was silently cut to its newest 1,000.
+
+**Scheduling.** GitHub Actions throttles frequent schedules: on 2026-12-20
+the `*/5` schedule fired only every 1–3 hours, so incidents opened late and
+did not recover. `deploy/ptec-security-scan.timer` runs the pass on the box
+every 5 minutes (installed by `deploy/install.sh`); `cron.yml` stays as the
+backstop for when the box is down. Check it with
+`systemctl list-timers ptec-security-scan.timer` and
+`journalctl -u ptec-security-scan.service -n 20`.
 
 ---
 

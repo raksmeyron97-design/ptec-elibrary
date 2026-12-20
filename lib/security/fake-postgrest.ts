@@ -34,14 +34,17 @@ export interface FakeDbOptions {
   uniques?: UniqueRule[];
   /** Values returned by rpc(name). A function is called per invocation. */
   rpc?: Record<string, unknown | (() => unknown)>;
+  /** Server-side cap on one response, like PGRST_DB_MAX_ROWS. Default 1000. */
+  maxRows?: number;
 }
 
 type Filter = (row: Row) => boolean;
 
 class Query implements PromiseLike<{ data: any; error: any }> {
   private filters: Filter[] = [];
-  private orderBy: { column: string; ascending: boolean } | null = null;
+  private orderBy: { column: string; ascending: boolean }[] = [];
   private limitTo: number | null = null;
+  private offset = 0;
   private mode: "select" | "insert" | "update" = "select";
   private payload: Row | Row[] | null = null;
   private wantsSelect = false;
@@ -85,11 +88,17 @@ class Query implements PromiseLike<{ data: any; error: any }> {
     return this;
   }
   order(column: string, opts?: { ascending?: boolean }) {
-    this.orderBy = { column, ascending: opts?.ascending ?? true };
+    this.orderBy.push({ column, ascending: opts?.ascending ?? true });
     return this;
   }
   limit(n: number) {
     this.limitTo = n;
+    return this;
+  }
+  /** Inclusive, like PostgREST's Range header. */
+  range(from: number, to: number) {
+    this.offset = from;
+    this.limitTo = to - from + 1;
     return this;
   }
   maybeSingle() {
@@ -135,16 +144,22 @@ class Query implements PromiseLike<{ data: any; error: any }> {
     }
 
     let result = [...matched];
-    if (this.orderBy) {
-      const { column, ascending } = this.orderBy;
+    if (this.orderBy.length) {
       result.sort((a, b) => {
-        const av = a[column];
-        const bv = b[column];
-        const cmp = av === bv ? 0 : av > bv ? 1 : -1;
-        return ascending ? cmp : -cmp;
+        for (const { column, ascending } of this.orderBy) {
+          const av = a[column];
+          const bv = b[column];
+          const cmp = av === bv ? 0 : av > bv ? 1 : -1;
+          if (cmp) return ascending ? cmp : -cmp;
+        }
+        return 0;
       });
     }
-    if (this.limitTo !== null) result = result.slice(0, this.limitTo);
+    // Like the real server (PGRST_DB_MAX_ROWS), no single response exceeds
+    // maxRows, whatever .limit() asked for — that silent cap is what hid most
+    // of the 2026-12-20 storm, so the double must reproduce it.
+    const cap = Math.min(this.limitTo ?? Infinity, this.store.options.maxRows ?? 1000);
+    result = result.slice(this.offset, this.offset + cap);
     return this.shape(result);
   }
 

@@ -1,0 +1,14 @@
+# Every 5 minutes: the cadence the detection design assumes (60-min lookback,
+# 30-min recovery quiet period). GitHub's */5 schedule remains as a backstop
+# for when this box is down — which is exactly when the box cannot run it.
+
+[Unit]
+Description=PTEC e-Library security detection pass every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

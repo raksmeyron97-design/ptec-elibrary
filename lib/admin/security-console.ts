@@ -12,6 +12,7 @@ import {
   type Severity,
 } from "@/lib/security/model";
 import { securityConfigSnapshot } from "@/lib/security/config";
+import { fetchAllPages, type PageResult } from "@/lib/security/paginate";
 import { getSecuritySinkHealth } from "@/lib/security-log";
 
 /**
@@ -209,12 +210,19 @@ export async function getSecurityOverview(windowHours = 24): Promise<SecurityOve
       .select("*")
       .order("last_seen", { ascending: false })
       .limit(200),
-    db
-      .from("security_events")
-      .select("id,event_type,severity,risk_score,service,result,event_count,occurred_at")
-      .gte("occurred_at", since)
-      .order("occurred_at", { ascending: false })
-      .limit(20_000),
+    // Paged: a single PostgREST response is capped at 1,000 rows, which cut
+    // the storm's own hours out of the timeline (lib/security/paginate.ts).
+    fetchAllPages<Record<string, unknown>>(
+      (from, to) =>
+        db
+          .from("security_events")
+          .select("id,event_type,severity,risk_score,service,result,event_count,occurred_at")
+          .gte("occurred_at", since)
+          .order("occurred_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+      20_000,
+    ),
     db
       .from("alert_deliveries")
       .select("status")

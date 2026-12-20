@@ -80,10 +80,23 @@ install -m 644 "$SRC/deploy/ptec-storage-backup.service"  "$UNIT_DIR/"
 install -m 644 "$SRC/deploy/ptec-storage-backup.timer"    "$UNIT_DIR/"
 install -m 644 "$SRC/deploy/ptec-db-backup.service"       "$UNIT_DIR/"
 install -m 644 "$SRC/deploy/ptec-db-backup.timer"         "$UNIT_DIR/"
+install -m 644 "$SRC/deploy/ptec-security-scan.service" "$UNIT_DIR/"
+install -m 644 "$SRC/deploy/ptec-security-scan.timer"   "$UNIT_DIR/"
+chmod +x "$SRC/deploy/security-scan.sh"
 chmod +x "$SRC/deploy/deploy.sh"
 systemctl daemon-reload
 systemctl enable --now ptec-elibrary-deploy.timer
 echo "    deploy timer enabled"
+
+# The security detection pass. GitHub's */5 schedule alone fired only every
+# 1–3 hours in practice (2026-12-20), so the box runs it too.
+if grep -qE '^CRON_SECRET=.+' "$SRC/.env"; then
+  systemctl enable --now ptec-security-scan.timer
+  echo "    security-scan timer enabled (every 5 min, docs/SECURITY-MONITORING.md)"
+else
+  warn "CRON_SECRET not set in .env — security-scan timer installed but NOT enabled."
+  warn "Set it, then: sudo systemctl enable --now ptec-security-scan.timer"
+fi
 
 # The nightly file backup only makes sense once its paths are configured —
 # enabling it unconfigured would fail every night at 02:00.

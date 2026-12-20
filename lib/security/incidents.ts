@@ -2,9 +2,11 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
 import { logSecurityEvent } from "@/lib/security-log";
+import { fetchAllPages, type PageResult } from "./paginate";
 import {
   correlate,
   detect,
+  parentSuppressor,
   suppressorFor,
   type Baseline,
   type Finding,
@@ -158,20 +160,27 @@ export async function loadRecentEvents(
   client: SupabaseClient,
   sinceMs: number,
 ): Promise<SecurityEventRecord[]> {
-  const { data, error } = await client
-    .from("security_events")
-    .select(
-      "id,event_type,severity,risk_score,service,location,actor_type,actor_id,target,result,detail,request_id,ip_hash,event_count,fingerprint,metadata,occurred_at",
-    )
-    .gte("occurred_at", new Date(sinceMs).toISOString())
-    .order("occurred_at", { ascending: false })
-    .limit(detectionMaxEvents());
+  // Paged: PostgREST caps a single response at 1,000 rows (see paginate.ts),
+  // which silently hid most of a storm from the detectors.
+  const { data, error } = await fetchAllPages<EventRow>(
+    (from, to) =>
+      client
+        .from("security_events")
+        .select(
+          "id,event_type,severity,risk_score,service,location,actor_type,actor_id,target,result,detail,request_id,ip_hash,event_count,fingerprint,metadata,occurred_at",
+        )
+        .gte("occurred_at", new Date(sinceMs).toISOString())
+        .order("occurred_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to) as unknown as PromiseLike<PageResult<EventRow>>,
+    detectionMaxEvents(),
+  );
 
   if (error) {
     if (isMissingTable(error.code)) return [];
     throw new Error(`security_events read failed: ${error.message}`);
   }
-  return (data ?? []).map((row) => toEventRecord(row as EventRow));
+  return (data ?? []).map((row) => toEventRecord(row));
 }
 
 export async function loadLiveIncidents(client: SupabaseClient): Promise<IncidentRow[]> {
@@ -459,11 +468,26 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
     [...byFingerprint.values()].filter((i) => isLive(i.status as IncidentStatus)).map((i) => i.fingerprint),
   );
 
+  const byId = new Map([...byFingerprint.values()].map((i) => [i.id, i]));
+
   for (const { incident, finding, escalatedFrom } of touched) {
     const snapshot = toSnapshot(incident, alertSeverities.get(incident.id) ?? null);
+    const parentRow = incident.parent_incident_id ? byId.get(incident.parent_incident_id) : null;
     const decision = decideAlert(snapshot, {
       now,
-      suppressedBy: suppressorFor(incident.fingerprint, liveFingerprints),
+      suppressedBy:
+        suppressorFor(incident.fingerprint, liveFingerprints) ??
+        parentSuppressor(
+          { parentIncidentId: incident.parent_incident_id, service: incident.service },
+          parentRow
+            ? {
+                id: parentRow.id,
+                reference: parentRow.reference,
+                service: parentRow.service,
+                live: isLive(parentRow.status as IncidentStatus),
+              }
+            : null,
+        ),
     });
 
     if (!decision.notify) {
@@ -569,7 +593,7 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
         id: incident.id,
         reference: incident.reference,
         severity: incident.severity as Severity,
-        type: incident.category,
+        type: incident.fingerprint.split(":")[0] || incident.category,
         title: incident.title,
         eventCount: incident.event_count,
         firstSeen: new Date(ms(incident.first_seen)),

@@ -114,7 +114,9 @@ export default async function IncidentDetailPage({
                     >
                       {incident.parentReference}
                     </Link>
-                    {" — notifications for this incident were suppressed while the parent was open."}
+                    {incident.alertCount === 0
+                      ? " — no notification was sent for this incident while the parent was open."
+                      : " — correlated with the parent incident."}
                   </dd>
                 </div>
               )}
@@ -178,8 +180,8 @@ export default async function IncidentDetailPage({
           {/* ── Child incidents ────────────────────────────────────────── */}
           {children.length > 0 && (
             <Panel
-              title="Suppressed child incidents"
-              description="Opened while this incident explained them, so they were recorded without a second notification."
+              title="Related child incidents"
+              description="Opened while this incident was live. Children on the same service are recorded without a second notification; others still alert."
             >
               <ul className="space-y-2 text-sm">
                 {children.map((c) => (
