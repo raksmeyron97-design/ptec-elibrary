@@ -46,7 +46,7 @@ import {
 } from "@/lib/books/listing";
 import { HERO_PHOTO_PRELOADS } from "@/lib/books/hero-photo";
 import { plusJakarta } from "@/app/fonts";
-import "./books-motion.css";
+import "@/components/ui/books/listing/listing-motion.css";
 
 // The route renders per-request (it reads searchParams), but every Supabase
 // read is served from unstable_cache in lib/books-data.ts (tag: "books"),
@@ -130,7 +130,7 @@ export default async function BooksPage({
   const basePath = km ? "/km/books" : "/books";
   const num = (n: number) => listingNumber(n, locale);
 
-  // The band photo is a CSS background (books-motion.css); preload the same
+  // The band photo is a CSS background (listing-motion.css); preload the same
   // file under the same media query so it is fetched with the document.
   for (const p of HERO_PHOTO_PRELOADS) {
     preload(p.href, { as: "image", type: "image/avif", media: p.media, fetchPriority: "low" });
@@ -371,7 +371,7 @@ export default async function BooksPage({
                     }}
                   >
                     {toBookCardList(books).map((book, i) => (
-                      // The first page's cards rise in on load (books-motion.css).
+                      // The first page's cards rise in on load (listing-motion.css).
                       <li key={book.slug} className={requestedPage === 1 ? "eb-rise" : undefined} style={{ ["--eb-i" as string]: i }}>
                         <BookCard book={book} variant="listing" priority={i < 5} />
                       </li>

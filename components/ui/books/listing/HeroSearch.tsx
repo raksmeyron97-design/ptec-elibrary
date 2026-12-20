@@ -4,7 +4,7 @@
 //
 // The E-Books hero's search: a scope, a field, the `/` hint, one navy
 // button — white, inside a frosted frame that turns gold while focused
-// (books-motion.css → .eb-search-frame).
+// (listing-motion.css → .eb-search-frame).
 //
 // A real GET form to this listing, so it works before the app bundle arrives
 // or without it: the browser submits `q` together with the hidden filters

@@ -270,7 +270,7 @@ export default function BookCard({ book, variant = "browse", priority = false }:
 
   const listingCard = variant === "listing" ? (
     // Every hover, focus, press and entrance state of this card lives in
-    // books-motion.css (.eb-card and its parts), not in utilities here: a
+    // listing-motion.css (.eb-card and its parts), not in utilities here: a
     // utility sits in a later layer and would silently beat it.
     <article className="eb-card group relative flex h-full flex-col rounded-xl border bg-bg-surface p-2 in-data-[view=list]:flex-row in-data-[view=list]:gap-4">
       <Link

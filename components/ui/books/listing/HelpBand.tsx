@@ -2,7 +2,7 @@
 //
 // "Can't find the book you need?" — the full-bleed navy photo band at the
 // foot of the E-Books listing: the hero's photo behind a heavier
-// left-to-right wash (books-motion.css → .eb-help), and the two ways forward,
+// left-to-right wash (listing-motion.css → .eb-help), and the two ways forward,
 // asking a librarian (/contact, as the footer's "Ask a librarian") or
 // requesting the book (the acquisition dialog the hero also opens).
 

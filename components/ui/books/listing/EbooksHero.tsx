@@ -1,6 +1,6 @@
 // components/ui/books/listing/EbooksHero.tsx
 //
-// The E-Books hero: a full-bleed navy photo band (books-motion.css → .eb-band,
+// The E-Books hero: a full-bleed navy photo band (listing-motion.css → .eb-band,
 // .eb-hero) holding the breadcrumb, the title, the search and the department
 // pills. Server-rendered; only the search and the request button are islands.
 //

@@ -1,7 +1,9 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   E-Books listing (/books) — the photo bands and every keyframe and motion
-   rule the page uses, in one file (imported by ./page.tsx only, so no other
-   route pays for it). Design: docs/ebooks-redesign.
+   The listing pages — E-Books (/books) and the Physical Library catalog
+   (/catalogs) — share their photo bands and every keyframe and motion rule
+   here, in one file imported by those two pages only, so no other route pays
+   for it. Designs: docs/ebooks-redesign, docs/catalogs-redesign-assets.
+   /catalogs adds its own few rules in ./catalogs.css beside its page.
 
    The homepage's three rules (home-motion.css) hold here too:
 
