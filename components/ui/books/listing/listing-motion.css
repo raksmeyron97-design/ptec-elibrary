@@ -74,6 +74,14 @@
     }
   }
 
+  /* A band whose photo is a next/image (PhotoBand's `photo`, the catalog's):
+     no CSS background; the image fills the same box. It drifts with a
+     transform rather than background-position (see the motion block). */
+  .eb-band-photo.eb-band-photo--media {
+    background-image: none;
+    overflow: clip;
+  }
+
   .eb-band-veil {
     position: absolute;
     inset: 0;
@@ -373,6 +381,12 @@
     .eb-band-photo {
       animation: eb-drift 24s ease-in-out infinite alternate;
     }
+    .eb-band-photo.eb-band-photo--media {
+      animation: none;
+    }
+    .eb-band-photo--media > img {
+      animation: eb-drift-media 24s ease-in-out infinite alternate;
+    }
     .eb-glow {
       animation: eb-breathe 7s ease-in-out infinite;
     }
@@ -392,6 +406,10 @@
 @keyframes eb-drift {
   from { background-position: 50% 34%; }
   to { background-position: 50% 46%; }
+}
+@keyframes eb-drift-media {
+  from { transform: scale(1.06) translateY(-1.5%); }
+  to { transform: scale(1.06) translateY(1.5%); }
 }
 @keyframes eb-breathe {
   0%, 100% { opacity: 0.7; transform: scale(1); }

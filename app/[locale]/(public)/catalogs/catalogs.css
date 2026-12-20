@@ -1,0 +1,155 @@
+/* The Physical Library catalog (/catalogs) — the rules only this page needs.
+ *
+ * Everything shared with the E-Books listing — bands, pills, the search frame,
+ * the card's hover, the entrance motion — is in
+ * components/ui/books/listing/listing-motion.css. This file adds the
+ * catalog's veils, the availability switch, the call-number box and the
+ * borrowing tile's placement, and nothing else. Tokens only: the page
+ * follows the theme.
+ *
+ * Motion obeys the shared module's rule: only inside
+ * `prefers-reduced-motion: no-preference`, only transform, opacity and
+ * colour, and nothing that would hide content with JavaScript off.
+ */
+
+@layer components {
+  /* ── Hero veil ───────────────────────────────────────────────────────
+     Wide screens: navy wash heavy under the text column, light over the
+     shelves on the right, plus a bottom fade into plate under the pills.
+     Phones: the photo is a strip on top that fades into solid navy behind
+     the title. */
+  .cat-hero {
+    --eb-photo-h: 260px;
+    --eb-veil-mobile: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ptec-plate) 50%, transparent) 0,
+      color-mix(in srgb, var(--ptec-plate) 90%, transparent) 38%,
+      color-mix(in srgb, var(--ptec-plate) 96%, transparent) 100%
+    );
+    --eb-veil-desktop:
+      linear-gradient(180deg, transparent 55%, var(--ptec-plate) 100%),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ptec-plate) 95%, transparent) 0%,
+        color-mix(in srgb, var(--ptec-plate) 84%, transparent) 40%,
+        color-mix(in srgb, var(--ptec-plate) 45%, transparent) 66%,
+        color-mix(in srgb, var(--ptec-plate) 25%, transparent) 100%
+      );
+  }
+
+  /* ── Help band veil ─────────────────────────────────────────────── */
+  .cat-help {
+    --eb-veil-desktop: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 95%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 85%, transparent) 50%,
+      color-mix(in srgb, var(--ptec-plate) 60%, transparent) 100%
+    );
+  }
+
+  /* The borrowing tile's photo: shelves behind a heavy wash, so the white
+     line and the gold button keep their contrast whatever the crop. */
+  .cat-tile-veil {
+    background-image: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--ptec-plate) 96%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 88%, transparent) 55%,
+      color-mix(in srgb, var(--ptec-plate) 70%, transparent) 100%
+    );
+  }
+
+  /* ── Availability switch ────────────────────────────────────────────
+     A link drawn as a switch (role="switch"): 40×24 track, 18px knob that
+     slides 16px when on. */
+  .cat-switch-track {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 24px;
+    border-radius: 9999px;
+    background-color: var(--ptec-border-strong);
+  }
+  .cat-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background-color: var(--ptec-bg-surface);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--ptec-plate) 30%, transparent);
+  }
+  [aria-checked="true"] > .cat-switch-track {
+    background-color: var(--ptec-brand);
+  }
+  [aria-checked="true"] > .cat-switch-track::after {
+    transform: translateX(16px);
+  }
+
+  /* ── Call number ────────────────────────────────────────────────────
+     A dashed box that tints light indigo while its card is hovered. */
+  .cat-callno {
+    border: 1px dashed var(--ptec-border-strong);
+    background-color: var(--ptec-bg-app);
+  }
+  .eb-card:hover .cat-callno,
+  .eb-card:focus-within .cat-callno {
+    border-color: color-mix(in srgb, var(--ptec-brand) 35%, transparent);
+    background-color: var(--ptec-surface-brand-soft);
+  }
+
+  /* ── Borrowing tile ─────────────────────────────────────────────────
+     It fills the cells a non-full last row leaves empty, at every column
+     count the grid has. The page computes the span for each breakpoint
+     (--cb-span-N, 0 = the row is full and the tile is not drawn) and this
+     reads the one that applies. */
+  .cat-tile {
+    grid-column: span var(--cb-span-2, 2) / span var(--cb-span-2, 2);
+    display: var(--cb-show-2, flex);
+  }
+  @media (min-width: 40rem) {
+    .cat-tile {
+      grid-column: span var(--cb-span-3) / span var(--cb-span-3);
+      display: var(--cb-show-3);
+    }
+  }
+  @media (min-width: 48rem) {
+    .cat-tile {
+      grid-column: span var(--cb-span-4) / span var(--cb-span-4);
+      display: var(--cb-show-4);
+    }
+  }
+  @media (min-width: 64rem) {
+    .cat-tile {
+      grid-column: span var(--cb-span-3) / span var(--cb-span-3);
+      display: var(--cb-show-3);
+    }
+  }
+  @media (min-width: 80rem) {
+    .cat-tile {
+      grid-column: span var(--cb-span-4) / span var(--cb-span-4);
+      display: var(--cb-show-4);
+    }
+  }
+  @media (min-width: 85rem) {
+    .cat-tile {
+      grid-column: span var(--cb-span-5) / span var(--cb-span-5);
+      display: var(--cb-show-5);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cat-switch-track {
+    transition: background-color 0.2s;
+  }
+  .cat-switch-track::after {
+    transition: transform 0.2s var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+  .cat-callno {
+    transition:
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+}

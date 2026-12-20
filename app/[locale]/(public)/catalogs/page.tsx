@@ -8,7 +8,6 @@ import { pagedScan } from "@/lib/db/paged-scan";
 import CatalogCard from "@/components/ui/books/CatalogCard";
 import CatalogSearchForm from "@/components/ui/search/CatalogSearchForm";
 import RequestBookButton from "@/components/ui/books/RequestBookButton";
-import LibraryVisitStrip from "@/components/ui/books/LibraryVisitStrip";
 import LibraryAccountStrip from "@/components/ui/books/LibraryAccountStrip";
 import CatalogAvailabilityNotice from "@/components/ui/books/CatalogAvailabilityNotice";
 import { resolveLibraryStatus } from "@/lib/about/status";
@@ -38,6 +37,13 @@ import {
   type FacetSourceRow,
 } from "@/lib/catalogs/facets";
 import HubIntro from "@/components/seo/HubIntro";
+import CatalogHero from "@/components/ui/books/listing/CatalogHero";
+import VisitCard, { type VisitInfo } from "@/components/ui/books/listing/VisitCard";
+import { parseCatalogSubject, subjectPill } from "@/lib/catalogs/subject-label";
+import { listingNumber } from "@/lib/books/listing";
+import { plusJakarta } from "@/app/fonts";
+import "@/components/ui/books/listing/listing-motion.css";
+import "./catalogs.css";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 
 export const revalidate = 3600;
@@ -321,12 +327,17 @@ const fetchFacetCells = unstable_cache(
 );
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function buildHref(sp: SearchParams, overrides: Partial<SearchParams>) {
+/**
+ * A listing URL with `overrides` applied. Without `base` it is the
+ * locale-less path the locale-aware <Link> expects; the hero's pills
+ * navigate through FilterLink, which takes the prefixed `basePath`.
+ */
+function buildHref(sp: SearchParams, overrides: Partial<SearchParams>, base = "/catalogs") {
   const merged = { ...sp, ...overrides };
   const p = new URLSearchParams();
   Object.entries(merged).forEach(([k, v]) => { if (v) p.set(k, v); });
   const qs = p.toString();
-  return `/catalogs${qs ? `?${qs}` : ""}`;
+  return `${base}${qs ? `?${qs}` : ""}`;
 }
 
 function pillClass(active: boolean) {
@@ -354,7 +365,13 @@ export default async function CatalogsPage({
   searchParams: Promise<SearchParams>;
   params: Promise<{ locale: string }>;
 }) {
-  const [t, params, { locale }] = await Promise.all([getTranslations('catalogs'), searchParams, routeParams]);
+  const [params, { locale }] = await Promise.all([searchParams, routeParams]);
+  const otherLocale = locale === "km" ? "en" : "km";
+  const [t, tOther, tNav] = await Promise.all([
+    getTranslations("catalogs"),
+    getTranslations({ locale: otherLocale, namespace: "catalogs" }),
+    getTranslations("nav"),
+  ]);
   const basePath = locale === "km" ? "/km/catalogs" : "/catalogs";
   const query = listingQuery(params);
   const [{ books, total, page, facetCells }, catalogueCells, cfg, stats] = await Promise.all([
@@ -408,92 +425,117 @@ export default async function CatalogsPage({
   }
   const sortKey = query.sortKey;
   const searchedIn = query.scope === "all" ? null : t(`scope.${query.scope}`);
+  const km = locale === "km";
+  const num = (n: number) => listingNumber(n, locale);
+
+  // "Browse by subject": the Dewey classes ordered by how many records each
+  // holds, each pill a link that sets the one `category` parameter.
+  const subjectPills = categoryFacets
+    .slice()
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+    .map(({ value, count: n }) => ({
+      key: value,
+      label: subjectPill(parseCatalogSubject(value)),
+      count: n,
+      href: buildHref(params, { category: value, page: undefined }, basePath),
+      active: params.category === value,
+    }));
+
+  // Can I go there now? — the top bar's own status logic, server-seeded.
+  const visit: VisitInfo = {
+    initialStatus: resolveLibraryStatus(new Date(), cfg.hours.openingHoursSpec, cfg.hours.closures),
+    spec: [...cfg.hours.openingHoursSpec],
+    closures: cfg.hours.closures,
+    hours: km ? cfg.hours.km : cfg.hours.en,
+    address: km ? cfg.address.km : cfg.address.en,
+    mapHref: cfg.links.mapPlace,
+  };
+  const visitLabels = {
+    region: t("visitLabel"),
+    hours: t("visitHours"),
+    address: t("visitAddress"),
+    opensNewTab: tNav("opensNewTab"),
+  };
 
   return (
     <ClientNavWrapper>
       {/* The page's one JSON-LD document: the site graph (SEO Phase 4). */}
       <PageJsonLd />
-    <div className="min-h-screen bg-paper">
+    <div className={`${plusJakarta.variable} min-h-screen bg-bg-body font-ui`}>
+      <CatalogHero
+        locale={locale}
+        otherLocale={otherLocale}
+        labels={{
+          home: tNav("home"),
+          section: tNav("booksInLibrary"),
+          title: t("navTitle"),
+          eyebrow: tNav("booksInLibrary"),
+          otherTitle: tOther("navTitle"),
+          titleLead: t("heroTitleLead"),
+          titleKey: t("heroTitleKey"),
+          intro: t("heroIntro"),
+          countLine: stats?.physicalCatalogs ? t("heroCountLine", { count: num(stats.physicalCatalogs) }) : null,
+          browseBySubject: t("browseBySubject"),
+        }}
+        search={
+          catalogEmpty ? null : (
+            <CatalogSearchForm
+              action={basePath}
+              q={query.q}
+              scope={query.scope}
+              keep={{
+                category: params.category,
+                language: params.language,
+                availability: params.availability,
+                sort: params.sort,
+                size: params.size,
+              }}
+            />
+          )
+        }
+        visitCard={
+          <VisitCard
+            placement="hero"
+            locale={km ? "km" : "en"}
+            visit={visit}
+            labels={visitLabels}
+            account={
+              /* Loans, due dates and holds live in the Koha OPAC. On the
+                 landing view only: once a reader is searching or filtering,
+                 the results matter more, and every record page and the
+                 footer still link to the account. */
+              !hasFilters && page === 1 && <LibraryAccountStrip />
+            }
+          />
+        }
+        subjects={
+          catalogEmpty || subjectPills.length === 0
+            ? null
+            : {
+                all: {
+                  label: t("all"),
+                  count: facets ? facets.anyCategory : null,
+                  href: buildHref(params, { category: undefined, page: undefined }, basePath),
+                  active: !params.category,
+                },
+                pills: subjectPills,
+              }
+        }
+      />
 
-      {/* ── Header ── */}
-      <div className="border-b border-divider bg-bg-surface py-6">
-        <div className="page-container space-y-4">
-
-          {/* Title row */}
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="font-khmer-serif text-2xl font-bold text-text-heading">{t('title')}</h1>
-              <p className="mt-0.5 text-sm text-text-muted">
-                {t('subtitle')}
-              </p>
-              <HubIntro hub="catalogs" locale={locale} show={!hasFilters && page === 1} className="mt-3" />
-            </div>
-            {/* "0 books" with no context reads as broken — the empty state
-                below explains the situation instead. */}
-            {!catalogEmpty && countLabel && (
-              <p className="text-sm text-text-muted" aria-live="polite">
-                {countLabel}
-                {query.q && <> {t('resultsFor')} &ldquo;{query.q}&rdquo;</>}
-              </p>
-            )}
-          </div>
-
-          {/* Loans, due dates and holds live in the Koha OPAC. On the landing
-              view only, like the intro above: once a reader is searching or
-              filtering, the facets below matter more, and every record page
-              and the footer still link to the account. Shown even while the
-              catalogue is empty: a reader's account exists either way. */}
-          {!hasFilters && page === 1 && <LibraryAccountStrip />}
+      <div className="page-container space-y-4 pt-6">
+          <HubIntro hub="catalogs" locale={locale} show={!hasFilters && page === 1} />
+          {!catalogEmpty && countLabel && (
+            <p className="text-sm text-text-muted" aria-live="polite">
+              {countLabel}
+              {query.q && <> {t('resultsFor')} &ldquo;{query.q}&rdquo;</>}
+            </p>
+          )}
 
           {catalogEmpty ? null : (
           <>
-          {/* Can I go there now? — the empty state below carries the same
-              facts at length, so this only shows once there are records. */}
-          <LibraryVisitStrip
-            initialStatus={resolveLibraryStatus(new Date(), cfg.hours.openingHoursSpec, cfg.hours.closures)}
-            spec={[...cfg.hours.openingHoursSpec]}
-            closures={cfg.hours.closures}
-            locale={locale === "km" ? "km" : "en"}
-            mapHref={cfg.links.mapPlace}
-            directionsLabel={t("emptyVisitCta")}
-          />
-
           {/* The copy counts on every card below are not live yet. */}
           <CatalogAvailabilityNotice text={t("availabilityNotice")} />
-
-          <CatalogSearchForm
-            action={basePath}
-            q={query.q}
-            scope={query.scope}
-            keep={{
-              category: params.category,
-              language: params.language,
-              availability: params.availability,
-              sort: params.sort,
-              size: params.size,
-            }}
-          />
-
-          {/* Subject (category) facet */}
-          {categoryFacets.length > 0 && (
-            <div role="group" aria-label={t("facetSubject")} className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-              <Link href={buildHref(params, { category: undefined, page: undefined })}
-                 aria-current={!params.category ? "true" : undefined}
-                 className={pillClass(!params.category)}>
-                {t('all')}
-                {facets && count(facets.anyCategory)}
-              </Link>
-              {categoryFacets.map(({ value, count: n }) => (
-                <Link key={value}
-                   href={buildHref(params, { category: value, page: undefined })}
-                   aria-current={params.category === value ? "true" : undefined}
-                   className={pillClass(params.category === value)}>
-                  {value}
-                  {facets && count(n)}
-                </Link>
-              ))}
-            </div>
-          )}
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             {/* Language + availability */}
@@ -603,7 +645,6 @@ export default async function CatalogsPage({
           )}
           </>
           )}
-        </div>
       </div>
 
       {/* ── Grid ── */}
