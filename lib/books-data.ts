@@ -67,9 +67,17 @@ type SortDef = { column: string; ascending: boolean; keyset: boolean };
 // 5.0 and that mapRowToBook() deliberately ignores, so "highest rated" was
 // an order by a constant. A book with no reviews has a null average and sorts
 // last, which the keyset predicate already expects.
+//
+// `newest`/`oldest` order by UPLOAD time (`created_at`), not `published_at`.
+// For books `published_at` is the bibliographic publication date (0086), a
+// bare `date` usually holding only a year — so a book uploaded today but
+// printed in 2015 sank behind everything printed since, and the hundreds of
+// books sharing one `YYYY-01-01` were ordered by their random uuid. Readers
+// pressing "Newest" are asking what the library just added.
+// (is_published, created_at DESC) is already indexed.
 const SORT_MAP: Record<string, SortDef> = {
-  newest: { column: "published_at", ascending: false, keyset: true },
-  oldest: { column: "published_at", ascending: true, keyset: true },
+  newest: { column: "created_at", ascending: false, keyset: true },
+  oldest: { column: "created_at", ascending: true, keyset: true },
   views: { column: "view_count", ascending: false, keyset: true },
   downloads: { column: "download_count", ascending: false, keyset: true },
   rating: { column: "avg_rating", ascending: false, keyset: true },
@@ -77,7 +85,7 @@ const SORT_MAP: Record<string, SortDef> = {
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// published_at is a date/timestamp; only allow ISO-ish characters when the
+// created_at is a timestamp; only allow ISO-ish characters when the
 // value is inlined into an or() filter.
 const DATEISH_RE = /^[0-9T:.\-+Z ]+$/;
 
