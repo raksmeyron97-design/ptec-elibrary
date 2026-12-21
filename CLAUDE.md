@@ -241,6 +241,15 @@ motivated it is `docs/SECURITY_MONITORING_AUDIT.md`.
   audit entry at all, so brute force and credential stuffing had no observable
   signal. It also adds the login rate limit the form never had. OAuth stays
   client-side.
+- **A client block is a rate-limit answer, not a second gate** (plan 2.4, 0189
+  `security_blocks`). A public route passes `client: { headers, where }` to
+  `rateLimit()` and returns `blockedResponse(rl)` BEFORE logging
+  `rate_limited`; the lookup rides inside `check_rate_limit_and_block()`, one
+  round trip. Keyed by the daily `ip_hash`, so a block never outlives the UTC
+  day; placed only from an incident's own evidence (the browser sends an event
+  id, never a hash). Admin surfaces must never pass `client`: a mistaken block
+  has to be removable. `lib/security/block-boundary.test.ts` fails on a new
+  metered public route without it.
 - **What is NOT detected is stated, not hidden**: Cloudflare WAF/DDoS (no API
   token — the adapter is typed and the dashboard says "not configured", never
   a zero) and non-`/api` 404 probing (middleware is Edge, the 404 page is

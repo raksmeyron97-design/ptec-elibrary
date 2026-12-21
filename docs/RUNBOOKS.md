@@ -361,6 +361,16 @@ investigate — detection and recording continue.
   key, alert on scan-skips.
 
 ### I13 DDoS or abusive traffic — Sev 2 (Sev 1 if down)
+**First, when the alert names one or a few clients:** open the incident from
+the Telegram message (or `/admin/security/incidents`) → **Block client…** →
+pick the client and 1 hour, 6 hours or the rest of the day → confirm. Its next
+request is answered 429. Check that `rate_limited` events for the incident
+stop rising; `security_block_hit` events show the client still trying. Remove
+the block on `/admin/security` → Active blocks. Two things to know first: people
+behind one connection share one handle, and every block ends by 07:00 Phnom
+Penh time. If the storm comes from many clients, or the site itself is slow,
+skip this and go to Cloudflare: a block here still costs the server a request.
+
 Full playbook: `DDOS-PROTECTION.md`. Order: Cloudflare Under Attack Mode →
 `DDOS_MODE=1` env (no deploy needed) → `PDF_DOWNLOAD_LIMIT_STRICT=1` for
 download farming → targeted WAF rules (ASN/country/path) → IP blocks last.

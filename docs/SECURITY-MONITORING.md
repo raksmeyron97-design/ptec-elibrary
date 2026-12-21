@@ -341,8 +341,7 @@ their name.
 is a top client, Block client. Each opens the incident page with `?action=`,
 which opens a confirm dialog. **Nothing happens on page load**: a URL can be
 previewed, forwarded or reloaded. The confirming click runs the same guarded,
-audited server action as the page's own controls. Block client shows a "coming
-in the next release" notice for now. Buttons are left out when the site URL is
+audited server action as the page's own controls. Buttons are left out when the site URL is
 not https, because Telegram rejects the whole message otherwise. An admin who
 is signed out lands on the login page and has to tap the button again.
 
@@ -433,6 +432,51 @@ incident (§41 of the brief — the monitoring monitors itself).
 
 ---
 
+### Blocking a client
+
+An administrator can refuse one client for 1 hour, 6 hours or the rest of the
+day, from an incident page (or the alert's Block client button). The list of
+active blocks, each with **Remove**, is on `/admin/security`.
+
+- **Who can be blocked.** One of the five busiest clients in that incident's
+  evidence, seen today. The browser sends the id of a recorded event and the
+  server reads the client from it, so the console cannot block an arbitrary
+  visitor. The connection the administrator is using is refused, because a
+  campus usually shares one address.
+- **How long.** Never past 07:00 Phnom Penh time (00:00 UTC). The key is the
+  daily client hash, which changes then; `security_blocks` (migration 0189)
+  has a CHECK that says so.
+- **Where it applies.** Every rate-limited public route: search, suggestions,
+  files, downloads, full-text PDFs, citations, exports, OAI-PMH, the contact
+  form and public sign-in. The answer is 429 with `Retry-After` and one plain
+  sentence. **It does not apply to** the admin panel, admin sign-in and the
+  second factor (a mistaken block must be removable), a signed-in reader's own
+  data, the AI assistant (per-account quota), or ordinary pages, which are
+  prerendered and never reach the limiter.
+- **How it is checked.** Inside the rate-limit call itself:
+  `check_rate_limit_and_block()` looks the block up and counts the request in
+  one round trip. Nothing is cached, so adding or removing a block takes
+  effect on the client's next request. A blocked request spends no quota.
+- **Who is never refused.** A search crawler that passes the DNS proof in
+  `lib/security/crawler.ts`, and any address in `SECURITY_BLOCK_ALLOWLIST`. The
+  allow-list is compared with the address before it is hashed and is never
+  stored. The console cannot tell that a handle belongs to an allow-listed
+  address, so such a block can be placed; it has no effect.
+- **What is recorded.** `security_block_added` and `security_block_removed`,
+  each beside an `admin_audit_log` row, and `security_block_hit`: the first
+  refused request, then at most one event per client per
+  `SECURITY_BLOCK_HIT_LOG_SECONDS` with the number since the last. Hits after
+  the last event of a client that goes quiet are not reported. None of them
+  opens an incident or feeds a spike.
+- **What it does to the incident.** Blocked requests are no longer rate-limit
+  refusals, so the incident can recover while the client is still trying. The
+  recovery message then says how many clients are still blocked and until when.
+- **When the database is down** blocks are not enforced and the in-memory
+  limiter still applies.
+
+Turn the whole feature off with `SECURITY_BLOCKING_ENABLED=false`. Existing
+blocks then stop applying at once and can still be removed.
+
 ## 10. Configuration
 
 Every value is an environment variable with a safe default, listed in
@@ -515,6 +559,8 @@ continue; deliveries are recorded as `skipped` with the reason.
 | `lib/security/notify/format.phase2.test.ts` | Every incident type has a Khmer and an English summary and a next step; each language passes the privacy gate |
 | `lib/security/notify/topics.test.ts` | Topic routing and the main-chat fallback in the app and the CLI; every workflow names a topic |
 | `lib/security/notify/digest.test.ts`, `digest-run.integration.test.ts` | Digest content, one per day, retry after a failed send, nothing sent when a read fails |
+| `lib/security/block-policy.test.ts`, `blocks.integration.test.ts` | A block's life: add, enforce, expire with the hash day, remove; allow-list and verified crawlers never refused; a blocked request never reaches the search; bounded hit events |
+| `lib/security/block-boundary.test.ts` | Every metered public route asks about blocks; no admin surface does |
 | `lib/security/sink.test.ts` | Batching, buffer bounds, degradation, no raw IPs |
 | `lib/security/incidents.integration.test.ts` | The whole pipeline against an in-memory PostgREST double, including the twelve-failing-probes scenario |
 | `lib/security/incidents.probe.test.ts` | The same against a REAL Postgres — opt-in with `SECURITY_PROBE=1` |
