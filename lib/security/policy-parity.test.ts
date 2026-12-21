@@ -202,6 +202,7 @@ describe("the server-only sink stays inverted", () => {
       "lib/security/incident-policy.ts",
       "lib/security/config.ts",
       "lib/security/notify/format.ts",
+      "lib/security/notify/digest.ts",
     ]) {
       // Match IMPORT STATEMENTS, not prose — these files document their own
       // purity rules in their headers, and a substring search would flag the

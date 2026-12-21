@@ -82,6 +82,8 @@ install -m 644 "$SRC/deploy/ptec-db-backup.service"       "$UNIT_DIR/"
 install -m 644 "$SRC/deploy/ptec-db-backup.timer"         "$UNIT_DIR/"
 install -m 644 "$SRC/deploy/ptec-security-scan.service" "$UNIT_DIR/"
 install -m 644 "$SRC/deploy/ptec-security-scan.timer"   "$UNIT_DIR/"
+install -m 644 "$SRC/deploy/ptec-security-digest.service" "$UNIT_DIR/"
+install -m 644 "$SRC/deploy/ptec-security-digest.timer"   "$UNIT_DIR/"
 chmod +x "$SRC/deploy/security-scan.sh"
 chmod +x "$SRC/deploy/deploy.sh"
 systemctl daemon-reload
@@ -93,9 +95,12 @@ echo "    deploy timer enabled"
 if grep -qE '^CRON_SECRET=.+' "$SRC/.env"; then
   systemctl enable --now ptec-security-scan.timer
   echo "    security-scan timer enabled (every 5 min, docs/SECURITY-MONITORING.md)"
+  systemctl enable --now ptec-security-digest.timer
+  echo "    security-digest timer enabled (daily 08:00 Phnom Penh)"
 else
-  warn "CRON_SECRET not set in .env — security-scan timer installed but NOT enabled."
-  warn "Set it, then: sudo systemctl enable --now ptec-security-scan.timer"
+  warn "CRON_SECRET not set in .env — security-scan and security-digest timers"
+  warn "installed but NOT enabled. Set it, then:"
+  warn "  sudo systemctl enable --now ptec-security-scan.timer ptec-security-digest.timer"
 fi
 
 # The nightly file backup only makes sense once its paths are configured —

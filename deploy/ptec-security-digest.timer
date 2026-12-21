@@ -1,0 +1,16 @@
+# 08:00 in Phnom Penh, every day. Monday's digest also covers the week.
+#
+# Persistent=true: a digest missed because the box was off is sent on the next
+# boot. The GitHub backstop at 08:30 may have sent it already; the app checks,
+# so there is never a second one.
+
+[Unit]
+Description=PTEC e-Library daily security digest at 08:00
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 Asia/Phnom_Penh
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

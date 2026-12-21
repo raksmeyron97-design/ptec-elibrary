@@ -510,7 +510,7 @@ function incidentUrl(baseUrl: string, reference: string): string {
 }
 
 /** One "Label: value" line. Compact — Telegram is read on a phone (§40). */
-function row(label: string, value: string): string {
+export function row(label: string, value: string): string {
   return `<b>${escapeHtml(label)}</b> ${escapeHtml(value)}`;
 }
 

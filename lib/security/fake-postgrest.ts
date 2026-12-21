@@ -87,6 +87,10 @@ class Query implements PromiseLike<{ data: any; error: any }> {
     this.filters.push((r) => String(r[column]) >= value);
     return this;
   }
+  lt(column: string, value: string) {
+    this.filters.push((r) => String(r[column]) < value);
+    return this;
+  }
   order(column: string, opts?: { ascending?: boolean }) {
     this.orderBy.push({ column, ascending: opts?.ascending ?? true });
     return this;

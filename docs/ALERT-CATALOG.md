@@ -12,8 +12,8 @@ owner, **DIR** = library director._
 |---|---|---|---|
 | **1** | Critical outage or confirmed compromise (site down, DB down, admin account breached) | Act immediately, any hour | Telegram (push to WL's phone) |
 | **2** | Major degradation or high security risk (storage down, auth failures spike, backups failing) | Same working day | Telegram + GitHub email |
-| **3** | Partial degradation or operational issue (one route erroring, disk 80 %, noisy captcha) | Next working day / ticket | Email |
-| **4** | Warning or maintenance item (CSP novelty, cert < 30 d, drift) | Weekly review | Dashboard/digest |
+| **3** | Partial degradation or operational issue (one route erroring, disk 80 %, noisy captcha) | Next working day / ticket | Daily digest + dashboard |
+| **4** | Warning or maintenance item (CSP novelty, cert < 30 d, drift) | Weekly review | Daily digest + dashboard |
 
 ## Delivery channels (what actually fires, updated 2026-08-31)
 
@@ -48,10 +48,15 @@ All four use the same severity tags, HTML escaping and dual UTC + Phnom Penh
 timestamps; `lib/security/notify/format.test.ts` reads the CLI's source and
 fails if they drift apart.
 
+**Topics.** Each sender names a topic (Security, Uptime, SEO, Digest), so SEO
+checks can be muted without muting attacks. Unset topics mean the main chat.
+Setup: `SECURITY-MONITORING.md` §9.
+
 GitHub's "workflow failed" email to the repo owner remains the backstop when
 Telegram itself is down — and a run of failed deliveries with no successes
 opens an `alert-pipeline-degraded` incident, so a silently broken channel is
-itself alertable. Sev 3/4 stay dashboard/digest (`SECURITY_ALERT_MIN_SEVERITY`
+itself alertable. Sev 3/4 are listed in the 08:00 digest and on the dashboard,
+never pushed one by one (`SECURITY_ALERT_MIN_SEVERITY`
 enforces it in one place), with one exception: a rate-limit storm downgraded to
 Sev 3 is sent once without a sound (rule below). Do not push others to Telegram, or rule 5 (baseline
 reviews) will be retuning it within a month.

@@ -396,6 +396,31 @@ set, every message goes to the main chat.
 If a topic is deleted or its id is wrong, all three senders resend that message
 to the main chat. A mistake here costs tidiness, never an alert.
 
+### Daily and weekly digest
+
+Every day at 08:00 Phnom Penh one message covers the calendar day before: new
+incidents by severity, every Sev 3 and Sev 4 incident by reference, the most
+targeted routes, the top client pattern, what is still open, and how many
+alerts were sent or failed. Monday's message adds the last seven days against
+the seven before, the median time to acknowledge, and any alert that fired more
+than three times with nobody acting on it: the candidates for retuning
+(catalog hygiene rule 5).
+
+- **It is sent on quiet days too.** A morning without a digest means something
+  is broken.
+- **Two schedulers, one message.** `deploy/ptec-security-digest.timer` runs on
+  the box at 08:00; `cron.yml` calls the same route at 08:30 as the backstop.
+  `/api/cron/security-digest` looks for today's sent `digest` row in
+  `alert_deliveries` before doing anything, so the second caller finds nothing
+  to do. A failed send leaves no such row and is tried again.
+- **It never guesses.** If any table cannot be read, nothing is sent and the
+  route answers 500. An outage must not read as "no incidents".
+- "Nobody acted" means no acknowledgement and no `admin_audit_log` row for any
+  of those incidents.
+
+Check the timer with `systemctl list-timers ptec-security-digest.timer`, and
+its last run with `journalctl -u ptec-security-digest.service -n 20`.
+
 ### If Telegram fails
 
 The incident is already persisted; every attempt is
@@ -461,8 +486,8 @@ is green is a bug; the banner always carries its reason.
 6. Close with a note. An incident closed with no word about why teaches
    nothing at the next review.
 
-**Monthly (catalog hygiene rule 5)** — retune anything that fired more than
-three times without action. Raise the threshold in the environment or fix the
+**Weekly (catalog hygiene rule 5)** — Monday's digest names anything that fired
+more than three times without action. Retune it. Raise the threshold in the environment or fix the
 root cause; never mute the channel.
 
 **Verify the alert path** any time: `node scripts/ops/alert-telegram.mjs --test`.
@@ -487,6 +512,9 @@ continue; deliveries are recorded as `skipped` with the reason.
 | `lib/security/detect.test.ts` | The false-positive contract first; every detector's threshold; suppression; correlation |
 | `lib/security/incident-policy.test.ts` | Dedupe, escalation, cooldown, recovery-once, the state machine |
 | `lib/security/notify/format.test.ts` | Nine leak classes refused; CLI parity; message content |
+| `lib/security/notify/format.phase2.test.ts` | Every incident type has a Khmer and an English summary and a next step; each language passes the privacy gate |
+| `lib/security/notify/topics.test.ts` | Topic routing and the main-chat fallback in the app and the CLI; every workflow names a topic |
+| `lib/security/notify/digest.test.ts`, `digest-run.integration.test.ts` | Digest content, one per day, retry after a failed send, nothing sent when a read fails |
 | `lib/security/sink.test.ts` | Batching, buffer bounds, degradation, no raw IPs |
 | `lib/security/incidents.integration.test.ts` | The whole pipeline against an in-memory PostgREST double, including the twelve-failing-probes scenario |
 | `lib/security/incidents.probe.test.ts` | The same against a REAL Postgres — opt-in with `SECURITY_PROBE=1` |
