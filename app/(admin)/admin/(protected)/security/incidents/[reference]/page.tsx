@@ -12,6 +12,7 @@ import {
   SeverityBadge,
 } from "../../_components/security-ui";
 import IncidentActions from "./IncidentActions";
+import { profileFacts, readIncidentLinkAction, refusedByFor } from "@/lib/security/notify/format";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 export const dynamic = "force-dynamic";
@@ -34,8 +35,10 @@ export const metadata: Metadata = {
  */
 export default async function IncidentDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ reference: string }>;
+  searchParams: Promise<{ action?: string | string[] }>;
 }) {
   await requireRouteAccess("security.incident");
 
@@ -44,6 +47,8 @@ export default async function IncidentDetailPage({
   if (!detail) notFound();
 
   const { incident, events, deliveries, audit, children } = detail;
+  // From an alert's button. Opens a dialog; never performs the action.
+  const initialAction = readIncidentLinkAction((await searchParams).action);
 
   return (
     <div className="p-6">
@@ -123,6 +128,27 @@ export default async function IncidentDetailPage({
             </dl>
           </Panel>
 
+          {/* ── Attacker summary ───────────────────────────────────────── */}
+          <Panel
+            title="Attacker summary"
+            description="The same facts as the Telegram alert. A client is a four-character handle that changes every day — never an address."
+          >
+            {incident.profile ? (
+              <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+                {profileFacts(incident.profile, refusedByFor(incident.type)).map((f) => (
+                  <div key={f.label}>
+                    <dt className="text-xs text-text-muted">{f.label}</dt>
+                    <dd className="text-text-body">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm text-text-muted">
+                No summary was recorded for this incident.
+              </p>
+            )}
+          </Panel>
+
           {/* ── Correlated events ──────────────────────────────────────── */}
           <Panel
             title="Correlated events"
@@ -140,13 +166,14 @@ export default async function IncidentDetailPage({
               <p className="text-sm text-text-muted">No individual events are attached.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[48rem] text-sm">
+                <table className="w-full min-w-[54rem] text-sm">
                   <caption className="sr-only">Events correlated to this incident</caption>
                   <thead>
                     <tr className="border-b border-divider text-left text-xs uppercase tracking-wide text-text-muted">
                       <th scope="col" className="py-2 pr-3 font-medium">When</th>
                       <th scope="col" className="py-2 pr-3 font-medium">Type</th>
                       <th scope="col" className="py-2 pr-3 font-medium">Where</th>
+                      <th scope="col" className="py-2 pr-3 font-medium">Client</th>
                       <th scope="col" className="py-2 pr-3 font-medium">Result</th>
                       <th scope="col" className="py-2 pr-3 font-medium">Request</th>
                       <th scope="col" className="py-2 font-medium">Detail</th>
@@ -160,6 +187,14 @@ export default async function IncidentDetailPage({
                         </td>
                         <td className="py-2 pr-3 font-mono text-xs text-text-body">{e.type}</td>
                         <td className="py-2 pr-3 font-mono text-xs text-text-body">{e.where}</td>
+                        <td className="whitespace-nowrap py-2 pr-3 text-xs text-text-body">
+                          <span className="font-mono">{e.client ?? "—"}</span>
+                          {(e.uaFamily || e.country) && (
+                            <span className="block text-text-muted">
+                              {[e.uaFamily, e.country].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
+                        </td>
                         <td className="py-2 pr-3">
                           <StatusBadge tone={e.result === "success" ? "danger" : "neutral"}>
                             {e.result}
@@ -207,6 +242,7 @@ export default async function IncidentDetailPage({
             status={incident.status}
             silencedUntil={incident.silencedUntil}
             silenced={incident.silenced}
+            initialAction={initialAction}
           />
 
           <Panel
@@ -215,8 +251,9 @@ export default async function IncidentDetailPage({
           >
             {deliveries.length === 0 ? (
               <p className="text-sm text-text-muted">
-                No notification was attempted — this incident is below the Telegram threshold
-                (Sev 3 and Sev 4 stay on the dashboard).
+                {incident.quiet
+                  ? "No notification was attempted yet. A rate-limit storm downgraded to Sev 3 is sent once, without a sound."
+                  : "No notification was attempted — this incident is below the Telegram threshold (Sev 3 and Sev 4 stay on the dashboard)."}
               </p>
             ) : (
               <ul className="divide-y divide-divider text-xs">

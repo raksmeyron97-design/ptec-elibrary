@@ -52,7 +52,8 @@ GitHub's "workflow failed" email to the repo owner remains the backstop when
 Telegram itself is down — and a run of failed deliveries with no successes
 opens an `alert-pipeline-degraded` incident, so a silently broken channel is
 itself alertable. Sev 3/4 stay dashboard/digest (`SECURITY_ALERT_MIN_SEVERITY`
-enforces it in one place) — do not push them to Telegram, or rule 5 (baseline
+enforces it in one place), with one exception: a rate-limit storm downgraded to
+Sev 3 is sent once without a sound (rule below). Do not push others to Telegram, or rule 5 (baseline
 reviews) will be retuning it within a month.
 
 ## Availability & infrastructure
@@ -110,7 +111,7 @@ for an all-clear.
 | cron-secret-guessing | Someone probing job endpoints | `evt:security` `cron_auth_failed` | any | 2 | WL | own misconfig (first 24 h after deploy) | rotate CRON_SECRET | §I10 | none for 24 h |
 | malware-upload | Infected file blocked (or missed) | `virus_scan_blocked` / VirusTotal hit | any | 2 | WL | none | §I12; DIR if published file affected | §I12 | file removed + rescan clean |
 | captcha-storm | Bot campaign on forms | `captcha_failed` | > 50/h | 3 | WL | none | DDOS playbook | DDOS-PROTECTION.md | < 10/h |
-| rate-limit-storm | Abuse/download farming | `rate_limited` | > 100/h | 2 | WL | announced load test | DDOS playbook / strict env switches | §I13 | < 20/h |
+| rate-limit-storm | Abuse/download farming | `rate_limited` | > 100/h | 2; search and catalogue 3 → 2 → 1 by the rule below | WL | announced load test | DDOS playbook / strict env switches | §I13 | < 20/h |
 | waf-spike | Edge attack traffic | Cloudflare Security Events *(no source — needs a read-only API token; adapter is typed and ready)* | 10× baseline | 3 → 2 sustained | WL | none | Under Attack Mode | DDOS-PROTECTION.md | baseline 2 h |
 | brute-force | Password guessing against one account | `login_failed` (server-side login proxy) | 10 per account / 15 min | 2 | WL | none | §I8; §I9 if admin | §I8 | 30 min quiet |
 | credential-stuffing | One client testing many accounts | `login_failed` grouped by client hash | 5 distinct accounts / 15 min | 2 | WL | none | §I8 | §I8 | 30 min quiet |
@@ -124,9 +125,25 @@ for an all-clear.
 | csp-novel-violation | New injection vector or regression | `/api/csp-report` distinct directive+URI | first occurrence of a new pair | 4 | WL | known-noisy extensions list | — | SECURITY-HEADERS.md | triaged |
 | dependency-vuln | Vulnerable prod dependency | CI `npm audit` + dependency-review | high/critical | 3 | WL | accepted-risk list (documented) | — | §M5 | CI green |
 | secret-in-history | Committed secret | gitleaks CI | any | 1 | WL | none | rotate first, then rewrite | §I10 | rotated + scan clean |
-| security-spike | One event type bursting (stuffing, scraping) | `evt:security` `security_spike` (in-process detector, `lib/security-log.ts`) | any (detector already thresholds at 20/min/type; `SECURITY_SPIKE_THRESHOLD` tunes) | 2 | WL | announced load test | matching playbook for the underlying type | §I8/§I13 | no spike events 2 h |
+| security-spike | One event type bursting (stuffing, scraping) | `evt:security` `security_spike` (in-process detector, `lib/security-log.ts`) | any, one incident per type; not sent while a durable incident on the same service counts that type (detector already thresholds at 20/min/type; `SECURITY_SPIKE_THRESHOLD` tunes) | 2 | WL | announced load test | matching playbook for the underlying type | §I8/§I13 | no spike events 2 h |
 | rate-limiter-degraded | DB rate limiter erroring — limits running on in-memory fallback | `evt:security` `rate_limiter_degraded` (1/min heartbeat per instance) | any sustained (2+ in 10 min) | 2 | WL | during a declared db incident (child of dependency-degraded) | Supabase support | §I2 | none for 30 min |
 | lockdown-active | Emergency lockdown refusing requests | `evt:security` `lockdown_blocked` | any (info while a lockdown is declared; Sev 1 if NO lockdown was declared — switch set unexpectedly) | 3 / 1 | WL | declared incident window | DIR if undeclared | SECURITY_DEFENSE_IN_DEPTH.md §Lockdown | switches cleared |
+
+### Rate-limit storm severity
+
+Owner decision, 2026-12-20. Applies to **search and catalogue** routes only;
+downloads, auth and admin are not downgraded.
+
+- **Sev 3**, one message without a sound: at least 95 % refused by the rate
+  limiter, no limiter degradation, no outage or dependency failure recorded,
+  fewer than 50 distinct clients.
+- **Sev 2**: any of those fails, or the storm passes 5 × the threshold (500
+  refusals in the window), or lasts more than 2 hours.
+- **Sev 1**, on any route: the rate limiter is degraded to its in-memory
+  fallback, or an outage was recorded during the storm.
+
+A storm the size of 2026-12-20 is past 500 refusals and still pages as Sev 2.
+Tunables: SECURITY-MONITORING.md §10.
 
 ## Hygiene rules (anti-fatigue)
 

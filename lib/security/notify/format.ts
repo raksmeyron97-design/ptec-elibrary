@@ -136,29 +136,47 @@ export interface RelatedIncident {
 }
 
 /**
- * The attacker-summary rows. Counts, shares, closed-list labels, validated
- * country codes and a four-character client handle — nothing else can reach
- * here, because the profile was re-validated by `readProfile()`.
+ * The attacker summary as label/value pairs — ONE definition, rendered as text
+ * rows in Telegram and as a definition list on the incident page, so the two
+ * cannot describe the same incident differently. Counts, shares, closed-list
+ * labels, validated country codes and a four-character client handle — nothing
+ * else can reach here, because the profile was re-validated by `readProfile()`.
  */
-export function profileRows(profile: AttackerProfile, refusedBy: string): string[] {
-  const rows: string[] = [];
+export function profileFacts(
+  profile: AttackerProfile,
+  refusedBy: string,
+): { label: string; value: string }[] {
+  const facts: { label: string; value: string }[] = [];
   if (profile.distinctClients > 0) {
     const top =
       profile.topClientShare !== null && profile.topClientHandle
         ? ` · top client ${formatShare(profile.topClientShare)} (${profile.topClientHandle})`
         : "";
-    rows.push(row("Clients", `${profile.distinctClients} distinct${top}`));
+    facts.push({ label: "Clients", value: `${profile.distinctClients} distinct${top}` });
   }
-  rows.push(row("Rate", `peak ${formatRate(profile.peakPerMinute)}/min · avg ${formatRate(profile.avgPerMinute)}/min`));
+  facts.push({
+    label: "Rate",
+    value: `peak ${formatRate(profile.peakPerMinute)}/min · avg ${formatRate(profile.avgPerMinute)}/min`,
+  });
   if (profile.uaFamilies.length) {
-    rows.push(row("Agents", profile.uaFamilies.map((f) => `${f.label} ${formatShare(f.share)}`).join(", ")));
+    facts.push({
+      label: "Agents",
+      value: profile.uaFamilies.map((f) => `${f.label} ${formatShare(f.share)}`).join(", "),
+    });
   }
   if (profile.countries.length) {
-    rows.push(row("Origin", profile.countries.map((c) => `${c.code} ${formatShare(c.share)}`).join(", ")));
+    facts.push({
+      label: "Origin",
+      value: profile.countries.map((c) => `${c.code} ${formatShare(c.share)}`).join(", "),
+    });
   }
-  rows.push(row("Pattern", PATTERN_LABEL[profile.pattern]));
-  rows.push(row("Refused", `${formatShare(profile.refusedShare)} ${refusedBy}`));
-  return rows;
+  facts.push({ label: "Pattern", value: PATTERN_LABEL[profile.pattern] });
+  facts.push({ label: "Refused", value: `${formatShare(profile.refusedShare)} ${refusedBy}` });
+  return facts;
+}
+
+export function profileRows(profile: AttackerProfile, refusedBy: string): string[] {
+  return profileFacts(profile, refusedBy).map((f) => row(f.label, f.value));
 }
 
 /** Who refused the evidence, in words that claim no more than happened. */
@@ -306,7 +324,7 @@ export function buildRecoveryMessage(input: RecoveryMessageInput): string {
       ? [
           row("Peak rate", `${formatRate(p.peakPerMinute)}/min`),
           ...(p.distinctClients > 0 ? [row("Clients", `${p.distinctClients} distinct`)] : []),
-          row("Refused", `${formatShare(p.refusedShare)} of requests were ${refusedByFor(input.type)}`),
+          row("Refused", `${formatShare(p.refusedShare)} of recorded events were ${refusedByFor(input.type)}`),
         ]
       : []),
     ...(input.acknowledged
@@ -349,6 +367,11 @@ function localTime(date: Date): string {
 /** The actions an alert links to. Each opens a CONFIRM dialog — never acts. */
 export const INCIDENT_LINK_ACTIONS = ["acknowledge", "silence", "block"] as const;
 export type IncidentLinkAction = (typeof INCIDENT_LINK_ACTIONS)[number];
+
+/** Validate `?action=` from a URL. Anything unrecognised opens nothing. */
+export function readIncidentLinkAction(value: unknown): IncidentLinkAction | null {
+  return (INCIDENT_LINK_ACTIONS as readonly unknown[]).includes(value) ? (value as IncidentLinkAction) : null;
+}
 
 export interface InlineKeyboard {
   inline_keyboard: { text: string; url: string }[][];

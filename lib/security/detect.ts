@@ -631,7 +631,7 @@ export function stormSeverity(input: {
   const factor = rateLimitStormEscalateFactor();
   const escalateMs = rateLimitStormEscalateSeconds() * 1000;
   if (input.refusedShare < rateLimitStormRefusedRatio()) {
-    return { severity: 2, quiet: false, why: `Only ${pct} % of the storm's requests were refused: Sev 2.` };
+    return { severity: 2, quiet: false, why: `Only ${pct} % of the recorded events from the storm's clients were refused: Sev 2.` };
   }
   if (input.distinctClients >= distributedClientThreshold()) {
     return { severity: 2, quiet: false, why: `${input.distinctClients} distinct clients (distributed): Sev 2.` };

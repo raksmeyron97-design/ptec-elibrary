@@ -215,7 +215,7 @@ describe("the 2026-12-20 search storm, fully refused (replay, Phase 1)", () => {
     const recovery = sends()[2];
     expect(recovery.body.text).toContain("✅ SECURITY INCIDENT RECOVERED");
     expect(recovery.body.text).toContain("No further events");
-    expect(recovery.body.text).toContain("of requests were refused by the rate limiter");
+    expect(recovery.body.text).toContain("of recorded events were refused by the rate limiter");
     expect(recovery.body.text).toContain("<b>Peak rate</b>");
     expect(recovery.body.text).toContain("<b>Clients</b> 1 distinct");
     expect(recovery.body.reply_parameters).toEqual({ message_id: original, allow_sending_without_reply: true });

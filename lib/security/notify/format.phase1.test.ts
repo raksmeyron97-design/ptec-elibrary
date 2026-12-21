@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildIncidentKeyboard,
+  readIncidentLinkAction,
   buildIncidentMessage,
   buildRecoveryMessage,
   checkSafeForTelegram,
@@ -174,7 +175,7 @@ describe("recovery message (1.7)", () => {
     expect(recovery).toContain("<b>Duration</b> 44m 0s");
     expect(recovery).toContain("<b>Peak rate</b> 42/min");
     expect(recovery).toContain("<b>Clients</b> 3 distinct");
-    expect(recovery).toContain("<b>Refused</b> 100 % of requests were refused by the rate limiter");
+    expect(recovery).toContain("<b>Refused</b> 100 % of recorded events were refused by the rate limiter");
     expect(recovery).toContain("<b>Acknowledged by</b> an admin at 18:02");
   });
 
@@ -227,5 +228,14 @@ describe("URL buttons (1.8)", () => {
   it("button URLs pass the privacy gate", () => {
     const k = buildIncidentKeyboard({ baseUrl: BASE.baseUrl, reference: "SEC-20261220-001", hasTopClient: true });
     expect(checkSafeForTelegram(JSON.stringify(k))).toEqual({ safe: true });
+  });
+});
+
+describe("?action= is validated against the closed list", () => {
+  it("reads the three known actions and nothing else", () => {
+    expect(["acknowledge", "silence", "block"].map(readIncidentLinkAction)).toEqual(["acknowledge", "silence", "block"]);
+    for (const bad of ["resolve", "", "ACKNOWLEDGE", ["acknowledge"], undefined, null]) {
+      expect(readIncidentLinkAction(bad)).toBeNull();
+    }
   });
 });

@@ -214,7 +214,7 @@ describe("rate-limit storm severity (1.3)", () => {
     );
     const finding = stormFinding([...events, ...allowed]);
     expect(finding?.severity).toBe(2);
-    expect(finding?.detectionReason).toContain("Only 80 % of the storm's requests were refused");
+    expect(finding?.detectionReason).toContain("Only 80 % of the recorded events from the storm's clients were refused");
   });
 
   it("a distributed storm (≥ 50 distinct clients) is never downgraded", () => {
