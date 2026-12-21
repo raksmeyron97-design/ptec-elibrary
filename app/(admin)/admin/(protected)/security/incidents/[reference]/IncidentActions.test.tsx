@@ -17,6 +17,7 @@ const actions = vi.hoisted(() => ({
   resolveIncident: vi.fn(async () => ({ success: true })),
   silenceIncident: vi.fn(async () => ({ success: true })),
   unsilenceIncident: vi.fn(async () => ({ success: true })),
+  blockClient: vi.fn(async () => ({ success: true })),
 }));
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 
@@ -27,10 +28,26 @@ vi.mock("next/navigation", () => ({
 }));
 
 import IncidentActions from "./IncidentActions";
+import type { BlockCandidate } from "@/lib/security/blocks";
+
+const candidate = (over: Partial<BlockCandidate> = {}): BlockCandidate => ({
+  eventId: 11,
+  handle: "#a3f9",
+  events: 1204,
+  uaFamily: "python-requests",
+  country: "SG",
+  unavailable: null,
+  ...over,
+});
 
 const REF = "SEC-2026-12-21-001";
 
-function open(initialAction: IncidentLinkAction | null, status: IncidentStatus = "open", silenced = false) {
+function open(
+  initialAction: IncidentLinkAction | null,
+  status: IncidentStatus = "open",
+  silenced = false,
+  blocking: { enabled: boolean; candidates: BlockCandidate[] } = { enabled: true, candidates: [candidate()] },
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <IncidentActions
@@ -39,6 +56,7 @@ function open(initialAction: IncidentLinkAction | null, status: IncidentStatus =
         silenced={silenced}
         silencedUntil={silenced ? "2026-12-21T10:00:00Z" : null}
         initialAction={initialAction}
+        blocking={blocking}
       />
     </NextIntlClientProvider>,
   );
@@ -85,10 +103,38 @@ describe("?action= opens a dialog and never acts on load", () => {
     expectNothingActed();
   });
 
-  it("block says it is coming, and offers nothing to confirm", () => {
-    open("block");
+  it("block offers today's clients and acts on the chosen one, for the chosen time", async () => {
+    open("block", "open", false, {
+      enabled: true,
+      candidates: [candidate(), candidate({ eventId: 12, handle: "#b701", events: 40 })],
+    });
+    expect(screen.getByRole("dialog", { name: `Block a client from ${REF}?` })).toHaveTextContent("1,204 events today");
+    expectNothingActed();
+    fireEvent.click(screen.getByRole("radio", { name: /#b701/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "6 hours" }));
+    expectNothingActed();
+    fireEvent.click(screen.getByRole("button", { name: "Block #b701" }));
+    await waitFor(() => expect(actions.blockClient).toHaveBeenCalledExactlyOnceWith(REF, 12, "6h"));
+  });
+
+  it("a client that may not be blocked cannot be chosen, and the page says why", () => {
+    open("block", "open", false, {
+      enabled: true,
+      candidates: [candidate({ unavailable: "This is the connection you are using now." }), candidate({ eventId: 12, handle: "#b701" })],
+    });
+    expect(screen.getByRole("radio", { name: /#a3f9/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Block #b701" })).toBeEnabled();
+  });
+
+  it.each([
+    ["nobody seen today", { enabled: true, candidates: [] }, "no client seen since 07:00"],
+    ["everyone unavailable", { enabled: true, candidates: [candidate({ unavailable: "Already blocked." })] }, "Already blocked."],
+    ["blocking switched off", { enabled: false, candidates: [] }, "turned off"],
+  ])("block with %s is a notice, not a dialog", (_name, blocking, text) => {
+    open("block", "open", false, blocking);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("coming in the next release");
+    expect(screen.queryByRole("button", { name: "Block client…" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(text);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expectNothingActed();
   });

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { PageHeader, StatusBadge } from "@/components/admin/kit";
-import { getIncidentDetail } from "@/lib/admin/security-console";
+import { getBlockCandidates, getIncidentDetail } from "@/lib/admin/security-console";
+import { clientBlockingEnabled } from "@/lib/security/config";
 import {
   formatDuration,
   formatWhen,
@@ -49,6 +50,10 @@ export default async function IncidentDetailPage({
   const { incident, events, deliveries, audit, children } = detail;
   // From an alert's button. Opens a dialog; never performs the action.
   const initialAction = readIncidentLinkAction((await searchParams).action);
+  const blocking = {
+    enabled: clientBlockingEnabled(),
+    candidates: clientBlockingEnabled() ? await getBlockCandidates(incident.id) : [],
+  };
 
   return (
     <div className="p-6">
@@ -248,6 +253,7 @@ export default async function IncidentDetailPage({
             silencedUntil={incident.silencedUntil}
             silenced={incident.silenced}
             initialAction={initialAction}
+            blocking={blocking}
           />
 
           <Panel

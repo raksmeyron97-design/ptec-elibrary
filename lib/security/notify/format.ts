@@ -433,6 +433,7 @@ export const MESSAGE_WORDS = {
   "Peak rate": { en: "Peak rate", km: "អត្រាខ្ពស់បំផុត" }, // REVIEW: Khmer wording
   "Acknowledged by": { en: "Acknowledged by", km: "បានទទួលស្គាល់ដោយ" }, // REVIEW: Khmer wording
   Recovered: { en: "Recovered", km: "បានស្ងប់" }, // REVIEW: Khmer wording
+  Block: { en: "Block", km: "ការទប់ស្កាត់" }, // REVIEW: Khmer wording
   quietNote: {
     en: "Sent without a notification sound: no user impact seen, digest severity.",
     km: "ផ្ញើដោយគ្មានសំឡេង៖ មិនឃើញផលប៉ះពាល់ដល់អ្នកប្រើទេ។", // REVIEW: Khmer wording
@@ -502,6 +503,12 @@ export interface RecoveryMessageInput {
    * id (`admin`, `librarian`, …), and when.
    */
   acknowledged?: { role: string | null; at: Date } | null;
+  /**
+   * A block an administrator placed from this incident that is still in force
+   * (plan 2.4). Without this line "no further events" would read as the client
+   * having left, when it may only be refused.
+   */
+  block?: { clients: number; until: Date } | null;
   language?: AlertLanguage;
 }
 
@@ -616,6 +623,14 @@ export function buildRecoveryMessage(input: RecoveryMessageInput): string {
       : []),
     ...(input.acknowledged
       ? [label("Acknowledged by", `${roleLabel(input.acknowledged.role)} at ${localTime(input.acknowledged.at)}`)]
+      : []),
+    ...(input.block
+      ? [
+          label(
+            "Block",
+            `${input.block.clients} client${input.block.clients === 1 ? "" : "s"} still blocked until ${localTime(input.block.until)}. Requests refused by the block are not counted as events.`,
+          ),
+        ]
       : []),
     label("Recovered", timestamps(input.recoveredAt)),
     "",

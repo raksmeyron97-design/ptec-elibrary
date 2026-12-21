@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
 import { DETECTORS, runbookFor, type Finding } from "@/lib/security/detect";
 import { incidentType } from "@/lib/security/incidents";
@@ -20,6 +21,9 @@ import { readProfile, type AttackerProfile } from "@/lib/security/profile";
 import { securityConfigSnapshot } from "@/lib/security/config";
 import { fetchAllPages, type PageResult } from "@/lib/security/paginate";
 import { getSecuritySinkHealth } from "@/lib/security-log";
+import { clientIp } from "@/lib/client-ip";
+import { blockCandidates, listActiveBlocks, type ActiveBlock, type BlockCandidate } from "@/lib/security/blocks";
+import { hashIp } from "@/lib/security/client-hash";
 
 /**
  * Read model for /admin/security — the operational console.
@@ -755,3 +759,22 @@ export function getSecurityConfig(): Record<string, number | boolean> {
 
 /** Re-exported so the pages do not import from two places. */
 export type { Finding };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Temporary client blocks (plan 2.4)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Who this incident could block today. A failed read offers nobody. */
+export async function getBlockCandidates(incidentId: string): Promise<BlockCandidate[]> {
+  try {
+    return await blockCandidates(createServiceClient(), incidentId, hashIp(clientIp(await headers())));
+  } catch (err) {
+    console.error("[security-console]", err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
+/** Blocks in force now; null when they could not be read, which is not "none". */
+export function getActiveBlocks(): Promise<ActiveBlock[] | null> {
+  return listActiveBlocks(createServiceClient());
+}

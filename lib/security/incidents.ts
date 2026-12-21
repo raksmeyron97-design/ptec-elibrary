@@ -1,4 +1,5 @@
 import "server-only";
+import { activeBlockUntil } from "./blocks";
 import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
@@ -787,6 +788,7 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
             acknowledged: incident.acknowledged_at
               ? { role, at: new Date(ms(incident.acknowledged_at)) }
               : null,
+            block: await activeBlockUntil(client, incident.id, new Date(now)),
           },
           { replyTo: original, silent: audible === 0 },
         );

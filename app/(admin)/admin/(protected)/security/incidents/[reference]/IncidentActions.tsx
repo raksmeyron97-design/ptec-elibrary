@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import ConfirmDialog from "@/components/admin/kit/ConfirmDialog";
 import {
   acknowledgeIncident,
+  blockClient,
   investigateIncident,
   mitigateIncident,
   resolveIncident,
@@ -16,6 +17,8 @@ import {
   type IncidentStatus,
 } from "@/lib/security/incident-policy";
 import type { IncidentLinkAction } from "@/lib/security/notify/format";
+import { BLOCK_DURATIONS, type BlockDuration } from "@/lib/security/block-policy";
+import type { BlockCandidate } from "@/lib/security/blocks";
 
 /**
  * Incident response controls.
@@ -41,6 +44,7 @@ export default function IncidentActions({
   silencedUntil,
   silenced,
   initialAction = null,
+  blocking = { enabled: false, candidates: [] },
 }: {
   reference: string;
   status: IncidentStatus;
@@ -54,6 +58,8 @@ export default function IncidentActions({
   silenced: boolean;
   /** Validated on the server by `readIncidentLinkAction()`. */
   initialAction?: IncidentLinkAction | null;
+  /** Today's busiest clients of this incident, by handle. Never a hash. */
+  blocking?: { enabled: boolean; candidates: BlockCandidate[] };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -63,6 +69,13 @@ export default function IncidentActions({
   const [showResolve, setShowResolve] = useState(false);
 
   const [linkAction, setLinkAction] = useState<IncidentLinkAction | null>(initialAction);
+
+  const blockable = blocking.candidates.filter((c) => c.unavailable === null);
+  const canBlock = blocking.enabled && blockable.length > 0;
+  const [chosenClient, setChosenClient] = useState<number | null>(null);
+  const [blockDuration, setBlockDuration] = useState<BlockDuration>("1h");
+  // The busiest one unless the operator picked another that is still offered.
+  const blockTarget = blockable.find((c) => c.eventId === chosenClient) ?? blockable[0] ?? null;
 
   // Drop `?action=` as well, so a reload or a shared address bar does not
   // reopen a dialog that was already answered.
@@ -84,7 +97,15 @@ export default function IncidentActions({
   const settled = status === "recovered" || status === "closed";
   const canAcknowledge = status === "open" || status === "detected";
   const canSilence = !settled && !silenced;
-  const notice = linkNotice(linkAction, { canAcknowledge, canSilence, settled, status });
+  const notice = linkNotice(linkAction, {
+    canAcknowledge,
+    canSilence,
+    canBlock,
+    blockingEnabled: blocking.enabled,
+    onlyCandidateReason: blocking.candidates[0]?.unavailable ?? null,
+    settled,
+    status,
+  });
 
   return (
     <div className="rounded-xl border border-divider bg-bg-surface p-5">
@@ -107,6 +128,26 @@ export default function IncidentActions({
         busy={pending}
         onCancel={closeLinkAction}
         onConfirm={() => run(() => silenceIncident(reference, 60), closeLinkAction)}
+      />
+      <ConfirmDialog
+        open={linkAction === "block" && canBlock && blockTarget !== null}
+        title={`Block a client from ${reference}?`}
+        description={
+          <BlockChoices
+            candidates={blocking.candidates}
+            target={blockTarget?.eventId ?? null}
+            onTarget={setChosenClient}
+            duration={blockDuration}
+            onDuration={setBlockDuration}
+          />
+        }
+        hint="People who share one connection share one handle: blocking a campus or a household blocks everyone on it. You can remove the block at any time on the Security page."
+        confirmLabel={`Block ${blockTarget?.handle ?? "client"}`}
+        busy={pending}
+        onCancel={closeLinkAction}
+        onConfirm={() =>
+          run(() => blockClient(reference, blockTarget!.eventId, blockDuration), closeLinkAction)
+        }
       />
       {notice && (
         <div
@@ -150,6 +191,12 @@ export default function IncidentActions({
         {(status === "investigating" || status === "acknowledged" || status === "open") && (
           <ActionButton onClick={() => run(() => mitigateIncident(reference))} disabled={pending}>
             Mitigating
+          </ActionButton>
+        )}
+
+        {canBlock && (
+          <ActionButton onClick={() => setLinkAction("block")} disabled={pending}>
+            Block client…
           </ActionButton>
         )}
 
@@ -233,10 +280,21 @@ export default function IncidentActions({
 /** What to say when a link asks for something this incident cannot do now. */
 function linkNotice(
   action: IncidentLinkAction | null,
-  s: { canAcknowledge: boolean; canSilence: boolean; settled: boolean; status: IncidentStatus },
+  s: {
+    canAcknowledge: boolean;
+    canSilence: boolean;
+    canBlock: boolean;
+    blockingEnabled: boolean;
+    onlyCandidateReason: string | null;
+    settled: boolean;
+    status: IncidentStatus;
+  },
 ): string | null {
-  if (action === "block") {
-    return "Blocking a client from here is coming in the next release. Nothing was changed.";
+  if (action === "block" && !s.canBlock) {
+    if (!s.blockingEnabled) return "Client blocking is turned off on this server. Nothing was changed.";
+    return s.onlyCandidateReason
+      ? `There is nobody to block. ${s.onlyCandidateReason}`
+      : "There is nobody to block: this incident has no client seen since 07:00 today, when client handles change.";
   }
   if (action === "acknowledge" && !s.canAcknowledge) {
     return `This incident is already "${s.status}", so there is nothing to acknowledge.`;
@@ -247,6 +305,68 @@ function linkNotice(
       : "Alerts for this incident are already silenced.";
   }
   return null;
+}
+
+/** Which client, and for how long. Plain radios: two questions, one answer each. */
+function BlockChoices({
+  candidates,
+  target,
+  onTarget,
+  duration,
+  onDuration,
+}: {
+  candidates: BlockCandidate[];
+  target: number | null;
+  onTarget: (eventId: number) => void;
+  duration: BlockDuration;
+  onDuration: (duration: BlockDuration) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <p>Its requests to search, files, downloads and public sign-in are refused. Detection continues.</p>
+      <fieldset>
+        <legend className="text-xs font-semibold text-text-heading">Client</legend>
+        <div className="mt-1 space-y-1">
+          {candidates.map((c) => (
+            <label key={c.eventId} className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="block-client"
+                className="mt-1"
+                checked={c.eventId === target}
+                disabled={c.unavailable !== null}
+                onChange={() => onTarget(c.eventId)}
+              />
+              <span className={c.unavailable ? "text-text-muted" : undefined}>
+                <span className="font-mono">{c.handle}</span>{" "}
+                {[`${c.events.toLocaleString("en-US")} events today`, c.uaFamily, c.country].filter(Boolean).join(" · ")}
+                {c.unavailable && <span className="block text-xs">{c.unavailable}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="text-xs font-semibold text-text-heading">For</legend>
+        <div className="mt-1 space-y-1">
+          {BLOCK_DURATIONS.map((d) => (
+            <label key={d.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="block-duration"
+                checked={d.id === duration}
+                onChange={() => onDuration(d.id)}
+              />
+              {d.label}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-text-muted">
+          Every block ends by 07:00 Phnom Penh time, because client handles change then.
+        </p>
+      </fieldset>
+    </div>
+  );
 }
 
 function ActionButton({

@@ -431,6 +431,7 @@ export function notifyRecovery(
     recoveredAt: Date;
     profile?: AttackerProfile | null;
     acknowledged?: { role: string | null; at: Date } | null;
+    block?: { clients: number; until: Date } | null;
   },
   opts: { replyTo?: number | null; silent?: boolean } = {},
 ): Promise<DeliveryResult> {

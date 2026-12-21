@@ -200,3 +200,32 @@ describe("suggested next step", () => {
     }
   });
 });
+
+describe("recovery while a block is still in force (plan 2.4)", () => {
+  const message = (language: AlertLanguage, block: { clients: number; until: Date } | null) =>
+    buildRecoveryMessage({
+      reference: "SEC-2026-12-21-001",
+      severity: 2,
+      type: "rate_limit_storm",
+      title: "Rate-limit storm on one route",
+      eventCount: 1204,
+      firstSeen: new Date("2026-12-21T09:00:00Z"),
+      recoveredAt: new Date("2026-12-21T10:00:00Z"),
+      baseUrl: "https://library.example",
+      language,
+      block,
+    });
+
+  it("says so, in every language, without claiming more, and passes the privacy gate", () => {
+    for (const language of ["en", "both", "km"] as const) {
+      const text = message(language, { clients: 1, until: new Date("2026-12-21T11:00:00Z") });
+      expect(text).toContain("1 client still blocked until 18:00. Requests refused by the block are not counted as events.");
+      expect(text).not.toMatch(OVERCLAIM);
+      expect(checkSafeForTelegram(text).safe).toBe(true);
+    }
+  });
+
+  it("is absent when no block is active", () => {
+    expect(message("en", null)).not.toContain("still blocked");
+  });
+});
