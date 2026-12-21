@@ -257,6 +257,7 @@ jobs:
           runbook: docs/SEO-3.2-CONTRIBUTOR-GRAPH.md
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SEO }}
 
       - name: Telegram alert (recovered)
         if: success() && steps.previous.outputs.conclusion == 'failure'
@@ -268,3 +269,4 @@ jobs:
           message: All contributor entity shapes verify correctly again.
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SEO }}

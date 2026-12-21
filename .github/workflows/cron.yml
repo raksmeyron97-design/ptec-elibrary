@@ -122,6 +122,7 @@ jobs:
           runbook: docs/SECURITY-MONITORING.md
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SECURITY }}
 
   publish-scheduled:
     # Skip on the security and cleanup ticks; run on the 15-minute tick and on
@@ -173,6 +174,7 @@ jobs:
           runbook: docs/RUNBOOKS.md §M2
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_UPTIME }}
 
   cleanup:
     if: >-
@@ -223,6 +225,7 @@ jobs:
           runbook: docs/RUNBOOKS.md §M2
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_UPTIME }}
 
   # ── Upload session reconciliation ───────────────────────────────────────────
   # Releases sessions whose request died mid-transition, adopts files whose row

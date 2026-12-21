@@ -127,3 +127,4 @@ jobs:
           runbook: docs/RUNBOOKS.md §I16
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_UPTIME }}

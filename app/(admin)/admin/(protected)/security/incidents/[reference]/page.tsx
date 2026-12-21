@@ -12,7 +12,7 @@ import {
   SeverityBadge,
 } from "../../_components/security-ui";
 import IncidentActions from "./IncidentActions";
-import { profileFacts, readIncidentLinkAction, refusedByFor } from "@/lib/security/notify/format";
+import { incidentCopy, profileFacts, readIncidentLinkAction, refusedByFor } from "@/lib/security/notify/format";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 export const dynamic = "force-dynamic";
@@ -97,6 +97,11 @@ export default async function IncidentDetailPage({
           >
             <p className="text-sm text-text-body">
               {incident.detectionReason ?? "No detection reason recorded."}
+            </p>
+            {/* The same sentence the Telegram alert carries. */}
+            <p className="mt-3 rounded-lg border border-divider bg-paper px-3 py-2 text-sm text-text-body">
+              <strong className="font-semibold text-text-heading">Suggested next step:</strong>{" "}
+              {incidentCopy(incident.type).nextStep.en}
             </p>
             <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
               <div>

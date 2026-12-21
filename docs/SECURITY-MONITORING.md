@@ -352,7 +352,53 @@ authentication, an enforced second factor, per-role permissions and an audit
 trail. A chat message has none of those. Telegram is a notification surface,
 not a root shell.
 
-**If Telegram fails:** the incident is already persisted; every attempt is
+**Suggested next step.** Every alert ends with one sentence taken from the first
+runbook step for its type. The incident page shows the same sentence.
+
+**Language.** By default a message opens with a one-line Khmer summary and
+continues in English. `km` translates the labels, the summary and the next step
+too. The incident reference, route, severity, numbers and detection reason stay
+in Latin script in every mode, so they match the console and the runbooks. The
+strings live in `INCIDENT_COPY` and `MESSAGE_WORDS` in `notify/format.ts`. A
+Khmer string marked `REVIEW: Khmer wording` has not been approved by library
+staff yet.
+
+### Set up topics
+
+Topics let people mute SEO checks without muting attacks. It is a one-time
+change by a group admin, and nothing breaks before it is done: with no topic
+set, every message goes to the main chat.
+
+1. In Telegram, open the ops group → **Edit** → **Topics**, and turn it on.
+2. **Check the chat id.** Turning topics on can convert a basic group into a
+   supergroup, which has a new id starting with `-100`. If it changed, update
+   the chat id in the box's `.env` and in the GitHub Actions secrets.
+3. Create four topics: `🚨 Security`, `🌐 Uptime`, `🔎 SEO / entity checks`,
+   `📊 Digests`.
+4. Get each topic's id: open the topic, copy the link of any message in it, and
+   take the **middle** number. `https://t.me/c/1234567890/42/57` is topic `42`.
+5. Put the ids in the box's `.env` as `TELEGRAM_TOPIC_SECURITY`,
+   `TELEGRAM_TOPIC_UPTIME`, `TELEGRAM_TOPIC_SEO` and `TELEGRAM_TOPIC_DIGEST`,
+   then restart the container.
+6. Add the same four names as GitHub repository **variables** (Settings →
+   Secrets and variables → Actions → **Variables**, not Secrets). The workflows
+   read them from there.
+7. Test each one:
+   `node scripts/ops/alert-telegram.mjs --test --topic uptime`.
+
+| Topic | What goes there |
+|---|---|
+| Security | Incidents, escalations, recoveries, secret scan, CodeQL, a failing detection pass |
+| Uptime | Uptime probes, CI on main, migrations, publish and cleanup jobs, backups, self-hosted Supabase |
+| SEO | Entity verification, subject gate |
+| Digest | The daily and weekly security digest |
+
+If a topic is deleted or its id is wrong, all three senders resend that message
+to the main chat. A mistake here costs tidiness, never an alert.
+
+### If Telegram fails
+
+The incident is already persisted; every attempt is
 recorded in `alert_deliveries` with an error class (never the provider's body);
 retryable classes are retried up to `SECURITY_ALERT_MAX_ATTEMPTS`, a 400 is not
 (it will be a 400 forever); `alert_count` is incremented **even on failure**, so
@@ -383,6 +429,14 @@ Every value is an environment variable with a safe default, listed in
 | `SECURITY_CAPTURE_COUNTRY` | `true` | Store the two-letter `cf-ipcountry` on security events |
 | `CAPTCHA_STORM_THRESHOLD` | `50` | Catalog: captcha-storm >50/h |
 | `INJECTION_THRESHOLD` | `3` | >1 on purpose — signatures false-positive |
+| `TELEGRAM_TOPIC_SECURITY` `TELEGRAM_TOPIC_UPTIME` `TELEGRAM_TOPIC_SEO` `TELEGRAM_TOPIC_DIGEST` | unset | Forum topic ids; unset means the main chat (§9) |
+| `SECURITY_ALERT_LANGUAGE` | `both` | `en`, `km`, or `both` (a Khmer first line, then English) |
+| `SECURITY_DIGEST_ENABLED` | `true` | Send the daily and weekly digest |
+| `SECURITY_DIGEST_RETUNE_THRESHOLD` | `3` | Weekly: name an alert that fired more often than this with no operator action |
+| `SECURITY_BLOCKING_ENABLED` | `true` | Enforce client blocks; `false` refuses nobody and keeps the records |
+| `SECURITY_BLOCK_ALLOWLIST` | empty | IPs and CIDRs that are never blocked. Environment only, never stored |
+| `SECURITY_BLOCK_HIT_LOG_SECONDS` | `300` | At most one `security_block_hit` event per blocked client per this |
+| `SECURITY_BLOCK_RETENTION_DAYS` | `180` | How long an expired block stays on record |
 | `SECURITY_EVENT_RETENTION_DAYS` | `180` | Purged by `/api/cron/cleanup` |
 
 Retention: events, deliveries and baselines are purged daily. **Incidents are

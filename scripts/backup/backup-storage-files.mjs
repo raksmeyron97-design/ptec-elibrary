@@ -189,6 +189,7 @@ async function main() {
       severity: 2,
       title: "Storage file backup failed",
       service: "backup-storage-files",
+      topic: "uptime",
       message: `${errors.length}/${files.length} files failed to copy to ${target}. First: ${errors[0]}`,
       runbook: "docs/BACKUP-DR.md §files · docs/RUNBOOKS.md §I4",
     });
@@ -204,6 +205,7 @@ main().catch(async (e) => {
       severity: 2,
       title: "Storage file backup crashed",
       service: "backup-storage-files",
+      topic: "uptime",
       message: e.message,
       runbook: "docs/BACKUP-DR.md §files",
     });

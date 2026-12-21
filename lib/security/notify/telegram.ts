@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
 import { SITE_URL } from "@/lib/seo/site";
 import { logSecurityEvent } from "@/lib/security-log";
-import { alertMaxAttempts } from "../config";
+import { alertLanguage, alertMaxAttempts, telegramTopicId } from "../config";
 import {
   buildIncidentKeyboard,
   buildIncidentMessage,
@@ -92,6 +92,14 @@ function isRetryable(errorClass: string): boolean {
 type TelegramCall =
   | { ok: true; messageId: number | null }
   | { ok: false; errorClass: string; description: string };
+
+/**
+ * The forum topic no longer exists, was closed, or the chat is not a forum.
+ * The message is still deliverable: to the main chat.
+ */
+function isTopicError(description: string): boolean {
+  return /message thread not found|TOPIC_(?:CLOSED|DELETED|ID_INVALID)|not a forum/i.test(description);
+}
 
 /** Parse a response body without letting a malformed one throw. */
 async function readJson(res: Response): Promise<unknown> {
@@ -242,13 +250,26 @@ export async function sendSecurityMessage(message: string, opts: SendOptions): P
     body.reply_parameters = { message_id: opts.replyTo, allow_sending_without_reply: true };
   }
   if (keyboard) body.reply_markup = keyboard;
+  // A digest has its own topic; everything else this app sends is a security
+  // alert. No topic configured means the main chat, as before.
+  const threadId = telegramTopicId(opts.kind === "digest" ? "digest" : "security");
+  if (threadId) body.message_thread_id = threadId;
 
   const maxAttempts = alertMaxAttempts();
   const startedAt = Date.now();
   let lastErrorClass = "unknown";
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const outcome = await callTelegram(token, "sendMessage", body);
+    let outcome = await callTelegram(token, "sendMessage", body);
+    if (!outcome.ok && "message_thread_id" in body && isTopicError(outcome.description)) {
+      // A deleted or mistyped topic must not cost an alert. Not a retry of a
+      // failure: it is the same message, addressed to the chat itself.
+      delete body.message_thread_id;
+      console.warn(
+        `[security-notify] Telegram topic ${threadId} is not usable; sent to the main chat instead. Check TELEGRAM_TOPIC_* (docs/SECURITY-MONITORING.md §9).`,
+      );
+      outcome = await callTelegram(token, "sendMessage", body);
+    }
     if (outcome.ok) {
       const result: DeliveryResult = {
         status: "sent",
@@ -369,7 +390,7 @@ export function incidentKeyboard(incident: Pick<IncidentNotification, "reference
 
 /** The text of an incident's ORIGINAL message, as sent and as edited. */
 export function renderIncident(incident: IncidentNotification): string {
-  return buildIncidentMessage({ ...incident, baseUrl: SITE_URL });
+  return buildIncidentMessage({ ...incident, baseUrl: SITE_URL, language: alertLanguage() });
 }
 
 export async function notifyIncident(
@@ -413,7 +434,7 @@ export function notifyRecovery(
   },
   opts: { replyTo?: number | null; silent?: boolean } = {},
 ): Promise<DeliveryResult> {
-  return sendSecurityMessage(buildRecoveryMessage({ ...incident, baseUrl: SITE_URL }), {
+  return sendSecurityMessage(buildRecoveryMessage({ ...incident, baseUrl: SITE_URL, language: alertLanguage() }), {
     incidentId: incident.id,
     kind: "recovery",
     reference: incident.reference,
@@ -427,7 +448,7 @@ export function notifyPipelineDegraded(input: {
   deliveryFailures: number;
   fallback: string;
 }): Promise<DeliveryResult> {
-  return sendSecurityMessage(buildPipelineDegradedMessage({ ...input, baseUrl: SITE_URL }), {
+  return sendSecurityMessage(buildPipelineDegradedMessage({ ...input, baseUrl: SITE_URL, language: alertLanguage() }), {
     kind: "alert",
     reference: "alert-pipeline",
   });

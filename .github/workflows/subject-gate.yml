@@ -246,6 +246,7 @@ jobs:
           runbook: docs/SEO-3.3-FINAL-REPORT.md
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SEO }}
 
       - name: Telegram alert (gate recovered)
         if: success() && steps.previous.outputs.conclusion == 'failure'
@@ -257,6 +258,7 @@ jobs:
           message: The sitemap and every subject hub agree again.
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SEO }}
 
       # Sev 4: informational. The catalogue grew (or shrank) and the gate
       # responded on its own — this is the design working, not an incident.
@@ -271,3 +273,4 @@ jobs:
           runbook: docs/SEO-3.3-FINAL-REPORT.md
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SEO }}

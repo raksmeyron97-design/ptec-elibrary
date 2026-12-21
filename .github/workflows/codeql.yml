@@ -81,3 +81,4 @@ jobs:
           runbook: docs/RUNBOOKS.md §M5
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SECURITY }}

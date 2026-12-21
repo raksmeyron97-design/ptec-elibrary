@@ -177,6 +177,7 @@ async function main() {
       severity: 2,
       title: failed ? "Database backup failed" : "Database backup failed its integrity check",
       service: "backup-db",
+      topic: "uptime",
       message: failed
         ? `${Object.values(manifestTables).filter((m) => m.error).length}/${tableCount} tables failed to dump into ${path.basename(dir)}.`
         : `${verifyFailures.length} integrity failure(s) in ${path.basename(dir)}. First: ${verifyFailures[0]}`,
@@ -195,6 +196,7 @@ main().catch(async (e) => {
       severity: 2,
       title: "Database backup crashed",
       service: "backup-db",
+      topic: "uptime",
       message: e.message,
       runbook: "docs/BACKUP-DR.md §3 · docs/RUNBOOKS.md §I17",
     });

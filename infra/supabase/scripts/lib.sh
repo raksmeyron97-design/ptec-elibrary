@@ -64,7 +64,7 @@ alert() {
   if command -v node >/dev/null 2>&1 && [ -f "$REPO_DIR/scripts/ops/alert-telegram.mjs" ]; then
     TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" TELEGRAM_CHAT_ID="$TELEGRAM_CHAT_ID" \
       node "$REPO_DIR/scripts/ops/alert-telegram.mjs" --severity "$severity" --title "$title" \
-      --service supabase-selfhost --message "$message" --runbook "$runbook" >/dev/null 2>&1 && return 0
+      --service supabase-selfhost --topic uptime --message "$message" --runbook "$runbook" >/dev/null 2>&1 && return 0
   fi
   local icon="⚠️"; [ "$severity" = "1" ] && icon="🚨"
   local text="$icon Sev $severity — $title

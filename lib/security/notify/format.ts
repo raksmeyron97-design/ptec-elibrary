@@ -23,6 +23,7 @@
  * `lib/security/model.ts`; `assertSafeForTelegram()` here is the last gate.
  */
 
+import type { AlertLanguage } from "../config";
 import type { Severity } from "../model";
 import type { AttackerProfile, AttackPattern } from "../profile";
 
@@ -175,8 +176,12 @@ export function profileFacts(
   return facts;
 }
 
-export function profileRows(profile: AttackerProfile, refusedBy: string): string[] {
-  return profileFacts(profile, refusedBy).map((f) => row(f.label, f.value));
+export function profileRows(
+  profile: AttackerProfile,
+  refusedBy: string,
+  language: AlertLanguage = "en",
+): string[] {
+  return profileFacts(profile, refusedBy).map((f) => row(labelIn(f.label, language), f.value));
 }
 
 /** Who refused the evidence, in words that claim no more than happened. */
@@ -184,6 +189,271 @@ export function refusedByFor(type: string): string {
   return type === "rate_limit_storm" || type === "download_abuse" || type === "rate_limited"
     ? "refused by the rate limiter"
     : "refused by an existing control";
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Languages (plan 2.3) and suggested next steps (plan 2.5)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** One sentence in both languages. */
+export interface Bilingual {
+  en: string;
+  km: string;
+}
+
+export interface IncidentCopy {
+  /** What was observed, in one line. Claims a pattern, never an attacker. */
+  summary: Bilingual;
+  /** The first runbook step for this type, in words a duty librarian can act on. */
+  nextStep: Bilingual;
+}
+
+/**
+ * Per incident type. Technical words (route, Sev, runbook section, button
+ * names) stay in Latin script in the Khmer text so they match the console.
+ * `format.phase2.test.ts` fails when a type a detector can raise is missing,
+ * when either language is blank, or when a line fails the privacy gate.
+ */
+export const INCIDENT_COPY: Record<string, IncidentCopy> = {
+  brute_force: {
+    summary: {
+      en: "Repeated failed sign-in attempts on one account",
+      km: "មានការព្យាយាមចូលគណនីមួយបរាជ័យម្ដងហើយម្ដងទៀត", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Check that no sign-in succeeded after the failures. If one did, reset that account's password and end its sessions (I8).",
+      km: "ពិនិត្យថាគ្មានការចូលគណនីណាជោគជ័យបន្ទាប់ពីការបរាជ័យទាំងនេះ។ បើមាន សូមប្ដូរពាក្យសម្ងាត់គណនីនោះ និងបិទសម័យប្រើប្រាស់របស់វា (I8)។", // REVIEW: Khmer wording
+    },
+  },
+  credential_stuffing: {
+    summary: {
+      en: "One client is trying to sign in to many accounts",
+      km: "ម៉ាស៊ីនមួយកំពុងព្យាយាមចូលគណនីជាច្រើន", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Open the incident and look for any successful sign-in from the same client. If there is none, use Block client (I8).",
+      km: "បើកឧប្បត្តិហេតុ ហើយរកមើលការចូលគណនីជោគជ័យពីម៉ាស៊ីនដដែល។ បើគ្មាន សូមប្រើ Block client (I8)។", // REVIEW: Khmer wording
+    },
+  },
+  mfa_failure_spike: {
+    summary: {
+      en: "Second-factor codes are being rejected repeatedly",
+      km: "លេខកូដផ្ទៀងផ្ទាត់ជំហានទីពីរត្រូវបានបដិសេធម្ដងហើយម្ដងទៀត", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Ask the account owner whether it was them. If not, their password is known to someone else: reset it now (I8).",
+      km: "សួរម្ចាស់គណនីថាតើជាពួកគេឬទេ។ បើមិនមែន មានន័យថាអ្នកផ្សេងដឹងពាក្យសម្ងាត់៖ សូមប្ដូរវាភ្លាម (I8)។", // REVIEW: Khmer wording
+    },
+  },
+  auth_anomaly: {
+    summary: {
+      en: "A sign-in succeeded after many failures",
+      km: "មានការចូលគណនីជោគជ័យ បន្ទាប់ពីបរាជ័យច្រើនដង", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Contact the account owner by phone or in person. If it was not them, suspend the account and end its sessions (I8).",
+      km: "ទាក់ទងម្ចាស់គណនីតាមទូរសព្ទ ឬដោយផ្ទាល់។ បើមិនមែនជាពួកគេ សូមផ្អាកគណនី និងបិទសម័យប្រើប្រាស់ (I8)។", // REVIEW: Khmer wording
+    },
+  },
+  admin_auth_anomaly: {
+    summary: {
+      en: "Repeated refusals on the admin area",
+      km: "មានការបដិសេធម្ដងហើយម្ដងទៀតនៅផ្នែករដ្ឋបាល", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Find out whether a colleague is missing a permission. If nobody recognises it, treat the account as compromised (I8).",
+      km: "ពិនិត្យថាតើមានបុគ្គលិកណាខ្វះសិទ្ធិឬទេ។ បើគ្មាននរណាស្គាល់ សូមចាត់ទុកគណនីនោះថាអាចត្រូវបានគេលួចប្រើ (I8)។", // REVIEW: Khmer wording
+    },
+  },
+  privilege_escalation: {
+    summary: {
+      en: "An account was given an admin role",
+      km: "គណនីមួយត្រូវបានផ្ដល់តួនាទីជាអ្នកគ្រប់គ្រង", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Confirm the change with the person who made it, then acknowledge. If nobody made it, remove the role at once (I9).",
+      km: "បញ្ជាក់ការផ្លាស់ប្ដូរនេះជាមួយអ្នកដែលបានធ្វើ រួចចុច Acknowledge។ បើគ្មាននរណាធ្វើ សូមដកតួនាទីនោះចេញភ្លាម (I9)។", // REVIEW: Khmer wording
+    },
+  },
+  rate_limit_storm: {
+    summary: {
+      en: "Too many requests to one part of the site",
+      km: "មានសំណើច្រើនហួសកម្រិតទៅកាន់ផ្នែកមួយនៃគេហទំព័រ", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "If this continues for more than 1 h, use Block client, or a Cloudflare Managed Challenge on the route (I13).",
+      km: "បើបន្តលើសពី 1 ម៉ោង សូមប្រើ Block client ឬ Cloudflare Managed Challenge លើ route នោះ (I13)។", // REVIEW: Khmer wording
+    },
+  },
+  download_abuse: {
+    summary: {
+      en: "Too many file or download requests",
+      km: "មានសំណើទាញយកឯកសារច្រើនហួសកម្រិត", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Check whether it is a class on campus or one client. If it is one client, use Block client (I13).",
+      km: "ពិនិត្យថាតើជាថ្នាក់រៀននៅក្នុងវិទ្យាស្ថាន ឬម៉ាស៊ីនតែមួយ។ បើម៉ាស៊ីនតែមួយ សូមប្រើ Block client (I13)។", // REVIEW: Khmer wording
+    },
+  },
+  captcha_storm: {
+    summary: {
+      en: "Many failed CAPTCHA checks on the forms",
+      km: "ការផ្ទៀងផ្ទាត់ CAPTCHA លើទម្រង់បែបបទបរាជ័យច្រើនខុសធម្មតា", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Check that the forms still work for a real person. If they do, no action is needed unless it continues tomorrow.",
+      km: "សាកល្បងថាទម្រង់បែបបទនៅតែដំណើរការសម្រាប់មនុស្សពិត។ បើដំណើរការ មិនចាំបាច់ធ្វើអ្វីទេ លើកលែងតែវាបន្តដល់ថ្ងៃស្អែក។", // REVIEW: Khmer wording
+    },
+  },
+  enumeration: {
+    summary: {
+      en: "One client is requesting many addresses that do not exist",
+      km: "ម៉ាស៊ីនមួយកំពុងស្នើអាសយដ្ឋានជាច្រើនដែលមិនមាន", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Look at the routes on the incident page. If they look like a scan, use Block client.",
+      km: "មើល route នៅលើទំព័រឧប្បត្តិហេតុ។ បើមើលទៅដូចជាការស្កេន សូមប្រើ Block client។", // REVIEW: Khmer wording
+    },
+  },
+  injection_pattern: {
+    summary: {
+      en: "Requests that look like an attempt to inject code",
+      km: "មានសំណើដែលមើលទៅដូចជាការព្យាយាមបញ្ចូលកូដ", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Read the signature class and the result on the incident page. If any request was not blocked, tell the developer today.",
+      km: "មើលប្រភេទ signature និងលទ្ធផលនៅលើទំព័រឧប្បត្តិហេតុ។ បើសំណើណាមួយមិនត្រូវបានបដិសេធ សូមប្រាប់អ្នកអភិវឌ្ឍន៍នៅថ្ងៃនេះ។", // REVIEW: Khmer wording
+    },
+  },
+  upload_abuse: {
+    summary: {
+      en: "Uploads are being rejected repeatedly",
+      km: "ការផ្ទុកឯកសារឡើងត្រូវបានបដិសេធម្ដងហើយម្ដងទៀត", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Ask the staff member uploading what they see. If nobody is uploading, review the account on the incident page.",
+      km: "សួរបុគ្គលិកដែលកំពុងផ្ទុកឯកសារថាឃើញអ្វី។ បើគ្មាននរណាកំពុងផ្ទុកទេ សូមពិនិត្យគណនីនៅលើទំព័រឧប្បត្តិហេតុ។", // REVIEW: Khmer wording
+    },
+  },
+  malware_upload: {
+    summary: {
+      en: "A problem with malware scanning of an upload",
+      km: "មានបញ្ហាទាក់ទងនឹងការស្កេនរកមេរោគលើឯកសារដែលផ្ទុកឡើង", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Do not open the file. Contact the person who uploaded it, and check that scanning is running (I12).",
+      km: "កុំបើកឯកសារនោះ។ ទាក់ទងអ្នកដែលបានផ្ទុកវា ហើយពិនិត្យថាការស្កេនកំពុងដំណើរការ (I12)។", // REVIEW: Khmer wording
+    },
+  },
+  cron_auth_failed: {
+    summary: {
+      en: "A scheduled-job address was called without the right key",
+      km: "អាសយដ្ឋានការងារស្វ័យប្រវត្តិត្រូវបានហៅដោយគ្មានសោត្រឹមត្រូវ", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Check whether CRON_SECRET was changed in only one place. If it was not, rotate it (I10).",
+      km: "ពិនិត្យថាតើ CRON_SECRET ត្រូវបានប្ដូរតែមួយកន្លែងឬទេ។ បើមិនមែន សូមប្ដូរវាថ្មី (I10)។", // REVIEW: Khmer wording
+    },
+  },
+  rate_limiter_degraded: {
+    summary: {
+      en: "The rate limiter is running in its reduced fallback mode",
+      km: "ប្រព័ន្ធកំណត់អត្រាកំពុងដំណើរការក្នុងរបៀបបម្រុង", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Check the database first: open /api/health and the server's disk space (I2).",
+      km: "ពិនិត្យមូលដ្ឋានទិន្នន័យជាមុន៖ បើក /api/health និងមើលទំហំថាសរបស់ម៉ាស៊ីនបម្រើ (I2)។", // REVIEW: Khmer wording
+    },
+  },
+  lockdown_blocked: {
+    summary: {
+      en: "An emergency lockdown switch is refusing requests",
+      km: "កុងតាក់បិទបន្ទាន់កំពុងបដិសេធសំណើ", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Confirm that a lockdown was declared. If it was not, find who set the environment variable and treat this as Sev 1.",
+      km: "បញ្ជាក់ថាមានការប្រកាសបិទបន្ទាន់។ បើគ្មាន សូមរកអ្នកដែលបានកំណត់ environment variable ហើយចាត់ទុកជា Sev 1។", // REVIEW: Khmer wording
+    },
+  },
+  security_spike: {
+    summary: {
+      en: "A sudden burst of one kind of security event",
+      km: "មានការកើនឡើងភ្លាមៗនៃព្រឹត្តិការណ៍សុវត្ថិភាពមួយប្រភេទ", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Open the incident and check whether the burst is still going. One short burst usually needs no action.",
+      km: "បើកឧប្បត្តិហេតុ ហើយពិនិត្យថាតើវានៅបន្តឬទេ។ ការកើនឡើងខ្លីតែម្ដង ជាធម្មតាមិនចាំបាច់ធ្វើអ្វីទេ។", // REVIEW: Khmer wording
+    },
+  },
+  other: {
+    summary: {
+      en: "A security incident was opened",
+      km: "ឧប្បត្តិហេតុសុវត្ថិភាពមួយត្រូវបានបើក", // REVIEW: Khmer wording
+    },
+    nextStep: {
+      en: "Open the incident and read the detection reason before acting.",
+      km: "បើកឧប្បត្តិហេតុ ហើយអានមូលហេតុមុនពេលធ្វើសកម្មភាព។", // REVIEW: Khmer wording
+    },
+  },
+};
+
+export function incidentCopy(type: string): IncidentCopy {
+  return Object.hasOwn(INCIDENT_COPY, type) ? INCIDENT_COPY[type] : INCIDENT_COPY.other;
+}
+
+/**
+ * Words around an incident: field labels, headings and fixed sentences. The
+ * Khmer half of a label is used only when the language is `km`; `both` keeps
+ * English labels under a Khmer first line.
+ */
+export const MESSAGE_WORDS = {
+  securityIncident: { en: "SECURITY INCIDENT", km: "ឧប្បត្តិហេតុសុវត្ថិភាព" }, // REVIEW: Khmer wording
+  securityIncidentEscalated: { en: "SECURITY INCIDENT ESCALATED", km: "ឧប្បត្តិហេតុសុវត្ថិភាពកាន់តែធ្ងន់ធ្ងរ" }, // REVIEW: Khmer wording
+  securityIncidentRecovered: { en: "SECURITY INCIDENT RECOVERED", km: "ឧប្បត្តិហេតុសុវត្ថិភាពបានស្ងប់" }, // REVIEW: Khmer wording
+  recoveredSummary: { en: "No further events", km: "គ្មានព្រឹត្តិការណ៍បន្ថែមទៀតទេ" }, // REVIEW: Khmer wording
+  pipelineSummary: { en: "Security alerts are not being delivered", km: "ការជូនដំណឹងសុវត្ថិភាពមិនត្រូវបានបញ្ជូនដល់ទេ" }, // REVIEW: Khmer wording
+  Incident: { en: "Incident", km: "ឧប្បត្តិហេតុ" }, // REVIEW: Khmer wording
+  Type: { en: "Type", km: "ប្រភេទ" }, // REVIEW: Khmer wording
+  Service: { en: "Service", km: "ផ្នែក" }, // REVIEW: Khmer wording
+  Risk: { en: "Risk", km: "ហានិភ័យ" }, // REVIEW: Khmer wording
+  Events: { en: "Events", km: "ព្រឹត្តិការណ៍" }, // REVIEW: Khmer wording
+  Status: { en: "Status", km: "ស្ថានភាព" }, // REVIEW: Khmer wording
+  "Last seen": { en: "Last seen", km: "ឃើញចុងក្រោយ" }, // REVIEW: Khmer wording
+  Escalated: { en: "Escalated", km: "ឡើងកម្រិត" }, // REVIEW: Khmer wording
+  Clients: { en: "Clients", km: "ម៉ាស៊ីន" }, // REVIEW: Khmer wording
+  Rate: { en: "Rate", km: "អត្រា" }, // REVIEW: Khmer wording
+  Agents: { en: "Agents", km: "កម្មវិធី" }, // REVIEW: Khmer wording
+  Origin: { en: "Origin", km: "ប្រទេស" }, // REVIEW: Khmer wording
+  Pattern: { en: "Pattern", km: "លំនាំ" }, // REVIEW: Khmer wording
+  Refused: { en: "Refused", km: "បានបដិសេធ" }, // REVIEW: Khmer wording
+  Detected: { en: "Detected", km: "បានរកឃើញ" }, // REVIEW: Khmer wording
+  Response: { en: "Response", km: "ការឆ្លើយតប" }, // REVIEW: Khmer wording
+  Suggested: { en: "Suggested", km: "ការណែនាំ" }, // REVIEW: Khmer wording
+  Duration: { en: "Duration", km: "រយៈពេល" }, // REVIEW: Khmer wording
+  "Peak rate": { en: "Peak rate", km: "អត្រាខ្ពស់បំផុត" }, // REVIEW: Khmer wording
+  "Acknowledged by": { en: "Acknowledged by", km: "បានទទួលស្គាល់ដោយ" }, // REVIEW: Khmer wording
+  Recovered: { en: "Recovered", km: "បានស្ងប់" }, // REVIEW: Khmer wording
+  quietNote: {
+    en: "Sent without a notification sound: no user impact seen, digest severity.",
+    km: "ផ្ញើដោយគ្មានសំឡេង៖ មិនឃើញផលប៉ះពាល់ដល់អ្នកប្រើទេ។", // REVIEW: Khmer wording
+  },
+  recoveryNote: {
+    en: "No further events within the quiet period. The incident stopped producing evidence — this is not a claim that it was blocked or remediated.",
+    km: "គ្មានព្រឹត្តិការណ៍បន្ថែមទៀតក្នុងរយៈពេលរង់ចាំ។ នេះមិនមែនមានន័យថាវាត្រូវបានទប់ស្កាត់ ឬដោះស្រាយរួចទេ។", // REVIEW: Khmer wording
+  },
+  openIncident: { en: "Open incident", km: "បើកឧប្បត្តិហេតុ" }, // REVIEW: Khmer wording
+} satisfies Record<string, Bilingual>;
+
+type WordKey = keyof typeof MESSAGE_WORDS;
+
+/** A label or fixed sentence. Only `km` replaces the English. */
+function word(key: WordKey, language: AlertLanguage): string {
+  return MESSAGE_WORDS[key][language === "km" ? "km" : "en"];
+}
+
+/** Translate a label that came from {@link profileFacts}. */
+function labelIn(label: string, language: AlertLanguage): string {
+  return Object.hasOwn(MESSAGE_WORDS, label) ? word(label as WordKey, language) : label;
 }
 
 export interface IncidentMessageInput {
@@ -212,6 +482,8 @@ export interface IncidentMessageInput {
   now?: Date;
   /** Sent once without a notification sound (downgraded storm). */
   quiet?: boolean;
+  /** Defaults to English; the transport passes SECURITY_ALERT_LANGUAGE. */
+  language?: AlertLanguage;
 }
 
 export interface RecoveryMessageInput {
@@ -230,6 +502,7 @@ export interface RecoveryMessageInput {
    * id (`admin`, `librarian`, …), and when.
    */
   acknowledged?: { role: string | null; at: Date } | null;
+  language?: AlertLanguage;
 }
 
 function incidentUrl(baseUrl: string, reference: string): string {
@@ -250,32 +523,35 @@ function row(label: string, value: string): string {
  * carries the numbers that fired.
  */
 export function buildIncidentMessage(input: IncidentMessageInput): string {
+  const language = input.language ?? "en";
   const tag = SEVERITY_TAGS[input.severity];
-  const heading = input.escalatedFrom
-    ? `${tag} — SECURITY INCIDENT ESCALATED`
-    : `${tag} — SECURITY INCIDENT`;
+  const copy = incidentCopy(input.type);
+  const heading = word(input.escalatedFrom ? "securityIncidentEscalated" : "securityIncident", language);
+  const label = (key: WordKey, value: string) => row(word(key, language), value);
 
   const lines: string[] = [
-    `${heading}`,
+    // The Khmer line comes FIRST so the phone's notification preview shows it.
+    ...(language === "en" ? [] : [`${tag} — ${escapeHtml(copy.summary.km)}`]),
+    language === "km" ? heading : `${tag} — ${heading}`,
     `<b>${escapeHtml(input.title)}</b>`,
     "",
-    row("Incident", input.reference),
-    row("Type", humanType(input.type)),
-    row("Service", input.service),
-    row("Risk", `${input.riskScore}/100`),
-    row("Events", String(input.eventCount)),
-    row("Status", input.status.toUpperCase()),
+    label("Incident", input.reference),
+    label("Type", humanType(input.type)),
+    label("Service", input.service),
+    label("Risk", `${input.riskScore}/100`),
+    label("Events", String(input.eventCount)),
+    label("Status", input.status.toUpperCase()),
   ];
 
   if (input.now) {
-    lines.push(row("Last seen", formatAgo(input.now.getTime() - input.lastSeen.getTime())));
+    lines.push(label("Last seen", formatAgo(input.now.getTime() - input.lastSeen.getTime())));
   }
 
   if (input.escalatedFrom) {
-    lines.push(row("Escalated", `Sev ${input.escalatedFrom} → Sev ${input.severity}`));
+    lines.push(label("Escalated", `Sev ${input.escalatedFrom} → Sev ${input.severity}`));
   }
 
-  if (input.profile) lines.push("", ...profileRows(input.profile, refusedByFor(input.type)));
+  if (input.profile) lines.push("", ...profileRows(input.profile, refusedByFor(input.type), language));
 
   if (input.related?.length) {
     lines.push("");
@@ -286,20 +562,24 @@ export function buildIncidentMessage(input: IncidentMessageInput): string {
 
   lines.push(
     "",
-    row("Detected", timestamps(input.firstSeen)),
+    label("Detected", timestamps(input.firstSeen)),
     "",
     `<i>${escapeHtml(input.detectionReason)}</i>`,
     "",
-    row("Response", SEVERITY_MEANING[input.severity]),
-    ...(input.quiet && !input.escalatedFrom
-      ? ["🔕 <i>Sent without a notification sound: no user impact seen, digest severity.</i>"]
-      : []),
-    `🔗 <a href="${escapeAttribute(incidentUrl(input.baseUrl, input.reference))}">Open incident</a>`,
+    label("Response", SEVERITY_MEANING[input.severity]),
+    label("Suggested", copy.nextStep[language === "km" ? "km" : "en"]),
+    ...(input.quiet && !input.escalatedFrom ? [`🔕 <i>${escapeHtml(word("quietNote", language))}</i>`] : []),
+    openIncidentLink(input, language),
   );
 
   if (input.runbook) lines.push(`📕 Runbook: <code>${escapeHtml(input.runbook)}</code>`);
 
   return lines.join("\n");
+}
+
+function openIncidentLink(input: { baseUrl: string; reference: string }, language: AlertLanguage): string {
+  const href = escapeAttribute(incidentUrl(input.baseUrl, input.reference));
+  return `🔗 <a href="${href}">${escapeHtml(word("openIncident", language))}</a>`;
 }
 
 /**
@@ -310,30 +590,37 @@ export function buildIncidentMessage(input: IncidentMessageInput): string {
  * stopped it.
  */
 export function buildRecoveryMessage(input: RecoveryMessageInput): string {
+  const language = input.language ?? "en";
   const duration = formatDuration(input.recoveredAt.getTime() - input.firstSeen.getTime());
   const p = input.profile;
+  const label = (key: WordKey, value: string) => row(word(key, language), value);
   return [
-    "✅ SECURITY INCIDENT RECOVERED",
+    ...(language === "en"
+      ? []
+      : [`✅ ${escapeHtml(MESSAGE_WORDS.recoveredSummary.km)}: ${escapeHtml(incidentCopy(input.type).summary.km)}`]),
+    language === "km"
+      ? word("securityIncidentRecovered", language)
+      : `✅ ${word("securityIncidentRecovered", language)}`,
     `<b>${escapeHtml(input.title)}</b>`,
     "",
-    row("Incident", input.reference),
-    row("Type", humanType(input.type)),
-    row("Duration", duration),
-    row("Events", String(input.eventCount)),
+    label("Incident", input.reference),
+    label("Type", humanType(input.type)),
+    label("Duration", duration),
+    label("Events", String(input.eventCount)),
     ...(p
       ? [
-          row("Peak rate", `${formatRate(p.peakPerMinute)}/min`),
-          ...(p.distinctClients > 0 ? [row("Clients", `${p.distinctClients} distinct`)] : []),
-          row("Refused", `${formatShare(p.refusedShare)} of recorded events were ${refusedByFor(input.type)}`),
+          label("Peak rate", `${formatRate(p.peakPerMinute)}/min`),
+          ...(p.distinctClients > 0 ? [label("Clients", `${p.distinctClients} distinct`)] : []),
+          label("Refused", `${formatShare(p.refusedShare)} of recorded events were ${refusedByFor(input.type)}`),
         ]
       : []),
     ...(input.acknowledged
-      ? [row("Acknowledged by", `${roleLabel(input.acknowledged.role)} at ${localTime(input.acknowledged.at)}`)]
+      ? [label("Acknowledged by", `${roleLabel(input.acknowledged.role)} at ${localTime(input.acknowledged.at)}`)]
       : []),
-    row("Recovered", timestamps(input.recoveredAt)),
+    label("Recovered", timestamps(input.recoveredAt)),
     "",
-    "<i>No further events within the quiet period. The incident stopped producing evidence — this is not a claim that it was blocked or remediated.</i>",
-    `🔗 <a href="${escapeAttribute(incidentUrl(input.baseUrl, input.reference))}">Open incident</a>`,
+    `<i>${escapeHtml(word("recoveryNote", language))}</i>`,
+    openIncidentLink(input, language),
   ].join("\n");
 }
 
@@ -430,8 +717,12 @@ export function buildPipelineDegradedMessage(input: {
   deliveryFailures: number;
   fallback: string;
   baseUrl: string;
+  language?: AlertLanguage;
 }): string {
   return [
+    ...((input.language ?? "en") === "en"
+      ? []
+      : [`${SEVERITY_TAGS[2]} — ${escapeHtml(MESSAGE_WORDS.pipelineSummary.km)}`]),
     `${SEVERITY_TAGS[2]} — ALERT PIPELINE DEGRADED`,
     "<b>Security alerts are not being delivered</b>",
     "",

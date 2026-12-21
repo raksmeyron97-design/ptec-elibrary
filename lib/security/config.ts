@@ -35,6 +35,17 @@ function envBool(name: string, fallback: boolean): boolean {
   return raw === "true" || raw === "1" || raw === "on";
 }
 
+/** One of a closed list of words. Anything unrecognised is the fallback. */
+function envChoice<T extends string>(name: string, choices: readonly T[], fallback: T): T {
+  const raw = process.env[name]?.trim().toLowerCase();
+  return (choices as readonly string[]).includes(raw ?? "") ? (raw as T) : fallback;
+}
+
+/** A comma-, space- or newline-separated list, blanks removed. */
+function envList(name: string): string[] {
+  return (process.env[name] ?? "").split(/[\s,]+/).filter(Boolean);
+}
+
 // ── Detection pass ──────────────────────────────────────────────────────────
 
 /**
@@ -202,11 +213,81 @@ export const alertMaxAttempts = () => envInt("SECURITY_ALERT_MAX_ATTEMPTS", 3);
  */
 export const alertPipelineFailureThreshold = () => envInt("ALERT_PIPELINE_FAILURE_THRESHOLD", 3);
 
+// ── Telegram topics, language and digest (plan 2.1–2.3) ─────────────────────
+
+/** Which forum topic a message belongs to. */
+export type AlertTopic = "security" | "uptime" | "seo" | "digest";
+
+/**
+ * Forum topic ids (Telegram's `message_thread_id`) in the ops group. 0 means
+ * "not set up": the message goes to the main chat, exactly as before. The app
+ * itself sends only security and digest messages; uptime and SEO are read by
+ * scripts/ops/alert-telegram.mjs and by the workflows' repo variables.
+ */
+export const telegramTopicSecurity = () => envInt("TELEGRAM_TOPIC_SECURITY", 0);
+export const telegramTopicUptime = () => envInt("TELEGRAM_TOPIC_UPTIME", 0);
+export const telegramTopicSeo = () => envInt("TELEGRAM_TOPIC_SEO", 0);
+export const telegramTopicDigest = () => envInt("TELEGRAM_TOPIC_DIGEST", 0);
+
+export function telegramTopicId(topic: AlertTopic): number | null {
+  const id = {
+    security: telegramTopicSecurity,
+    uptime: telegramTopicUptime,
+    seo: telegramTopicSeo,
+    digest: telegramTopicDigest,
+  }[topic]();
+  return id > 0 ? id : null;
+}
+
+export type AlertLanguage = "en" | "km" | "both";
+
+/**
+ * Language of Telegram messages. `both` puts a one-line Khmer summary above
+ * the English body; `km` replaces the labels as well. References, routes,
+ * severities and numbers stay in Latin script in every mode, so an on-call
+ * person can copy them into a search box.
+ */
+export const alertLanguage = (): AlertLanguage =>
+  envChoice("SECURITY_ALERT_LANGUAGE", ["en", "km", "both"] as const, "both");
+
+/** Turn the daily digest off without touching the timer or the workflow. */
+export const digestEnabled = () => envBool("SECURITY_DIGEST_ENABLED", true);
+
+/**
+ * The weekly digest names an alert that fired MORE than this many times in the
+ * week with no operator action, as a candidate for retuning.
+ */
+export const digestRetuneThreshold = () => envInt("SECURITY_DIGEST_RETUNE_THRESHOLD", 3);
+
+// ── Temporary client blocks (plan 2.4) ──────────────────────────────────────
+
+/**
+ * Master switch for ENFORCING blocks. Off, the blocks stay on record and
+ * nobody is refused: the way out if a block ever goes wrong and the console
+ * cannot be reached.
+ */
+export const clientBlockingEnabled = () => envBool("SECURITY_BLOCKING_ENABLED", true);
+
+/**
+ * Addresses that are never blocked: the college's own network, a monitor, a
+ * partner. IP or CIDR, comma-separated. Compared before the address is hashed,
+ * never logged and never stored; it exists only in the environment.
+ */
+export const blockAllowlist = () => envList("SECURITY_BLOCK_ALLOWLIST");
+
+/**
+ * A blocked client that keeps knocking produces one event straight away and
+ * then at most one per this many seconds, carrying the count since the last.
+ */
+export const blockHitLogSeconds = () => envInt("SECURITY_BLOCK_HIT_LOG_SECONDS", 300);
+
 // ── Retention ───────────────────────────────────────────────────────────────
 
 export const securityEventRetentionDays = () => envInt("SECURITY_EVENT_RETENTION_DAYS", 180);
 export const alertDeliveryRetentionDays = () => envInt("ALERT_DELIVERY_RETENTION_DAYS", 180);
 export const baselineRetentionDays = () => envInt("SECURITY_BASELINE_RETENTION_DAYS", 90);
+/** Days an EXPIRED block stays on record, for review. It blocks nobody by then. */
+export const securityBlockRetentionDays = () => envInt("SECURITY_BLOCK_RETENTION_DAYS", 180);
 
 /**
  * Snapshot of the whole configuration, for the admin dashboard's "why did this
@@ -248,8 +329,22 @@ export function securityConfigSnapshot(): Record<string, number | boolean> {
     alertingEnabled: alertingEnabled(),
     alertMaxAttempts: alertMaxAttempts(),
     alertPipelineFailureThreshold: alertPipelineFailureThreshold(),
+    telegramTopicSecurity: telegramTopicSecurity(),
+    telegramTopicUptime: telegramTopicUptime(),
+    telegramTopicSeo: telegramTopicSeo(),
+    telegramTopicDigest: telegramTopicDigest(),
+    // The snapshot holds numbers and booleans only, so the language is two flags.
+    alertLanguageKhmer: alertLanguage() !== "en",
+    alertLanguageEnglish: alertLanguage() !== "km",
+    digestEnabled: digestEnabled(),
+    digestRetuneThreshold: digestRetuneThreshold(),
+    clientBlockingEnabled: clientBlockingEnabled(),
+    // How many entries, never which: this snapshot is shown on a page.
+    blockAllowlistEntries: blockAllowlist().length,
+    blockHitLogSeconds: blockHitLogSeconds(),
     securityEventRetentionDays: securityEventRetentionDays(),
     alertDeliveryRetentionDays: alertDeliveryRetentionDays(),
     baselineRetentionDays: baselineRetentionDays(),
+    securityBlockRetentionDays: securityBlockRetentionDays(),
   };
 }
