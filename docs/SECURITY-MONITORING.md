@@ -202,15 +202,17 @@ closed)` — not application logic. Two concurrent passes cannot both open one.
 3. Does a parent incident already explain this? → suppress, name the parent
 4. Severe enough for the channel? (Sev 3/4 → dashboard only)
 5. First detection? → **alert**
-6. Strictly more severe than when we last spoke, and past the cooldown? → **escalate**
+6. Strictly more severe than when we last spoke, and past the cooldown (which
+   runs only after a message that made a sound)? → **escalate**
 7. Otherwise → continuing incident. Send nothing; edit the original message
    if what it says has changed.
 
 **The one Sev 3 that is sent.** A storm downgraded by the rule in §5 sends one
 message with `disable_notification`, so there is a thread for an escalation or
 recovery to reply to. Every other Sev 3 stays on the dashboard. If the storm
-later escalates, the Sev 2 reply makes a sound, but rule 6's cooldown still
-applies: it can wait up to `ALERT_COOLDOWN_SECONDS` after the silent message.
+later escalates, the Sev 2 reply makes a sound and is sent on the next pass: a
+silent message does not start the cooldown (owner decision, 2026-12-21). That
+reply does start it, so at most one message per incident skips the wait.
 
 Rising *risk* at the same severity is **not** an escalation. Risk drifts upward
 with volume on every pass; alerting on that would reproduce the every-tick spam
@@ -486,7 +488,7 @@ Every value is an environment variable with a safe default, listed in
 |---|---|---|
 | `SECURITY_ALERTING_ENABLED` | `true` | Master off switch for outbound alerts |
 | `SECURITY_ALERT_MIN_SEVERITY` | `2` | Only Sev ≤ this reaches Telegram |
-| `ALERT_COOLDOWN_SECONDS` | `3600` | Minimum gap between alerts per incident |
+| `ALERT_COOLDOWN_SECONDS` | `3600` | Minimum gap between alerts per incident, counted from the last one that made a sound |
 | `INCIDENT_RECOVERY_QUIET_SECONDS` | `1800` | Quiet period before recovery |
 | `AUTH_ATTACK_THRESHOLD` | `10` | Failures on one account → brute force |
 | `CREDENTIAL_STUFFING_ACCOUNTS` | `5` | Accounts from one client → stuffing |

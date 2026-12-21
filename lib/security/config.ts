@@ -110,7 +110,8 @@ export const rateLimitStormRefusedRatio = () =>
  * A Sev 3 storm escalates to Sev 2 once its count exceeds this multiple of
  * `RATE_LIMIT_ALERT_THRESHOLD` in the window, or once the incident has run
  * longer than `RATE_LIMIT_STORM_ESCALATE_SECONDS`. Escalation is still "strictly
- * more severe" and still cooldown-bound, so it cannot become spam.
+ * more severe", and only the first message that makes a sound skips the
+ * cooldown, so it cannot become spam.
  */
 export const rateLimitStormEscalateFactor = () => envNum("RATE_LIMIT_STORM_ESCALATE_FACTOR", 5, 1);
 export const rateLimitStormEscalateSeconds = () => envInt("RATE_LIMIT_STORM_ESCALATE_SECONDS", 7200);

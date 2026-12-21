@@ -8,7 +8,8 @@ import { FakeDb, LIVE_FINGERPRINT_UNIQUE } from "./fake-postgrest";
  * The replay is the 2026-12-20 search storm, split around the escalation bar
  * (owner decision): a fully refused storm below 5× the threshold is ONE silent
  * Sev 3 message; the same storm growing past 5× produces exactly ONE
- * escalation reply (after the alert cooldown — that invariant is unchanged);
+ * escalation reply, at once: a silent message does not start the cooldown
+ * (owner decision 2026-12-21);
  * quiet produces exactly ONE recovery reply. In between, the original message
  * is edited in place, only when what it shows has changed.
  */
@@ -190,8 +191,8 @@ describe("the 2026-12-20 search storm, fully refused (replay, Phase 1)", () => {
     // The storm keeps going and grows past 5× the threshold.
     db.table("security_events").push(...stormBetween(NOW, NOW + 30 * MIN, 20));
     await runSecurityScan(NOW + 30 * MIN);
-    // Sev 2 now, but inside the alert cooldown of the first message: held.
-    expect(sends()).toHaveLength(1);
+    // Sev 2 now. The only message so far was silent, so nobody waits an hour.
+    expect(sends()).toHaveLength(2);
     expect(db.rows("security_incidents").find((i) => i.fingerprint === "rate_limit_storm:/search")?.severity).toBe(2);
 
     db.table("security_events").push(...stormBetween(NOW + 30 * MIN, NOW + 65 * MIN, 20));

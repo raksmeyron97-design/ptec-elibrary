@@ -326,21 +326,34 @@ describe("quiet (downgraded) incidents", () => {
     expect(decideAlert(quiet(), { ...CTX, enabled: false }).notify).toBe(false);
   });
 
-  it("escalating from the silent Sev 3 to Sev 2 is an audible escalation, still cooldown-bound", () => {
-    const sentAt = NOW - 30 * MIN;
-    const held = decideAlert(
-      quiet({ severity: 2, quiet: false, alertCount: 1, lastAlertAt: sentAt, lastAlertSeverity: 3 }),
+  it("escalating from the silent Sev 3 to Sev 2 is audible and does not wait for the cooldown", () => {
+    const d = decideAlert(
+      quiet({ severity: 2, quiet: false, alertCount: 1, audibleAlertCount: 0, lastAlertAt: NOW - 5 * MIN, lastAlertSeverity: 3 }),
       CTX,
     );
+    expect(d).toMatchObject({ notify: true, kind: "escalation" });
+    expect(d.silent).toBeFalsy();
+  });
+
+  it("the message that made a sound starts the cooldown as before", () => {
+    const next = { severity: 1 as Severity, quiet: false, alertCount: 2, audibleAlertCount: 1, lastAlertSeverity: 2 as Severity };
+    const held = decideAlert(quiet({ ...next, lastAlertAt: NOW - 5 * MIN }), CTX);
     expect(held.notify).toBe(false);
     expect(held.reason).toContain("cooldown");
+    expect(decideAlert(quiet({ ...next, lastAlertAt: NOW - 61 * MIN }), CTX)).toMatchObject({ notify: true, kind: "escalation" });
+  });
 
-    const sent = decideAlert(
-      quiet({ severity: 2, quiet: false, alertCount: 1, lastAlertAt: NOW - 61 * MIN, lastAlertSeverity: 3 }),
+  it("skipping the cooldown still needs a strictly higher severity", () => {
+    const d = decideAlert(quiet({ alertCount: 1, audibleAlertCount: 0, lastAlertAt: NOW - 5 * MIN, lastAlertSeverity: 3 }), CTX);
+    expect(d.notify).toBe(false);
+  });
+
+  it("an incident that does not say whether it made a sound is held", () => {
+    const d = decideAlert(
+      quiet({ severity: 2, quiet: false, alertCount: 1, lastAlertAt: NOW - 30 * MIN, lastAlertSeverity: 3 }),
       CTX,
     );
-    expect(sent).toMatchObject({ notify: true, kind: "escalation" });
-    expect(sent.silent).toBeFalsy();
+    expect(d.notify).toBe(false);
   });
 
   it("a quiet incident recovers with exactly one recovery decision", () => {
