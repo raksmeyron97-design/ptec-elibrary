@@ -52,6 +52,10 @@ export type SecurityEventType =
   | "rate_limiter_degraded" // the DB rate limiter errored; fallback engaged
   | "lockdown_blocked" // refused by an emergency lockdown switch
   | "security_spike" // meta: one type fired unusually often
+  // ── Temporary client blocks (plan 2.4) ────────────────────────────────────
+  | "security_block_added" // an administrator blocked a client
+  | "security_block_removed" // an administrator removed a block
+  | "security_block_hit" // a blocked client tried again (aggregated)
   // ── Authentication (server-side login proxy — decision D1) ─────────────────
   | "login_failed" // a password sign-in attempt was rejected
   | "login_succeeded" // a password sign-in attempt succeeded
@@ -228,6 +232,10 @@ const BASE_SEVERITY: Record<SecurityEventType, Severity> = {
   login_succeeded: 4,
   mfa_failed: 4,
   enumeration: 4,
+  // Records of a control an administrator placed. Never an alert.
+  security_block_added: 4,
+  security_block_removed: 4,
+  security_block_hit: 4,
 
   // Individually meaningful.
   cron_auth_failed: 2, // catalog: cron-secret-guessing, "any" → Sev 2
@@ -333,6 +341,9 @@ const RISK_ANCHOR: Partial<Record<SecurityEventType, number>> = {
   rights_blocked: 2,
   download_blocked: 2,
   virus_scan_skipped: 10,
+  security_block_added: 0,
+  security_block_removed: 0,
+  security_block_hit: 2,
 
   // Individually meaningful.
   injection_pattern: 35,
@@ -843,6 +854,8 @@ function inferResult(input: SecurityEventInput): EventResult {
     case "login_succeeded":
     case "privilege_change":
     case "privilege_escalation":
+    case "security_block_added":
+    case "security_block_removed":
       return "success";
     case "virus_scan_error":
     case "rate_limiter_degraded":

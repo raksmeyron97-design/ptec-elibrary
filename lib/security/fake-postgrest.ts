@@ -32,8 +32,8 @@ export interface FakeDbOptions {
   /** Tables that should behave as absent (PostgREST error 42P01). */
   missingTables?: string[];
   uniques?: UniqueRule[];
-  /** Values returned by rpc(name). A function is called per invocation. */
-  rpc?: Record<string, unknown | (() => unknown)>;
+  /** Values returned by rpc(name). A function is called per invocation, with the arguments. */
+  rpc?: Record<string, unknown | ((args: Row) => unknown)>;
   /** Server-side cap on one response, like PGRST_DB_MAX_ROWS. Default 1000. */
   maxRows?: number;
 }
@@ -252,10 +252,10 @@ export class FakeDb {
     return new Query(this, table);
   }
 
-  async rpc(name: string) {
+  async rpc(name: string, args: Row = {}) {
     const value = this.options.rpc?.[name];
     if (value === undefined) return { data: null, error: { code: "42883", message: `function ${name} does not exist` } };
-    return { data: typeof value === "function" ? (value as () => unknown)() : value, error: null };
+    return { data: typeof value === "function" ? (value as (args: Row) => unknown)(args) : value, error: null };
   }
 }
 

@@ -234,7 +234,9 @@ export function _resetSpikeDetector(): void {
 }
 
 function trackSpike(type: SecurityEventType, where: string): void {
-  if (type === "security_spike") return;
+  // A block hit is already aggregated, and is a control holding rather than a
+  // new attack: a spike alert about it would announce the operator's own work.
+  if (type === "security_spike" || type.startsWith("security_block_")) return;
   const now = Date.now();
   let s = spikeCounters.get(type);
   if (!s || now - s.windowStart >= SPIKE_WINDOW_MS) {
