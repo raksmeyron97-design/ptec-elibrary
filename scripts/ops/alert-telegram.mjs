@@ -12,6 +12,11 @@
 //     --severity 1 --title "Site down" --service uptime-probe \
 //     --message "GET /api/health failed 3x" --runbook "docs/RUNBOOKS.md §I1"
 //   node scripts/ops/alert-telegram.mjs --test     # verify bot + chat wiring
+//   ... --topic uptime       # send to that forum topic (security|uptime|seo|digest)
+//
+// --topic reads TELEGRAM_TOPIC_SECURITY / _UPTIME / _SEO / _DIGEST. When the
+// variable is unset, or the topic no longer exists, the alert goes to the main
+// chat (docs/SECURITY-MONITORING.md §9 "Set up topics").
 //
 // Exit codes: 0 sent · 1 Telegram refused/unreachable · 2 credentials missing.
 // Callers that alert on failure should treat a non-zero exit as "the alert
@@ -31,6 +36,23 @@ const SEVERITY_TAGS = {
   4: "ℹ️ SEV 4",
 };
 
+/** Same names and variables as lib/security/config.ts (pinned by a parity test). */
+const TOPIC_ENV = {
+  security: "TELEGRAM_TOPIC_SECURITY",
+  uptime: "TELEGRAM_TOPIC_UPTIME",
+  seo: "TELEGRAM_TOPIC_SEO",
+  digest: "TELEGRAM_TOPIC_DIGEST",
+};
+
+/** The topic's message_thread_id, or null for the main chat. */
+export function topicId(env, topic) {
+  const id = Number.parseInt(env[TOPIC_ENV[topic]] ?? "", 10);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+/** Deleted, closed or mistyped topic: the main chat can still take the message. */
+const TOPIC_ERROR = /message thread not found|TOPIC_(?:CLOSED|DELETED|ID_INVALID)|not a forum/i;
+
 function escapeHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -49,8 +71,11 @@ function timestamps(d = new Date()) {
 /**
  * Send one alert. Returns true on success, false on delivery failure.
  * Never throws — an alert path must not take its caller down with it.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @param {{ title: string, message?: string, severity?: number, runbook?: string, service?: string, topic?: string }} alert
  */
-export async function sendTelegramAlert(env, { title, message, severity = 3, runbook, service }) {
+export async function sendTelegramAlert(env, { title, message, severity = 3, runbook, service, topic }) {
   const token = env.TELEGRAM_BOT_TOKEN;
   const chatId = env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return false;
@@ -64,23 +89,37 @@ export async function sendTelegramAlert(env, { title, message, severity = 3, run
     `<i>${escapeHtml(timestamps())}</i>`,
   ].filter(Boolean);
 
-  try {
+  const post = async (threadId) => {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 15_000);
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: lines.join("\n"),
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
-      signal: ctl.signal,
-    });
-    clearTimeout(timer);
+    try {
+      return await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: lines.join("\n"),
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+          ...(threadId ? { message_thread_id: threadId } : {}),
+        }),
+        signal: ctl.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  try {
+    const threadId = topicId(env, topic);
+    let res = await post(threadId);
+    let body = res.ok ? "" : await res.text().catch(() => "");
+    if (!res.ok && threadId && TOPIC_ERROR.test(body)) {
+      console.error(`Telegram topic "${topic}" is not usable; sending to the main chat.`);
+      res = await post(null);
+      body = res.ok ? "" : await res.text().catch(() => "");
+    }
     if (!res.ok) {
-      const body = await res.text().catch(() => "");
       console.error(`Telegram refused the alert: HTTP ${res.status} ${body.slice(0, 200)}`);
       return false;
     }
@@ -101,6 +140,7 @@ function parseArgs(argv) {
     else if (a === "--message") out.message = argv[++i];
     else if (a === "--runbook") out.runbook = argv[++i];
     else if (a === "--service") out.service = argv[++i];
+    else if (a === "--topic") out.topic = argv[++i];
     else {
       console.error(`Unknown argument: ${a}`);
       process.exit(2);
@@ -112,6 +152,10 @@ function parseArgs(argv) {
   }
   if (![1, 2, 3, 4].includes(out.severity)) {
     console.error(`--severity must be 1-4, got: ${out.severity}`);
+    process.exit(2);
+  }
+  if (out.topic !== undefined && !Object.hasOwn(TOPIC_ENV, out.topic)) {
+    console.error(`--topic must be one of ${Object.keys(TOPIC_ENV).join(", ")}, got: ${out.topic}`);
     process.exit(2);
   }
   return out;
@@ -140,6 +184,7 @@ async function main() {
     const ok = await sendTelegramAlert(env, {
       title: "Test alert — wiring check",
       severity: 4,
+      topic: args.topic,
       service: "alert-telegram --test",
       message: "If you can read this, the PTEC alert channel works.",
     });

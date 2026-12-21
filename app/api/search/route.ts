@@ -15,6 +15,7 @@
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { ratePolicy, isExpensiveSearchDisabled } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
@@ -335,7 +336,10 @@ async function generateAnswer(
 export async function GET(req: Request) {
   const ip = clientIp(req.headers);
   const { limit, windowMs } = ratePolicy("search");
-  if (!(await rateLimit(ip, limit, windowMs)).success) {
+  const rl = await rateLimit(ip, limit, windowMs, { client: { headers: req.headers, where: "/api/search" } });
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
+  if (!rl.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/search", ip, ...requestSignals(req.headers) });
     return Response.json({ error: "Too many requests. Please slow down." }, { status: 429 });
   }

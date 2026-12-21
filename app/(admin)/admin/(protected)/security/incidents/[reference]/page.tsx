@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { PageHeader, StatusBadge } from "@/components/admin/kit";
-import { getIncidentDetail } from "@/lib/admin/security-console";
+import { getBlockCandidates, getIncidentDetail } from "@/lib/admin/security-console";
+import { clientBlockingEnabled } from "@/lib/security/config";
 import {
   formatDuration,
   formatWhen,
@@ -12,7 +13,7 @@ import {
   SeverityBadge,
 } from "../../_components/security-ui";
 import IncidentActions from "./IncidentActions";
-import { profileFacts, readIncidentLinkAction, refusedByFor } from "@/lib/security/notify/format";
+import { incidentCopy, profileFacts, readIncidentLinkAction, refusedByFor } from "@/lib/security/notify/format";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,10 @@ export default async function IncidentDetailPage({
   const { incident, events, deliveries, audit, children } = detail;
   // From an alert's button. Opens a dialog; never performs the action.
   const initialAction = readIncidentLinkAction((await searchParams).action);
+  const blocking = {
+    enabled: clientBlockingEnabled(),
+    candidates: clientBlockingEnabled() ? await getBlockCandidates(incident.id) : [],
+  };
 
   return (
     <div className="p-6">
@@ -97,6 +102,11 @@ export default async function IncidentDetailPage({
           >
             <p className="text-sm text-text-body">
               {incident.detectionReason ?? "No detection reason recorded."}
+            </p>
+            {/* The same sentence the Telegram alert carries. */}
+            <p className="mt-3 rounded-lg border border-divider bg-paper px-3 py-2 text-sm text-text-body">
+              <strong className="font-semibold text-text-heading">Suggested next step:</strong>{" "}
+              {incidentCopy(incident.type).nextStep.en}
             </p>
             <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
               <div>
@@ -243,6 +253,7 @@ export default async function IncidentDetailPage({
             silencedUntil={incident.silencedUntil}
             silenced={incident.silenced}
             initialAction={initialAction}
+            blocking={blocking}
           />
 
           <Panel

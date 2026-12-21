@@ -63,6 +63,11 @@ describe("security-log spike detector", () => {
     expect(spikes).toHaveLength(2);
   });
 
+  it("a blocked client that keeps trying is not a spike", () => {
+    for (let i = 0; i < 100; i++) logSecurityEvent({ type: "security_block_hit", where: "/api/search/native" });
+    expect(loggedEvents(warn).filter((e) => e.type === "security_spike")).toHaveLength(0);
+  });
+
   it("never counts security_spike itself (no self-amplification)", () => {
     for (let i = 0; i < 100; i++) logSecurityEvent({ type: "rate_limited", where: "/a" });
     const spikes = loggedEvents(warn).filter((e) => e.type === "security_spike");

@@ -202,15 +202,17 @@ closed)` — not application logic. Two concurrent passes cannot both open one.
 3. Does a parent incident already explain this? → suppress, name the parent
 4. Severe enough for the channel? (Sev 3/4 → dashboard only)
 5. First detection? → **alert**
-6. Strictly more severe than when we last spoke, and past the cooldown? → **escalate**
+6. Strictly more severe than when we last spoke, and past the cooldown (which
+   runs only after a message that made a sound)? → **escalate**
 7. Otherwise → continuing incident. Send nothing; edit the original message
    if what it says has changed.
 
 **The one Sev 3 that is sent.** A storm downgraded by the rule in §5 sends one
 message with `disable_notification`, so there is a thread for an escalation or
 recovery to reply to. Every other Sev 3 stays on the dashboard. If the storm
-later escalates, the Sev 2 reply makes a sound, but rule 6's cooldown still
-applies: it can wait up to `ALERT_COOLDOWN_SECONDS` after the silent message.
+later escalates, the Sev 2 reply makes a sound and is sent on the next pass: a
+silent message does not start the cooldown (owner decision, 2026-12-21). That
+reply does start it, so at most one message per incident skips the wait.
 
 Rising *risk* at the same severity is **not** an escalation. Risk drifts upward
 with volume on every pass; alerting on that would reproduce the every-tick spam
@@ -341,8 +343,7 @@ their name.
 is a top client, Block client. Each opens the incident page with `?action=`,
 which opens a confirm dialog. **Nothing happens on page load**: a URL can be
 previewed, forwarded or reloaded. The confirming click runs the same guarded,
-audited server action as the page's own controls. Block client shows a "coming
-in the next release" notice for now. Buttons are left out when the site URL is
+audited server action as the page's own controls. Buttons are left out when the site URL is
 not https, because Telegram rejects the whole message otherwise. An admin who
 is signed out lands on the login page and has to tap the button again.
 
@@ -352,7 +353,78 @@ authentication, an enforced second factor, per-role permissions and an audit
 trail. A chat message has none of those. Telegram is a notification surface,
 not a root shell.
 
-**If Telegram fails:** the incident is already persisted; every attempt is
+**Suggested next step.** Every alert ends with one sentence taken from the first
+runbook step for its type. The incident page shows the same sentence.
+
+**Language.** By default a message opens with a one-line Khmer summary and
+continues in English. `km` translates the labels, the summary and the next step
+too. The incident reference, route, severity, numbers and detection reason stay
+in Latin script in every mode, so they match the console and the runbooks. The
+strings live in `INCIDENT_COPY` and `MESSAGE_WORDS` in `notify/format.ts`. A
+Khmer string marked `REVIEW: Khmer wording` has not been approved by library
+staff yet.
+
+### Set up topics
+
+Topics let people mute SEO checks without muting attacks. It is a one-time
+change by a group admin, and nothing breaks before it is done: with no topic
+set, every message goes to the main chat.
+
+1. In Telegram, open the ops group → **Edit** → **Topics**, and turn it on.
+2. **Check the chat id.** Turning topics on can convert a basic group into a
+   supergroup, which has a new id starting with `-100`. If it changed, update
+   the chat id in the box's `.env` and in the GitHub Actions secrets.
+3. Create four topics: `🚨 Security`, `🌐 Uptime`, `🔎 SEO / entity checks`,
+   `📊 Digests`.
+4. Get each topic's id: open the topic, copy the link of any message in it, and
+   take the **middle** number. `https://t.me/c/1234567890/42/57` is topic `42`.
+5. Put the ids in the box's `.env` as `TELEGRAM_TOPIC_SECURITY`,
+   `TELEGRAM_TOPIC_UPTIME`, `TELEGRAM_TOPIC_SEO` and `TELEGRAM_TOPIC_DIGEST`,
+   then restart the container.
+6. Add the same four names as GitHub repository **variables** (Settings →
+   Secrets and variables → Actions → **Variables**, not Secrets). The workflows
+   read them from there.
+7. Test each one:
+   `node scripts/ops/alert-telegram.mjs --test --topic uptime`.
+
+| Topic | What goes there |
+|---|---|
+| Security | Incidents, escalations, recoveries, secret scan, CodeQL, a failing detection pass |
+| Uptime | Uptime probes, CI on main, migrations, publish and cleanup jobs, backups, self-hosted Supabase |
+| SEO | Entity verification, subject gate |
+| Digest | The daily and weekly security digest |
+
+If a topic is deleted or its id is wrong, all three senders resend that message
+to the main chat. A mistake here costs tidiness, never an alert.
+
+### Daily and weekly digest
+
+Every day at 08:00 Phnom Penh one message covers the calendar day before: new
+incidents by severity, every Sev 3 and Sev 4 incident by reference, the most
+targeted routes, the top client pattern, what is still open, and how many
+alerts were sent or failed. Monday's message adds the last seven days against
+the seven before, the median time to acknowledge, and any alert that fired more
+than three times with nobody acting on it: the candidates for retuning
+(catalog hygiene rule 5).
+
+- **It is sent on quiet days too.** A morning without a digest means something
+  is broken.
+- **Two schedulers, one message.** `deploy/ptec-security-digest.timer` runs on
+  the box at 08:00; `cron.yml` calls the same route at 08:30 as the backstop.
+  `/api/cron/security-digest` looks for today's sent `digest` row in
+  `alert_deliveries` before doing anything, so the second caller finds nothing
+  to do. A failed send leaves no such row and is tried again.
+- **It never guesses.** If any table cannot be read, nothing is sent and the
+  route answers 500. An outage must not read as "no incidents".
+- "Nobody acted" means no acknowledgement and no `admin_audit_log` row for any
+  of those incidents.
+
+Check the timer with `systemctl list-timers ptec-security-digest.timer`, and
+its last run with `journalctl -u ptec-security-digest.service -n 20`.
+
+### If Telegram fails
+
+The incident is already persisted; every attempt is
 recorded in `alert_deliveries` with an error class (never the provider's body);
 retryable classes are retried up to `SECURITY_ALERT_MAX_ATTEMPTS`, a 400 is not
 (it will be a 400 forever); `alert_count` is incremented **even on failure**, so
@@ -361,6 +433,51 @@ and a run of failures with no successes opens an `alert_pipeline_degraded`
 incident (§41 of the brief — the monitoring monitors itself).
 
 ---
+
+### Blocking a client
+
+An administrator can refuse one client for 1 hour, 6 hours or the rest of the
+day, from an incident page (or the alert's Block client button). The list of
+active blocks, each with **Remove**, is on `/admin/security`.
+
+- **Who can be blocked.** One of the five busiest clients in that incident's
+  evidence, seen today. The browser sends the id of a recorded event and the
+  server reads the client from it, so the console cannot block an arbitrary
+  visitor. The connection the administrator is using is refused, because a
+  campus usually shares one address.
+- **How long.** Never past 07:00 Phnom Penh time (00:00 UTC). The key is the
+  daily client hash, which changes then; `security_blocks` (migration 0189)
+  has a CHECK that says so.
+- **Where it applies.** Every rate-limited public route: search, suggestions,
+  files, downloads, full-text PDFs, citations, exports, OAI-PMH, the contact
+  form and public sign-in. The answer is 429 with `Retry-After` and one plain
+  sentence. **It does not apply to** the admin panel, admin sign-in and the
+  second factor (a mistaken block must be removable), a signed-in reader's own
+  data, the AI assistant (per-account quota), or ordinary pages, which are
+  prerendered and never reach the limiter.
+- **How it is checked.** Inside the rate-limit call itself:
+  `check_rate_limit_and_block()` looks the block up and counts the request in
+  one round trip. Nothing is cached, so adding or removing a block takes
+  effect on the client's next request. A blocked request spends no quota.
+- **Who is never refused.** A search crawler that passes the DNS proof in
+  `lib/security/crawler.ts`, and any address in `SECURITY_BLOCK_ALLOWLIST`. The
+  allow-list is compared with the address before it is hashed and is never
+  stored. The console cannot tell that a handle belongs to an allow-listed
+  address, so such a block can be placed; it has no effect.
+- **What is recorded.** `security_block_added` and `security_block_removed`,
+  each beside an `admin_audit_log` row, and `security_block_hit`: the first
+  refused request, then at most one event per client per
+  `SECURITY_BLOCK_HIT_LOG_SECONDS` with the number since the last. Hits after
+  the last event of a client that goes quiet are not reported. None of them
+  opens an incident or feeds a spike.
+- **What it does to the incident.** Blocked requests are no longer rate-limit
+  refusals, so the incident can recover while the client is still trying. The
+  recovery message then says how many clients are still blocked and until when.
+- **When the database is down** blocks are not enforced and the in-memory
+  limiter still applies.
+
+Turn the whole feature off with `SECURITY_BLOCKING_ENABLED=false`. Existing
+blocks then stop applying at once and can still be removed.
 
 ## 10. Configuration
 
@@ -371,7 +488,7 @@ Every value is an environment variable with a safe default, listed in
 |---|---|---|
 | `SECURITY_ALERTING_ENABLED` | `true` | Master off switch for outbound alerts |
 | `SECURITY_ALERT_MIN_SEVERITY` | `2` | Only Sev ≤ this reaches Telegram |
-| `ALERT_COOLDOWN_SECONDS` | `3600` | Minimum gap between alerts per incident |
+| `ALERT_COOLDOWN_SECONDS` | `3600` | Minimum gap between alerts per incident, counted from the last one that made a sound |
 | `INCIDENT_RECOVERY_QUIET_SECONDS` | `1800` | Quiet period before recovery |
 | `AUTH_ATTACK_THRESHOLD` | `10` | Failures on one account → brute force |
 | `CREDENTIAL_STUFFING_ACCOUNTS` | `5` | Accounts from one client → stuffing |
@@ -383,6 +500,14 @@ Every value is an environment variable with a safe default, listed in
 | `SECURITY_CAPTURE_COUNTRY` | `true` | Store the two-letter `cf-ipcountry` on security events |
 | `CAPTCHA_STORM_THRESHOLD` | `50` | Catalog: captcha-storm >50/h |
 | `INJECTION_THRESHOLD` | `3` | >1 on purpose — signatures false-positive |
+| `TELEGRAM_TOPIC_SECURITY` `TELEGRAM_TOPIC_UPTIME` `TELEGRAM_TOPIC_SEO` `TELEGRAM_TOPIC_DIGEST` | unset | Forum topic ids; unset means the main chat (§9) |
+| `SECURITY_ALERT_LANGUAGE` | `both` | `en`, `km`, or `both` (a Khmer first line, then English) |
+| `SECURITY_DIGEST_ENABLED` | `true` | Send the daily and weekly digest |
+| `SECURITY_DIGEST_RETUNE_THRESHOLD` | `3` | Weekly: name an alert that fired more often than this with no operator action |
+| `SECURITY_BLOCKING_ENABLED` | `true` | Enforce client blocks; `false` refuses nobody and keeps the records |
+| `SECURITY_BLOCK_ALLOWLIST` | empty | IPs and CIDRs that are never blocked. Environment only, never stored |
+| `SECURITY_BLOCK_HIT_LOG_SECONDS` | `300` | At most one `security_block_hit` event per blocked client per this |
+| `SECURITY_BLOCK_RETENTION_DAYS` | `180` | How long an expired block stays on record |
 | `SECURITY_EVENT_RETENTION_DAYS` | `180` | Purged by `/api/cron/cleanup` |
 
 Retention: events, deliveries and baselines are purged daily. **Incidents are
@@ -407,8 +532,8 @@ is green is a bug; the banner always carries its reason.
 6. Close with a note. An incident closed with no word about why teaches
    nothing at the next review.
 
-**Monthly (catalog hygiene rule 5)** — retune anything that fired more than
-three times without action. Raise the threshold in the environment or fix the
+**Weekly (catalog hygiene rule 5)** — Monday's digest names anything that fired
+more than three times without action. Retune it. Raise the threshold in the environment or fix the
 root cause; never mute the channel.
 
 **Verify the alert path** any time: `node scripts/ops/alert-telegram.mjs --test`.
@@ -433,6 +558,11 @@ continue; deliveries are recorded as `skipped` with the reason.
 | `lib/security/detect.test.ts` | The false-positive contract first; every detector's threshold; suppression; correlation |
 | `lib/security/incident-policy.test.ts` | Dedupe, escalation, cooldown, recovery-once, the state machine |
 | `lib/security/notify/format.test.ts` | Nine leak classes refused; CLI parity; message content |
+| `lib/security/notify/format.phase2.test.ts` | Every incident type has a Khmer and an English summary and a next step; each language passes the privacy gate |
+| `lib/security/notify/topics.test.ts` | Topic routing and the main-chat fallback in the app and the CLI; every workflow names a topic |
+| `lib/security/notify/digest.test.ts`, `digest-run.integration.test.ts` | Digest content, one per day, retry after a failed send, nothing sent when a read fails |
+| `lib/security/block-policy.test.ts`, `blocks.integration.test.ts` | A block's life: add, enforce, expire with the hash day, remove; allow-list and verified crawlers never refused; a blocked request never reaches the search; bounded hit events |
+| `lib/security/block-boundary.test.ts` | Every metered public route asks about blocks; no admin surface does |
 | `lib/security/sink.test.ts` | Batching, buffer bounds, degradation, no raw IPs |
 | `lib/security/incidents.integration.test.ts` | The whole pipeline against an in-memory PostgREST double, including the twelve-failing-probes scenario |
 | `lib/security/incidents.probe.test.ts` | The same against a REAL Postgres — opt-in with `SECURITY_PROBE=1` |

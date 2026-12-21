@@ -99,7 +99,9 @@ export async function POST(request: NextRequest) {
   }
 
   const { limit, windowMs } = ratePolicy("readerEvents");
-  const { success } = await rateLimit(`reader-events:${clientIp(request.headers)}`, limit, windowMs);
+  const { success } = await rateLimit(`reader-events:${clientIp(request.headers)}`, limit, windowMs, {
+    client: { headers: request.headers, where: "/api/reader-events" },
+  });
   if (!success) {
     // 204, not 429: a beacon cannot read a reply and must never retry. The
     // event is simply dropped.

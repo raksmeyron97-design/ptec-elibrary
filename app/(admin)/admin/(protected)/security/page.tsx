@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/admin/kit";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import {
+  getActiveBlocks,
   getDetectionCoverage,
   getSecurityOverview,
   type SecurityOverview,
@@ -19,6 +20,7 @@ import {
   ServiceList,
   SeverityBadge,
 } from "./_components/security-ui";
+import ActiveBlocks from "./_components/ActiveBlocks";
 
 // Live operational data about attacks in progress: never prerender, never cache.
 export const dynamic = "force-dynamic";
@@ -65,6 +67,7 @@ export default async function SecurityConsolePage() {
   }
 
   const coverage = getDetectionCoverage();
+  const blocks = await getActiveBlocks();
   const peak = Math.max(...overview.timeline.map((t) => t.total), 1);
 
   return (
@@ -189,6 +192,31 @@ export default async function SecurityConsolePage() {
               href: `/admin/security/events?type=${encodeURIComponent(t.type)}`,
             }))}
           />
+        </Panel>
+      </div>
+
+      {/* ── Active blocks ───────────────────────────────────────────────── */}
+      <div className="mt-4">
+        <Panel
+          title="Active blocks"
+          description="Clients an administrator is refusing right now. Place one from an incident; every block ends by 07:00, when client handles change."
+        >
+          {blocks === null ? (
+            <p className="text-sm text-text-muted">The block list could not be read. This is not the same as having none.</p>
+          ) : blocks.length === 0 ? (
+            <p className="text-sm text-text-muted">Nobody is blocked.</p>
+          ) : (
+            <ActiveBlocks
+              blocks={blocks.map((b) => ({
+                id: b.id,
+                handle: b.handle,
+                reason: b.reason,
+                incidentReference: b.incidentReference,
+                placed: `${formatWhen(b.createdAt)} by admin ${b.createdBy.slice(0, 8)}…`,
+                until: formatWhen(b.expiresAt),
+              }))}
+            />
+          )}
         </Panel>
       </div>
 

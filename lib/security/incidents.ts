@@ -1,4 +1,5 @@
 import "server-only";
+import { activeBlockUntil } from "./blocks";
 import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
@@ -159,11 +160,17 @@ export function toSnapshot(row: IncidentRow, lastAlertSeverity: Severity | null)
     lastSeen: ms(row.last_seen),
     lastAlertAt: row.last_alert_at ? ms(row.last_alert_at) : null,
     alertCount: row.alert_count,
+    audibleAlertCount: audibleAlerts(row),
     lastAlertSeverity,
     silencedUntil: row.silenced_until ? ms(row.silenced_until) : null,
     recoveryAlertAt: row.recovery_alert_at ? ms(row.recovery_alert_at) : null,
     quiet: row.metadata?.quiet === true,
   };
+}
+
+/** Alerts that made a sound. A row from before this was recorded: all of them. */
+function audibleAlerts(row: Pick<IncidentRow, "metadata" | "alert_count">): number {
+  return Number(row.metadata?.audibleAlerts ?? row.alert_count) || 0;
 }
 
 /** The incident's type: stored since Phase 1, else its fingerprint prefix. */
@@ -690,7 +697,7 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
     // means every subsequent pass would have read "never notified" and sent
     // the alert again, every five minutes. A dedupe system whose bookkeeping
     // write can fail quietly has no dedupe.
-    const previousAudible = Number(incident.metadata?.audibleAlerts ?? incident.alert_count) || 0;
+    const previousAudible = audibleAlerts(incident);
     const metadata: Record<string, unknown> = {
       ...(incident.metadata ?? {}),
       lastAlertSeverity: incident.severity,
@@ -771,7 +778,7 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
         // Exactly one recovery per incident (decideRecovery + recovery_alert_at),
         // sent as a reply to the original alert. Silent when nobody was ever
         // paged audibly for it: a recovery should not buzz louder than the alarm.
-        const audible = Number(incident.metadata?.audibleAlerts ?? incident.alert_count) || 0;
+        const audible = audibleAlerts(incident);
         const role = await acknowledgerRole(client, incident.acknowledged_by);
         const result = await notifyRecovery(
           {
@@ -787,6 +794,7 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
             acknowledged: incident.acknowledged_at
               ? { role, at: new Date(ms(incident.acknowledged_at)) }
               : null,
+            block: await activeBlockUntil(client, incident.id, new Date(now)),
           },
           { replyTo: original, silent: audible === 0 },
         );

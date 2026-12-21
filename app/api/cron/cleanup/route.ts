@@ -5,6 +5,7 @@ import { verifyBearer } from "@/lib/security/bearer";
 import {
   alertDeliveryRetentionDays,
   baselineRetentionDays,
+  securityBlockRetentionDays,
   securityEventRetentionDays,
 } from "@/lib/security/config";
 
@@ -88,6 +89,7 @@ export async function GET(request: NextRequest) {
     ["security_events", "occurred_at", securityEventRetentionDays()],
     ["alert_deliveries", "created_at", alertDeliveryRetentionDays()],
     ["security_baselines", "computed_at", baselineRetentionDays()],
+    ["security_blocks", "expires_at", securityBlockRetentionDays()],
   ] as const) {
     const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
     const { error: purgeError, count } = await db

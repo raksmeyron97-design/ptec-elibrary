@@ -56,6 +56,7 @@ jobs:
           runbook: docs/RUNBOOKS.md §I10
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SECURITY }}
 
   # On PRs, block newly-introduced dependencies with known vulnerabilities.
   # Requires the dependency graph — free on public repos, GHAS-only on
@@ -133,6 +134,7 @@ jobs:
         runbook: docs/RUNBOOKS.md §I15
         bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+        topic-id: ${{ vars.TELEGRAM_TOPIC_UPTIME }}
 
   # Playwright suite against a REAL database: a local Supabase stack is
   # booted in the runner, the full migration chain is applied from the

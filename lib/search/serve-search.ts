@@ -33,6 +33,7 @@ export type SearchDoor = "/api/search/native" | "/search";
 export type ServedSearch =
   | { status: "ok"; request: NativeSearchRequest; outcome: NativeSearchOutcome }
   | { status: "rate_limited" }
+  | { status: "blocked"; blockedUntil: string }
   | { status: "invalid" }
   | { status: "failed" };
 
@@ -46,7 +47,10 @@ export async function serveNativeSearch(
   // results spends the unit the fetch it replaces would have spent.
   const ip = clientIp(requestHeaders);
   const { limit, windowMs } = ratePolicy("searchNative");
-  if (!(await rateLimit(ip, limit, windowMs)).success) {
+  const rl = await rateLimit(ip, limit, windowMs, { client: { headers: requestHeaders, where: door } });
+  // Before the query is even read: a blocked client never reaches the search.
+  if (rl.blockedUntil) return { status: "blocked", blockedUntil: rl.blockedUntil };
+  if (!rl.success) {
     logSecurityEvent({ type: "rate_limited", where: door, ip, ...requestSignals(requestHeaders) });
     return { status: "rate_limited" };
   }

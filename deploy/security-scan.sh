@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# PTEC e-Library — run one security detection pass (/api/cron/security-scan).
+# PTEC e-Library — call one security cron route on the app.
+#
+# Default: a detection pass (/api/cron/security-scan). With
+# CRON_ROUTE=security-digest it sends the daily digest instead
+# (ptec-security-digest.service).
 #
 # Called every 5 minutes by ptec-security-scan.timer. GitHub Actions'
 # `*/5 * * * *` schedule in .github/workflows/cron.yml stays as the off-box
@@ -23,15 +27,22 @@ CRON_SECRET="$(read_env CRON_SECRET)"
 SITE_URL="${SITE_URL:-$(read_env SECURITY_SCAN_URL)}"
 SITE_URL="${SITE_URL:-https://library.ptec.edu.kh}"
 
+CRON_ROUTE="${CRON_ROUTE:-security-scan}"
+case "$CRON_ROUTE" in
+  security-scan|security-digest) ;;
+  *) echo "security-scan: unknown CRON_ROUTE '$CRON_ROUTE'" >&2; exit 1 ;;
+esac
+
 if [ -z "$CRON_SECRET" ]; then
-  echo "security-scan: CRON_SECRET is not set in $ENV_FILE" >&2
+  echo "$CRON_ROUTE: CRON_SECRET is not set in $ENV_FILE" >&2
   exit 1
 fi
 
-code=$(curl -sS --max-time 90 -o /tmp/ptec-security-scan.json -w '%{http_code}' \
+OUT="/tmp/ptec-$CRON_ROUTE.json"
+code=$(curl -sS --max-time 90 -o "$OUT" -w '%{http_code}' \
   -H "Authorization: Bearer $CRON_SECRET" \
-  "${SITE_URL%/}/api/cron/security-scan")
-cat /tmp/ptec-security-scan.json 2>/dev/null; echo
+  "${SITE_URL%/}/api/cron/$CRON_ROUTE")
+cat "$OUT" 2>/dev/null; echo
 [ "$code" = "200" ] && exit 0
-echo "security-scan: /api/cron/security-scan returned ${code:-no-response}" >&2
+echo "$CRON_ROUTE: /api/cron/$CRON_ROUTE returned ${code:-no-response}" >&2
 exit 1

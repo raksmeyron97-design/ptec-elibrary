@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { clientIp } from "@/lib/client-ip";
 
 function getClientIP(req: NextRequest): string {
@@ -10,7 +11,9 @@ function getClientIP(req: NextRequest): string {
 
 export async function GET(req: NextRequest) {
   const ip = getClientIP(req);
-  const limit = await rateLimit(ip, 30, 60000); // Max 30 requests per minute
+  const limit = await rateLimit(ip, 30, 60000, { client: { headers: req.headers, where: "/api/departments/trending" } }); // Max 30 requests per minute
+  const blocked = blockedResponse(limit);
+  if (blocked) return blocked;
   if (!limit.success) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }

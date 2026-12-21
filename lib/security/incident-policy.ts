@@ -126,6 +126,12 @@ export interface IncidentSnapshot {
   /** Epoch ms of the last outbound notification, or null if never notified. */
   lastAlertAt: number | null;
   alertCount: number;
+  /**
+   * How many of those made a notification sound. Only 0 matters: the cooldown
+   * spaces out interruptions, and nobody has been interrupted yet. Absent
+   * means unknown, which is treated as "they all did".
+   */
+  audibleAlertCount?: number;
   /** Severity at the time of the last notification — escalation compares to this. */
   lastAlertSeverity: Severity | null;
   /** Operator mute; alerts are suppressed while this is in the future. */
@@ -186,6 +192,7 @@ export interface AlertContext {
  *   4. Is it severe enough for the channel?
  *   5. Is this the first time? → alert
  *   6. Has it got worse since we last spoke? → escalate, but not too often
+ *      after a message that made a sound
  *   7. Otherwise → this is a continuing incident. Say nothing.
  */
 export function decideAlert(incident: IncidentSnapshot, ctx: AlertContext): AlertDecision {
@@ -237,7 +244,11 @@ export function decideAlert(incident: IncidentSnapshot, ctx: AlertContext): Aler
   const worse =
     incident.lastAlertSeverity !== null && incident.severity < incident.lastAlertSeverity;
   if (worse) {
-    const cooldown = (ctx.cooldownSeconds ?? alertCooldownSeconds()) * 1000;
+    // A silent Sev 3 does not start the cooldown (owner decision 2026-12-21):
+    // it would delay the first message anyone hears by up to an hour. At most
+    // one send per incident is exempt, because that send makes a sound.
+    const onlySilentSoFar = (incident.audibleAlertCount ?? incident.alertCount) === 0;
+    const cooldown = onlySilentSoFar ? 0 : (ctx.cooldownSeconds ?? alertCooldownSeconds()) * 1000;
     const since = incident.lastAlertAt === null ? Infinity : ctx.now - incident.lastAlertAt;
     if (since < cooldown) {
       const wait = Math.ceil((cooldown - since) / 60_000);

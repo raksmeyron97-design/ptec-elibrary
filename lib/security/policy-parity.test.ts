@@ -32,7 +32,7 @@ const RUNBOOKS = read("docs/RUNBOOKS.md");
 /** Every `process.env.X` name config.ts reads. */
 function configEnvVars(): string[] {
   const names = new Set<string>();
-  for (const match of CONFIG_SRC.matchAll(/env(?:Int|Num|Bool)\("([A-Z0-9_]+)"/g)) {
+  for (const match of CONFIG_SRC.matchAll(/env(?:Int|Num|Bool|Choice|List)(?:<[^(]*>)?\("([A-Z0-9_]+)"/g)) {
     names.add(match[1]);
   }
   return [...names].sort();
@@ -77,6 +77,10 @@ describe("configuration is documented where operators will look", () => {
       ["SECURITY_CAPTURE_COUNTRY", snapshot.captureCountry],
       ["CAPTCHA_STORM_THRESHOLD", snapshot.captchaStormThreshold],
       ["INJECTION_THRESHOLD", snapshot.injectionThreshold],
+      ["SECURITY_DIGEST_ENABLED", snapshot.digestEnabled],
+      ["SECURITY_DIGEST_RETUNE_THRESHOLD", snapshot.digestRetuneThreshold],
+      ["SECURITY_BLOCKING_ENABLED", snapshot.clientBlockingEnabled],
+      ["SECURITY_BLOCK_HIT_LOG_SECONDS", snapshot.blockHitLogSeconds],
       ["SECURITY_EVENT_RETENTION_DAYS", snapshot.securityEventRetentionDays],
     ];
     for (const [name, value] of documented) {
@@ -198,6 +202,7 @@ describe("the server-only sink stays inverted", () => {
       "lib/security/incident-policy.ts",
       "lib/security/config.ts",
       "lib/security/notify/format.ts",
+      "lib/security/notify/digest.ts",
     ]) {
       // Match IMPORT STATEMENTS, not prose — these files document their own
       // purity rules in their headers, and a substring search would flag the

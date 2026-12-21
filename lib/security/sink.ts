@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
-import { anonymousSessionHash } from "@/lib/search/analytics";
+import { hashIp } from "./client-hash";
 import type { NormalizedSecurityEvent } from "@/lib/security/model";
 
 /**
@@ -88,18 +88,8 @@ function serviceClient(): SupabaseClient | null {
   return client;
 }
 
-/**
- * Daily-rotating keyed hash of the client IP — the same scheme 0087/0090/0094
- * already use, so the privacy contract is one contract. A visitor's events
- * group within a day and cannot be correlated across days; no raw address is
- * ever written. Returns null when no secret is configured, in which case the
- * event is stored without any client correlation rather than with something
- * reversible.
- */
-export function hashIp(ip: string | undefined, now: Date = new Date()): string | null {
-  if (!ip || ip === "unknown") return null;
-  return anonymousSessionHash(ip, "", process.env.SUPABASE_SERVICE_ROLE_KEY, now);
-}
+// One definition of a client's daily hash, shared with the rate limiter.
+export { hashIp };
 
 export function toRow(event: NormalizedSecurityEvent): Row {
   return {

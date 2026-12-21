@@ -1,9 +1,15 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { logAdminAction } from "@/app/actions/audit";
 import { logSecurityEvent } from "@/lib/security-log";
+import { clientIp } from "@/lib/client-ip";
+import { addBlock, removeBlock } from "@/lib/security/blocks";
+import { readBlockDuration, type BlockDuration } from "@/lib/security/block-policy";
+import { hashIp } from "@/lib/security/client-hash";
+import { clientBlockingEnabled } from "@/lib/security/config";
 import {
   canTransition,
   statusForAction,
@@ -182,5 +188,91 @@ export async function unsilenceIncident(reference: string): Promise<ActionResult
     reference: incident.reference,
   });
   revalidatePath(`/admin/security/incidents/${reference}`);
+  return { success: true };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Refuse one client on the public routes until a time today (plan 2.4).
+ *
+ * `eventId` names a recorded event of this incident; the server reads the
+ * client from it. No hash or address crosses the wire in either direction, and
+ * the audit row and the event carry the four-character handle only.
+ */
+export async function blockClient(
+  reference: string,
+  eventId: number,
+  duration: BlockDuration,
+): Promise<ActionResult> {
+  const { supabase, userId } = await requireAdmin();
+  if (!clientBlockingEnabled()) {
+    return { success: false, error: "Client blocking is turned off (SECURITY_BLOCKING_ENABLED)." };
+  }
+  const chosen = readBlockDuration(duration);
+  if (!chosen || !Number.isSafeInteger(eventId) || eventId <= 0) {
+    return { success: false, error: "Choose a client and a duration." };
+  }
+  const incident = await loadIncident(supabase, reference);
+  if (!incident) return { success: false, error: "Incident not found" };
+
+  const result = await addBlock(supabase, {
+    incident,
+    eventId,
+    duration: chosen,
+    adminId: userId,
+    ownHash: hashIp(clientIp(await headers())),
+  });
+  if (!result.ok) return { success: false, error: result.error };
+
+  await logAdminAction(userId, "security_incident.block_client", "security_incidents", incident.id, {
+    reference: incident.reference,
+    blockId: result.id,
+    client: result.handle,
+    duration: chosen,
+    until: result.expiresAt,
+  });
+  logSecurityEvent({
+    type: "security_block_added",
+    where: "/admin/security/incidents",
+    userId,
+    actorType: "admin",
+    target: incident.reference,
+    detail: `client ${result.handle} blocked`,
+    metadata: { reference: incident.reference, client: result.handle, duration: chosen, until: result.expiresAt },
+  });
+
+  revalidatePath("/admin/security");
+  revalidatePath(`/admin/security/incidents/${reference}`);
+  return { success: true };
+}
+
+/** End a block before it expires. Takes effect on the client's next request. */
+export async function unblockClient(blockId: string): Promise<ActionResult> {
+  const { supabase, userId } = await requireAdmin();
+  if (!UUID_RE.test(blockId)) return { success: false, error: "Block not found" };
+
+  const result = await removeBlock(supabase, { blockId, adminId: userId });
+  if (!result.ok) return { success: false, error: result.error };
+
+  // On the incident when there is one, so its response history shows the whole
+  // life of the block; otherwise on the block itself.
+  await logAdminAction(
+    userId,
+    "security_incident.unblock_client",
+    result.incidentId ? "security_incidents" : "security_blocks",
+    result.incidentId ?? blockId,
+    { blockId, client: result.handle },
+  );
+  logSecurityEvent({
+    type: "security_block_removed",
+    where: "/admin/security",
+    userId,
+    actorType: "admin",
+    detail: `block on client ${result.handle} removed`,
+    metadata: { client: result.handle },
+  });
+
+  revalidatePath("/admin/security", "layout");
   return { success: true };
 }

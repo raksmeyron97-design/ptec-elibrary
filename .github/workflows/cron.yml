@@ -52,6 +52,10 @@ on:
     # Asia/Phnom_Penh, the only run that can see what Koha deleted.
     - cron: "7/15 * * * *"
     - cron: "25 19 * * *"
+    # Daily security digest, backstop only: 01:30 UTC = 08:30 Phnom Penh, half
+    # an hour after ptec-security-digest.timer on the box. The route sends one
+    # digest per day, so this does nothing when the box already sent it.
+    - cron: "30 1 * * *"
   workflow_dispatch:
     inputs:
       job:
@@ -59,7 +63,7 @@ on:
         required: true
         default: publish-scheduled
         type: choice
-        options: [publish-scheduled, cleanup, security-scan, upload-reconcile, index-reconcile, koha-sync, koha-sync-full, both]
+        options: [publish-scheduled, cleanup, security-scan, security-digest, upload-reconcile, index-reconcile, koha-sync, koha-sync-full, both]
 
 permissions:
   contents: read # checkout, on the runs that alert
@@ -122,6 +126,35 @@ jobs:
           runbook: docs/SECURITY-MONITORING.md
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_SECURITY }}
+
+  # ── Daily security digest (backstop) ───────────────────────────────────────
+  # NO TELEGRAM ALERT: a missing digest is the signal, and if Telegram itself
+  # is the problem an alert would not arrive either. The red run is the record.
+  security-digest:
+    if: >-
+      github.event.schedule == '30 1 * * *' ||
+      (github.event_name == 'workflow_dispatch' && inputs.job == 'security-digest')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send the digest if the box has not
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -uo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::error title=CRON_SECRET missing::Set the CRON_SECRET repo secret to the same value as the box's .env"
+            exit 1
+          fi
+          # ONE attempt: a lost answer may hide a digest that was sent.
+          code=$(curl -sS --max-time 120 -o /tmp/digest.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/security-digest")
+          cat /tmp/digest.json 2>/dev/null; echo
+          [ "$code" = "200" ] && exit 0
+          echo "::error title=Security digest failed::/api/cron/security-digest returned ${code:-no-response} — see docs/SECURITY-MONITORING.md §9"
+          exit 1
 
   publish-scheduled:
     # Skip on the security and cleanup ticks; run on the 15-minute tick and on
@@ -173,6 +206,7 @@ jobs:
           runbook: docs/RUNBOOKS.md §M2
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_UPTIME }}
 
   cleanup:
     if: >-
@@ -223,6 +257,7 @@ jobs:
           runbook: docs/RUNBOOKS.md §M2
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic-id: ${{ vars.TELEGRAM_TOPIC_UPTIME }}
 
   # ── Upload session reconciliation ───────────────────────────────────────────
   # Releases sessions whose request died mid-transition, adopts files whose row

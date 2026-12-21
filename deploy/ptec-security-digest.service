@@ -1,0 +1,17 @@
+# PTEC e-Library — the daily security digest (docs/SECURITY-MONITORING.md §9).
+# Triggered at 08:00 Phnom Penh by ptec-security-digest.timer. The app sends it
+# at most once a day, so running this by hand is safe.
+
+[Unit]
+Description=PTEC e-Library daily security digest
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/DATA/AppData/ptec-elibrary/app
+Environment=CRON_ROUTE=security-digest
+ExecStart=/DATA/AppData/ptec-elibrary/app/deploy/security-scan.sh
+TimeoutStartSec=120
+StandardOutput=journal
+StandardError=journal
