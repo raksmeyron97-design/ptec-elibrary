@@ -9,6 +9,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
@@ -42,7 +43,12 @@ export async function GET(
 ) {
   const ip = clientIP(req);
   const { limit, windowMs } = ratePolicy("export");
-  if (!(await rateLimit(`export:${ip}`, limit, windowMs)).success) {
+  const rl = await rateLimit(`export:${ip}`, limit, windowMs, {
+    client: { headers: req.headers, where: "/api/export/[type]" },
+  });
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
+  if (!rl.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/export", ip, ...requestSignals(req.headers) });
     return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(Math.ceil(windowMs / 1000)) } });
   }

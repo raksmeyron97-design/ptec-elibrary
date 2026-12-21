@@ -6,6 +6,7 @@
 // only turns the answer into an HTTP response.
 
 import { ServerTiming } from "@/lib/search/server-timing";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { serveNativeSearch } from "@/lib/search/serve-search";
 
 export type {
@@ -31,6 +32,8 @@ export async function GET(req: Request) {
 
   const served = await serveNativeSearch(new URL(req.url).searchParams, req.headers, "/api/search/native", timing);
   switch (served.status) {
+    case "blocked":
+      return blockedResponse(served, withTiming());
     case "rate_limited":
       return Response.json({ error: "Too many requests." }, { status: 429, headers: withTiming() });
     case "invalid":

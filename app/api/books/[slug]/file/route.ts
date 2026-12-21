@@ -23,6 +23,7 @@ import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
@@ -160,7 +161,10 @@ export async function GET(
     `${isRangeRequest ? "book-file-range" : "book-file"}:${ip}`,
     limit,
     windowMs,
+    { client: { headers: request.headers, where: "/api/books/[slug]/file" } },
   );
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
   if (!rl.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/books/[slug]/file", ip, ...requestSignals(request.headers) });
     return NextResponse.json(

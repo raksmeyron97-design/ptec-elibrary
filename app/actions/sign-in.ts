@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { clientIp } from "@/lib/client-ip";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedMessage } from "@/lib/security/blocked-response";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
@@ -138,9 +139,20 @@ export async function signInWithPassword(input: {
   const perClient = ratePolicy("login");
   const perAccount = ratePolicy("loginAccount");
   const [clientOk, accountOk] = await Promise.all([
-    rateLimit(`login:ip:${ip}`, perClient.limit, perClient.windowMs),
+    rateLimit(
+      `login:ip:${ip}`,
+      perClient.limit,
+      perClient.windowMs,
+      // Never on the admin door: a mistaken block has to be removable by the
+      // person it caught.
+      surface === "public" ? { client: { headers: requestHeaders, where } } : undefined,
+    ),
     rateLimit(`login:acct:${unknownAccountLabel(email)}`, perAccount.limit, perAccount.windowMs),
   ]);
+
+  if (clientOk.blockedUntil) {
+    return { ok: false, error: blockedMessage(clientOk.blockedUntil), code: "rate_limited" };
+  }
 
   if (!clientOk.success || !accountOk.success) {
     logSecurityEvent({

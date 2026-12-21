@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { ratePolicy, isExpensiveSearchDisabled } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
@@ -42,7 +43,11 @@ export async function GET(req: NextRequest) {
 
   const ip = getClientIP(req);
   const { limit: rlLimit, windowMs } = ratePolicy("suggestions");
-  const limit = await rateLimit(ip, rlLimit, windowMs);
+  const limit = await rateLimit(ip, rlLimit, windowMs, {
+    client: { headers: req.headers, where: "/api/books/suggestions" },
+  });
+  const blocked = blockedResponse(limit);
+  if (blocked) return blocked;
 
   if (!limit.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/books/suggestions", ip, ...requestSignals(req.headers) });

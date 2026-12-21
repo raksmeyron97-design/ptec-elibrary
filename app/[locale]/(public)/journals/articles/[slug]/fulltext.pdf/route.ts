@@ -9,6 +9,7 @@
 import { getTranslations } from "next-intl/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { clientIp } from "@/lib/client-ip";
 import { lockdownResponse } from "@/lib/security/lockdown";
@@ -28,7 +29,11 @@ async function handle(request: Request, { params }: Params, head: boolean): Prom
   const ip = clientIp(request.headers);
   const ranged = !!request.headers.get("range");
   const { limit, windowMs } = ratePolicy(ranged ? "fileRange" : "fileRead");
-  const rl = await rateLimit(`${ranged ? "article-fulltext-range" : "article-fulltext"}:${ip}`, limit, windowMs);
+  const rl = await rateLimit(`${ranged ? "article-fulltext-range" : "article-fulltext"}:${ip}`, limit, windowMs, {
+    client: { headers: request.headers, where: "/journals/articles/[slug]/fulltext.pdf" },
+  });
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
   if (!rl.success) return new Response("Too many requests. Please try again later.", { status: 429 });
 
   const { slug: rawSlug, locale } = await params;

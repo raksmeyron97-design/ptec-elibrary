@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
@@ -131,7 +132,9 @@ export async function POST(req: NextRequest) {
   }
 
   // 1. In-memory DDoS protection (fast fail)
-  const memLimit = await rateLimit(ip, 10, 60 * 1000); // Max 10 requests per minute per IP
+  const memLimit = await rateLimit(ip, 10, 60 * 1000, { client: { headers: req.headers, where: "/api/contact" } }); // Max 10 requests per minute per IP
+  const clientBlocked = blockedResponse(memLimit);
+  if (clientBlocked) return clientBlocked;
   if (!memLimit.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/contact", ip, ...requestSignals(req.headers) });
     return NextResponse.json(

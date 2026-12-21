@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
 import { clientIp } from "@/lib/client-ip";
@@ -29,7 +30,11 @@ function hasKhmer(text: string): boolean {
 
 export async function POST(req: NextRequest) {
   const ip = getClientIP(req);
-  const rl = await rateLimit(`search-click:${ip}`, 120, 60_000);
+  const rl = await rateLimit(`search-click:${ip}`, 120, 60_000, {
+    client: { headers: req.headers, where: "/api/search/click" },
+  });
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
   if (!rl.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/search/click", ip, ...requestSignals(req.headers) });
     return NextResponse.json({ ok: false }, { status: 429 });

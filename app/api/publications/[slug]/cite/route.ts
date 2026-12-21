@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { mapRowToPublication, PUBLICATION_DETAIL_SELECT } from "@/lib/publications";
 import {
   buildPublicationCitation,
@@ -16,7 +17,11 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const ip = clientIp(request.headers);
-  const rl = await rateLimit(`publication-cite:${ip}`, 30, 60_000);
+  const rl = await rateLimit(`publication-cite:${ip}`, 30, 60_000, {
+    client: { headers: request.headers, where: "/api/publications/[slug]/cite" },
+  });
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
   if (!rl.success) {
     return NextResponse.json(
       { error: "Too many requests. Please try again later." },

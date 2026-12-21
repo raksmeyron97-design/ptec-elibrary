@@ -12,6 +12,7 @@ import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { zimaFetch } from "@/lib/zima";
@@ -39,7 +40,7 @@ const NO_STORE = "private, no-cache, no-store, max-age=0, must-revalidate";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const locked = lockdownResponse("downloads", "/api/books/[slug]/download");
@@ -54,7 +55,11 @@ export async function GET(
   }
 
   const { limit: downloadLimit, windowMs } = ratePolicy("download");
-  const rl = await rateLimit(user.id, downloadLimit, windowMs);
+  const rl = await rateLimit(user.id, downloadLimit, windowMs, {
+    client: { headers: req.headers, where: "/api/books/[slug]/download" },
+  });
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
   if (!rl.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/books/[slug]/download", userId: user.id });
     return new NextResponse("Too Many Requests", {

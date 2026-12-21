@@ -15,6 +15,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedResponse } from "@/lib/security/blocked-response";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
 import { requestSignals } from "@/lib/security/request-signals";
@@ -322,7 +323,11 @@ async function handleList(verb: "ListIdentifiers" | "ListRecords", args: Record<
 async function handleOaiRequest(request: NextRequest, searchParams: URLSearchParams): Promise<NextResponse> {
   const ip = getClientIP(request);
   const { limit, windowMs } = ratePolicy("oai");
-  const rl = await rateLimit(`oai:${ip}`, limit, windowMs);
+  const rl = await rateLimit(`oai:${ip}`, limit, windowMs, {
+    client: { headers: request.headers, where: "/api/oai" },
+  });
+  const blocked = blockedResponse(rl);
+  if (blocked) return blocked;
   if (!rl.success) {
     logSecurityEvent({ type: "rate_limited", where: "/api/oai", ip, ...requestSignals(request.headers) });
     // OAI-PMH flow control (spec §3.1.2.2): 503 + Retry-After, not an OAI error.
