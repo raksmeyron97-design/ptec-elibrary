@@ -5,14 +5,18 @@ import { SITE_URL } from "@/lib/seo/site";
 import { logSecurityEvent } from "@/lib/security-log";
 import { alertMaxAttempts } from "../config";
 import {
+  buildIncidentKeyboard,
   buildIncidentMessage,
   buildPipelineDegradedMessage,
   buildRecoveryMessage,
   checkSafeForTelegram,
   clampToTelegramLimit,
   redactForTelegram,
+  type InlineKeyboard,
+  type RelatedIncident,
 } from "./format";
 import type { Severity } from "../model";
+import type { AttackerProfile } from "../profile";
 
 /**
  * App-side Telegram transport for security incidents.
@@ -47,6 +51,8 @@ export interface DeliveryResult {
   latencyMs?: number;
   /** Set when the privacy gate had to remove something — a detector bug. */
   redacted?: string[];
+  /** Telegram's id for the sent message — what edits and replies refer to. */
+  messageId?: number | null;
 }
 
 function serviceClient(): SupabaseClient | null {
@@ -82,33 +88,60 @@ function isRetryable(errorClass: string): boolean {
   );
 }
 
-async function postToTelegram(
+/** Outcome of one Bot API call. `description` is read only to classify — never stored. */
+type TelegramCall =
+  | { ok: true; messageId: number | null }
+  | { ok: false; errorClass: string; description: string };
+
+/** Parse a response body without letting a malformed one throw. */
+async function readJson(res: Response): Promise<unknown> {
+  try {
+    return typeof res.json === "function" ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function callTelegram(
   token: string,
-  chatId: string,
-  text: string,
-): Promise<{ ok: true } | { ok: false; errorClass: string }> {
+  method: "sendMessage" | "editMessageText",
+  body: Record<string, unknown>,
+): Promise<TelegramCall> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TELEGRAM_TIMEOUT_MS);
   try {
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
-    if (res.ok) return { ok: true };
-    // Body deliberately not read into any stored field.
-    return { ok: false, errorClass: classifyError(res.status) };
+    // The body is parsed for exactly two things: the new message's id, and
+    // Telegram's error description so "message is not modified" can be told
+    // apart from a real failure. Neither the body nor the description is
+    // written anywhere — they can echo the message back.
+    const json = (await readJson(res)) as
+      | { result?: { message_id?: unknown }; description?: unknown }
+      | null;
+    if (res.ok) {
+      const id = json?.result?.message_id;
+      return { ok: true, messageId: typeof id === "number" && Number.isSafeInteger(id) ? id : null };
+    }
+    return {
+      ok: false,
+      errorClass: classifyError(res.status),
+      description: typeof json?.description === "string" ? json.description : "",
+    };
   } catch (e) {
-    return { ok: false, errorClass: classifyError(null, e) };
+    return { ok: false, errorClass: classifyError(null, e), description: "" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** A missing column means migration 0188 has not been applied yet. */
+function isMissingColumn(code: string | undefined): boolean {
+  return code === "42703" || code === "PGRST204";
 }
 
 /** Record one delivery attempt. Best-effort: a missing table must not throw. */
@@ -119,16 +152,24 @@ async function recordDelivery(
 ): Promise<void> {
   const db = serviceClient();
   if (!db) return;
+  const row: Record<string, unknown> = {
+    incident_id: incidentId,
+    channel: "telegram",
+    kind,
+    status: result.status,
+    attempt: result.attempts,
+    error_class: result.errorClass ?? null,
+    latency_ms: result.latencyMs ?? null,
+  };
+  if (result.messageId) row.telegram_message_id = result.messageId;
   try {
-    const { error } = await db.from("alert_deliveries").insert({
-      incident_id: incidentId,
-      channel: "telegram",
-      kind,
-      status: result.status,
-      attempt: result.attempts,
-      error_class: result.errorClass ?? null,
-      latency_ms: result.latencyMs ?? null,
-    });
+    let { error } = await db.from("alert_deliveries").insert(row);
+    // Running ahead of migration 0188: keep the delivery record, lose only
+    // the message id (which disables editing for this one incident).
+    if (error && isMissingColumn(error.code) && "telegram_message_id" in row) {
+      delete row.telegram_message_id;
+      ({ error } = await db.from("alert_deliveries").insert(row));
+    }
     if (error && !["42P01", "PGRST205"].includes(error.code ?? "")) {
       console.error("[security-notify] delivery record failed:", error.message);
     }
@@ -137,33 +178,47 @@ async function recordDelivery(
   }
 }
 
+export interface SendOptions {
+  incidentId?: string | null;
+  kind: DeliveryKind;
+  reference?: string;
+  /** Reply to this message (escalation and recovery thread under the alert). */
+  replyTo?: number | null;
+  /** Deliver without a notification sound. */
+  silent?: boolean;
+  /** URL buttons. Never callback buttons (decision D2). */
+  keyboard?: InlineKeyboard | null;
+}
+
+/** The privacy gate, applied to anything about to leave the building. */
+function gate(message: string): { text: string; redacted?: string[] } {
+  // Redact rather than refuse: an operator who is not told an incident opened
+  // is worse off than one told with a field blanked out. The violation is
+  // logged loudly because it means a detector is composing something it
+  // should not.
+  const verdict = checkSafeForTelegram(message);
+  if (verdict.safe) return { text: clampToTelegramLimit(message) };
+  const result = redactForTelegram(message);
+  console.error(
+    `[security-notify] BUG: an outbound alert contained ${verdict.violation}; it was redacted before sending. Fix the detector that composed it.`,
+  );
+  return { text: clampToTelegramLimit(result.text), redacted: result.redacted };
+}
+
+/** A keyboard is sent only if its URLs pass the same gate as the text. */
+function gatedKeyboard(keyboard: InlineKeyboard | null | undefined): InlineKeyboard | null {
+  if (!keyboard) return null;
+  return checkSafeForTelegram(JSON.stringify(keyboard)).safe ? keyboard : null;
+}
+
 /**
  * Send one message, with the privacy gate, bounded retries, and a durable
  * record of what happened. Never throws.
  */
-export async function sendSecurityMessage(
-  message: string,
-  opts: { incidentId?: string | null; kind: DeliveryKind; reference?: string },
-): Promise<DeliveryResult> {
+export async function sendSecurityMessage(message: string, opts: SendOptions): Promise<DeliveryResult> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
-
-  // The last privacy gate before anything leaves the building. Redact rather
-  // than refuse: an operator who is not told an incident opened is worse off
-  // than one told with a field blanked out. The violation is logged loudly
-  // because it means a detector is composing something it should not.
-  const verdict = checkSafeForTelegram(message);
-  let text = message;
-  let redacted: string[] | undefined;
-  if (!verdict.safe) {
-    const result = redactForTelegram(message);
-    text = result.text;
-    redacted = result.redacted;
-    console.error(
-      `[security-notify] BUG: an outbound alert contained ${verdict.violation}; it was redacted before sending. Fix the detector that composed it.`,
-    );
-  }
-  text = clampToTelegramLimit(text);
+  const { text, redacted } = gate(message);
 
   if (!token || !chatId) {
     const result: DeliveryResult = { status: "skipped", attempts: 0, errorClass: "no_credentials", redacted };
@@ -174,18 +229,33 @@ export async function sendSecurityMessage(
     return result;
   }
 
+  const keyboard = gatedKeyboard(opts.keyboard);
+  const body: Record<string, unknown> = {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+  };
+  if (opts.silent) body.disable_notification = true;
+  if (opts.replyTo) {
+    // If the original was deleted, still deliver — as a plain message.
+    body.reply_parameters = { message_id: opts.replyTo, allow_sending_without_reply: true };
+  }
+  if (keyboard) body.reply_markup = keyboard;
+
   const maxAttempts = alertMaxAttempts();
   const startedAt = Date.now();
   let lastErrorClass = "unknown";
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const outcome = await postToTelegram(token, chatId, text);
+    const outcome = await callTelegram(token, "sendMessage", body);
     if (outcome.ok) {
       const result: DeliveryResult = {
         status: "sent",
         attempts: attempt,
         latencyMs: Date.now() - startedAt,
         redacted,
+        messageId: outcome.messageId,
       };
       await recordDelivery(opts.incidentId ?? null, opts.kind, result);
       return result;
@@ -221,6 +291,48 @@ export async function sendSecurityMessage(
   return result;
 }
 
+export type EditStatus = "edited" | "unchanged" | "gone" | "failed" | "skipped";
+
+/**
+ * Edit an alert in place (plan 1.6). Editing does not notify anyone, so the
+ * chat stays current with no extra noise.
+ *
+ * Deliberately NOT an alert: an edit is not recorded in `alert_deliveries`
+ * (it would mask real delivery failures in the pipeline-health check) and
+ * never touches `alert_count`. One attempt, no retry — the next pass tries
+ * again if the content still differs. Never throws.
+ *
+ * "message is not modified" is success: the chat already shows this text.
+ * "message to edit not found" (deleted by someone in the chat) is `gone`, and
+ * the caller stops editing that incident.
+ */
+export async function editSecurityMessage(
+  messageId: number,
+  message: string,
+  keyboard?: InlineKeyboard | null,
+): Promise<EditStatus> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return "skipped";
+  const { text } = gate(message);
+  const safeKeyboard = gatedKeyboard(keyboard);
+  const outcome = await callTelegram(token, "editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(safeKeyboard ? { reply_markup: safeKeyboard } : {}),
+  });
+  if (outcome.ok) return "edited";
+  if (/message is not modified/i.test(outcome.description)) return "unchanged";
+  if (/message to edit not found|message can't be edited|MESSAGE_ID_INVALID/i.test(outcome.description)) {
+    return "gone";
+  }
+  console.error(`[security-notify] edit of message ${messageId} failed (${outcome.errorClass}); will retry next pass if still needed.`);
+  return "failed";
+}
+
 // ── Typed entry points ──────────────────────────────────────────────────────
 
 export interface IncidentNotification {
@@ -239,30 +351,74 @@ export interface IncidentNotification {
   detectionReason: string;
   runbook?: string | null;
   escalatedFrom?: Severity | null;
+  profile?: AttackerProfile | null;
+  related?: RelatedIncident[];
+  quiet?: boolean;
+  /** Clock for "last seen N min ago". */
+  now?: Date;
 }
 
-export function notifyIncident(incident: IncidentNotification): Promise<DeliveryResult> {
-  return sendSecurityMessage(buildIncidentMessage({ ...incident, baseUrl: SITE_URL }), {
-    incidentId: incident.id,
-    kind: incident.escalatedFrom ? "escalation" : "alert",
+/** The URL buttons for an incident, against this deployment's site URL. */
+export function incidentKeyboard(incident: Pick<IncidentNotification, "reference" | "profile">): InlineKeyboard | null {
+  return buildIncidentKeyboard({
+    baseUrl: SITE_URL,
     reference: incident.reference,
+    hasTopClient: Boolean(incident.profile?.topClientHandle),
   });
 }
 
-export function notifyRecovery(incident: {
-  id: string;
-  reference: string;
-  severity: Severity;
-  type: string;
-  title: string;
-  eventCount: number;
-  firstSeen: Date;
-  recoveredAt: Date;
-}): Promise<DeliveryResult> {
+/** The text of an incident's ORIGINAL message, as sent and as edited. */
+export function renderIncident(incident: IncidentNotification): string {
+  return buildIncidentMessage({ ...incident, baseUrl: SITE_URL });
+}
+
+export async function notifyIncident(
+  incident: IncidentNotification,
+  opts: { replyTo?: number | null; silent?: boolean; kind?: "alert" | "escalation" } = {},
+): Promise<DeliveryResult & { text: string }> {
+  const text = renderIncident(incident);
+  const result = await sendSecurityMessage(text, {
+    incidentId: incident.id,
+    kind: opts.kind ?? (incident.escalatedFrom ? "escalation" : "alert"),
+    reference: incident.reference,
+    replyTo: opts.replyTo,
+    silent: opts.silent,
+    keyboard: incidentKeyboard(incident),
+  });
+  return { ...result, text };
+}
+
+/** Edit an incident's original message to its current state. */
+export async function editIncident(
+  messageId: number,
+  incident: IncidentNotification,
+): Promise<{ status: EditStatus; text: string }> {
+  const text = renderIncident(incident);
+  const status = await editSecurityMessage(messageId, text, incidentKeyboard(incident));
+  return { status, text };
+}
+
+export function notifyRecovery(
+  incident: {
+    id: string;
+    reference: string;
+    severity: Severity;
+    type: string;
+    title: string;
+    eventCount: number;
+    firstSeen: Date;
+    recoveredAt: Date;
+    profile?: AttackerProfile | null;
+    acknowledged?: { role: string | null; at: Date } | null;
+  },
+  opts: { replyTo?: number | null; silent?: boolean } = {},
+): Promise<DeliveryResult> {
   return sendSecurityMessage(buildRecoveryMessage({ ...incident, baseUrl: SITE_URL }), {
     incidentId: incident.id,
     kind: "recovery",
     reference: incident.reference,
+    replyTo: opts.replyTo,
+    silent: opts.silent,
   });
 }
 

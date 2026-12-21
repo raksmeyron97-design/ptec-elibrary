@@ -132,6 +132,14 @@ export interface IncidentSnapshot {
   silencedUntil: number | null;
   /** Set once, when the single recovery notification goes out. */
   recoveryAlertAt: number | null;
+  /**
+   * The current finding was DOWNGRADED to one step below the notification
+   * threshold (a fully refused storm on a low-impact route — see
+   * `stormSeverity` in detect.ts). Such an incident is delivered once without
+   * a notification sound instead of being dropped, so the chat still holds the
+   * thread an escalation or a recovery can reply to. Owner decision 2026-12-20.
+   */
+  quiet?: boolean;
 }
 
 export type NotificationKind = "alert" | "escalation" | "recovery";
@@ -147,6 +155,8 @@ export interface AlertDecision {
   reason: string;
   /** How the attempt is recorded when `notify` is false. */
   outcome: "sent" | "suppressed" | "skipped";
+  /** Deliver without a notification sound (Telegram `disable_notification`). */
+  silent?: boolean;
 }
 
 const NO = (reason: string, outcome: AlertDecision["outcome"] = "suppressed"): AlertDecision => ({
@@ -193,6 +203,18 @@ export function decideAlert(incident: IncidentSnapshot, ctx: AlertContext): Aler
 
   const minSeverity = ctx.minSeverity ?? telegramMinSeverity();
   if (incident.severity > minSeverity) {
+    // The one exception to "below threshold → dashboard only": a downgraded
+    // finding exactly one step below the threshold is sent ONCE, silently.
+    // It is still a first detection only — continuing never re-sends.
+    if (incident.quiet && incident.alertCount === 0 && incident.severity === minSeverity + 1) {
+      return {
+        notify: true,
+        kind: "alert",
+        reason: `First detection; Sev ${incident.severity} is below the paging threshold, so it is sent once without a notification sound`,
+        outcome: "sent",
+        silent: true,
+      };
+    }
     return NO(
       `Sev ${incident.severity} is below the notification threshold (Sev ${minSeverity} and above) — dashboard only`,
       "skipped",

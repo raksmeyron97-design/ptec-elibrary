@@ -1265,7 +1265,18 @@ export function correlate(findings: Finding[]): Map<string, string> {
 
   // Severity order is already the caller's sort; the most severe finding in an
   // overlapping time window is the head of the narrative.
-  const sorted = [...findings].sort((a, b) => a.severity - b.severity || a.firstSeen - b.firstSeen);
+  //
+  // A spike is never the head while a durable finding exists. It is the
+  // in-process first stage of a signal the durable detectors count, so making
+  // it a parent inverts cause and symptom: a quiet Sev 3 storm became the
+  // "child" of its own Sev 2 burst and was suppressed by it, so the burst
+  // paged instead of the storm. `spikeSuppressor` links them the right way.
+  const sorted = [...findings].sort(
+    (a, b) =>
+      Number(a.type === "security_spike") - Number(b.type === "security_spike") ||
+      a.severity - b.severity ||
+      a.firstSeen - b.firstSeen,
+  );
   const head = sorted[0];
 
   for (const finding of sorted.slice(1)) {
