@@ -4,7 +4,7 @@
 //
 // The E-Books hero's search: a scope, a field, the `/` hint, one navy
 // button — white, inside a frosted frame that turns gold while focused
-// (books-motion.css → .eb-search-frame).
+// (listing-motion.css → .eb-search-frame).
 //
 // A real GET form to this listing, so it works before the app bundle arrives
 // or without it: the browser submits `q` together with the hidden filters
@@ -26,6 +26,17 @@ import { BookOpen, ChevronDown, Search } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { useBookSuggestions } from "@/components/ui/search/useBookSuggestions";
 import { isKhmer } from "@/lib/home/layout";
+import {
+  HERO_SCOPE_CHEVRON,
+  HERO_SCOPE_ICON,
+  HERO_SCOPE_SELECT,
+  HERO_SCOPE_WRAP,
+  HERO_SEARCH_BAR,
+  HERO_SEARCH_FRAME,
+  HERO_SEARCH_ICON,
+  HERO_SEARCH_INPUT,
+  HERO_SEARCH_SUBMIT,
+} from "./hero-search-styles";
 
 export type HeroScope = "book" | "all" | "research" | "publication";
 const SCOPES: HeroScope[] = ["book", "all", "research", "publication"];
@@ -124,21 +135,21 @@ export default function HeroSearch({
         role="search"
         aria-label={labels.field}
         onSubmit={onSubmit}
-        className="eb-search-frame"
+        className={HERO_SEARCH_FRAME}
       >
         {Object.entries(hidden).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
-        <div className="flex h-14 items-center gap-1.5 rounded-[14px] bg-white pl-1.5 pr-1.5 shadow-[0_10px_30px_-12px_rgb(6_11_26/0.5)] sm:h-16 sm:gap-2 sm:pl-2">
+        <div className={HERO_SEARCH_BAR}>
           {/* Scope — a native select dressed as a pill: keyboard, screen
               reader and phone pickers all work with no code of ours. */}
-          <label className="relative hidden h-11 shrink-0 items-center sm:flex sm:h-12">
+          <label className={`${HERO_SCOPE_WRAP} max-sm:hidden`}>
             <span className="sr-only">{labels.scope}</span>
-            <BookOpen aria-hidden className="pointer-events-none absolute left-3 size-4 text-blue-700" />
+            <BookOpen aria-hidden className={HERO_SCOPE_ICON} />
             <select
               value={scope}
               onChange={(e) => setScope(e.target.value as HeroScope)}
-              className="focus-field h-full cursor-pointer appearance-none rounded-[10px] bg-blue-50 pl-9 pr-8 text-[15px] font-semibold text-blue-700 hover:bg-blue-100"
+              className={HERO_SCOPE_SELECT}
             >
               {SCOPES.map((s) => (
                 <option key={s} value={s}>
@@ -146,10 +157,10 @@ export default function HeroSearch({
                 </option>
               ))}
             </select>
-            <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 size-4 text-blue-700" />
+            <ChevronDown aria-hidden className={HERO_SCOPE_CHEVRON} />
           </label>
 
-          <Search aria-hidden className="ml-2 size-[18px] shrink-0 text-slate-500 sm:ml-1" />
+          <Search aria-hidden className={HERO_SEARCH_ICON} />
           <input
             ref={inputRef}
             name="q"
@@ -172,7 +183,7 @@ export default function HeroSearch({
             aria-activedescendant={showList && activeIdx >= 0 ? `${listboxId}-${activeIdx}` : undefined}
             autoComplete="off"
             enterKeyHint="search"
-            className="min-w-0 flex-1 bg-transparent text-base text-blue-950 placeholder:text-slate-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className={HERO_SEARCH_INPUT}
           />
           <kbd
             aria-hidden
@@ -183,7 +194,7 @@ export default function HeroSearch({
           </kbd>
           <button
             type="submit"
-            className="eb-search-submit focus-field inline-flex h-11 shrink-0 items-center gap-2 rounded-[10px] bg-blue-700 px-4 text-[15px] font-semibold text-white hover:bg-plate sm:h-12 sm:px-5"
+            className={HERO_SEARCH_SUBMIT}
           >
             <Search aria-hidden className="size-4" />
             <span className="max-sm:sr-only">{labels.submit}</span>

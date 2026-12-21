@@ -9,6 +9,7 @@ import RatingStars from "@/components/ui/reviews/RatingStars";
 import ResourceMetrics from "@/components/ui/core/ResourceMetrics";
 import { useTranslations } from "next-intl";
 import { isKhmer } from "@/lib/home/layout";
+import ListingCard from "@/components/ui/books/listing/ListingCard";
 
 type BookCardProps = {
   /**
@@ -33,9 +34,10 @@ type BookCardProps = {
   book: BookCardData;
   /**
    * "browse" (default) = standard card; "continue" = in-progress reading card;
-   * "listing" = the E-Books listing's card (/books, docs/ebooks-redesign):
-   * an inset cover with the department on a dark tag, a gold "New" badge,
-   * and a View button on every width. It also follows the results list's
+   * "listing" = the E-Books listing's card (/books, docs/ebooks-redesign),
+   * drawn in the shell it shares with the Physical Library grid
+   * (listing/ListingCard): an inset cover with the department on a dark tag,
+   * a gold "New" badge, and a View button on every width. It also follows the results list's
    * `data-view="list"` (ViewToggle) into a horizontal row. Opt-in, so the
    * other five places that draw a BookCard are unchanged.
    */
@@ -269,31 +271,31 @@ export default function BookCard({ book, variant = "browse", priority = false }:
   );
 
   const listingCard = variant === "listing" ? (
-    // Every hover, focus, press and entrance state of this card lives in
-    // books-motion.css (.eb-card and its parts), not in utilities here: a
-    // utility sits in a later layer and would silently beat it.
-    <article className="eb-card group relative flex h-full flex-col rounded-xl border bg-bg-surface p-2 in-data-[view=list]:flex-row in-data-[view=list]:gap-4">
-      <Link
-        href={`/books/${book.slug}`}
-        prefetch={false}
-        // The focus ring is drawn on the card (.eb-card:has(:focus-visible)),
-        // so the link draws none — one indicator per component.
-        className="flex h-full flex-col rounded-[10px] focus-visible:outline-none in-data-[view=list]:flex-row in-data-[view=list]:gap-4"
-      >
-        <div className="eb-cover relative aspect-[3/4] w-full shrink-0 overflow-hidden rounded-lg bg-paper in-data-[view=list]:w-[104px] sm:in-data-[view=list]:w-[120px]">
-          <SmartBookCover
-            coverUrl={book.coverUrl}
-            title={book.title}
-            author={book.author}
-            category={book.category || book.department}
-            seed={book.slug}
-            variant="card"
-            // The slot: ~46% of a phone, a third of a tablet, then the
-            // 176–240px column of the desktop grid.
-            sizes="(max-width:640px) 46vw, (max-width:1024px) 30vw, 240px"
-            priority={priority}
-            imgClassName="eb-cover-media object-top"
-          />
+    // The listing shell is shared with the Physical Library grid
+    // (ListingCard); this fills it with an e-book's cover, badges and metrics.
+    <ListingCard
+      href={`/books/${book.slug}`}
+      variant="digital"
+      title={book.title}
+      titleLang={isKhmer(book.title) ? "km" : undefined}
+      action={tc("view")}
+      cover={
+        <SmartBookCover
+          coverUrl={book.coverUrl}
+          title={book.title}
+          author={book.author}
+          category={book.category || book.department}
+          seed={book.slug}
+          variant="card"
+          // The slot: ~46% of a phone, a third of a tablet, then the
+          // 176–240px column of the desktop grid.
+          sizes="(max-width:640px) 46vw, (max-width:1024px) 30vw, 240px"
+          priority={priority}
+          imgClassName="eb-cover-media object-top"
+        />
+      }
+      overlays={
+        <>
           {isNew && (
             <span
               className={`absolute right-2 top-2 z-[4] rounded-full bg-gold-200 px-2 font-bold text-plate shadow-sm ${
@@ -313,56 +315,31 @@ export default function BookCard({ book, variant = "browse", priority = false }:
               {book.department || book.category}
             </span>
           )}
-        </div>
-
-        <div className="flex min-w-0 flex-1 flex-col px-1.5 pb-1 pt-3 in-data-[view=list]:pt-1">
-          <h3
-            lang={isKhmer(book.title) ? "km" : undefined}
-            className={`eb-title line-clamp-2 text-[15px] font-semibold ${
-              isKhmer(book.title) ? "min-h-[3.5em] font-kh leading-[1.75]" : "min-h-[2.8em] leading-[1.4]"
-            } in-data-[view=list]:min-h-0`}
-          >
-            {book.title}
-          </h3>
-          {book.author && (
-            <p
-              lang={isKhmer(book.author) ? "km" : undefined}
-              className={`mt-0.5 truncate text-[13px] text-text-muted ${isKhmer(book.author) ? "font-kh leading-[1.75]" : "leading-relaxed"}`}
-            >
-              {book.author}
-            </p>
-          )}
-
-          <div className="mt-auto pt-2.5">
-            {((book.viewCount ?? 0) > 0 || (book.downloadCount ?? 0) > 0 || reviews > 0) && (
-              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <ResourceMetrics views={book.viewCount} downloads={book.downloadCount} size="sm" className="gap-3" />
-                {reviews > 0 && (
-                  <span className="flex items-center gap-1">
-                    <RatingStars rating={book.rating ?? 0} compact />
-                    <span className="sr-only">{tm("reviews", { count: reviews })}</span>
-                  </span>
-                )}
-              </div>
+        </>
+      }
+    >
+      {book.author && (
+        <p
+          lang={isKhmer(book.author) ? "km" : undefined}
+          className={`mt-0.5 truncate text-[13px] text-text-muted ${isKhmer(book.author) ? "font-kh leading-[1.75]" : "leading-relaxed"}`}
+        >
+          {book.author}
+        </p>
+      )}
+      <div className="mt-auto pt-2.5">
+        {((book.viewCount ?? 0) > 0 || (book.downloadCount ?? 0) > 0 || reviews > 0) && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <ResourceMetrics views={book.viewCount} downloads={book.downloadCount} size="sm" className="gap-3" />
+            {reviews > 0 && (
+              <span className="flex items-center gap-1">
+                <RatingStars rating={book.rating ?? 0} compact />
+                <span className="sr-only">{tm("reviews", { count: reviews })}</span>
+              </span>
             )}
-            <span className="eb-view flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border text-[14px] font-semibold in-data-[view=list]:w-auto in-data-[view=list]:self-start in-data-[view=list]:px-5">
-              {tc("view")}
-              <svg
-                className="eb-view-arrow size-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.5}
-                strokeLinecap="round"
-                aria-hidden
-              >
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </span>
           </div>
-        </div>
-      </Link>
-    </article>
+        )}
+      </div>
+    </ListingCard>
   ) : null;
 
   const body = listingCard ?? card;

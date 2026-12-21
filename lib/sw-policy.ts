@@ -207,6 +207,9 @@ const NEVER_PRECACHED = [
   // The E-Books band photo (scripts/optimize-ebooks-hero.mjs): up to 4K, a
   // page background, not offline content.
   "/books/",
+  // The Physical Library catalog's band photos: served through next/image at
+  // the right width, and the 4K source must never ride into an install.
+  "/images/catalogs/",
 ] as const;
 
 /** Exact paths in public/ that no runtime request ever asks the worker for. */

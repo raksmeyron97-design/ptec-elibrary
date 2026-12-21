@@ -1,27 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowUpDown, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useClientNav } from "@/components/ui/books/ClientNavWrapper";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useMountTransition } from "@/lib/hooks/useMountTransition";
-import FilterSections, { type FilterLabels, type FilterModel } from "@/components/ui/books/listing/FilterSections";
-import ViewToggle from "@/components/ui/books/listing/ViewToggle";
-import { activeFilterCount, listingHref, listingNumber, type ListingQuery } from "@/lib/books/listing";
 
-type SortOption = { value: string; label: string };
+/** A sort choice and the listing URL it navigates to (built by the page). */
+type SortOption = { value: string; label: string; href: string };
 
 /**
- * Toolbar + bottom filter sheet for /books below `lg`, where the desktop
- * filter panel is hidden — so a tablet reader can filter too.
+ * Toolbar + bottom filter sheet below `lg`, where the desktop filter panel
+ * is hidden — so a tablet reader can filter too. Shared by /books and
+ * /catalogs.
  *
  * The toolbar sticks under the site's top bar: Filters (with the number of
- * active filters), the sort as a native select, and the grid/list toggle.
- * From `lg` the panel and the results toolbar take over all three.
+ * active filters), the sort as a native select, and the page's own control at
+ * the end (the grid/list toggle on /books, the availability switch on
+ * /catalogs). From `lg` the panel and the results toolbar take over.
  *
- * The sheet holds the SAME sections as the desktop panel (FilterSections) plus
- * the sort. Filters stay URL-driven: every selection navigates immediately
+ * The sheet holds the SAME sections as the desktop panel (the page passes
+ * them in, keyed by its URL) plus the sort. Filters stay URL-driven: every selection navigates immediately
  * through ClientNavWrapper, so Back/Forward, bookmarks and "open a book and
  * return" all keep their state, and the sticky "Show N books" button reports
  * the count the server has just answered for. The sheet survives those
@@ -29,31 +29,33 @@ type SortOption = { value: string; label: string };
  * `open` state across server re-renders.
  */
 export default function MobileFilterSheet({
-  basePath,
-  query,
-  model,
-  labels,
-  locale,
-  total,
+  sections,
+  toolbarEnd,
+  activeCount,
+  clearHref,
   countLabel,
+  showLabel,
   sortOptions,
   activeSort,
-  resultsId,
+  sortLabel,
 }: {
-  basePath: string;
-  query: ListingQuery;
-  model: FilterModel;
-  labels: FilterLabels;
-  locale: string;
-  /** Exact DB count for the active filters. */
-  total: number;
+  /** The listing's filter sections, keyed by the URL at the call site. */
+  sections: ReactNode;
+  /** The control at the end of the sticky toolbar. */
+  toolbarEnd?: ReactNode;
+  activeCount: number;
+  /** Where Clear all navigates. */
+  clearHref: string;
   /** Pre-resolved count text from the server page, so the sheet and the
    *  page state the same thing. Building it here instead would be a second
    *  place the "N of M" rule could drift. */
   countLabel: string;
+  /** "Show N books" — the sheet's close button, with the page's count. */
+  showLabel: string;
   sortOptions: SortOption[];
   activeSort: string;
-  resultsId: string;
+  /** The sort select's label; defaults to the E-Books "Sort books". */
+  sortLabel?: string;
 }) {
   const t = useTranslations("books");
   const { navigate } = useClientNav();
@@ -61,7 +63,6 @@ export default function MobileFilterSheet({
   const sortId = useId();
   const [open, setOpen] = useState(false);
   const sheet = useMountTransition(open);
-  const activeCount = activeFilterCount(query);
   const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
@@ -81,8 +82,7 @@ export default function MobileFilterSheet({
   }, [open, close]);
 
   const trapRef = useFocusTrap<HTMLDivElement>(open && sheet.mounted);
-  const sortHref = (value: string) => listingHref(basePath, query, { sort: value === "newest" ? null : value });
-  const key = listingHref(basePath, query, { page: query.page ?? null });
+  const sortHref = (value: string) => sortOptions.find((o) => o.value === value)?.href ?? sortOptions[0]?.href ?? "";
 
   return (
     <div className="lg:hidden">
@@ -97,7 +97,7 @@ export default function MobileFilterSheet({
           // nothing in the resting state. `aria-expanded` still answers
           // `open`: that is a question about the control, not about the DOM.
           aria-controls={sheet.mounted ? sheetId : undefined}
-          className="focus-field inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] border border-divider bg-bg-surface px-3.5 text-[15px] font-semibold text-text-heading"
+          className="focus-field inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] border border-divider bg-bg-surface px-3.5 text-[15px] max-[25rem]:px-3 font-semibold text-text-heading"
         >
           <SlidersHorizontal className="size-4" aria-hidden="true" />
           {t("filtersAction")}
@@ -111,15 +111,17 @@ export default function MobileFilterSheet({
           )}
         </button>
         <label htmlFor={sortId} className="sr-only">
-          {t("sortGroupLabel")}
+          {sortLabel ?? t("sortGroupLabel")}
         </label>
         <span className="relative inline-flex min-w-0">
-          <ArrowUpDown aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+          {/* Decorative, and dropped below 400px: at 375 it cost the select the
+              room to show "Newest". The chevron stays — it is what says "select". */}
+          <ArrowUpDown aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted max-[25rem]:hidden" />
           <select
             id={sortId}
             value={activeSort}
             onChange={(e) => navigate(sortHref(e.target.value))}
-            className="focus-field min-h-11 min-w-0 cursor-pointer appearance-none truncate rounded-[10px] border border-divider bg-bg-surface pl-9 pr-8 text-base font-medium text-text-heading"
+            className="focus-field min-h-11 min-w-0 cursor-pointer appearance-none truncate rounded-[10px] border border-divider bg-bg-surface pl-8 pr-7 text-base font-medium max-[25rem]:pl-3 text-text-heading"
           >
             {sortOptions.map((o) => (
               <option key={o.value} value={o.value}>
@@ -129,9 +131,7 @@ export default function MobileFilterSheet({
           </select>
           <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
         </span>
-        <div className="ml-auto">
-          <ViewToggle target={resultsId} label={t("viewLabel")} gridLabel={t("viewGrid")} listLabel={t("viewList")} />
-        </div>
+        {toolbarEnd && <div className="ml-auto">{toolbarEnd}</div>}
       </div>
 
       {/* ── Overlay ── */}
@@ -203,7 +203,7 @@ export default function MobileFilterSheet({
                         name="sort"
                         value={o.value}
                         checked={checked}
-                        onChange={() => navigate(sortHref(o.value))}
+                        onChange={() => navigate(o.href)}
                         className="peer sr-only"
                       />
                       <span className="rounded-[6px] px-1 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
@@ -214,17 +214,13 @@ export default function MobileFilterSheet({
                 })}
               </div>
             </fieldset>
-            <div className="pt-2">
-              <FilterSections key={key} basePath={basePath} query={query} model={model} labels={labels} locale={locale} idPrefix="eb-sheet" />
-            </div>
+            <div className="pt-2">{sections}</div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 border-t border-divider px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <button
               type="button"
-              onClick={() =>
-                navigate(listingHref(basePath, query, { dept: [], language: null, format: null, added: null, rating: null }))
-              }
+              onClick={() => navigate(clearHref)}
               disabled={activeCount === 0}
               className="focus-field flex min-h-12 items-center justify-center rounded-[10px] border border-divider px-5 text-[15px] font-semibold text-text-heading hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -235,7 +231,7 @@ export default function MobileFilterSheet({
               onClick={close}
               className="focus-field flex min-h-12 flex-1 items-center justify-center rounded-[10px] bg-brand px-4 text-[15px] font-semibold text-brand-contrast hover:bg-brand-hover"
             >
-              {t("sheetShow", { count: total, n: listingNumber(total, locale) })}
+              {showLabel}
             </button>
           </div>
         </div>

@@ -7,9 +7,12 @@
 // previous bar was a client component whose input had no `name`, so until
 // hydration it submitted nothing, and its only label was the placeholder.
 //
-// Not "works with JavaScript disabled": this route streams behind its
-// loading.tsx, and the swap from skeleton to content is itself an inline
-// script, so with scripts off no streamed public page shows its content.
+// Drawn as the listing heroes' search bar (hero-search-styles.ts — the same
+// look as the E-Books HeroSearch): a white bar in a frosted frame on the navy
+// hero. Its pill is the FIELD PICKER — "Search in": all fields, title, author,
+// subject, ISBN, call number, barcode — a native select, so keyboards, screen
+// readers and phone pickers all work with no code of ours. It stays visible
+// on a phone, narrower: unlike the E-Books scope it changes what is searched.
 //
 // Filters already applied ride along as hidden inputs, so searching inside a
 // category stays inside it. `page` deliberately does not: a new query starts
@@ -17,7 +20,19 @@
 
 import Form from "next/form";
 import { useTranslations } from "next-intl";
+import { ChevronDown, ListFilter, Search } from "lucide-react";
 import { CATALOG_SEARCH_SCOPES, type CatalogSearchScope } from "@/lib/catalogs/search-scope";
+import {
+  HERO_SCOPE_CHEVRON,
+  HERO_SCOPE_ICON,
+  HERO_SCOPE_SELECT,
+  HERO_SCOPE_WRAP,
+  HERO_SEARCH_BAR,
+  HERO_SEARCH_FRAME,
+  HERO_SEARCH_ICON,
+  HERO_SEARCH_INPUT,
+  HERO_SEARCH_SUBMIT,
+} from "@/components/ui/books/listing/hero-search-styles";
 
 type Props = {
   /** The locale-prefixed listing path ("/catalogs" or "/km/catalogs"). */
@@ -31,57 +46,52 @@ type Props = {
 export default function CatalogSearchForm({ action, q, scope, keep }: Props) {
   const t = useTranslations("catalogs");
   return (
-    <Form action={action} prefetch={false} role="search" aria-label={t("searchLandmark")} className="flex w-full flex-col gap-2 sm:flex-row">
+    <Form action={action} prefetch={false} role="search" aria-label={t("searchLandmark")} className={HERO_SEARCH_FRAME}>
       {Object.entries(keep).map(([name, value]) =>
         value ? <input key={name} type="hidden" name={name} value={value} /> : null,
       )}
 
-      <div className="focus-shell flex min-w-0 flex-1 items-stretch overflow-hidden rounded-xl border border-divider bg-bg-surface shadow-sm">
+      <div className={HERO_SEARCH_BAR}>
         <label htmlFor="catalog-search-scope" className="sr-only">{t("searchIn")}</label>
-        {/* text-base below sm: iOS zooms into any field under 16px on focus. */}
-        {/* Keyed so a navigation that changes the query (a removed chip, Back)
-            remounts the field with the new value — defaultValue is read once. */}
-        <select
-          key={scope}
-          id="catalog-search-scope"
-          name="in"
-          defaultValue={scope === "all" ? "" : scope}
-          className="max-w-[42%] shrink-0 cursor-pointer border-0 border-r border-divider bg-paper py-0 pl-3 pr-7 text-base text-text-body sm:max-w-none sm:text-sm"
-        >
-          {CATALOG_SEARCH_SCOPES.map((s) => (
-            // "all" submits an empty value, so the default search keeps a clean URL.
-            <option key={s} value={s === "all" ? "" : s}>{t(`scope.${s}`)}</option>
-          ))}
-        </select>
-
-        <div className="relative min-w-0 flex-1">
-          <svg
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
-            viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden
+        <span className={`${HERO_SCOPE_WRAP} max-w-[42%] sm:max-w-none`}>
+          <ListFilter aria-hidden className={`${HERO_SCOPE_ICON} max-sm:hidden`} />
+          {/* Keyed so a navigation that changes the query (Back, a cleared
+              filter) remounts the field with the new value — defaultValue is
+              read once. text-base below sm: iOS zooms into any smaller field. */}
+          <select
+            key={scope}
+            id="catalog-search-scope"
+            name="in"
+            defaultValue={scope === "all" ? "" : scope}
+            className={`${HERO_SCOPE_SELECT} w-full truncate max-sm:pl-3 max-sm:text-base`}
           >
-            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" strokeLinecap="round" />
-          </svg>
-          <label htmlFor="catalog-search-q" className="sr-only">{t("searchLabel")}</label>
-          <input
-            key={q ?? ""}
-            id="catalog-search-q"
-            name="q"
-            type="search"
-            defaultValue={q ?? ""}
-            autoComplete="off"
-            enterKeyHint="search"
-            placeholder={t("searchPlaceholder")}
-            className="h-11 w-full border-0 bg-transparent pl-9 pr-3 text-base text-text-heading caret-brand placeholder:text-text-muted sm:text-sm"
-          />
-        </div>
-      </div>
+            {CATALOG_SEARCH_SCOPES.map((s) => (
+              // "all" submits an empty value, so the default search keeps a clean URL.
+              <option key={s} value={s === "all" ? "" : s}>{t(`scope.${s}`)}</option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden className={HERO_SCOPE_CHEVRON} />
+        </span>
 
-      <button
-        type="submit"
-        className="h-11 shrink-0 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-contrast shadow-sm transition hover:bg-brand-hover active:scale-[0.98]"
-      >
-        {t("searchButton")}
-      </button>
+        <Search aria-hidden className={`${HERO_SEARCH_ICON} max-sm:hidden`} />
+        <label htmlFor="catalog-search-q" className="sr-only">{t("searchLabel")}</label>
+        <input
+          key={q ?? ""}
+          id="catalog-search-q"
+          name="q"
+          type="search"
+          defaultValue={q ?? ""}
+          autoComplete="off"
+          enterKeyHint="search"
+          placeholder={t("searchPlaceholder")}
+          className={`${HERO_SEARCH_INPUT} max-sm:pl-1`}
+        />
+
+        <button type="submit" className={HERO_SEARCH_SUBMIT}>
+          <Search aria-hidden className="size-4" />
+          <span className="max-sm:sr-only">{t("searchButton")}</span>
+        </button>
+      </div>
     </Form>
   );
 }

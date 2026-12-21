@@ -5,7 +5,7 @@ import { HERO_PHOTO_PRELOADS } from "./hero-photo";
 import { shouldPrecache } from "@/lib/sw-policy";
 
 const CSS = readFileSync(
-  path.join(process.cwd(), "app/[locale]/(public)/books/books-motion.css"),
+  path.join(process.cwd(), "components/ui/books/listing/listing-motion.css"),
   "utf8",
 );
 

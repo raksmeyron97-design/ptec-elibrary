@@ -26,13 +26,16 @@ async function stubOpac(page: Page, mode: "ok" | "down" = "ok") {
   );
 }
 
+// The landing view draws the account in the visit card (the hero's right
+// column from lg, after the results below it) and in the borrowing tile, so
+// the first one the reader can see is the one a test clicks.
 const accountIn = (page: Page) =>
-  page.getByRole("main").getByRole("link", { name: /My Library Account/ });
+  page.getByRole("main").getByRole("link", { name: /My Library Account/ }).filter({ visible: true }).first();
 
 test.describe("Physical Library → library account", () => {
   test("the landing view links to the account, as an external link", async ({ page }) => {
     await page.goto("/catalogs");
-    await expect(page.getByText("Borrowing printed books?")).toBeVisible();
+    await expect(page.getByText("Borrowing printed books?").filter({ visible: true }).first()).toBeVisible();
     const link = accountIn(page);
     await expect(link).toHaveAttribute("href", ACCOUNT);
     await expect(link).toHaveAttribute("target", "_blank");
@@ -42,9 +45,9 @@ test.describe("Physical Library → library account", () => {
 
   test("Khmer gets the same absolute address — never /km on the OPAC", async ({ page }) => {
     await page.goto("/km/catalogs");
-    const link = page.getByRole("main").getByRole("link", { name: /គណនីបណ្ណាល័យរបស់ខ្ញុំ/ });
-    await expect(link).toHaveAttribute("href", ACCOUNT);
-    await expect(page.getByText(/ម៉ឺនុយរបស់វាជាភាសាអង់គ្លេស/)).toBeVisible();
+    const links = page.getByRole("main").getByRole("link", { name: /គណនីបណ្ណាល័យរបស់ខ្ញុំ/ });
+    for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))) expect(href).toBe(ACCOUNT);
+    await expect(page.getByText(/ម៉ឺនុយរបស់វាជាភាសាអង់គ្លេស/).filter({ visible: true }).first()).toBeVisible();
   });
 
   test("a search or filter hides the strip; the footer still links to the account", async ({ page }) => {
@@ -90,7 +93,7 @@ test.describe("Physical Library → library account", () => {
     await page.goto("/catalogs");
     const [popup] = await Promise.all([page.waitForEvent("popup"), accountIn(page).click()]);
     await popup.waitForLoadState().catch(() => {});
-    await expect(page.getByRole("heading", { level: 1, name: "Physical Library" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Book catalog" })).toBeVisible();
     await expect(accountIn(page)).toBeVisible();
   });
 });

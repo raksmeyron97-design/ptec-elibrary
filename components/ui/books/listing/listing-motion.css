@@ -1,7 +1,9 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   E-Books listing (/books) — the photo bands and every keyframe and motion
-   rule the page uses, in one file (imported by ./page.tsx only, so no other
-   route pays for it). Design: docs/ebooks-redesign.
+   The listing pages — E-Books (/books) and the Physical Library catalog
+   (/catalogs) — share their photo bands and every keyframe and motion rule
+   here, in one file imported by those two pages only, so no other route pays
+   for it. Designs: docs/ebooks-redesign, docs/catalogs-redesign-assets.
+   /catalogs adds its own few rules in ./catalogs.css beside its page.
 
    The homepage's three rules (home-motion.css) hold here too:
 
@@ -70,6 +72,14 @@
         url("/books/ebooks-hero-shelves-3840.webp") type("image/webp")
       );
     }
+  }
+
+  /* A band whose photo is a next/image (PhotoBand's `photo`, the catalog's):
+     no CSS background; the image fills the same box. It drifts with a
+     transform rather than background-position (see the motion block). */
+  .eb-band-photo.eb-band-photo--media {
+    background-image: none;
+    overflow: clip;
   }
 
   .eb-band-veil {
@@ -371,6 +381,12 @@
     .eb-band-photo {
       animation: eb-drift 24s ease-in-out infinite alternate;
     }
+    .eb-band-photo.eb-band-photo--media {
+      animation: none;
+    }
+    .eb-band-photo--media > img {
+      animation: eb-drift-media 24s ease-in-out infinite alternate;
+    }
     .eb-glow {
       animation: eb-breathe 7s ease-in-out infinite;
     }
@@ -390,6 +406,10 @@
 @keyframes eb-drift {
   from { background-position: 50% 34%; }
   to { background-position: 50% 46%; }
+}
+@keyframes eb-drift-media {
+  from { transform: scale(1.06) translateY(-1.5%); }
+  to { transform: scale(1.06) translateY(1.5%); }
 }
 @keyframes eb-breathe {
   0%, 100% { opacity: 0.7; transform: scale(1); }

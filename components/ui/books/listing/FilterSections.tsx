@@ -63,11 +63,12 @@ export type FilterLabels = {
 /** Rows shown before "Show all N departments". */
 const DEPT_PREVIEW = 6;
 
-const ROW =
+/** One filter row (label wrapping a native control). Shared with CatalogFilterSections. */
+export const ROW =
   "group/row relative flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 transition-colors " +
   "hover:bg-surface-brand-soft lg:min-h-[38px]";
 
-function Count({ n, locale, active }: { n: number | null; locale: string; active?: boolean }) {
+export function Count({ n, locale, active }: { n: number | null; locale: string; active?: boolean }) {
   if (n == null) return null;
   return (
     <span
@@ -80,7 +81,7 @@ function Count({ n, locale, active }: { n: number | null; locale: string; active
   );
 }
 
-function Section({
+export function Section({
   title,
   children,
   id,
@@ -127,7 +128,7 @@ function CheckMark() {
   );
 }
 
-function RadioMark() {
+export function RadioMark() {
   return (
     <span
       aria-hidden

@@ -3,18 +3,18 @@
 // Above the results: "Showing 1–24", the result count as the section's H2
 // ("1,963 books" — the number in navy serif, the noun in gold), the sort as a
 // row of links (each a real URL, the current one marked aria-current) and the
-// grid/list toggle. From `md`; the phone gets its own sticky bar
-// (MobileFilterSheet).
+// grid/list toggle where the listing has a list view (/books; /catalogs has
+// none). From `lg`; below it the page's sticky bar (MobileFilterSheet) carries
+// the sort.
 
 import { FilterLink } from "@/components/ui/books/ClientNavWrapper";
 import ViewToggle from "./ViewToggle";
-import { listingHref, type ListingQuery } from "@/lib/books/listing";
 
-export type SortOption = { value: string; label: string };
+/** A sort choice and the listing URL it links to (built by the page). */
+export type SortOption = { value: string; label: string; href: string };
 
 export default function ResultsToolbar({
-  basePath,
-  query,
+  titleId = "eb-results-title",
   sortOptions,
   activeSort,
   showing,
@@ -25,8 +25,8 @@ export default function ResultsToolbar({
   viewLabels,
   resultsId,
 }: {
-  basePath: string;
-  query: ListingQuery;
+  /** Id of the H2, which labels the results list. */
+  titleId?: string;
   sortOptions: SortOption[];
   activeSort: string;
   /** "Showing 1–24", formatted; null when there is nothing to show. */
@@ -35,7 +35,8 @@ export default function ResultsToolbar({
   noun: string;
   km: boolean;
   sortLabel: string;
-  viewLabels: { label: string; grid: string; list: string };
+  /** The grid/list toggle's labels; omit for a listing with no list view. */
+  viewLabels?: { label: string; grid: string; list: string };
   resultsId: string;
 }) {
   return (
@@ -47,7 +48,7 @@ export default function ResultsToolbar({
       <div className="min-w-0">
         {showing && <p className="text-[14px] text-text-muted">{showing}</p>}
         <h2
-          id="eb-results-title"
+          id={titleId}
           className={`font-record font-bold text-brand ${km ? "text-[26px] leading-[1.5]" : "text-[30px] leading-tight"}`}
         >
           <span className="tabular-nums">{count}</span>{" "}
@@ -64,7 +65,7 @@ export default function ResultsToolbar({
               return (
                 <li key={o.value} className="shrink-0">
                   <FilterLink
-                    href={listingHref(basePath, query, { sort: o.value === "newest" ? null : o.value })}
+                    href={o.href}
                     aria-current={current ? "true" : undefined}
                     className={`eb-press focus-field flex min-h-11 items-center whitespace-nowrap rounded-[8px] px-3 text-[14px] font-medium lg:min-h-9 ${
                       current ? "bg-bg-surface text-brand shadow-sm" : "text-text-muted hover:text-text-heading"
@@ -77,7 +78,9 @@ export default function ResultsToolbar({
             })}
           </ul>
         </nav>
-        <ViewToggle target={resultsId} label={viewLabels.label} gridLabel={viewLabels.grid} listLabel={viewLabels.list} />
+        {viewLabels && (
+          <ViewToggle target={resultsId} label={viewLabels.label} gridLabel={viewLabels.grid} listLabel={viewLabels.list} />
+        )}
       </div>
     </div>
   );

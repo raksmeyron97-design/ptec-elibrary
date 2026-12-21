@@ -2,13 +2,13 @@
 //
 // The E-Books band photo's preload candidates. The photo itself is a CSS
 // background chosen by media queries in app/[locale]/(public)/books/
-// books-motion.css; a background is discovered only once that stylesheet has
+// listing-motion.css; a background is discovered only once that stylesheet has
 // been parsed and the element styled, so the page preloads the SAME file
 // under the SAME conditions to start the fetch with the document.
 //
 // The three media queries are mutually exclusive on purpose: overlapping
 // conditions would preload two widths, and the browser would fetch both.
-// Keep them in step with books-motion.css (lib/books/hero-photo.test.ts reads
+// Keep them in step with listing-motion.css (lib/books/hero-photo.test.ts reads
 // the stylesheet and fails if they drift).
 
 export const HERO_PHOTO_PRELOADS = [
