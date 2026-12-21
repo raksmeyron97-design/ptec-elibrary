@@ -83,6 +83,41 @@ export const adminAuthAnomalyWindowSeconds = () => envInt("ADMIN_AUTH_ANOMALY_WI
 export const rateLimitAlertThreshold = () => envInt("RATE_LIMIT_ALERT_THRESHOLD", 100);
 export const rateLimitAlertWindowSeconds = () => envInt("RATE_LIMIT_ALERT_WINDOW_SECONDS", 3600);
 
+/**
+ * Rate-limit storm severity (docs/ALERT-CATALOG.md `rate-limit-storm`).
+ *
+ * A storm on a low-impact read surface (search, the physical catalogue) whose
+ * evidence was refused by the limiter at least this often, with no limiter
+ * degradation and no outage signal, is Sev 3: the control did its job and
+ * nobody needs paging. Below this share, or on downloads/auth/admin, it stays
+ * Sev 2. Value is a fraction (0.95 = 95 %).
+ */
+export const rateLimitStormRefusedRatio = () =>
+  Math.min(1, envNum("RATE_LIMIT_STORM_REFUSED_RATIO", 0.95, 0));
+
+/**
+ * A Sev 3 storm escalates to Sev 2 once its count exceeds this multiple of
+ * `RATE_LIMIT_ALERT_THRESHOLD` in the window, or once the incident has run
+ * longer than `RATE_LIMIT_STORM_ESCALATE_SECONDS`. Escalation is still "strictly
+ * more severe" and still cooldown-bound, so it cannot become spam.
+ */
+export const rateLimitStormEscalateFactor = () => envNum("RATE_LIMIT_STORM_ESCALATE_FACTOR", 5, 1);
+export const rateLimitStormEscalateSeconds = () => envInt("RATE_LIMIT_STORM_ESCALATE_SECONDS", 7200);
+
+/**
+ * Distinct clients (daily hashes) at or above which an attack is labelled
+ * "distributed" rather than "one bot". A distributed storm is never downgraded
+ * to Sev 3: many clients is the shape real user impact takes.
+ */
+export const distributedClientThreshold = () => envInt("DISTRIBUTED_CLIENT_THRESHOLD", 50);
+
+/**
+ * Record Cloudflare's two-letter `cf-ipcountry` code on security events.
+ * Coarse, widely considered non-identifying, documented in
+ * docs/PRIVACY-DATA-INVENTORY.md. Set to false to stop collecting it.
+ */
+export const captureCountry = () => envBool("SECURITY_CAPTURE_COUNTRY", true);
+
 /** Catalog `captcha-storm`: "> 50/h". */
 export const captchaStormThreshold = () => envInt("CAPTCHA_STORM_THRESHOLD", 50);
 
@@ -190,6 +225,11 @@ export function securityConfigSnapshot(): Record<string, number | boolean> {
     adminAuthAnomalyWindowSeconds: adminAuthAnomalyWindowSeconds(),
     rateLimitAlertThreshold: rateLimitAlertThreshold(),
     rateLimitAlertWindowSeconds: rateLimitAlertWindowSeconds(),
+    rateLimitStormRefusedRatio: rateLimitStormRefusedRatio(),
+    rateLimitStormEscalateFactor: rateLimitStormEscalateFactor(),
+    rateLimitStormEscalateSeconds: rateLimitStormEscalateSeconds(),
+    distributedClientThreshold: distributedClientThreshold(),
+    captureCountry: captureCountry(),
     captchaStormThreshold: captchaStormThreshold(),
     downloadAbuseThreshold: downloadAbuseThreshold(),
     enumerationThreshold: enumerationThreshold(),

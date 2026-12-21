@@ -1,17 +1,24 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import { DETECTORS, runbookFor, type Finding } from "@/lib/security/detect";
+import { incidentType } from "@/lib/security/incidents";
 import { isLive, type IncidentStatus } from "@/lib/security/incident-policy";
 import {
+  clientHandle,
   hasConfiguredSource,
+  normalizeCountry,
+  readUaFamily,
   riskBand,
   SEVERITY_LABEL,
   SOURCELESS_TYPES,
   type RiskBand,
   type SecurityEventType,
   type Severity,
+  type UaFamily,
 } from "@/lib/security/model";
+import { readProfile, type AttackerProfile } from "@/lib/security/profile";
 import { securityConfigSnapshot } from "@/lib/security/config";
+import { fetchAllPages, type PageResult } from "@/lib/security/paginate";
 import { getSecuritySinkHealth } from "@/lib/security-log";
 
 /**
@@ -69,6 +76,15 @@ export interface IncidentSummary {
    */
   silenced: boolean;
   parentReference: string | null;
+  /** The detector's incident type, e.g. `rate_limit_storm`. */
+  type: string;
+  /** Attacker summary, re-validated on the way out of jsonb; null on older rows. */
+  profile: AttackerProfile | null;
+  /**
+   * A downgraded storm: Sev 3, but sent to Telegram once without a sound.
+   * The one exception to "Sev 3 stays on the dashboard".
+   */
+  quiet: boolean;
 }
 
 export interface SecurityEventSummary {
@@ -87,6 +103,11 @@ export interface SecurityEventSummary {
   occurredAt: string;
   incidentId: string | null;
   metadata: Record<string, unknown>;
+  /** `#a3f9` — first four characters of the daily hash. The hash itself stays here. */
+  client: string | null;
+  /** Family label from a closed list; null on events recorded before Phase 1. */
+  uaFamily: UaFamily | null;
+  country: string | null;
 }
 
 export type PostureLevel = "protected" | "attention" | "incident";
@@ -166,6 +187,9 @@ function toIncident(row: any, parentReference: string | null = null): IncidentSu
     silencedUntil: row.silenced_until ?? null,
     silenced: row.silenced_until ? ms(row.silenced_until) > Date.now() : false,
     parentReference,
+    type: incidentType(row),
+    profile: readProfile(row.metadata?.profile),
+    quiet: row.metadata?.quiet === true,
   };
 }
 
@@ -186,6 +210,9 @@ function toEvent(row: any): SecurityEventSummary {
     occurredAt: row.occurred_at,
     incidentId: row.incident_id ?? null,
     metadata: (row.metadata ?? {}) as Record<string, unknown>,
+    client: clientHandle(row.ip_hash),
+    uaFamily: row.metadata?.uaFamily === undefined ? null : readUaFamily(row.metadata.uaFamily),
+    country: normalizeCountry(typeof row.metadata?.country === "string" ? row.metadata.country : null),
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -209,12 +236,19 @@ export async function getSecurityOverview(windowHours = 24): Promise<SecurityOve
       .select("*")
       .order("last_seen", { ascending: false })
       .limit(200),
-    db
-      .from("security_events")
-      .select("id,event_type,severity,risk_score,service,result,event_count,occurred_at")
-      .gte("occurred_at", since)
-      .order("occurred_at", { ascending: false })
-      .limit(20_000),
+    // Paged: a single PostgREST response is capped at 1,000 rows, which cut
+    // the storm's own hours out of the timeline (lib/security/paginate.ts).
+    fetchAllPages<Record<string, unknown>>(
+      (from, to) =>
+        db
+          .from("security_events")
+          .select("id,event_type,severity,risk_score,service,result,event_count,occurred_at")
+          .gte("occurred_at", since)
+          .order("occurred_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+      20_000,
+    ),
     db
       .from("alert_deliveries")
       .select("status")

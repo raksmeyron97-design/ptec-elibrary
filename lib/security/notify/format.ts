@@ -24,6 +24,7 @@
  */
 
 import type { Severity } from "../model";
+import type { AttackerProfile, AttackPattern } from "../profile";
 
 export const SEVERITY_TAGS: Record<Severity, string> = {
   1: "🚨 SEV 1",
@@ -100,6 +101,91 @@ export function humanType(type: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** "3 min ago" — coarse on purpose: the message is edited at most once a pass. */
+export function formatAgo(ms: number): string {
+  const minutes = Math.floor(Math.max(0, ms) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ${minutes % 60} min ago`;
+  return `${Math.floor(hours / 24)} d ago`;
+}
+
+/** 0.913 → "91 %". Shares below 1 % but above zero read "<1 %", never "0 %". */
+export function formatShare(share: number): string {
+  if (share > 0 && share < 0.005) return "<1 %";
+  return `${Math.round(share * 100)} %`;
+}
+
+function formatRate(n: number): string {
+  return n >= 10 || Number.isInteger(n) ? String(Math.round(n)) : n.toFixed(1);
+}
+
+export const PATTERN_LABEL: Record<AttackPattern, string> = {
+  concentrated: "one bot (concentrated)",
+  several: "several clients",
+  distributed: "distributed",
+  unknown: "unknown (no client hash recorded)",
+};
+
+/** A child incident shown on its parent's message. */
+export interface RelatedIncident {
+  reference: string;
+  title: string;
+  eventCount: number;
+}
+
+/**
+ * The attacker summary as label/value pairs — ONE definition, rendered as text
+ * rows in Telegram and as a definition list on the incident page, so the two
+ * cannot describe the same incident differently. Counts, shares, closed-list
+ * labels, validated country codes and a four-character client handle — nothing
+ * else can reach here, because the profile was re-validated by `readProfile()`.
+ */
+export function profileFacts(
+  profile: AttackerProfile,
+  refusedBy: string,
+): { label: string; value: string }[] {
+  const facts: { label: string; value: string }[] = [];
+  if (profile.distinctClients > 0) {
+    const top =
+      profile.topClientShare !== null && profile.topClientHandle
+        ? ` · top client ${formatShare(profile.topClientShare)} (${profile.topClientHandle})`
+        : "";
+    facts.push({ label: "Clients", value: `${profile.distinctClients} distinct${top}` });
+  }
+  facts.push({
+    label: "Rate",
+    value: `peak ${formatRate(profile.peakPerMinute)}/min · avg ${formatRate(profile.avgPerMinute)}/min`,
+  });
+  if (profile.uaFamilies.length) {
+    facts.push({
+      label: "Agents",
+      value: profile.uaFamilies.map((f) => `${f.label} ${formatShare(f.share)}`).join(", "),
+    });
+  }
+  if (profile.countries.length) {
+    facts.push({
+      label: "Origin",
+      value: profile.countries.map((c) => `${c.code} ${formatShare(c.share)}`).join(", "),
+    });
+  }
+  facts.push({ label: "Pattern", value: PATTERN_LABEL[profile.pattern] });
+  facts.push({ label: "Refused", value: `${formatShare(profile.refusedShare)} ${refusedBy}` });
+  return facts;
+}
+
+export function profileRows(profile: AttackerProfile, refusedBy: string): string[] {
+  return profileFacts(profile, refusedBy).map((f) => row(f.label, f.value));
+}
+
+/** Who refused the evidence, in words that claim no more than happened. */
+export function refusedByFor(type: string): string {
+  return type === "rate_limit_storm" || type === "download_abuse" || type === "rate_limited"
+    ? "refused by the rate limiter"
+    : "refused by an existing control";
+}
+
 export interface IncidentMessageInput {
   reference: string;
   severity: Severity;
@@ -118,6 +204,14 @@ export interface IncidentMessageInput {
   baseUrl: string;
   /** Present only for a re-alert. */
   escalatedFrom?: Severity | null;
+  /** Attacker summary (plan 1.4). */
+  profile?: AttackerProfile | null;
+  /** Child incidents linked to this one, shown on edits (plan 1.1). */
+  related?: RelatedIncident[];
+  /** Render "last seen N min ago" relative to this clock (plan 1.6). */
+  now?: Date;
+  /** Sent once without a notification sound (downgraded storm). */
+  quiet?: boolean;
 }
 
 export interface RecoveryMessageInput {
@@ -129,6 +223,13 @@ export interface RecoveryMessageInput {
   firstSeen: Date;
   recoveredAt: Date;
   baseUrl: string;
+  /** Peak rate, distinct clients and share refused (plan 1.7). */
+  profile?: AttackerProfile | null;
+  /**
+   * The ROLE of the admin who acknowledged the incident, never their name or
+   * id (`admin`, `librarian`, …), and when.
+   */
+  acknowledged?: { role: string | null; at: Date } | null;
 }
 
 function incidentUrl(baseUrl: string, reference: string): string {
@@ -166,16 +267,33 @@ export function buildIncidentMessage(input: IncidentMessageInput): string {
     row("Status", input.status.toUpperCase()),
   ];
 
+  if (input.now) {
+    lines.push(row("Last seen", formatAgo(input.now.getTime() - input.lastSeen.getTime())));
+  }
+
   if (input.escalatedFrom) {
     lines.push(row("Escalated", `Sev ${input.escalatedFrom} → Sev ${input.severity}`));
   }
 
+  if (input.profile) lines.push("", ...profileRows(input.profile, refusedByFor(input.type)));
+
+  if (input.related?.length) {
+    lines.push("");
+    for (const r of input.related.slice(0, 5)) {
+      lines.push(row("Related:", `${r.reference} (${r.title}, ${r.eventCount} events)`));
+    }
+  }
+
   lines.push(
+    "",
     row("Detected", timestamps(input.firstSeen)),
     "",
     `<i>${escapeHtml(input.detectionReason)}</i>`,
     "",
     row("Response", SEVERITY_MEANING[input.severity]),
+    ...(input.quiet && !input.escalatedFrom
+      ? ["🔕 <i>Sent without a notification sound: no user impact seen, digest severity.</i>"]
+      : []),
     `🔗 <a href="${escapeAttribute(incidentUrl(input.baseUrl, input.reference))}">Open incident</a>`,
   );
 
@@ -193,6 +311,7 @@ export function buildIncidentMessage(input: IncidentMessageInput): string {
  */
 export function buildRecoveryMessage(input: RecoveryMessageInput): string {
   const duration = formatDuration(input.recoveredAt.getTime() - input.firstSeen.getTime());
+  const p = input.profile;
   return [
     "✅ SECURITY INCIDENT RECOVERED",
     `<b>${escapeHtml(input.title)}</b>`,
@@ -201,11 +320,104 @@ export function buildRecoveryMessage(input: RecoveryMessageInput): string {
     row("Type", humanType(input.type)),
     row("Duration", duration),
     row("Events", String(input.eventCount)),
+    ...(p
+      ? [
+          row("Peak rate", `${formatRate(p.peakPerMinute)}/min`),
+          ...(p.distinctClients > 0 ? [row("Clients", `${p.distinctClients} distinct`)] : []),
+          row("Refused", `${formatShare(p.refusedShare)} of recorded events were ${refusedByFor(input.type)}`),
+        ]
+      : []),
+    ...(input.acknowledged
+      ? [row("Acknowledged by", `${roleLabel(input.acknowledged.role)} at ${localTime(input.acknowledged.at)}`)]
+      : []),
     row("Recovered", timestamps(input.recoveredAt)),
     "",
     "<i>No further events within the quiet period. The incident stopped producing evidence — this is not a claim that it was blocked or remediated.</i>",
     `🔗 <a href="${escapeAttribute(incidentUrl(input.baseUrl, input.reference))}">Open incident</a>`,
   ].join("\n");
+}
+
+/** "an admin" — a role in words. Never a name: the role is all the chat needs. */
+export function roleLabel(role: string | null | undefined): string {
+  switch (role) {
+    case "super_admin":
+      return "a super admin";
+    case "admin":
+      return "an admin";
+    case "librarian":
+      return "a librarian";
+    case "staff":
+      return "a staff member";
+    default:
+      return "an operator";
+  }
+}
+
+function localTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Phnom_Penh",
+    timeStyle: "short",
+  }).format(date);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Link buttons (plan 1.8)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The actions an alert links to. Each opens a CONFIRM dialog — never acts. */
+export const INCIDENT_LINK_ACTIONS = ["acknowledge", "silence", "block"] as const;
+export type IncidentLinkAction = (typeof INCIDENT_LINK_ACTIONS)[number];
+
+/** Validate `?action=` from a URL. Anything unrecognised opens nothing. */
+export function readIncidentLinkAction(value: unknown): IncidentLinkAction | null {
+  return (INCIDENT_LINK_ACTIONS as readonly unknown[]).includes(value) ? (value as IncidentLinkAction) : null;
+}
+
+export interface InlineKeyboard {
+  inline_keyboard: { text: string; url: string }[][];
+}
+
+/**
+ * Telegram URL buttons for an incident: Open, Acknowledge, Silence 1 h, and
+ * Block client when there is a top client to block.
+ *
+ * URL buttons only (decision D2 stands): every button opens the admin console,
+ * where login, MFA, role checks and the audit log apply exactly as before. The
+ * console reads `?action=` and opens a confirm dialog; nothing acts on load.
+ *
+ * Returns null unless the base URL is https: Telegram refuses a button whose
+ * URL is http or localhost with a 400, which would lose the whole alert.
+ * These URLs travel in JSON, not HTML, so they are percent-encoded rather
+ * than entity-escaped (an `&amp;` here would reach the browser literally).
+ */
+export function buildIncidentKeyboard(input: {
+  baseUrl: string;
+  reference: string;
+  hasTopClient: boolean;
+}): InlineKeyboard | null {
+  let base: URL;
+  try {
+    base = new URL(incidentUrl(input.baseUrl, input.reference));
+  } catch {
+    return null;
+  }
+  if (base.protocol !== "https:" || base.hostname === "localhost") return null;
+  const link = (action?: IncidentLinkAction) => {
+    const url = new URL(base.toString());
+    if (action) url.searchParams.set("action", action);
+    return url.toString();
+  };
+  const second: { text: string; url: string }[] = [{ text: "Silence 1 h", url: link("silence") }];
+  if (input.hasTopClient) second.push({ text: "Block client", url: link("block") });
+  return {
+    inline_keyboard: [
+      [
+        { text: "Open incident", url: link() },
+        { text: "Acknowledge", url: link("acknowledge") },
+      ],
+      second,
+    ],
+  };
 }
 
 /**

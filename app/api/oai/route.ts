@@ -17,6 +17,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { SITE_URL } from "@/lib/seo/site";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import {
@@ -323,7 +324,7 @@ async function handleOaiRequest(request: NextRequest, searchParams: URLSearchPar
   const { limit, windowMs } = ratePolicy("oai");
   const rl = await rateLimit(`oai:${ip}`, limit, windowMs);
   if (!rl.success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/oai", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/oai", ip, ...requestSignals(request.headers) });
     // OAI-PMH flow control (spec §3.1.2.2): 503 + Retry-After, not an OAI error.
     return new NextResponse("Rate limit exceeded — retry later", {
       status: 503,

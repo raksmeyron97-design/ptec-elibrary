@@ -7,6 +7,7 @@ import { clientIp } from "@/lib/client-ip";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 
 /**
  * Server-side password sign-in.
@@ -146,6 +147,7 @@ export async function signInWithPassword(input: {
       type: "rate_limited",
       where,
       ip,
+      ...requestSignals(requestHeaders),
       requestId,
       detail: clientOk.success ? "per-account sign-in limit" : "per-client sign-in limit",
       metadata: { surface, scope: clientOk.success ? "account" : "client" },
@@ -167,6 +169,7 @@ export async function signInWithPassword(input: {
       type: "login_failed",
       where,
       ip,
+      ...requestSignals(requestHeaders),
       requestId,
       target: await accountLabel(email),
       // Reason CLASS only. The provider's message can echo the submitted
@@ -238,6 +241,7 @@ export async function verifyMfa(input: {
       type: "rate_limited",
       where: "/admin/mfa/verify",
       ip,
+      ...requestSignals(requestHeaders),
       requestId,
       userId: user?.id,
       detail: "second-factor verification limit",
@@ -255,6 +259,7 @@ export async function verifyMfa(input: {
       type: "mfa_failed",
       where: "/admin/mfa/verify",
       ip,
+      ...requestSignals(requestHeaders),
       requestId,
       userId: user?.id,
       target: user?.id,

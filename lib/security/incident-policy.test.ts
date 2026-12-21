@@ -290,3 +290,64 @@ describe("mergeFinding", () => {
     expect(u.status).toBe("acknowledged");
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 1: the one silent send for a downgraded storm (owner decision
+// 2026-12-20). Every other invariant above is unchanged; these pin that the
+// exception is exactly as narrow as it is meant to be.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("quiet (downgraded) incidents", () => {
+  const quiet = (overrides: Partial<IncidentSnapshot> = {}) =>
+    incident({ fingerprint: "rate_limit_storm:/search", severity: 3, quiet: true, ...overrides });
+
+  it("a quiet Sev 3 is sent ONCE, silently, as a first detection", () => {
+    const d = decideAlert(quiet(), CTX);
+    expect(d).toMatchObject({ notify: true, kind: "alert", silent: true, outcome: "sent" });
+  });
+
+  it("continuing never re-sends it", () => {
+    const d = decideAlert(quiet({ alertCount: 1, lastAlertAt: NOW - 10 * MIN, lastAlertSeverity: 3 }), CTX);
+    expect(d.notify).toBe(false);
+  });
+
+  it("a Sev 3 that is NOT quiet stays dashboard-only", () => {
+    expect(decideAlert(incident({ severity: 3 }), CTX)).toMatchObject({ notify: false, outcome: "skipped" });
+  });
+
+  it("quiet applies only one step below the threshold — never to Sev 4", () => {
+    expect(decideAlert(quiet({ severity: 4 }), CTX).notify).toBe(false);
+    expect(decideAlert(quiet({ severity: 3 }), { ...CTX, minSeverity: 1 }).notify).toBe(false);
+  });
+
+  it("silence and parent suppression still win over a quiet send", () => {
+    expect(decideAlert(quiet({ silencedUntil: NOW + 10 * MIN }), CTX).notify).toBe(false);
+    expect(decideAlert(quiet(), { ...CTX, suppressedBy: "SEC-1" }).notify).toBe(false);
+    expect(decideAlert(quiet(), { ...CTX, enabled: false }).notify).toBe(false);
+  });
+
+  it("escalating from the silent Sev 3 to Sev 2 is an audible escalation, still cooldown-bound", () => {
+    const sentAt = NOW - 30 * MIN;
+    const held = decideAlert(
+      quiet({ severity: 2, quiet: false, alertCount: 1, lastAlertAt: sentAt, lastAlertSeverity: 3 }),
+      CTX,
+    );
+    expect(held.notify).toBe(false);
+    expect(held.reason).toContain("cooldown");
+
+    const sent = decideAlert(
+      quiet({ severity: 2, quiet: false, alertCount: 1, lastAlertAt: NOW - 61 * MIN, lastAlertSeverity: 3 }),
+      CTX,
+    );
+    expect(sent).toMatchObject({ notify: true, kind: "escalation" });
+    expect(sent.silent).toBeFalsy();
+  });
+
+  it("a quiet incident recovers with exactly one recovery decision", () => {
+    const sent = quiet({ alertCount: 1, lastSeen: NOW - 40 * MIN });
+    expect(decideRecovery(sent, { now: NOW, quietSeconds: 1800 })).toMatchObject({ recovered: true, notify: true });
+    expect(
+      decideRecovery({ ...sent, recoveryAlertAt: NOW - MIN }, { now: NOW, quietSeconds: 1800 }).notify,
+    ).toBe(false);
+  });
+});

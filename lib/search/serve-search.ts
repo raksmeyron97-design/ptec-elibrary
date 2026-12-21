@@ -14,6 +14,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { classifySignatures } from "@/lib/security/model";
 import { anonymousSessionHash, isLikelyBot } from "@/lib/search/analytics";
 import type { ServerTiming } from "@/lib/search/server-timing";
@@ -46,7 +47,7 @@ export async function serveNativeSearch(
   const ip = clientIp(requestHeaders);
   const { limit, windowMs } = ratePolicy("searchNative");
   if (!(await rateLimit(ip, limit, windowMs)).success) {
-    logSecurityEvent({ type: "rate_limited", where: door, ip });
+    logSecurityEvent({ type: "rate_limited", where: door, ip, ...requestSignals(requestHeaders) });
     return { status: "rate_limited" };
   }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { clientIp } from "@/lib/client-ip";
 
 export const runtime = "nodejs";
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
   const ip = getClientIP(req);
   const rl = await rateLimit(`search-click:${ip}`, 120, 60_000);
   if (!rl.success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/search/click", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/search/click", ip, ...requestSignals(req.headers) });
     return NextResponse.json({ ok: false }, { status: 429 });
   }
 

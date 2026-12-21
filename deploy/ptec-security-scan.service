@@ -1,0 +1,16 @@
+# PTEC e-Library — one security detection pass (docs/SECURITY-MONITORING.md §3).
+# Triggered every 5 minutes by ptec-security-scan.timer. See security-scan.sh
+# for why this runs on the box and not only from GitHub Actions.
+
+[Unit]
+Description=PTEC e-Library security detection pass
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/DATA/AppData/ptec-elibrary/app
+ExecStart=/DATA/AppData/ptec-elibrary/app/deploy/security-scan.sh
+TimeoutStartSec=120
+StandardOutput=journal
+StandardError=journal

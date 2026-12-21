@@ -4,6 +4,7 @@ import {
   detect,
   DETECTORS,
   runbookFor,
+  parentSuppressor,
   suppressorFor,
   type Baseline,
   type DetectionContext,
@@ -605,5 +606,31 @@ describe("engine contract", () => {
     // Evidence ids are capped: an incident does not need 20,000 foreign keys.
     expect(findings[0].eventIds.length).toBeLessThanOrEqual(200);
     expect(findings[0].eventCount).toBe(20_000);
+  });
+});
+
+describe("parent suppression (correlated children)", () => {
+  const parent = { id: "p1", reference: "SEC-20261220-001", service: "search", live: true };
+
+  it("silences a same-service child while the parent is live (the 2026-12-20 double page)", () => {
+    expect(parentSuppressor({ parentIncidentId: "p1", service: "search" }, parent)).toBe(
+      "SEC-20261220-001",
+    );
+  });
+
+  it("still alerts for a child on a different service — overlap in time is not the same attack", () => {
+    expect(parentSuppressor({ parentIncidentId: "p1", service: "auth" }, parent)).toBeNull();
+  });
+
+  it("still alerts once the parent is no longer live", () => {
+    expect(
+      parentSuppressor({ parentIncidentId: "p1", service: "search" }, { ...parent, live: false }),
+    ).toBeNull();
+  });
+
+  it("ignores incidents with no parent, or a parent row that does not match", () => {
+    expect(parentSuppressor({ parentIncidentId: null, service: "search" }, parent)).toBeNull();
+    expect(parentSuppressor({ parentIncidentId: "p2", service: "search" }, parent)).toBeNull();
+    expect(parentSuppressor({ parentIncidentId: "p1", service: "search" }, null)).toBeNull();
   });
 });

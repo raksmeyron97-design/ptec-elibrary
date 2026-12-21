@@ -147,6 +147,60 @@ describe("login attack → event → incident → Telegram", () => {
   });
 });
 
+describe("the 2026-12-20 search storm (replay)", () => {
+  function storm() {
+    const rateLimited = Array.from({ length: 1380 }, (_, i) =>
+      securityEvent({
+        event_type: "rate_limited",
+        service: "search",
+        location: "/search",
+        target: null,
+        fingerprint: "rate_limited:/search",
+        occurred_at: new Date(NOW - 30 * MIN + i * 1000).toISOString(),
+      }),
+    );
+    const spikes = Array.from({ length: 13 }, (_, i) =>
+      securityEvent({
+        event_type: "security_spike",
+        severity: 2,
+        service: "search",
+        location: "/search",
+        target: null,
+        fingerprint: "security_spike:/search",
+        metadata: { spikeType: "rate_limited", windowSeconds: 60 },
+        occurred_at: new Date(NOW - 25 * MIN + i * MIN).toISOString(),
+      }),
+    );
+    return [...rateLimited, ...spikes];
+  }
+
+  it("reads past the 1,000-row server cap, so the storm is counted in full", async () => {
+    const db = setupDb({ security_events: storm() });
+    const summary = await runSecurityScan(NOW);
+    expect(summary.eventsScanned).toBe(1393);
+    const stormIncident = db
+      .rows("security_incidents")
+      .find((i) => String(i.fingerprint).startsWith("rate_limit_storm:"));
+    expect(stormIncident?.event_count).toBe(1380);
+  });
+
+  it("pages ONCE: the burst on the same route is a quiet child of the storm", async () => {
+    const db = setupDb({ security_events: storm() });
+    const summary = await runSecurityScan(NOW);
+
+    const incidents = db.rows("security_incidents");
+    expect(incidents).toHaveLength(2);
+    const parent = incidents.find((i) => String(i.fingerprint).startsWith("rate_limit_storm:"));
+    const child = incidents.find((i) => String(i.fingerprint).startsWith("security_spike:"));
+    expect(child?.parent_incident_id).toBe(parent?.id);
+
+    expect(sentMessages()).toHaveLength(1);
+    expect(summary.notificationsSent).toBe(1);
+    expect(child?.alert_count).toBe(0);
+    expect(summary.notes.join("\n")).toContain(String(parent?.reference));
+  });
+});
+
 describe("deduplication across passes", () => {
   it("five consecutive passes over a continuing attack send ONE message", async () => {
     const db = setupDb({

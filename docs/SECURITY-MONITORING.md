@@ -51,7 +51,8 @@ REQUEST PATH (synchronous, must stay fast)
     → in-process spike counter       catches a burst inside one second
     → sink: buffer + batch insert    lib/security/sink.ts — an array push
 
-DETECTION PASS (out of band, every 5 min via cron.yml)
+DETECTION PASS (out of band, every 5 min: ptec-security-scan.timer on the box,
+                cron.yml as the off-box backstop)
   GET /api/cron/security-scan
     → flush the sink buffer
     → load the window (60 min) + live incidents + baselines
@@ -89,7 +90,7 @@ request. The request path writes one buffered row; the pass does the thinking.
 | Sign-in after failures | `auth_success_after_failures` | `login_succeeded` after a run of failures | 1 admin / 2 public |
 | Authorization probing | `authorization_probing` | `auth_forbidden`, `mfa_required` | 2 |
 | Privilege escalation | `privilege_escalation` | `privilege_change` to admin/super_admin | 1 super / 2 admin |
-| Rate-limit storm | `rate_limit_storm` | `rate_limited` per route | 2 |
+| Rate-limit storm | `rate_limit_storm` | `rate_limited` per route | 2; search and catalogue 3 → 2 → 1 (§5) |
 | Download abuse | `rate_limit_storm` (delivery) | `rate_limited` on file routes | 3 |
 | CAPTCHA storm | `captcha_storm` | `captcha_failed` | 3 |
 | Route enumeration | `enumeration` | unmatched `/api/*` requests | 3 |
@@ -100,7 +101,7 @@ request. The request path writes one buffered row; the pass does the thinking.
 | Cron secret probing | `cron_secret_guessing` | `cron_auth_failed` (any) | 2 |
 | Limiter degraded | `rate_limiter_degraded` | 2+ heartbeats in 10 min | 2 |
 | Lockdown active | `lockdown_active` | `lockdown_blocked` | 3 |
-| Event burst | `security_spike` | in-process spike detector | 2 |
+| Event burst | `security_spike` | in-process spike detector, one incident per bursting event type | 2 |
 | Alert pipeline broken | pipeline check | `alert_deliveries` | 2 |
 
 ### NOT detected, and why
@@ -112,7 +113,7 @@ reads as "no attacks"; it actually means "we are not looking".
 |---|---|
 | **WAF spikes, DDoS indicators** | No Cloudflare API credentials are configured (decision D3). The adapter boundary is typed and the dashboard says "not configured" rather than showing a zero. |
 | **404 probing outside `/api`** (`/wp-admin`, `/.env`, `/.git/config`) | These are handled by middleware, which runs in the Edge runtime where the durable sink is not registered, and the global 404 page is deliberately static and reads no headers. Counting them would need either an extra internal request per 404 — amplification during exactly the flood you don't want to amplify — or making the 404 page dynamic, undoing a documented performance decision. Cloudflare already sees and can block these at the edge; that is the right layer. |
-| **Impossible-travel / geo anomalies** | No geolocation data is stored. `ip_hash` is a daily-rotating keyed hash by design, so cross-day correlation is impossible on purpose. |
+| **Impossible-travel / geo anomalies** | Only a two-letter country code is stored (§8), and no detector reads it. `ip_hash` is a daily-rotating keyed hash by design, so cross-day correlation is impossible on purpose. |
 | **OAuth sign-in failures** | Google OAuth is a top-level redirect; a failure happens at Google, not here. |
 | **Session hijacking / token theft** | No signal distinguishes a stolen session cookie from a legitimate one. |
 
@@ -150,6 +151,37 @@ something that WORKED — never by volume alone.** An earlier version escalated
 Paging a librarian at 03:00 because a scanner failed twelve times is how a
 channel stops being read.
 
+### The rate-limit storm rule
+
+A storm on search or the catalogue that the limiter is refusing hurts nobody
+but the client being refused, so it does not page. `stormSeverity()` in
+`detect.ts` decides, first match wins:
+
+1. **Sev 1** if the limiter is degraded (2+ heartbeats in 10 min), or
+   `site_down`/`dependency_degraded` was recorded during the storm.
+2. **Unchanged** on any other route: downloads, auth, admin, uploads, cron.
+3. **Sev 2** if less than `RATE_LIMIT_STORM_REFUSED_RATIO` was refused.
+4. **Sev 2** at `DISTRIBUTED_CLIENT_THRESHOLD` or more distinct clients.
+5. **Sev 2** past `RATE_LIMIT_STORM_ESCALATE_FACTOR` × `RATE_LIMIT_ALERT_THRESHOLD`
+   refusals, or after `RATE_LIMIT_STORM_ESCALATE_SECONDS`.
+6. Otherwise **Sev 3**, sent once without a sound.
+
+Two limits of the evidence, stated because the numbers invite over-reading:
+
+- **There is no direct 5xx signal in the event stream.** "No user impact" means
+  none of the three proxies above fired, not that every page answered.
+- **"Refused" is a share of recorded security events** from the storm's
+  clients, not of all their requests. Successful requests are not recorded.
+
+### Attacker summary
+
+`computeProfile()` (`lib/security/profile.ts`) reduces a finding's evidence to
+distinct clients, the busiest client's share, peak and average rate, agent
+families, countries, a pattern label (`one bot (concentrated)`, `several
+clients`, `distributed`) and the refused share. It is stored on the incident's
+`metadata.profile` and re-validated by `readProfile()` on every read. Telegram
+and the incident page render the same `profileFacts()`, so they cannot disagree.
+
 ---
 
 ## 6. Deduplication, suppression, recovery
@@ -171,7 +203,14 @@ closed)` — not application logic. Two concurrent passes cannot both open one.
 4. Severe enough for the channel? (Sev 3/4 → dashboard only)
 5. First detection? → **alert**
 6. Strictly more severe than when we last spoke, and past the cooldown? → **escalate**
-7. Otherwise → continuing incident. Say nothing.
+7. Otherwise → continuing incident. Send nothing; edit the original message
+   if what it says has changed.
+
+**The one Sev 3 that is sent.** A storm downgraded by the rule in §5 sends one
+message with `disable_notification`, so there is a thread for an escalation or
+recovery to reply to. Every other Sev 3 stays on the dashboard. If the storm
+later escalates, the Sev 2 reply makes a sound, but rule 6's cooldown still
+applies: it can wait up to `ALERT_COOLDOWN_SECONDS` after the silent message.
 
 Rising *risk* at the same severity is **not** an escalation. Risk drifts upward
 with volume on every pass; alerting on that would reproduce the every-tick spam
@@ -190,6 +229,35 @@ evidence that we stopped it.
 **Suppression pairs** (`SUPPRESSION` in `detect.ts`): a live
 `site_down:production` suppresses dependency, limiter and abuse children; a
 live `auth_attack:admin` suppresses `auth_attack:public`.
+
+**Spikes** (`spikeSuppressor` in `detect.ts`): the fingerprint names the
+bursting type (`security_spike:<type>:<route>`), so a login burst and a search
+burst are two incidents. While a durable incident on the same service already
+counts that event type (`SOURCE_EVENT_TYPES`), the spike is recorded, linked as
+its child and not sent. The parent's message gains a `Related:` line instead.
+A spike never becomes the parent of a durable incident.
+
+**Correlated children** (`parentSuppressor` in `detect.ts`): a child that
+`correlate()` linked to a parent is not notified while that parent is live
+**and on the same service**. Correlation is by time window alone, so a child
+on a different service (a sign-in attack during a search storm) still alerts.
+Before 2026-12-20 the console labelled every child "suppressed" but the alert
+decision never looked at the link, so a storm and its own in-process burst
+paged twice (SEC-20261220-001/002).
+
+**Reads are paged.** PostgREST caps one response at 1,000 rows
+(`PGRST_DB_MAX_ROWS`), and `.limit()` does not override it. The detection
+pass and the console read `security_events` through `fetchAllPages()`
+(`lib/security/paginate.ts`); before that, a storm larger than 1,000 events
+was silently cut to its newest 1,000.
+
+**Scheduling.** GitHub Actions throttles frequent schedules: on 2026-12-20
+the `*/5` schedule fired only every 1–3 hours, so incidents opened late and
+did not recover. `deploy/ptec-security-scan.timer` runs the pass on the box
+every 5 minutes (installed by `deploy/install.sh`); `cron.yml` stays as the
+backstop for when the box is down. Check it with
+`systemctl list-timers ptec-security-scan.timer` and
+`journalctl -u ptec-security-scan.service -n 20`.
 
 ---
 
@@ -224,6 +292,8 @@ contents, search query text, or matched attack payloads.
 |---|---|
 | the client's IP | `ip_hash` — daily-rotating HMAC (the scheme 0087/0090/0094 already use). Groups a client's events within a day; cannot be correlated across days. |
 | the attacked email | the account's internal profile UUID, or `unknown:<12-hex>` for an address with no account |
+| the browser's User-Agent | a **family** label from a closed list (`python-requests`, `headless-chrome`, `browser`, …), computed when the event is written |
+| where the client is | Cloudflare's two-letter `cf-ipcountry`, and only while country capture is on (§10). No city, region or coordinates |
 | the matched payload | a signature **class** (`sqli.union`, `traversal.dotdot`) |
 | the provider's error text | a reason class (`invalid_credentials`, `captcha_rejected`) |
 
@@ -232,6 +302,10 @@ Three layers enforce it: `sanitizeText`/`sanitizeMetadata` scrub on the way in
 record that one was passed); `checkSafeForTelegram()` gates every outbound
 message against nine leak classes; and a detector composing something unsafe is
 logged as a bug rather than silently sent.
+
+**A client in a message or on the incident page is a handle:** `#` plus the
+first four characters of the day's `ip_hash`. It tells an operator "the same
+client" within one day and nothing the next day.
 
 **A blocked message is worse than a redacted one.** The gate redacts and sends
 anyway, because an operator who is not told an incident opened is worse off
@@ -248,6 +322,29 @@ sender, needed only because the production container has env vars but not the
 repo. `lib/security/notify/format.test.ts` reads the CLI's source and fails if
 the severity tags, HTML escaping, timezone or parse mode ever drift apart.
 `.github/actions/telegram-alert` is the third caller, sharing the same format.
+
+**One message per incident, edited in place.** The first alert's `message_id`
+is stored on its `alert_deliveries` row (migration 0188). Each pass re-renders
+that message and calls `editMessageText` only when the text changed, so its
+event count, status, "last seen" and related incidents stay current without a
+new notification. "Last seen N min ago" moves with the clock, so a live
+incident is normally edited once per pass. Edits are not deliveries: they write
+no row and never touch `alert_count`. If the message was deleted in Telegram,
+editing stops for that incident; a failed edit never throws and never causes a
+new send. Escalation and recovery are **replies** to the original.
+
+**What the recovery message adds:** duration, total events, peak rate, distinct
+clients, the refused share, and the **role** of whoever acknowledged it, never
+their name.
+
+**Buttons are links.** Open incident, Acknowledge, Silence 1 h and, when there
+is a top client, Block client. Each opens the incident page with `?action=`,
+which opens a confirm dialog. **Nothing happens on page load**: a URL can be
+previewed, forwarded or reloaded. The confirming click runs the same guarded,
+audited server action as the page's own controls. Block client shows a "coming
+in the next release" notice for now. Buttons are left out when the site URL is
+not https, because Telegram rejects the whole message otherwise. An admin who
+is signed out lands on the login page and has to tap the button again.
 
 **Commands are deliberately not implemented** (decision D2). Acknowledge,
 resolve and silence live in `/admin/security`, which already has
@@ -279,6 +376,11 @@ Every value is an environment variable with a safe default, listed in
 | `AUTH_ATTACK_THRESHOLD` | `10` | Failures on one account → brute force |
 | `CREDENTIAL_STUFFING_ACCOUNTS` | `5` | Accounts from one client → stuffing |
 | `RATE_LIMIT_ALERT_THRESHOLD` | `100` | Catalog: rate-limit-storm >100/h |
+| `RATE_LIMIT_STORM_REFUSED_RATIO` | `0.95` | Refused share a search/catalogue storm needs to be Sev 3 |
+| `RATE_LIMIT_STORM_ESCALATE_FACTOR` | `5` | Sev 3 → 2 past this multiple of the rate-limit-storm threshold |
+| `RATE_LIMIT_STORM_ESCALATE_SECONDS` | `7200` | Sev 3 → 2 once the storm has lasted this long |
+| `DISTRIBUTED_CLIENT_THRESHOLD` | `50` | Distinct clients that read "distributed"; such a storm is never downgraded |
+| `SECURITY_CAPTURE_COUNTRY` | `true` | Store the two-letter `cf-ipcountry` on security events |
 | `CAPTCHA_STORM_THRESHOLD` | `50` | Catalog: captcha-storm >50/h |
 | `INJECTION_THRESHOLD` | `3` | >1 on purpose — signatures false-positive |
 | `SECURITY_EVENT_RETENTION_DAYS` | `180` | Purged by `/api/cron/cleanup` |

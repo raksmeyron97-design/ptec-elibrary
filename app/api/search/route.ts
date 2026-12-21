@@ -17,6 +17,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy, isExpensiveSearchDisabled } from "@/lib/rate-limit-policy";
 import { logSecurityEvent } from "@/lib/security-log";
+import { requestSignals } from "@/lib/security/request-signals";
 import { getOrgIdentity } from "@/lib/system-settings/config";
 import { clientIp } from "@/lib/client-ip";
 import { getAIProvider } from "@/lib/ai/provider";
@@ -335,7 +336,7 @@ export async function GET(req: Request) {
   const ip = clientIp(req.headers);
   const { limit, windowMs } = ratePolicy("search");
   if (!(await rateLimit(ip, limit, windowMs)).success) {
-    logSecurityEvent({ type: "rate_limited", where: "/api/search", ip });
+    logSecurityEvent({ type: "rate_limited", where: "/api/search", ip, ...requestSignals(req.headers) });
     return Response.json({ error: "Too many requests. Please slow down." }, { status: 429 });
   }
 

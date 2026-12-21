@@ -2438,7 +2438,7 @@
         },
         "security": {
           "category": "Security & rate limiting",
-          "examples": "IP address, timestamps",
+          "examples": "IP address, timestamps, country, browser type",
           "purpose": "Prevent abuse and spam",
           "source": "Automatic",
           "retention": "Short-term",

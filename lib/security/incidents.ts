@@ -1,10 +1,14 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
 import { logSecurityEvent } from "@/lib/security-log";
+import { fetchAllPages, type PageResult } from "./paginate";
 import {
   correlate,
   detect,
+  parentSuppressor,
+  spikeSuppressor,
   suppressorFor,
   type Baseline,
   type Finding,
@@ -25,7 +29,16 @@ import {
   detectionMaxEvents,
 } from "./config";
 import { flush as flushSecurityEvents } from "./sink";
-import { notifyIncident, notifyPipelineDegraded, notifyRecovery } from "./notify/telegram";
+import {
+  editIncident,
+  notifyIncident,
+  notifyPipelineDegraded,
+  notifyRecovery,
+  renderIncident,
+  type IncidentNotification,
+} from "./notify/telegram";
+import type { RelatedIncident } from "./notify/format";
+import { readProfile } from "./profile";
 import type { ActorType, EventResult, SecurityEventType, Severity } from "./model";
 
 /**
@@ -92,6 +105,8 @@ type IncidentRow = {
   detection_reason: string | null;
   runbook: string | null;
   parent_incident_id: string | null;
+  acknowledged_by?: string | null;
+  acknowledged_at?: string | null;
   metadata?: Record<string, unknown> | null;
 };
 
@@ -147,6 +162,54 @@ export function toSnapshot(row: IncidentRow, lastAlertSeverity: Severity | null)
     lastAlertSeverity,
     silencedUntil: row.silenced_until ? ms(row.silenced_until) : null,
     recoveryAlertAt: row.recovery_alert_at ? ms(row.recovery_alert_at) : null,
+    quiet: row.metadata?.quiet === true,
+  };
+}
+
+/** The incident's type: stored since Phase 1, else its fingerprint prefix. */
+export function incidentType(row: Pick<IncidentRow, "fingerprint" | "metadata" | "category">): string {
+  const stored = row.metadata?.type;
+  if (typeof stored === "string" && /^[a-z_]+$/.test(stored)) return stored;
+  return row.fingerprint.split(":")[0] || row.category;
+}
+
+/** What a finding adds to an incident's metadata on every open/update. */
+function findingMetadata(finding: Finding, existing?: Record<string, unknown> | null): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...(existing ?? {}), type: finding.type, quiet: Boolean(finding.quiet) };
+  if (finding.profile) next.profile = finding.profile;
+  return next;
+}
+
+/** Short content hash of a rendered message: "did anything visible change?". */
+function renderHash(text: string): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 16);
+}
+
+/** Build the transport's view of an incident row. */
+function notificationFor(
+  row: IncidentRow,
+  extra: { now: number; related?: RelatedIncident[]; escalatedFrom?: Severity | null; type?: string },
+): IncidentNotification {
+  return {
+    id: row.id,
+    reference: row.reference,
+    severity: row.severity as Severity,
+    type: extra.type ?? incidentType(row),
+    title: row.title,
+    category: row.category,
+    service: row.service,
+    riskScore: row.risk_score,
+    status: row.status,
+    eventCount: row.event_count,
+    firstSeen: new Date(ms(row.first_seen)),
+    lastSeen: new Date(ms(row.last_seen)),
+    detectionReason: row.detection_reason ?? "",
+    runbook: row.runbook,
+    escalatedFrom: extra.escalatedFrom ?? null,
+    profile: readProfile(row.metadata?.profile),
+    related: extra.related,
+    quiet: row.metadata?.quiet === true,
+    now: new Date(extra.now),
   };
 }
 
@@ -158,20 +221,27 @@ export async function loadRecentEvents(
   client: SupabaseClient,
   sinceMs: number,
 ): Promise<SecurityEventRecord[]> {
-  const { data, error } = await client
-    .from("security_events")
-    .select(
-      "id,event_type,severity,risk_score,service,location,actor_type,actor_id,target,result,detail,request_id,ip_hash,event_count,fingerprint,metadata,occurred_at",
-    )
-    .gte("occurred_at", new Date(sinceMs).toISOString())
-    .order("occurred_at", { ascending: false })
-    .limit(detectionMaxEvents());
+  // Paged: PostgREST caps a single response at 1,000 rows (see paginate.ts),
+  // which silently hid most of a storm from the detectors.
+  const { data, error } = await fetchAllPages<EventRow>(
+    (from, to) =>
+      client
+        .from("security_events")
+        .select(
+          "id,event_type,severity,risk_score,service,location,actor_type,actor_id,target,result,detail,request_id,ip_hash,event_count,fingerprint,metadata,occurred_at",
+        )
+        .gte("occurred_at", new Date(sinceMs).toISOString())
+        .order("occurred_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to) as unknown as PromiseLike<PageResult<EventRow>>,
+    detectionMaxEvents(),
+  );
 
   if (error) {
     if (isMissingTable(error.code)) return [];
     throw new Error(`security_events read failed: ${error.message}`);
   }
-  return (data ?? []).map((row) => toEventRecord(row as EventRow));
+  return (data ?? []).map((row) => toEventRecord(row));
 }
 
 export async function loadLiveIncidents(client: SupabaseClient): Promise<IncidentRow[]> {
@@ -242,6 +312,73 @@ async function lastAlertSeverities(
   return out;
 }
 
+/**
+ * The Telegram message that first announced each incident (plan 1.6): the
+ * earliest SENT alert/escalation carrying a message id. One query for every
+ * incident in the pass. A missing column (migration 0188 pending) or table
+ * yields an empty map: nothing is edited and nothing is replied to, and
+ * alerting carries on as before.
+ */
+async function loadOriginalMessages(client: SupabaseClient, incidentIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!incidentIds.length) return out;
+  const { data, error } = await client
+    .from("alert_deliveries")
+    .select("incident_id,telegram_message_id,kind,status,created_at")
+    .in("incident_id", incidentIds)
+    .order("created_at", { ascending: true })
+    .limit(1000);
+  if (error || !data) return out;
+  for (const row of data as {
+    incident_id: string;
+    telegram_message_id: number | string | null;
+    kind: string;
+    status: string;
+  }[]) {
+    if (out.has(row.incident_id)) continue;
+    if (row.status !== "sent" || (row.kind !== "alert" && row.kind !== "escalation")) continue;
+    const id = Number(row.telegram_message_id);
+    if (Number.isSafeInteger(id) && id > 0) out.set(row.incident_id, id);
+  }
+  return out;
+}
+
+/** Child incidents per parent, for the "Related:" lines on the parent's message. */
+async function loadRelated(client: SupabaseClient, parentIds: string[]): Promise<Map<string, RelatedIncident[]>> {
+  const out = new Map<string, RelatedIncident[]>();
+  if (!parentIds.length) return out;
+  const { data, error } = await client
+    .from("security_incidents")
+    .select("reference,title,event_count,parent_incident_id,first_seen")
+    .in("parent_incident_id", parentIds)
+    .order("first_seen", { ascending: true })
+    .limit(200);
+  if (error || !data) return out;
+  for (const row of data as {
+    reference: string;
+    title: string;
+    event_count: number;
+    parent_incident_id: string;
+  }[]) {
+    const list = out.get(row.parent_incident_id) ?? [];
+    list.push({ reference: row.reference, title: row.title, eventCount: row.event_count });
+    out.set(row.parent_incident_id, list);
+  }
+  return out;
+}
+
+/**
+ * The ROLE of whoever acknowledged an incident, for the recovery message.
+ * Only the role leaves this function — never the profile id or a name.
+ */
+async function acknowledgerRole(client: SupabaseClient, profileId: string | null | undefined): Promise<string | null> {
+  if (!profileId) return null;
+  const { data, error } = await client.from("profiles").select("role").eq("id", profileId).maybeSingle();
+  if (error || !data) return null;
+  const role = (data as { role?: unknown }).role;
+  return typeof role === "string" ? role : null;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Writes
 // ─────────────────────────────────────────────────────────────────────────────
@@ -275,6 +412,7 @@ async function openIncident(
       last_seen: new Date(finding.lastSeen).toISOString(),
       detection_reason: finding.detectionReason,
       runbook: finding.runbook ?? null,
+      metadata: findingMetadata(finding),
     })
     .select("*")
     .single();
@@ -328,6 +466,8 @@ export interface ScanSummary {
   notificationsSent: number;
   notificationsSuppressed: number;
   notificationsFailed: number;
+  /** Original messages edited in place this pass (not counted as alerts). */
+  messagesEdited: number;
   /** Human-readable, for the cron response and the admin console. */
   notes: string[];
 }
@@ -356,6 +496,7 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
     notificationsSent: 0,
     notificationsSuppressed: 0,
     notificationsFailed: 0,
+    messagesEdited: 0,
     notes: [],
   };
 
@@ -381,8 +522,10 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
     return summary;
   }
 
-  // 2 + 3.
-  const findings = detect({ now, events, baselines });
+  // 2 + 3. The live incidents' first_seen lets a detector see how long an
+  // attack has run beyond the one-hour window (the storm duration rule).
+  const incidentFirstSeen = new Map(liveIncidents.map((i) => [i.fingerprint, ms(i.first_seen)]));
+  const findings = detect({ now, events, baselines, incidentFirstSeen });
   summary.findings = findings.length;
   const parents = correlate(findings);
 
@@ -433,6 +576,9 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
         first_seen: new Date(update.firstSeen).toISOString(),
         last_seen: new Date(update.lastSeen).toISOString(),
         detection_reason: finding.detectionReason,
+        // A finding that is no longer quiet (escalated past the storm rules)
+        // clears the flag; severity itself never falls (mergeFinding).
+        metadata: findingMetadata({ ...finding, quiet: finding.quiet && update.severity === finding.severity }, existing.metadata),
       })
       .eq("id", existing.id)
       .select("*")
@@ -455,15 +601,54 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
 
   // 5. Notify. The live set now includes incidents opened above, so a child
   // opened in the same pass as its parent is still suppressed.
-  const liveFingerprints = new Set(
-    [...byFingerprint.values()].filter((i) => isLive(i.status as IncidentStatus)).map((i) => i.fingerprint),
-  );
+  const liveRows = () => [...byFingerprint.values()].filter((i) => isLive(i.status as IncidentStatus));
+  const liveFingerprints = new Set(liveRows().map((i) => i.fingerprint));
+  const byId = new Map([...byFingerprint.values()].map((i) => [i.id, i]));
+  const byReference = new Map([...byFingerprint.values()].map((i) => [i.reference, i]));
+  const originals = await loadOriginalMessages(client, [...byId.keys()]);
+  /** Incidents whose ORIGINAL message was sent in this pass — already current. */
+  const sentThisPass = new Set<string>();
 
   for (const { incident, finding, escalatedFrom } of touched) {
     const snapshot = toSnapshot(incident, alertSeverities.get(incident.id) ?? null);
+    const parentRow = incident.parent_incident_id ? byId.get(incident.parent_incident_id) : null;
+
+    // A spike whose type a live durable incident on the same service already
+    // counts adds nothing (plan 1.1). Linked as that incident's child so its
+    // message can say "Related: …".
+    const spikeParentRef = spikeSuppressor(
+      { fingerprint: incident.fingerprint, service: incident.service },
+      liveRows().map((i) => ({
+        reference: i.reference,
+        fingerprint: i.fingerprint,
+        service: i.service,
+        type: incidentType(i),
+      })),
+    );
+    if (spikeParentRef && !incident.parent_incident_id) {
+      const spikeParent = byReference.get(spikeParentRef);
+      if (spikeParent) {
+        await client.from("security_incidents").update({ parent_incident_id: spikeParent.id }).eq("id", incident.id);
+        incident.parent_incident_id = spikeParent.id;
+      }
+    }
+
     const decision = decideAlert(snapshot, {
       now,
-      suppressedBy: suppressorFor(incident.fingerprint, liveFingerprints),
+      suppressedBy:
+        suppressorFor(incident.fingerprint, liveFingerprints) ??
+        spikeParentRef ??
+        parentSuppressor(
+          { parentIncidentId: incident.parent_incident_id, service: incident.service },
+          parentRow
+            ? {
+                id: parentRow.id,
+                reference: parentRow.reference,
+                service: parentRow.service,
+                live: isLive(parentRow.status as IncidentStatus),
+              }
+            : null,
+        ),
     });
 
     if (!decision.notify) {
@@ -472,26 +657,28 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
       continue;
     }
 
-    const result = await notifyIncident({
-      id: incident.id,
-      reference: incident.reference,
-      severity: incident.severity as Severity,
-      type: finding.type,
-      title: incident.title,
-      category: incident.category,
-      service: incident.service,
-      riskScore: incident.risk_score,
-      status: incident.status,
-      eventCount: incident.event_count,
-      firstSeen: new Date(ms(incident.first_seen)),
-      lastSeen: new Date(ms(incident.last_seen)),
-      detectionReason: incident.detection_reason ?? finding.detectionReason,
-      runbook: incident.runbook,
-      escalatedFrom,
-    });
+    // Escalation replies to the original alert, so the chat reads as one
+    // thread per incident (plan 1.6). A first alert starts the thread.
+    const replyTo = decision.kind === "escalation" ? (originals.get(incident.id) ?? null) : null;
+    // An escalation held by the cooldown is sent on a LATER pass, when the
+    // merge no longer reports a change; "from" is what we last told the chat.
+    const from = decision.kind === "escalation" ? (escalatedFrom ?? snapshot.lastAlertSeverity) : escalatedFrom;
+    const result = await notifyIncident(
+      notificationFor(
+        { ...incident, detection_reason: incident.detection_reason ?? finding.detectionReason },
+        { now, escalatedFrom: from, type: finding.type },
+      ),
+      { replyTo, silent: decision.silent, kind: decision.kind === "escalation" ? "escalation" : "alert" },
+    );
 
     if (result.status === "sent") summary.notificationsSent++;
     else summary.notificationsFailed++;
+
+    const isOriginal = !originals.has(incident.id) && result.status === "sent" && Boolean(result.messageId);
+    if (isOriginal) {
+      originals.set(incident.id, result.messageId as number);
+      sentThisPass.add(incident.id);
+    }
 
     // Recorded even on failure: an incident we TRIED to announce must not be
     // re-announced on the next pass every five minutes. The delivery failure
@@ -503,14 +690,25 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
     // means every subsequent pass would have read "never notified" and sent
     // the alert again, every five minutes. A dedupe system whose bookkeeping
     // write can fail quietly has no dedupe.
+    const previousAudible = Number(incident.metadata?.audibleAlerts ?? incident.alert_count) || 0;
+    const metadata: Record<string, unknown> = {
+      ...(incident.metadata ?? {}),
+      lastAlertSeverity: incident.severity,
+      audibleAlerts: previousAudible + (decision.silent ? 0 : 1),
+    };
+    // The original message's text is what the next pass compares against
+    // before editing; an escalation reply is a different message.
+    if (isOriginal) metadata.telegramRender = renderHash(result.text);
     const { error: bookkeepingError } = await client
       .from("security_incidents")
       .update({
         alert_count: incident.alert_count + 1,
         last_alert_at: new Date(now).toISOString(),
-        metadata: { ...(incident.metadata ?? {}), lastAlertSeverity: incident.severity },
+        metadata,
       })
       .eq("id", incident.id);
+    incident.metadata = metadata;
+    incident.alert_count += 1;
     if (bookkeepingError) {
       console.error(
         `[security-incidents] CRITICAL: could not record the notification for ${incident.reference} — it may be re-sent on the next pass: ${bookkeepingError.message}`,
@@ -521,8 +719,8 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
     }
   }
 
-  // 6. Recovery — for every live incident, including ones with no finding
-  // this pass (which is exactly how recovery is detected).
+  // 6. Recovery and edits — for every live incident, including ones with no
+  // finding this pass (which is exactly how recovery is detected).
   //
   // Before deciding, advance `last_seen` from the RAW events in the window,
   // not just from findings. A detector stops producing findings as soon as an
@@ -541,7 +739,10 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
     if (e.occurredAt > seen) latestEventPerFingerprint.set(e.fingerprint, e.occurredAt);
   }
 
-  for (const incident of await loadLiveIncidents(client)) {
+  const live = await loadLiveIncidents(client);
+  const related = await loadRelated(client, live.map((i) => i.id));
+
+  for (const incident of live) {
     const latest = latestEventPerFingerprint.get(incident.fingerprint) ?? 0;
     if (latest > ms(incident.last_seen)) {
       const lastSeen = new Date(latest).toISOString();
@@ -551,32 +752,58 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
 
     const snapshot = toSnapshot(incident, alertSeverities.get(incident.id) ?? null);
     const decision = decideRecovery(snapshot, { now });
-    if (!decision.recovered) continue;
+    const original = originals.get(incident.id) ?? null;
 
-    await client
-      .from("security_incidents")
-      .update({
-        status: "recovered",
-        recovered_at: new Date(now).toISOString(),
-        resolution: decision.reason,
-        ...(decision.notify ? { recovery_alert_at: new Date(now).toISOString() } : {}),
-      })
-      .eq("id", incident.id);
-    summary.incidentsRecovered++;
+    if (decision.recovered) {
+      await client
+        .from("security_incidents")
+        .update({
+          status: "recovered",
+          recovered_at: new Date(now).toISOString(),
+          resolution: decision.reason,
+          ...(decision.notify ? { recovery_alert_at: new Date(now).toISOString() } : {}),
+        })
+        .eq("id", incident.id);
+      summary.incidentsRecovered++;
+      incident.status = "recovered";
 
-    if (decision.notify) {
-      const result = await notifyRecovery({
-        id: incident.id,
-        reference: incident.reference,
-        severity: incident.severity as Severity,
-        type: incident.category,
-        title: incident.title,
-        eventCount: incident.event_count,
-        firstSeen: new Date(ms(incident.first_seen)),
-        recoveredAt: new Date(now),
+      if (decision.notify) {
+        // Exactly one recovery per incident (decideRecovery + recovery_alert_at),
+        // sent as a reply to the original alert. Silent when nobody was ever
+        // paged audibly for it: a recovery should not buzz louder than the alarm.
+        const audible = Number(incident.metadata?.audibleAlerts ?? incident.alert_count) || 0;
+        const role = await acknowledgerRole(client, incident.acknowledged_by);
+        const result = await notifyRecovery(
+          {
+            id: incident.id,
+            reference: incident.reference,
+            severity: incident.severity as Severity,
+            type: incidentType(incident),
+            title: incident.title,
+            eventCount: incident.event_count,
+            firstSeen: new Date(ms(incident.first_seen)),
+            recoveredAt: new Date(now),
+            profile: readProfile(incident.metadata?.profile),
+            acknowledged: incident.acknowledged_at
+              ? { role, at: new Date(ms(incident.acknowledged_at)) }
+              : null,
+          },
+          { replyTo: original, silent: audible === 0 },
+        );
+        if (result.status === "sent") summary.notificationsSent++;
+        else summary.notificationsFailed++;
+      }
+    }
+
+    // Edit the original message in place: at most once per pass, only when
+    // what it would show has changed. Edits are not alerts — they are not
+    // recorded as deliveries and never touch alert_count (plan 1.6).
+    if (original && !sentThisPass.has(incident.id) && incident.metadata?.telegramEdit !== "disabled") {
+      await editOriginal(client, incident, original, {
+        now,
+        related: related.get(incident.id) ?? [],
+        summary,
       });
-      if (result.status === "sent") summary.notificationsSent++;
-      else summary.notificationsFailed++;
     }
   }
 
@@ -584,6 +811,30 @@ export async function runSecurityScan(now = Date.now()): Promise<ScanSummary> {
   await checkAlertPipeline(client, now, summary);
 
   return summary;
+}
+
+/**
+ * Bring an incident's original Telegram message up to date. Never throws;
+ * the rendered text's hash is stored so an unchanged incident costs no call.
+ */
+async function editOriginal(
+  client: SupabaseClient,
+  incident: IncidentRow,
+  messageId: number,
+  ctx: { now: number; related: RelatedIncident[]; summary: ScanSummary },
+): Promise<void> {
+  const notification = notificationFor(incident, { now: ctx.now, related: ctx.related });
+  const hash = renderHash(renderIncident(notification));
+  if (incident.metadata?.telegramRender === hash) return; // nothing visible changed
+  const { status } = await editIncident(messageId, notification);
+  if (status === "skipped" || status === "failed") return;
+  if (status === "edited") ctx.summary.messagesEdited++;
+  const metadata: Record<string, unknown> = { ...(incident.metadata ?? {}), telegramRender: hash };
+  // Someone deleted the message in the chat: stop editing it. Replies still
+  // go out (allow_sending_without_reply), as plain messages.
+  if (status === "gone") metadata.telegramEdit = "disabled";
+  incident.metadata = metadata;
+  await client.from("security_incidents").update({ metadata }).eq("id", incident.id);
 }
 
 /**
