@@ -255,3 +255,31 @@ describe("<SearchableSelect> keyboard and ARIA", () => {
     expect(activeOptionText(container)).toBeNull();
   });
 });
+
+describe("<SearchableSelect> menu wording", () => {
+  const open = (props: Partial<React.ComponentProps<typeof SearchableSelect>>) => {
+    const view = render(<SearchableSelect name="sort" options={["Newest"]} ariaLabel="Sort by" {...props} />);
+    fireEvent.click(view.getByRole("button", { name: "Sort by" }));
+    const field = view.getByRole("combobox");
+    fireEvent.change(field, { target: { value: "zzz" } });
+    return { view, field };
+  };
+
+  it("keeps today's English text by default", () => {
+    const { view, field } = open({});
+    expect(field.getAttribute("placeholder")).toBe("Search..");
+    expect(field.getAttribute("aria-label")).toBe("Search Sort by");
+    expect(view.getByText("No results found.")).toBeTruthy();
+  });
+
+  it("takes translated text", () => {
+    const { view, field } = open({
+      searchPlaceholder: "ស្វែងរក…",
+      searchLabel: "ស្វែងរក៖ តម្រៀបតាម",
+      noResultsText: "រកមិនឃើញទេ",
+    });
+    expect(field.getAttribute("placeholder")).toBe("ស្វែងរក…");
+    expect(field.getAttribute("aria-label")).toBe("ស្វែងរក៖ តម្រៀបតាម");
+    expect(view.getByText("រកមិនឃើញទេ")).toBeTruthy();
+  });
+});

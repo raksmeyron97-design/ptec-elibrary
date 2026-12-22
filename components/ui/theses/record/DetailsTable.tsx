@@ -2,11 +2,10 @@ import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Fact, ThesisRecord } from "@/lib/theses/record";
-import { SECTION, SECTION_HEADING } from "./styles";
+import RecordDetails, { type DetailsRow } from "@/components/ui/record/DetailsTable";
 
 /**
- * Details: the record's reference table — one <dl>, label and value, a
- * hairline under each row. It merges what used to be four surfaces (the facts
+ * The thesis record's Details (components/ui/record/DetailsTable). It merges what used to be four surfaces (the facts
  * grid, the licence, the record-status card and the permanent link).
  *
  * The title and the authors are the Overview's and are not repeated; the
@@ -55,7 +54,7 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
       f.value
     );
 
-  const rows: Array<{ key: string; label: string; value: ReactNode; mono?: boolean } | null> = [
+  const rows: Array<DetailsRow | null> = [
     { key: "type", label: t("factType"), value: record.typeLabel },
     record.degree ? { key: "degree", label: t("factDegree"), value: record.degree } : null,
     institution.faculty
@@ -109,24 +108,5 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
     },
   ];
 
-  return (
-    <section id="details" aria-labelledby="details-heading" className={SECTION}>
-      <h2 id="details-heading" className={SECTION_HEADING}>
-        {t("details")}
-      </h2>
-      <dl className="mt-3 text-[15px] leading-[1.6] lg:text-[14.5px]">
-        {rows
-          .filter((r): r is NonNullable<typeof r> => r != null)
-          .map((row) => (
-            <div
-              key={row.key}
-              className="border-b border-divider py-2.5 last:border-b-0 sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-x-4 sm:py-[11px]"
-            >
-              <dt className="text-[13px] text-text-muted sm:text-[14.5px]">{row.label}</dt>
-              <dd className={`min-w-0 text-text-heading ${row.mono ? "[overflow-wrap:anywhere]" : "break-words"}`}>{row.value}</dd>
-            </div>
-          ))}
-      </dl>
-    </section>
-  );
+  return <RecordDetails heading={t("details")} rows={rows} />;
 }

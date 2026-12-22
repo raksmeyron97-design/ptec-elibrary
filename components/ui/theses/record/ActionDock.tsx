@@ -8,7 +8,8 @@ import { openLibraryAssistant } from "@/lib/ask/open";
 import type { ThesisAccess } from "@/lib/theses/access";
 import ReadOnlineButton from "./ReadOnlineButton";
 import { useThesisAccess } from "./useThesisAccess";
-import { ACCESS_PANEL_ID, BUTTON_PRIMARY, BUTTON_SECONDARY } from "./styles";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/components/ui/record/styles";
+import { ACCESS_PANEL_ID } from "./styles";
 
 const VERB = `${BUTTON_PRIMARY} min-w-0 flex-1`;
 const FALLBACK = `${BUTTON_SECONDARY} min-w-0 flex-1`;

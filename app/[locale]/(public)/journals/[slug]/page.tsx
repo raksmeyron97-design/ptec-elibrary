@@ -130,9 +130,8 @@ export default async function JournalPage({ params }: PageProps) {
   const journal = await getJournalBySlug(slug);
   if (!journal) notFound();
 
-  const [t, tDetail, overview, ptecAuthors, org] = await Promise.all([
+  const [t, overview, ptecAuthors, org] = await Promise.all([
     getTranslations({ locale, namespace: "journals" }),
-    getTranslations({ locale, namespace: "publicationDetail" }),
     getJournalOverview(journal.id),
     // The block is supplementary: a failed read hides it, never the page.
     getJournalPtecAuthors(journal.id).catch((e) => {
@@ -259,12 +258,6 @@ export default async function JournalPage({ params }: PageProps) {
     { label: title },
   ];
 
-  const listLabels = {
-    openAccess: tDetail("openAccess"),
-    licensed: tDetail("accessLicensed"),
-    rightsUnstated: tDetail("accessRightsUnstated"),
-  };
-
   const howToRead =
     accessStates.length > 0 ? (
       <>
@@ -285,7 +278,7 @@ export default async function JournalPage({ params }: PageProps) {
     ) : null;
 
   return (
-    <section className="min-h-screen bg-bg-body py-6 sm:py-10">
+    <section className="journal-page min-h-screen bg-bg-body py-6 sm:py-10">
       <PageJsonLd
         nodes={[
           journalJsonLd(toSeo(journal), locale, org),
@@ -517,11 +510,11 @@ export default async function JournalPage({ params }: PageProps) {
                     {t("noArticles")}
                   </p>
                 ) : (
-                  <div className="mt-4 flex flex-col gap-4">
+                  <ol className="mt-1">
                     {more.map((pub) => (
-                      <PublicationListItem key={pub.id} publication={pub} labels={listLabels} />
+                      <PublicationListItem key={pub.id} publication={pub} />
                     ))}
-                  </div>
+                  </ol>
                 )}
               </section>
             )}

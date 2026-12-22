@@ -4,7 +4,7 @@ import { Link } from "@/i18n/navigation";
 import type { RelatedThesis } from "@/lib/theses/record";
 import { citationNames } from "@/lib/resources/contributor-identity";
 import { scriptOf } from "@/lib/theses/script";
-import { SECTION, SECTION_HEADING } from "./styles";
+import { SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
 
 /**
  * Related theses — the same advisor, the same program and cohort, the same

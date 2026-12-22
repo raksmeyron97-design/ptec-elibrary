@@ -10322,6 +10322,19 @@
     "specialIssue": "Special issue",
     "pages": "pp. {range}",
     "articleNumber": "Article {n}",
+    "ptecAuthor": "PTEC author",
+    "articleAccess": {
+      "open": "Open access",
+      "readHere": "Read online here",
+      "publisher": "At the publisher",
+      "recordOnly": "Record only"
+    },
+    "tocGroup": {
+      "article": "Articles",
+      "review": "Reviews",
+      "account": "Accounts",
+      "editorial": "Editorial"
+    },
     "backToJournal": "Back to the journal",
     "officialPublicationsNote": "Looking for PTEC's own official publications? They are published on the college website.",
     "officialPublicationsLink": "PTEC Publications",

@@ -26,7 +26,7 @@ import { landingEntryClass } from "@/lib/analytics/entry-class";
 import { onThesisReaderOpen } from "@/lib/theses/reader-bus";
 import type { ThesisAccess } from "@/lib/theses/access";
 import { useThesisAccess } from "./useThesisAccess";
-import { BUTTON_SECONDARY, SECTION, SECTION_HEADING } from "./styles";
+import { BUTTON_SECONDARY, SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
 
 export default function FullTextPreview({
   reportId,

@@ -161,13 +161,10 @@ export default async function PublicationsPage({
   searchParams: Promise<SP>;
   params: Promise<{ locale: string }>;
 }) {
-  // AccessBadge's rights vocabulary lives in the detail namespace — the
-  // listing must not invent a second wording for the same claim. Both
-  // translators and both params are independent of each other, so all four
+  // The translators and both params are independent of each other, so they
   // resolve together instead of stacking round-trips.
-  const [t, tDetail, tJ, params, { locale }] = await Promise.all([
+  const [t, tJ, params, { locale }] = await Promise.all([
     getTranslations("publications"),
-    getTranslations("publicationDetail"),
     getTranslations("journals"),
     searchParams,
     routeParams,
@@ -338,7 +335,7 @@ export default async function PublicationsPage({
   return (
     <ClientNavWrapper>
       <PageJsonLd nodes={[collectionSchema ? collectionSchema : null]} />
-      <div className="min-h-screen bg-bg-body">
+      <div className="journal-page min-h-screen bg-bg-body">
         <div className="page-container py-6 md:py-8">
           {/* ── Hero: search-first header (Scholar-style) ── */}
           <PublicationsHero
@@ -561,19 +558,11 @@ export default async function PublicationsPage({
                     ))}
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-4">
+                  <ol>
                     {paged.map((pub) => (
-                      <PublicationListItem
-                        key={pub.id}
-                        publication={pub}
-                        labels={{
-                          openAccess: tDetail("openAccess"),
-                          licensed: tDetail("accessLicensed"),
-                          rightsUnstated: tDetail("accessRightsUnstated"),
-                        }}
-                      />
+                      <PublicationListItem key={pub.id} publication={pub} ptecAuthor={ptecIds.has(pub.id)} />
                     ))}
-                  </div>
+                  </ol>
                 )}
                 {!hasFilters && !params.q && total < 5 && (
                   <p className="mt-6 rounded-xl border border-dashed border-divider bg-bg-surface px-4 py-3 text-center text-[13px] text-text-muted">

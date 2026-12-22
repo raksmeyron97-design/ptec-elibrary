@@ -36,6 +36,12 @@ interface SearchableSelectProps {
   chevron?: "right" | "down";
   /** Dropdown menu placement: "auto" (default), "top", or "bottom" */
   placement?: "auto" | "top" | "bottom";
+  /** Placeholder of the search field inside the menu. */
+  searchPlaceholder?: string;
+  /** Accessible name of that search field; by default built in English from `ariaLabel`. */
+  searchLabel?: string;
+  /** Shown when no option matches the search. */
+  noResultsText?: string;
 }
 
 function normalize(options: string[] | SearchableSelectOption[]): SearchableSelectOption[] {
@@ -54,6 +60,9 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
   ariaLabel,
   chevron = "right",
   placement = "auto",
+  searchPlaceholder = "Search..",
+  searchLabel = ariaLabel ? `Search ${ariaLabel}` : "Search options",
+  noResultsText = "No results found.",
 }, ref) {
   const isControlled = value !== undefined;
   const normalizedOptions = normalize(options);
@@ -348,9 +357,9 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
               aria-expanded
               aria-controls={listboxId}
               aria-autocomplete="list"
-              aria-label={ariaLabel ? `Search ${ariaLabel}` : "Search options"}
+              aria-label={searchLabel}
               aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
-              placeholder="Search.."
+              placeholder={searchPlaceholder}
               className="h-10 w-full rounded-md border border-divider pl-9 pr-3 text-sm text-text-heading outline-none transition focus:border-brand focus:ring-2 focus:ring-focus-ring/30"
               autoFocus
             />
@@ -390,7 +399,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
               // Not an option: an empty-state message inside a listbox would be
               // announced and arrowed onto as if it were a choosable value.
               <li role="presentation" className="px-3 py-4 text-center text-sm text-text-muted">
-                No results found.
+                {noResultsText}
               </li>
             )}
           </ul>
