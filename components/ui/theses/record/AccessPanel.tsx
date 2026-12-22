@@ -10,7 +10,8 @@ import { downloadThesisPdf } from "@/lib/theses/download-client";
 import { TOP_N_PROTECTED, type ThesisAccess } from "@/lib/theses/access";
 import ReadOnlineButton from "./ReadOnlineButton";
 import { useThesisAccess } from "./useThesisAccess";
-import { ACCESS_PANEL_ID, BUTTON_PRIMARY, BUTTON_QUIET, BUTTON_SECONDARY } from "./styles";
+import { BUTTON_PRIMARY, BUTTON_QUIET, BUTTON_SECONDARY } from "@/components/ui/record/styles";
+import { ACCESS_PANEL_ID } from "./styles";
 
 /**
  * What THIS reader can do with the full text: one button (or two) and one

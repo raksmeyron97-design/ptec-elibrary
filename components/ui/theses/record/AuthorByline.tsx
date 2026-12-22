@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { scriptOf } from "@/lib/theses/script";
-import { TEXT_LINK_BUTTON } from "./styles";
+import { TEXT_LINK_BUTTON } from "@/components/ui/record/styles";
 
 /** Names shown before "and N more": two on a phone, three from `lg`. */
 const SHOWN_PHONE = 2;

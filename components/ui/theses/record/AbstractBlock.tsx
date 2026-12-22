@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { SECTION_HEADING, TEXT_LINK_BUTTON, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "./styles";
+import { SECTION_HEADING, TEXT_LINK_BUTTON, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
 
 /** Keywords shown before "+N more". */
 const KEYWORDS_SHOWN = 8;

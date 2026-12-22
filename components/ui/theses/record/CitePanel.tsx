@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Copy, Download } from "lucide-react";
 import type { CitationEntry } from "@/lib/theses/record";
-import { BUTTON_QUIET, BUTTON_SECONDARY, SECTION, SECTION_HEADING, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "./styles";
+import { BUTTON_QUIET, BUTTON_SECONDARY, SECTION, SECTION_HEADING, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
 
 /**
  * Cite this thesis: six formats, one copy, one export.

@@ -1365,7 +1365,7 @@
     "typeArticle": "អត្ថបទ",
     "typeReview": "អត្ថបទពិនិត្យ",
     "typeAccount": "របាយការណ៍",
-    "typeEditorial": "អត្ថាធិប្បាយ",
+    "typeEditorial": "វិចារណកថា",
     "filteredByKeyword": "តម្រងតាមពាក្យគន្លឹះ៖",
     "resultCount": "អត្ថបទ {count}",
     "resultsFor": "សម្រាប់ “{q}”",
@@ -10327,6 +10327,19 @@
     "specialIssue": "លេខពិសេស",
     "pages": "ទំព័រ {range}",
     "articleNumber": "អត្ថបទទី {n}",
+    "ptecAuthor": "អ្នកនិពន្ធ វ.គ.ភ",
+    "articleAccess": {
+      "open": "ចូលប្រើដោយសេរី",
+      "readHere": "អាននៅទីនេះ",
+      "publisher": "នៅអ្នកបោះពុម្ពផ្សាយ",
+      "recordOnly": "មានតែព័ត៌មានអត្ថបទ"
+    },
+    "tocGroup": {
+      "article": "អត្ថបទ",
+      "review": "អត្ថបទពិនិត្យ",
+      "account": "របាយការណ៍",
+      "editorial": "វិចារណកថា"
+    },
     "backToJournal": "ត្រឡប់ទៅទស្សនាវដ្ដី",
     "officialPublicationsNote": "កំពុងស្វែងរកការបោះពុម្ពផ្សាយផ្លូវការរបស់ វ.គ.ភ? ពួកវាត្រូវបានផ្សាយនៅលើគេហទំព័ររបស់វិទ្យាស្ថាន។",
     "officialPublicationsLink": "ការបោះពុម្ពផ្សាយរបស់ វ.គ.ភ",

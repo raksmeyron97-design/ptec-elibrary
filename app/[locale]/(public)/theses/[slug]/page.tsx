@@ -40,7 +40,7 @@ import PageJsonLd from "@/components/seo/PageJsonLd";
 import ResourceConnections from "@/components/seo/ResourceConnections";
 import { resolveAuthorLinks } from "@/lib/resources/connections";
 import ThesisRecordView from "@/components/ui/theses/record/ThesisRecordView";
-import { SECTION, SECTION_HEADING } from "@/components/ui/theses/record/styles";
+import { SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
 
 /**
  * The LEGACY-byline fallback, used only when the canonical graph has no

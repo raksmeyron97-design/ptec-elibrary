@@ -18,7 +18,7 @@ import CitePanel from "./CitePanel";
 import RelatedTheses from "./RelatedTheses";
 import ActionDock from "./ActionDock";
 import ThesisEditLink from "./ThesisEditLink";
-import { SECTION, SECTION_HEADING } from "./styles";
+import { SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
 
 /**
  * The thesis record page, composed from its record (lib/theses/record.ts).

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ContentsEntry } from "@/lib/theses/contents";
 import { contentsKind, localizeDigits, splitContentsLabel } from "./display";
-import { BUTTON_SECONDARY, SECTION_HEADING } from "./styles";
+import { BUTTON_SECONDARY, SECTION_HEADING } from "@/components/ui/record/styles";
 
 const KHMER_RE = /[ក-៿]/u;
 /** Entries a phone shows before "Show all". */

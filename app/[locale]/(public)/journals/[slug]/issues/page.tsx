@@ -94,7 +94,7 @@ export default async function JournalIssuesPage({ params }: PageProps) {
   ];
 
   return (
-    <section className="min-h-screen bg-bg-body py-6 sm:py-10">
+    <section className="journal-page min-h-screen bg-bg-body py-6 sm:py-10">
       <PageJsonLd
         nodes={[
           issuesListJsonLd(

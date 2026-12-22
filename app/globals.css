@@ -1772,6 +1772,22 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   }
 }
 
+/* Journal pages: English text in Inter, Khmer in Hanuman, on both locales.
+   `html:lang("km") body` lists Hanuman first, so an English title or author
+   on a Khmer page was set in Hanuman's Latin letters. Listing Inter first
+   fixes that: it has no Khmer, so every Khmer run falls through to Hanuman.
+   Put it on the page's own wrapper. In `@layer components` so a `font-*` or
+   `leading-*` utility still wins. */
+@layer components {
+  .journal-page {
+    font-family: var(--font-var-sans), "Inter", "Hanuman", var(--font-var-hanuman), "Noto Sans Khmer", "Kantumruy Pro", system-ui, sans-serif;
+  }
+  .journal-page:lang(km),
+  .journal-page [lang="km"] {
+    line-height: 1.75;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .paths-skeleton {
     animation: none !important;
