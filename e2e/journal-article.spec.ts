@@ -120,6 +120,18 @@ test.describe("journal article: header", () => {
   });
 });
 
+test("journal article: an author whose profile is hidden keeps the credit, not the profile", async ({ page }) => {
+  // The seed's Meas Sokhom: is_published = false.
+  const html = await (await page.request.get(FLAGSHIP)).text();
+  expect(html).toContain("Meas Sokhom");
+  expect(html).toContain("Royal University of Phnom Penh");
+  // Not on the page, and not in the data sent with it.
+  expect(html).not.toContain("This biography must NOT appear");
+  expect(html).not.toContain("Research Supervisor");
+  // The published co-authors are unaffected.
+  expect(html).toContain("Lecturer in Educational Foundations");
+});
+
 test.describe("journal article: actions follow the access decision", () => {
   test("downloadable: Read + PDF, and the PDF goes through the counted route", async ({ page }) => {
     await open(page, FLAGSHIP);
