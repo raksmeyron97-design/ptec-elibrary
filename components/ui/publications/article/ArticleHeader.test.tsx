@@ -228,8 +228,8 @@ describe("ArticleHeader — authors", () => {
 
 describe("ArticleHeader — never fabricates metadata", () => {
   it("drops a missing journal, issue, DOI and date rather than filling them in", async () => {
-    await renderHeader(pub({ journal_name: null, volume: null, issue_no: null, doi: null }), { doiHref: null });
-    expect(screen.queryByRole("link", { name: /doi\.org/ })).toBeNull();
+    const { container } = await renderHeader(pub({ journal_name: null, volume: null, issue_no: null, doi: null }), { doiHref: null });
+    expect(container.querySelector('a[href^="https://doi.org/"]')).toBeNull();
     expect(screen.queryByText(/Vol\./)).toBeNull();
     expect(screen.queryByText(/Issue date/)).toBeNull();
   });
