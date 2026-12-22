@@ -25,6 +25,10 @@ export interface AcademicTextProps {
   /** Localized label for an unresolvable token; omit to hide such tokens. */
   missingCitationLabel?: (referenceKey: string) => string;
   paragraphClassName?: string;
+  /** Mark each citation link for CitationPopover, which opens the reference in a
+   *  box. The links still lead to the list; the hover title goes, because the
+   *  box says the same thing. */
+  popoverCitations?: boolean;
 }
 
 type InlineKind = "citation" | "sub" | "sup" | "bold" | "italic";
@@ -46,6 +50,7 @@ type RenderContext = {
   references: readonly PublicationReference[];
   sourceId: string;
   linkCitations: boolean;
+  popoverCitations: boolean;
   citationLabel?: (number: number) => string;
   missingCitationLabel?: (referenceKey: string) => string;
   /** In-document-order occurrence counter per reference ID. Must mirror
@@ -91,8 +96,11 @@ function renderResolvedCitation(
       id={citationId}
       href={`#${getReferenceTargetId(reference.id)}`}
       aria-label={label}
-      title={preview || label}
-      className={citationClass}
+      {...(ctx.popoverCitations
+        ? { "data-reference": reference.id, "aria-haspopup": "dialog" as const }
+        : { title: preview || label })}
+      // 24px wide each, so two numbers side by side can be told apart by a thumb.
+      className={ctx.popoverCitations ? `${citationClass} inline-flex min-w-6 justify-center` : citationClass}
     >
       {number}
     </a>
@@ -200,12 +208,14 @@ export default function AcademicText({
   citationLabel,
   missingCitationLabel,
   paragraphClassName,
+  popoverCitations = false,
 }: AcademicTextProps) {
   let keyCounter = 0;
   const ctx: RenderContext = {
     references,
     sourceId,
     linkCitations,
+    popoverCitations,
     citationLabel,
     missingCitationLabel,
     occurrenceByReference: new Map(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleAccess, type ArticleAccessInput } from "./article-access";
+import { articleAccess, articleAccessNote, type ArticleAccessInput } from "./article-access";
 import { resolveDownloadAccess } from "./access";
 import { articleIsOpenAccess } from "@/lib/journals/open-access";
 
@@ -90,5 +90,22 @@ describe("articleAccess", () => {
               expect(label.mainAction === "read").toBe(gate.canReadOnline);
               if (label.kind === "open") expect(articleIsOpenAccess(pub)).toBe(true);
             }
+  });
+});
+
+describe("articleAccessNote", () => {
+  it("names the licence for open access", () => {
+    expect(articleAccessNote({ ...base, license: "CC BY 4.0" })).toEqual({ key: "accessNoteOpen", license: "CC BY 4.0" });
+  });
+  it("reading only: the publisher's copyright, or the librarian's own words", () => {
+    expect(articleAccessNote({ ...base, license: COPYRIGHT })).toEqual({ key: "downloadRightsNote" });
+    expect(articleAccessNote({ ...base, license: "CC BY 4.0", allow_download: false })).toEqual({ key: "downloadReadOnlyBody" });
+    expect(
+      articleAccessNote({ ...base, license: "CC BY 4.0", allow_download: false, download_disabled_reason: "Embargoed." }),
+    ).toEqual({ text: "Embargoed." });
+  });
+  it("no file: the publisher's site, or that the library holds only the record", () => {
+    expect(articleAccessNote({ ...base, has_pdf: false, doi: DOI })).toEqual({ key: "citationOnlyNote" });
+    expect(articleAccessNote({ ...base, has_pdf: false })).toEqual({ key: "noFileBody" });
   });
 });

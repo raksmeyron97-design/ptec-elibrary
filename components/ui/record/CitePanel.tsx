@@ -7,9 +7,9 @@ import type { CitationEntry } from "@/lib/theses/record";
 import { BUTTON_QUIET, BUTTON_SECONDARY, SECTION, SECTION_HEADING, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
 
 /**
- * Cite this thesis: six formats, one copy, one export.
+ * Cite this work: six formats, one copy, one export.
  *
- * Every citation is rendered on the server (lib/theses/record.ts) and arrives
+ * Every citation is rendered on the server and arrives
  * here as a string. The panel it replaces was handed the whole database row to
  * format in the browser, which put the row's `file_url` — a storage address
  * that answers without the Top-10 or sign-in gate — into every page's payload.
@@ -19,7 +19,20 @@ import { BUTTON_QUIET, BUTTON_SECONDARY, SECTION, SECTION_HEADING, TEXT_TAB, TEX
  * BibTeX and RIS are code for a reference manager, with a line saying which.
  * No box around the text. The permanent link lives in Details.
  */
-export default function CitePanel({ citations }: { citations: CitationEntry[] }) {
+export default function CitePanel({
+  id = "cite",
+  citations,
+  heading,
+  headingClassName = SECTION_HEADING,
+  fullWidth = false,
+}: {
+  id?: string;
+  citations: CitationEntry[];
+  heading: string;
+  headingClassName?: string;
+  /** Let the citation fill its column instead of stopping at 72 characters. */
+  fullWidth?: boolean;
+}) {
   const t = useTranslations("thesisDetail");
   const tCite = useTranslations("cite");
   const [index, setIndex] = useState(0);
@@ -67,9 +80,9 @@ export default function CitePanel({ citations }: { citations: CitationEntry[] })
   const hint = current.format === "bibtex" ? t("citeHintBibtex") : current.format === "ris" ? t("citeHintRis") : null;
 
   return (
-    <section id="cite" aria-labelledby="cite-heading" className={SECTION}>
-      <h2 id="cite-heading" className={SECTION_HEADING}>
-        {tCite("citeThesis")}
+    <section id={id} aria-labelledby="cite-heading" className={SECTION}>
+      <h2 id="cite-heading" className={headingClassName}>
+        {heading}
       </h2>
 
       <div
@@ -110,7 +123,7 @@ export default function CitePanel({ citations }: { citations: CitationEntry[] })
             {current.text}
           </pre>
         ) : (
-          <p className="max-w-[72ch] font-record text-[17px] leading-[1.6] text-text-heading [overflow-wrap:anywhere] lg:text-[18px]">
+          <p className={`${fullWidth ? "" : "max-w-[72ch] "}font-record text-[17px] leading-[1.6] text-text-heading [overflow-wrap:anywhere] lg:text-[18px]`}>
             {current.text}
           </p>
         )}

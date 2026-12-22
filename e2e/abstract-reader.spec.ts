@@ -27,6 +27,10 @@ test.describe("Publication abstract reader", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       try {
+        // Once per test, not per load: the reload below is what proves the
+        // size is remembered.
+        if (sessionStorage.getItem("e2e.textSizeCleared")) return;
+        sessionStorage.setItem("e2e.textSizeCleared", "1");
         localStorage.removeItem("ptec.abstractReader.textSize");
       } catch {}
     });
@@ -51,6 +55,9 @@ test.describe("Publication abstract reader", () => {
     await expect(trigger).toBeFocused();
 
     await page.reload({ waitUntil: "domcontentloaded" });
+    // On the page the size sits behind the "Aa" button.
+    await page.waitForLoadState("load");
+    await page.getByRole("button", { name: "Text size", exact: true }).click();
     await expect(page.getByRole("button", { name: /Current text size: 110%/ })).toBeVisible();
   });
 

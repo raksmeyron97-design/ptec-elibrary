@@ -8,13 +8,13 @@ import ThesisViewPing from "@/components/ui/theses/ThesisViewPing";
 import type { RelatedThesis, ThesisRecord } from "@/lib/theses/record";
 import ThesisTitleBlock from "./ThesisTitleBlock";
 import AccessPanel from "./AccessPanel";
-import SectionNav, { type SectionNavItem } from "./SectionNav";
+import SectionNav, { type SectionNavItem } from "@/components/ui/record/SectionNav";
 import AbstractBlock from "./AbstractBlock";
 import ContentsList from "./ContentsList";
 import FullTextPreview from "./FullTextPreview";
 import ReferenceList from "./ReferenceList";
 import DetailsTable from "./DetailsTable";
-import CitePanel from "./CitePanel";
+import CitePanel from "@/components/ui/record/CitePanel";
 import RelatedTheses from "./RelatedTheses";
 import ActionDock from "./ActionDock";
 import ThesisEditLink from "./ThesisEditLink";
@@ -166,7 +166,7 @@ export default function ThesisRecordView({
             )}
 
             <DetailsTable record={record} />
-            <CitePanel citations={record.citations} />
+            <CitePanel citations={record.citations} heading={tCite("citeThesis")} />
             <RelatedTheses items={related} />
             {connections}
           </div>

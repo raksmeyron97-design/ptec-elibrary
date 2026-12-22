@@ -10,7 +10,7 @@ export default function LearningOutcomesSection({
 }) {
   return (
     <div>
-      <p className="mb-3 text-[14.5px] text-text-muted">{intro}</p>
+      <p className="mb-3 mt-3 text-[15px] text-text-muted">{intro}</p>
       <ul className="space-y-2.5">
         {outcomes.map((outcome, i) => (
           <li

@@ -1,16 +1,14 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import enMessages from "@/messages/en.json";
 import type { Publication, PublicationAffiliation, PublicationAuthorship } from "@/lib/publications";
-import { resolveDownloadAccess } from "@/lib/publications/access";
+import { articleAccess, articleAccessNote } from "@/lib/publications/article-access";
 import { affiliationMarkers } from "@/lib/publications/article-layout";
-import { openCiteDialog } from "@/lib/publications/cite-bus";
 import ArticleHeader from "./ArticleHeader";
 import ArticleSectionNav from "./ArticleSectionNav";
-import ArticleToolRail from "./ArticleToolRail";
-import CiteArticleDialog from "./CiteArticleDialog";
+import ArticleAccessPanel from "./ArticleAccessPanel";
 import ArticleScholarship from "./ArticleScholarship";
 import ArticlePrevNext from "./ArticlePrevNext";
 import { resolveServerTree } from "./test-utils";
@@ -21,6 +19,7 @@ vi.mock("next-intl/server", async () => {
   const { createTranslator } = await import("next-intl");
   const messages = (await import("@/messages/en.json")).default;
   return {
+    getLocale: async () => "en",
     getTranslations: async (arg?: string | { namespace?: string }) =>
       createTranslator({
         locale: "en",
@@ -46,21 +45,6 @@ vi.mock("@/components/ui/books/ReadingListButton", () => ({
 vi.mock("@/components/ui/books/ShareButton", () => ({
   default: ({ label }: { label?: string }) => <button type="button">{label}</button>,
 }));
-
-beforeAll(() => {
-  // jsdom 29 has no <dialog> modal API. The native focus trap and Escape are
-  // the browser's; e2e/journal-article.spec.ts covers them in a real one.
-  const proto = HTMLDialogElement.prototype as HTMLDialogElement & { showModal?: () => void };
-  if (typeof proto.showModal !== "function") {
-    proto.showModal = function (this: HTMLDialogElement) {
-      this.setAttribute("open", "");
-    };
-    proto.close = function (this: HTMLDialogElement) {
-      this.removeAttribute("open");
-      this.dispatchEvent(new Event("close"));
-    };
-  }
-});
 
 afterEach(() => cleanup());
 
@@ -130,15 +114,10 @@ function pub(over: Partial<Publication> = {}): Publication {
 
 async function renderHeader(
   p: Publication,
-  opts: {
-    affiliations?: PublicationAffiliation[];
-    doi?: { value: string; href: string } | null;
-    publisherHref?: string | null;
-  } = {},
+  opts: { affiliations?: PublicationAffiliation[]; doiHref?: string | null } = {},
 ) {
   const authorships = p.authorships ?? [];
   const { markerFor, ordered } = affiliationMarkers(authorships, opts.affiliations ?? []);
-  const access = resolveDownloadAccess({ ...p, allow_download: p.allow_download, has_pdf: p.has_pdf });
   const tree = await resolveServerTree(
     <ArticleHeader
       pub={p}
@@ -148,13 +127,7 @@ async function renderHeader(
       affiliations={ordered}
       fallbackNames={[]}
       citationLine="Journal of Chemical Education 2014, 91 (11), 1971–1975"
-      dates={{ published: "11 November 2014" }}
-      counts={{ views: null, downloads: null }}
-      doi={opts.doi === undefined ? { value: "10.1021/ed500287q", href: "https://doi.org/10.1021/ed500287q" } : opts.doi}
-      access={access}
-      fileHref="/api/publications/handmade-conductivity/file"
-      shareUrl="https://library.example/journals/articles/handmade-conductivity"
-      publisherHref={opts.publisherHref ?? null}
+      doiHref={opts.doiHref === undefined ? "https://doi.org/10.1021/ed500287q" : opts.doiHref}
     />,
   );
   return render(
@@ -164,27 +137,45 @@ async function renderHeader(
   );
 }
 
+function renderPanel(p: Publication) {
+  const note = articleAccessNote(p);
+  const strings = enMessages.publicationDetail as Record<string, string>;
+  return render(
+    <NextIntlClientProvider locale="en" messages={enMessages}>
+      <ArticleAccessPanel
+        id={p.id}
+        title={p.title}
+        fileHref="/api/publications/handmade-conductivity/file"
+        shareUrl="https://library.example/journals/articles/handmade-conductivity"
+        access={articleAccess(p)}
+        note={"text" in note ? note.text : strings[note.key].replace("{license}", note.license ?? "")}
+        askHref="/contact?subject=x"
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
 /** a precedes b in document order */
 const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe("ArticleHeader — hierarchy", () => {
-  it("answers what / who / where / DOI / how, in that order — and nothing before the type", async () => {
+  it("answers what / who / where / DOI, in that order — and nothing before the type", async () => {
     const affs = [aff("x", "Phnom Penh Teacher Education College")];
     const { container } = await renderHeader(pub({ authorships: [person(1, ["x"], true), person(2, ["x"])] }), { affiliations: affs });
 
     const type = screen.getByText("Article");
     const title = screen.getByRole("heading", { level: 1 });
     const authors = screen.getByRole("list", { name: "Authors" });
-    const cite = screen.getByText("Journal of Chemical Education 2014, 91 (11), 1971–1975");
+    const cite = container.querySelector("cite")!;
+    expect(cite).toHaveTextContent("Journal of Chemical Education 2014, 91 (11), 1971–1975");
     const doi = screen.getByRole("link", { name: /10\.1021\/ed500287q/ });
-    const read = screen.getByRole("link", { name: "Read article" });
 
-    for (const [a, b] of [[type, title], [title, authors], [authors, cite], [cite, doi], [doi, read]] as const) {
+    for (const [a, b] of [[type, title], [title, authors], [authors, cite], [cite, doi]] as const) {
       expect(before(a, b)).toBe(true);
     }
-    // The journal and issue are the BREADCRUMB's now (the page's); the
-    // masthead no longer restates them, nor carries a back link.
-    expect(screen.queryByRole("link", { name: /Back to issue/ })).toBeNull();
+    // The journal and issue are links in the left column and the breadcrumb;
+    // the masthead names them only in the citation line.
+    expect(screen.queryByRole("link", { name: /Journal of Chemical Education/ })).toBeNull();
     expect(container.querySelector("header")?.firstElementChild).toBe(type);
   });
 
@@ -197,10 +188,10 @@ describe("ArticleHeader — hierarchy", () => {
     expect(screen.getByText("ការអភិវឌ្ឍឧបករណ៍វាស់ចរន្តអគ្គិសនី")).toHaveAttribute("lang", "km");
   });
 
-  it("makes the DOI resolvable and copyable", async () => {
+  it("shows the DOI as its full address", async () => {
     await renderHeader(pub());
     expect(screen.getByRole("link", { name: /10\.1021\/ed500287q/ })).toHaveAttribute("href", "https://doi.org/10.1021/ed500287q");
-    expect(screen.getByRole("button", { name: "Copy DOI" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /10\.1021\/ed500287q/ })).toHaveTextContent("https://doi.org/10.1021/ed500287q");
   });
 });
 
@@ -224,13 +215,11 @@ describe("ArticleHeader — authors", () => {
     expect(screen.queryByText(/et al/)).toBeNull();
   });
 
-  it("folds the affiliations behind a disclosure — even one — and renders none when there are none", async () => {
-    await renderHeader(pub({ authorships: [person(1, ["one"])] }), { affiliations: [aff("one", "PTEC")] });
-    expect(screen.getByText("Affiliations (1)").closest("details")).not.toHaveAttribute("open");
-    cleanup();
+  it("shows every affiliation openly, and renders none when there are none", async () => {
     const affs = Array.from({ length: 6 }, (_, i) => aff(`f${i}`, `Institution ${i}`));
-    await renderHeader(pub({ authorships: [person(1, affs.map((a) => a.id))] }), { affiliations: affs });
-    expect(screen.getByText("Affiliations (6)").closest("details")).not.toHaveAttribute("open");
+    const { container } = await renderHeader(pub({ authorships: [person(1, affs.map((a) => a.id))] }), { affiliations: affs });
+    expect(within(screen.getByRole("list", { name: "Affiliations" })).getAllByRole("listitem")).toHaveLength(6);
+    expect(container.querySelector("details")).toBeNull();
     cleanup();
     await renderHeader(pub({ authorships: [person(1, [])] }));
     expect(screen.queryByRole("list", { name: "Affiliations" })).toBeNull();
@@ -239,17 +228,16 @@ describe("ArticleHeader — authors", () => {
 
 describe("ArticleHeader — never fabricates metadata", () => {
   it("drops a missing journal, issue, DOI and date rather than filling them in", async () => {
-    await renderHeader(pub({ journal_name: null, volume: null, issue_no: null, doi: null }), { doi: null });
-    expect(screen.queryByText("DOI")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Copy DOI" })).toBeNull();
+    await renderHeader(pub({ journal_name: null, volume: null, issue_no: null, doi: null }), { doiHref: null });
+    expect(screen.queryByRole("link", { name: /doi\.org/ })).toBeNull();
     expect(screen.queryByText(/Vol\./)).toBeNull();
     expect(screen.queryByText(/Issue date/)).toBeNull();
   });
 });
 
-describe("ArticleHeader — actions follow the access decision", () => {
-  it("offers Read and PDF when the file may be downloaded, and never links the storage path", async () => {
-    const { container } = await renderHeader(pub());
+describe("ArticleAccessPanel — actions follow the access decision", () => {
+  it("offers Read and PDF when the file may be downloaded, and never links the storage path", () => {
+    const { container } = renderPanel(pub());
     expect(screen.getByRole("link", { name: "Read article" })).toHaveAttribute("href", "#fulltext");
     expect(screen.getByRole("link", { name: "Download PDF" })).toHaveAttribute(
       "href",
@@ -259,43 +247,54 @@ describe("ArticleHeader — actions follow the access decision", () => {
     expect(hrefs.some((h) => h.includes("publications/x/handmade.pdf"))).toBe(false);
   });
 
-  it("reading only: no PDF button, and the librarian's own reason is shown", async () => {
-    await renderHeader(pub({ allow_download: false, download_disabled_reason: "Embargoed until print." }));
+  it("says in one sentence what an open licence allows", () => {
+    renderPanel(pub());
+    expect(screen.getByRole("note")).toHaveTextContent("CC BY 4.0. You may read, download and share it.");
+  });
+
+  it("carries each of the article's utilities once", () => {
+    renderPanel(pub());
+    for (const name of ["Save", "Add to list", "Share"]) expect(screen.getAllByRole("button", { name })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Cite" })).toHaveLength(1);
+  });
+
+  it("reading only: no PDF button, and the librarian's own reason is shown", () => {
+    renderPanel(pub({ allow_download: false, download_disabled_reason: "Embargoed until print." }));
     expect(screen.getByRole("link", { name: "Read article" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent("Embargoed until print.");
   });
 
-  it("third-party rights: readable online, not downloadable", async () => {
-    await renderHeader(pub({ license: "© 2014 American Chemical Society. All rights reserved.", publisher: "American Chemical Society" }));
+  it("third-party rights: readable online, not downloadable", () => {
+    renderPanel(pub({ license: "© 2014 American Chemical Society. All rights reserved.", publisher: "American Chemical Society" }));
     expect(screen.getByRole("link", { name: "Read article" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
   });
 
-  it("citation-only: the primary action is the publisher, and the page says where the text is", async () => {
-    await renderHeader(pub({ has_pdf: false }), { publisherHref: "https://doi.org/10.1021/ed500287q" });
+  it("citation-only: the primary action is the publisher, and the page says where the text is", () => {
+    renderPanel(pub({ has_pdf: false }));
     const read = screen.getByRole("link", { name: /Read at the publisher/ });
     expect(read).toHaveAttribute("href", "https://doi.org/10.1021/ed500287q");
     expect(read).toHaveAttribute("target", "_blank");
     expect(screen.queryByRole("link", { name: "Read article" })).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent("full text is on the publisher's site");
-    expect(screen.getByRole("note")).not.toHaveTextContent("No file attached");
   });
 
-  it("no file: neither Read nor PDF, and the page says so", async () => {
-    await renderHeader(pub({ has_pdf: false }));
+  it("no file and no publisher address: neither Read nor PDF, the page says so and offers the library", () => {
+    renderPanel(pub({ has_pdf: false, doi: null }));
+    expect(screen.getByRole("link", { name: "Ask a librarian" })).toHaveAttribute("href", "/contact?subject=x");
     expect(screen.queryByRole("link", { name: "Read article" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
-    expect(screen.getByRole("note")).toHaveTextContent("No file attached");
+    expect(screen.getByRole("note")).toHaveTextContent(enMessages.publicationDetail.noFileBody);
     // Secondary actions stay: a bibliographic record can still be cited and saved.
-    expect(screen.getByRole("button", { name: "Cite" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cite" })).toHaveAttribute("href", "#cite");
   });
 });
 
 describe("ArticlePrevNext — at the end of the article", () => {
   it("links only the neighbours that exist", async () => {
     const tree = await resolveServerTree(
-      <ArticlePrevNext previous={null} next={{ slug: "later", title: "Later", title_km: null }} locale="en" variant="full" />,
+      <ArticlePrevNext previous={null} next={{ slug: "later", title: "Later", title_km: null }} locale="en" />,
     );
     render(<NextIntlClientProvider locale="en" messages={enMessages}>{tree}</NextIntlClientProvider>);
     expect(screen.queryByRole("link", { name: /Previous article/ })).toBeNull();
@@ -321,7 +320,6 @@ describe("ArticleSectionNav", () => {
   it("keeps only the control that belongs to navigation — the tools moved above it", () => {
     wrap(<ArticleSectionNav sections={sections} variant="rail" />);
     expect(screen.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#publication-masthead");
-    // Cite and the PDF are ArticleToolRail's, at the top of the rail.
     expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cite this article" })).toBeNull();
   });
@@ -329,58 +327,6 @@ describe("ArticleSectionNav", () => {
   it("renders nothing when there is no section", () => {
     const { container } = wrap(<ArticleSectionNav sections={[]} variant="inline" />);
     expect(container.querySelector("nav")).toBeNull();
-  });
-});
-
-describe("ArticleToolRail", () => {
-  const railProps = { id: "pub-1", title: "A study", shareUrl: "https://example.org/a" };
-  const mount = async (pdfHref: string | null) =>
-    render(
-      <NextIntlClientProvider locale="en" messages={enMessages}>
-        {await resolveServerTree(<ArticleToolRail {...railProps} pdfHref={pdfHref} />)}
-      </NextIntlClientProvider>,
-    );
-
-  it("offers the PDF only when the access decision passed one down", async () => {
-    await mount(null);
-    expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
-    cleanup();
-    await mount("/api/publications/x/file?download=1");
-    expect(screen.getByRole("link", { name: "Download PDF" })).toHaveAttribute(
-      "href",
-      "/api/publications/x/file?download=1",
-    );
-  });
-
-  it("carries the article's utilities, so the rail can start at the masthead", async () => {
-    await mount(null);
-    for (const name of ["Cite", "Save", "Add to list", "Share"]) {
-      expect(screen.getByRole("button", { name })).toBeInTheDocument();
-    }
-  });
-});
-
-describe("CiteArticleDialog", () => {
-  it("opens from the Cite control, offers every format, and hands focus back on close", async () => {
-    render(
-      <NextIntlClientProvider locale="en" messages={enMessages}>
-        <button type="button" onClick={() => openCiteDialog()}>
-          Cite
-        </button>
-        <CiteArticleDialog publication={pub()} labels={{ title: "Cite this article", close: "Close" }} />
-      </NextIntlClientProvider>,
-    );
-    const trigger = screen.getByRole("button", { name: "Cite" });
-    trigger.focus();
-    act(() => fireEvent.click(trigger));
-    const dialog = screen.getByRole("dialog", { name: "Cite this article" });
-    for (const f of ["APA", "MLA", "Chicago", "IEEE", "BibTeX", "RIS"]) {
-      expect(within(dialog).getByRole("button", { name: f })).toBeInTheDocument();
-    }
-    expect(within(dialog).getByRole("button", { name: "APA" })).toHaveAttribute("aria-pressed", "true");
-    act(() => fireEvent.click(within(dialog).getByRole("button", { name: "Close" })));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(trigger).toHaveFocus();
   });
 });
 

@@ -8,14 +8,12 @@ import { getTranslations } from "next-intl/server";
 import type { AppRole } from "@/lib/types/roles";
 import { ADMIN_PANEL_ROLES } from "@/lib/types/roles";
 import { getPublicationBySlug, getPublicationFigures } from "@/app/actions/publications";
-import { resolveDownloadAccess } from "@/lib/publications/access";
 import { articleIsOpenAccess } from "@/lib/journals/open-access";
 import type { PublicationAffiliation } from "@/lib/publications";
 import { toCitationLine, citationYear, authorList } from "@/lib/citations";
 import PublicationViewPing from "@/components/ui/publications/PublicationViewPing";
 import PDFPreviewSection from "@/components/ui/publications/PDFPreviewSection";
 import ReferencesSection from "@/components/ui/publications/ReferencesSection";
-import ContentLanguageNotice from "@/components/ui/publications/ContentLanguageNotice";
 import TableOfContentsSection from "@/components/ui/publications/TableOfContentsSection";
 import LearningOutcomesSection from "@/components/ui/publications/LearningOutcomesSection";
 import AuthorBiosSection from "@/components/ui/publications/AuthorBiosSection";
@@ -27,14 +25,17 @@ import { getPublicationRatingStats } from "@/app/actions/publication-reviews";
 import PublicationAbstractSection from "@/components/ui/publications/PublicationAbstractSection";
 import ArticleHeader, { ARTICLE_TITLE_ID } from "@/components/ui/publications/article/ArticleHeader";
 import ArticleSectionHeading from "@/components/ui/publications/article/ArticleSectionHeading";
-import ArticleSectionNav from "@/components/ui/publications/article/ArticleSectionNav";
-import ArticleKeywords from "@/components/ui/publications/article/ArticleKeywords";
-import ArticleJournalContext, { type ArticleDetail } from "@/components/ui/publications/article/ArticleJournalContext";
+import ArticleKeywords, { TermLinks } from "@/components/ui/publications/article/ArticleKeywords";
+import ArticleAccessPanel from "@/components/ui/publications/article/ArticleAccessPanel";
+import CitePanel from "@/components/ui/record/CitePanel";
+import DetailsTable, { type DetailsRow } from "@/components/ui/record/DetailsTable";
+import SectionNav, { type SectionNavItem } from "@/components/ui/record/SectionNav";
+import { BUTTON_QUIET, SECTION, SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
+import { articleAccess, articleAccessNote } from "@/lib/publications/article-access";
+import { articleCitations } from "@/lib/publications/article-cite";
 import ArticlePrevNext from "@/components/ui/publications/article/ArticlePrevNext";
 import ArticleScholarship from "@/components/ui/publications/article/ArticleScholarship";
-import ArticleToolRail from "@/components/ui/publications/article/ArticleToolRail";
 import ArticleMobileDock from "@/components/ui/publications/article/ArticleMobileDock";
-import CiteArticleDialog from "@/components/ui/publications/article/CiteArticleDialog";
 import {
   academicTextToPlainText,
   collectCitationOccurrences,
@@ -46,16 +47,15 @@ import {
   getAuthorOtherWorks,
   relatedToItems,
 } from "@/lib/publications/related";
-import { publicationMetrics } from "@/lib/publications/integrity";
 import {
   affiliationMarkers,
   articleDates,
   articleSections,
+  type ArticleSectionId,
   dedupeScholarship,
   type ArticleSectionFlags,
 } from "@/lib/publications/article-layout";
 import { reviewsEnabled, aggregateRatingAllowed } from "@/lib/reviews/policy";
-import Icon from "@/components/ui/core/Icon";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import ResourceConnections from "@/components/seo/ResourceConnections";
 import { breadcrumbSchema } from "@/lib/seo/schema";
@@ -69,8 +69,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { SITE_URL } from "@/lib/seo/site";
-import { Pencil } from "lucide-react";
-import { safeExternalUrl } from "@/lib/authors/links";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import type { OrgIdentity } from "@/lib/system-settings/org-identity";
 import { publicationContributorViews } from "@/lib/publications/contributors";
@@ -324,34 +323,21 @@ export default async function PublicationDetailPage({ params }: PageProps) {
         : pub.article_type === "editorial"
           ? t("typeEditorial")
           : t("typeArticle");
-  // One derivation of every number on the page (zero-suppressed).
-  const metrics = publicationMetrics(pub, year);
   // The same validation JSON-LD and the Scholar tags apply: a placeholder or
   // malformed DOI is never presented as a resolvable identifier.
   const doi = normalizeDoi(pub.doi);
-  // A citation-only record (no PDF; decision 2026-10-02) sends readers to the
-  // publisher: its DOI, or the article's own page when it has none (0167).
-  const publisherHref = pub.has_pdf
-    ? null
-    : (doi ? doiUrl(doi) : null) ?? safeExternalUrl(pub.source_url ?? null);
+  const doiHref = doi ? doiUrl(doi) : null;
   // The file API keeps its /api/publications path: it is not part of the
   // information architecture, and it is the ONE place the rights gate runs.
   const fileHref = `/api/publications/${slug}/file`;
 
-  // ONE resolution of "may this reader have the file", shared with the API
-  // route that enforces it. Every control on the page — header, rail, phone
-  // dock — draws from this, so the page can never advertise a download the
-  // server is going to refuse, and never hide one it would have allowed.
-  const access = resolveDownloadAccess({
-    slug: pub.slug,
-    title: pub.title,
-    publisher: pub.publisher,
-    license: pub.license,
-    allow_download: pub.allow_download,
-    download_disabled_reason: pub.download_disabled_reason,
-    fulltext_redistributable: pub.fulltext_redistributable,
-    has_pdf: pub.has_pdf,
-  });
+  // ONE decision about access, on top of the resolver the file route enforces.
+  // Every control on the page draws from it, so the page can never advertise a
+  // download the server is going to refuse, nor hide one it would allow.
+  const access = articleAccess(pub);
+  const askHref = `/contact?${new URLSearchParams({ subject: `Article: ${pub.title}`.slice(0, 200), category: "other" })}`;
+  const note = articleAccessNote(pub);
+  const accessNote = "text" in note ? note.text : t(note.key, { license: note.license ?? "" });
   const shareUrl = `${SITE_URL}${articlePath(slug)}`;
 
   // Inline-citation anchors rendered inside the abstracts, used by the
@@ -387,6 +373,8 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     authors: authorships.length > 0,
     reviews: showReviews,
     faq: pub.faqs.length > 0,
+    details: true,
+    cite: true,
     related:
       scholarship.journal.length > 0 ||
       scholarship.authors.length > 0 ||
@@ -403,33 +391,74 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     authors: t("sectionAuthors"),
     reviews: t("sectionReviews"),
     faq: t("sectionFaq"),
+    details: t("sectionDetails"),
+    cite: t("citeArticle"),
     related: t("sectionRelated"),
   });
+  const counts: Partial<Record<string, number>> = { figures: figures.length, references: pub.references.length };
+  const navItems: SectionNavItem[] = sections.map((s) => ({
+    ...s,
+    count: counts[s.id],
+    short: s.id === "cite" ? t("cite") : undefined,
+  }));
 
-  // ── The record's remaining facts, for the "Published in" block ──────────
-  const issn = [journalCtx?.journal.issn, pub.issn].find((v) => isValidIssn(v));
+  // ── Details: every fact once, unknown ones left out ─────────────────────
+  const validIssn = (v: string | null | undefined) => (v && isValidIssn(v) ? normalizeIssn(v) ?? v : null);
+  const printIssn = validIssn(journalCtx?.journal.print_issn);
+  const onlineIssn = validIssn(journalCtx?.journal.e_issn);
+  const plainIssn = validIssn(journalCtx?.journal.issn) ?? validIssn(pub.issn);
+  const issnText =
+    [printIssn && t("issnPrint", { issn: printIssn }), onlineIssn && t("issnOnline", { issn: onlineIssn })]
+      .filter(Boolean)
+      .join(", ") || plainIssn;
   const pages = pub.page_start ? [pub.page_start, pub.page_end].filter(Boolean).join("–") : null;
   const publishedLabel = formatJournalDate(dates.published, locale);
   const issueDateLabel = formatJournalDate(dates.issue, locale);
-  const details: ArticleDetail[] = [
-    { label: t("fieldType"), value: typeLabel },
-    ...(publishedLabel ? [{ label: t("fieldPublished"), value: publishedLabel }] : []),
+  const language = languageName(pub.language, locale);
+  const subjects = (pub.subjects ?? []).map((v) => v.trim()).filter(Boolean);
+  const detailLink = "focus-field rounded-sm text-brand hover:underline";
+  // An article whose journal has no public page links the list filtered to it.
+  const journalLink = journalHref ?? (pub.journal_name ? journalFilterPath(pub.journal_name) : null);
+  const row = (key: string, label: string, value: DetailsRow["value"], mono = false): DetailsRow | null =>
+    value ? { key, label, value, mono } : null;
+  const details: (DetailsRow | null)[] = [
+    row("type", t("fieldType"), typeLabel),
+    row("journal", t("fieldJournal"), journalName && (journalLink ? <Link href={journalLink} className={detailLink}>{journalName}</Link> : journalName)),
+    row(
+      "issue",
+      t("fieldIssue"),
+      issueName && (
+        <>
+          {/* Underlined: the pages follow on the same line, so colour alone
+              would be the only sign of the link. */}
+          {issueHref ? <Link href={issueHref} className={`${detailLink} underline underline-offset-2`}>{issueName}</Link> : issueName}
+          {pages && `, ${t("detailsPages", { pages })}`}
+        </>
+      ),
+    ),
+    !issueName ? row("pages", t("fieldPages"), pages) : null,
+    !pages ? row("articleNo", t("fieldArticleNumber"), pub.article_no) : null,
+    row("published", t("fieldPublished"), publishedLabel),
     // Only when the issue carries a date of its own that is not the same fact.
-    ...(issueDateLabel && issueDateLabel !== publishedLabel ? [{ label: t("fieldIssueDate"), value: issueDateLabel }] : []),
-    ...(pages ? [{ label: t("fieldPages"), value: pages }] : []),
-    ...(!pages && pub.article_no ? [{ label: t("fieldArticleNumber"), value: pub.article_no }] : []),
+    issueDateLabel !== publishedLabel ? row("issueDate", t("fieldIssueDate"), issueDateLabel) : null,
     // A publication with no publisher of its own is published by the
-    // institution — resolved from the published settings, never compiled in.
-    { label: t("fieldPublisher"), value: pub.publisher || pageOrg.institutionName },
-    ...(issn ? [{ label: t("fieldIssn"), value: normalizeIssn(issn) ?? issn, mono: true }] : []),
-    ...(pub.isbn ? [{ label: t("fieldIsbn"), value: pub.isbn, mono: true }] : []),
-    // A DOI that fails validation is still the record's data: stated here as
-    // text, never linked or offered as a resolvable identifier.
-    ...(pub.doi && !doi ? [{ label: t("fieldDoi"), value: pub.doi, mono: true }] : []),
-    ...(pub.language ? [{ label: t("fieldLanguage"), value: languageName(pub.language, locale) ?? pub.language }] : []),
-    ...(pub.license ? [{ label: t("fieldLicense"), value: pub.license }] : []),
+    // institution, resolved from the published settings, never compiled in.
+    row("publisher", t("fieldPublisher"), pub.publisher || pageOrg.institutionName),
+    row("issn", t("fieldIssn"), issnText),
+    row("isbn", t("fieldIsbn"), pub.isbn, true),
+    row("language", t("fieldLanguage"), language),
+    row("subjects", t("subjectsHeading"), subjects.length > 0 && <TermLinks terms={subjects} param="subject" locale={locale} />),
+    row("license", t("fieldLicense"), pub.license),
     // Staff often paste the same notice into both fields; say it once.
-    ...(pub.copyright && !sameText(pub.copyright, pub.license) ? [{ label: t("fieldCopyright"), value: pub.copyright }] : []),
+    !sameText(pub.copyright, pub.license) ? row("copyright", t("fieldCopyright"), pub.copyright) : null,
+    // A DOI that fails validation is still the record's data: stated as text,
+    // never offered as a resolvable identifier.
+    row(
+      "doi",
+      t("fieldDoi"),
+      doiHref ? <a href={doiHref} target="_blank" rel="noopener noreferrer" className={detailLink}>{doiHref}</a> : pub.doi,
+      true,
+    ),
   ];
 
   // ── JSON-LD (ScholarlyArticle) ────────────────────────────────────────────
@@ -475,330 +504,298 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     { name: pub.title },
   ], { locale });
 
-  const sectionClass = "scroll-mt-24";
+  // On a phone the tabs' own line opens the first section.
+  const first = sections[0].id;
+  const sectionClass = (id: ArticleSectionId) => (id === first ? `${SECTION} max-lg:mt-0 max-lg:border-t-0` : SECTION);
+
+  const crumb = "focus-field rounded-sm hover:text-brand hover:underline";
+  const slash = <span aria-hidden="true" className="text-border-strong">/</span>;
+  const issueWithYear = `${issueName}${issueYear ? ` (${issueYear})` : ""}`;
+  const trail = "hidden flex-wrap items-center gap-x-2 gap-y-1 lg:flex";
+  const up =
+    issueName && issueHref
+      ? { href: issueHref, label: issueWithYear }
+      : journalName && journalHref
+        ? { href: journalHref, label: journalName }
+        : { href: JOURNALS_PATH, label: t("breadcrumbPublications") };
 
   return (
     <>
       <PageJsonLd nodes={[scholarlyArticleSchema, pubBreadcrumbSchema, faqSchema ? faqSchema : null]} />
       <PublicationViewPing id={pub.id} />
 
-      {/* ── The article: one reading surface, header and body ───────────── */}
-      <section className="bg-bg-surface pb-16 pt-4 sm:pt-5">
+      {/* One background, thin lines, two columns: the journal, the one main
+          button and "On this page" stay on the left; everything about the
+          article fills the right. On a phone the left column's button sits
+          under the title, then the section tabs. The panel is mounted once. */}
+      <div className="journal-page bg-bg-body pb-28 lg:pb-24">
         <div className="page-container">
-          {/* Quiet trail + the admin's edit link.
-              The visible trail stops at "Journals" on purpose. Journal and
-              issue used to be crumbs here too, which meant that at ≥ md the
-              page named "Cambodian Journal of Teacher Education · Vol. 7,
-              No. 2" twice within forty pixels — once as a crumb and again in
-              the masthead block below, which links both AND carries the year.
-              The full path is still read out, and the BreadcrumbList JSON-LD
-              (built separately) still carries every level. */}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <BreadcrumbNav
-              className="flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] font-medium text-text-muted"
-            >
-              {/* "Home" only from sm: on a phone the top bar's ‹ and the logo
-                  already go home, and the crumb pushed the trail to 3 lines. */}
-              <span className="hidden items-center gap-1.5 sm:inline-flex">
-                <Link href="/" className="transition-colors hover:text-brand">{t("breadcrumbHome")}</Link>
-                <Icon name="chevron-right" className="text-[15px] text-divider" />
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3 lg:pt-6">
+            <BreadcrumbNav className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-text-muted">
+              {/* A phone gets one step back, to the issue (or the nearest page
+                  above it); from `lg` the whole trail. One nav for both, so a
+                  screen reader never meets the trail twice. */}
+              <Link href={up.href} className={`${crumb} inline-flex min-h-11 items-center gap-2 lg:hidden`}>
+                <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+                {up.label}
+              </Link>
+              <span className={trail}>
+                <Link href="/" className={crumb}>{t("breadcrumbHome")}</Link>
+                {slash}
+                <Link href={JOURNALS_PATH} className={crumb}>{t("breadcrumbPublications")}</Link>
+                {/* An unmapped journal is named, not linked. */}
+                {journalName && (
+                  <>
+                    {slash}
+                    {journalHref ? (
+                      <Link href={journalHref} className={crumb}>{journalName}</Link>
+                    ) : (
+                      <span>{journalName}</span>
+                    )}
+                  </>
+                )}
+                {issueName && (
+                  <>
+                    {slash}
+                    {issueHref ? (
+                      <Link href={issueHref} className={crumb}>{issueWithYear}</Link>
+                    ) : (
+                      <span>{issueWithYear}</span>
+                    )}
+                  </>
+                )}
               </span>
-              <Link href={JOURNALS_PATH} className="transition-colors hover:text-brand">{t("breadcrumbPublications")}</Link>
-              {/* The trail now CARRIES the journal and issue (articles redesign):
-                  the masthead's separate journal block and "Back to issue"
-                  row are gone, so this is where the article's home shelf is
-                  named and linked. An unmapped journal is named, not linked. */}
-              {journalName && (
-                <>
-                  <Icon name="chevron-right" className="text-[15px] text-divider" />
-                  {journalHref ? (
-                    <Link href={journalHref} className="max-w-[260px] truncate transition-colors hover:text-brand" title={journalName}>
-                      {journalName}
-                    </Link>
-                  ) : (
-                    <span className="max-w-[260px] truncate">{journalName}</span>
-                  )}
-                </>
-              )}
-              {issueName && (
-                <>
-                  <Icon name="chevron-right" className="text-[15px] text-divider" />
-                  {issueHref ? (
-                    <Link href={issueHref} className="transition-colors hover:text-brand">
-                      {issueName}
-                      {issueYear ? ` (${issueYear})` : ""}
-                    </Link>
-                  ) : (
-                    <span>
-                      {issueName}
-                      {issueYear ? ` (${issueYear})` : ""}
-                    </span>
-                  )}
-                </>
-              )}
               <span className="sr-only" aria-current="page">
                 {" › "}
                 {pub.title}
               </span>
             </BreadcrumbNav>
             {isAdmin && (
-              <NextLink
-                href={`/admin/publications/edit/${pub.id}`}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-divider px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:border-brand hover:text-brand"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <NextLink href={`/admin/publications/edit/${pub.id}`} className={BUTTON_QUIET}>
+                <Pencil aria-hidden="true" />
                 {t("editPublication")}
               </NextLink>
             )}
           </div>
 
-          {/* ── One grid, top to bottom ──────────────────────────────────
-              The masthead used to span the full 1200 px while the body dropped
-              to a 760 px column whose rail began level with the abstract: the
-              page changed grid halfway down and the whole top-right of it was
-              empty. The article column and the tool rail now start together,
-              at the masthead.
+          <article
+            aria-labelledby={ARTICLE_TITLE_ID}
+            className="mt-2 flex flex-col lg:mt-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-x-16"
+          >
+            <div className="order-1 min-w-0 lg:col-start-2 lg:row-start-1">
+              <ArticleHeader
+                pub={pub}
+                typeLabel={typeLabel}
+                journal={journalName ? { name: journalName, href: journalLink } : null}
+                authorships={authorships}
+                markerFor={markerFor}
+                affiliations={orderedAffiliations}
+                fallbackNames={authorList(pub)}
+                citationLine={citationLine}
+                doiHref={doiHref}
+              />
+            </div>
 
-              The rail is first in the DOM so a keyboard reader reaches the
-              tools and the section list before the text, and is placed in the
-              right-hand column by grid position. Below `lg` it does not exist:
-              its tools are the row under the primary buttons, and its section
-              list is the inline "Jump to" above the abstract. */}
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_248px] lg:gap-x-14 xl:grid-cols-[minmax(0,1fr)_268px] xl:gap-x-20">
-            <aside className="hidden lg:col-start-2 lg:row-start-1 lg:block">
-              <div className="sticky top-28 space-y-7">
-                <ArticleToolRail
-                  id={pub.id}
-                  title={pub.title}
-                  shareUrl={shareUrl}
-                  pdfHref={access.canDownload ? `${fileHref}?download=1` : null}
-                />
-                <ArticleSectionNav sections={sections} variant="rail" />
+            <aside className="order-2 mt-5 min-w-0 lg:sticky lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]">
+              {journalName && (
+                <div className="mb-4 hidden border-t-[3px] border-accent pt-3.5 lg:block">
+                  <p className="text-[13.5px] text-text-muted">{t("publishedIn")}</p>
+                  <p className="mt-1 font-record text-[23px] font-semibold leading-[1.2] text-brand [&:lang(km)]:leading-[1.6]">
+                    {journalLink ? (
+                      <Link href={journalLink} className="focus-field rounded-sm hover:underline">{journalName}</Link>
+                    ) : (
+                      journalName
+                    )}
+                  </p>
+                  {issueName && (
+                    <p className="mt-1.5 text-[15px]">
+                      {issueHref ? <Link href={issueHref} className={detailLink}>{issueWithYear}</Link> : issueWithYear}
+                    </p>
+                  )}
+                </div>
+              )}
+              <ArticleAccessPanel
+                id={pub.id}
+                title={pub.title}
+                fileHref={fileHref}
+                shareUrl={shareUrl}
+                access={access}
+                note={accessNote}
+                askHref={askHref}
+              />
+              <div className="mt-3 hidden lg:block">
+                <SectionNav variant="rail" items={[{ id: "publication-masthead", label: t("overview") }, ...navItems]} />
               </div>
             </aside>
 
-            <article
-              aria-labelledby={ARTICLE_TITLE_ID}
-              className="min-w-0 max-w-[820px] lg:col-start-1 lg:row-start-1"
-            >
-            <ArticleHeader
-              pub={pub}
-              typeLabel={typeLabel}
-              authorships={authorships}
-              markerFor={markerFor}
-              affiliations={orderedAffiliations}
-              fallbackNames={authorList(pub)}
-              citationLine={citationLine}
-              dates={{ published: publishedLabel }}
-              counts={{ views: metrics.views, downloads: metrics.downloads }}
-              doi={doi ? { value: doi, href: doiUrl(doi) as string } : null}
-              access={access}
-              fileHref={fileHref}
-              shareUrl={shareUrl}
-              publisherHref={publisherHref}
-            />
+            <div className="order-3 min-w-0 lg:col-start-2 lg:row-start-2">
+              <SectionNav variant="tabs" items={navItems} />
 
-            <div className="mt-5 border-t border-divider pt-5">
-
-              <div className="space-y-14">
-                  {/* Says plainly that the full text is not in the reader's
-                      language, instead of leaving them to assume a broken page. */}
-                  <ContentLanguageNotice contentLanguage={pub.language} locale={locale} />
-
-                  {has.abstract ? (
-                    <section id="abstract" className={sectionClass} aria-labelledby="abstract-heading">
-                      <PublicationAbstractSection
-                        abstract={pub.abstract || ""}
-                        abstractKm={pub.abstract_km}
-                        references={pub.references}
-                        heading={t("sectionAbstract")}
-                        publicationTitle={locale === "km" && pub.title_km ? pub.title_km : pub.title}
-                        locale={locale}
-                      />
-                      <ArticleKeywords keywords={pub.keywords} subjects={pub.subjects} />
-                    </section>
-                  ) : (
-                    // No abstract: the keywords still lead the body.
-                    <ArticleKeywords keywords={pub.keywords} subjects={pub.subjects} />
-                  )}
-
-                  {/* Phones: "Jump to" comes AFTER the abstract (articles
-                      redesign). Above it, it was 170 px between the header and
-                      the one section a reader came for. The rail carries the
-                      same list from lg. */}
-                  {sections.filter((s) => s.id !== "abstract").length > 1 && (
-                    <div className="lg:hidden">
-                      <ArticleSectionNav sections={sections.filter((s) => s.id !== "abstract")} variant="inline" />
-                    </div>
-                  )}
-
-                  {has.toc && (
-                    <section id="toc" className={sectionClass} aria-labelledby="toc-heading">
-                      <ArticleSectionHeading id="toc-heading">{t("sectionToc")}</ArticleSectionHeading>
-                      <TableOfContentsSection entries={pub.table_of_contents} />
-                    </section>
-                  )}
-
-                  {has.outcomes && (
-                    <section id="outcomes" className={sectionClass} aria-labelledby="outcomes-heading">
-                      <ArticleSectionHeading id="outcomes-heading">{t("sectionOutcomes")}</ArticleSectionHeading>
-                      <LearningOutcomesSection outcomes={pub.learning_outcomes} intro={t("outcomesIntro")} />
-                    </section>
-                  )}
-
-                  {/* Renders only when a file exists. When it doesn't, the
-                      header's access notice already says so. tabIndex -1 makes
-                      it the focus target "Read article" moves to. */}
-                  {has.fulltext && (
-                    <section
-                      id="fulltext"
-                      tabIndex={-1}
-                      className={`${sectionClass} focus:outline-none`}
-                      aria-labelledby="fulltext-heading"
-                    >
-                      <ArticleSectionHeading id="fulltext-heading">{t("sectionFullText")}</ArticleSectionHeading>
-                      <PDFPreviewSection
-                        title={pub.title}
-                        pdfUrl={fileHref}
-                        fileHref={fileHref}
-                        publicationId={pub.id}
-                        hasFile
-                        reportEmail={siteConfig.email}
-                      />
-                    </section>
-                  )}
-
-                  {/* After the full text and before the references, which is
-                      where a reader looking for "the figure from that paper"
-                      goes hunting. Absent entirely when the record has none. */}
-                  {has.figures && (
-                    <section id="figures" className={sectionClass} aria-labelledby="figures-heading">
-                      <ArticleSectionHeading id="figures-heading" count={figures.length}>
-                        {t("sectionFigures")}
-                      </ArticleSectionHeading>
-                      <PublicationFigures
-                        figures={figures}
-                        locale={locale}
-                        labels={{
-                          figureLabel: t("figureLabel", { n: "{n}" }),
-                          enlarge: t("figureEnlarge", { n: "{n}" }),
-                          close: t("figureClose"),
-                          previous: t("figurePrevious"),
-                          next: t("figureNext"),
-                          position: t("figurePosition", { n: "{n}", total: "{total}" }),
-                          credit: t("figureCredit"),
-                        }}
-                      />
-                    </section>
-                  )}
-
-                  {has.references && (
-                    <section id="references" className={sectionClass} aria-labelledby="references-heading">
-                      <ArticleSectionHeading id="references-heading" count={pub.references.length}>
-                        {t("sectionReferences")}
-                      </ArticleSectionHeading>
-                      <ReferencesSection references={pub.references} occurrences={citationOccurrences} />
-                    </section>
-                  )}
-
-                  {has.authors && (
-                    <section id="authors" className={sectionClass} aria-labelledby="authors-heading">
-                      <ArticleSectionHeading id="authors-heading">{t("sectionAuthors")}</ArticleSectionHeading>
-                      <AuthorBiosSection authorships={authorships} affiliations={affiliations} locale={locale} />
-                    </section>
-                  )}
-
-                  {has.reviews && (
-                    <section id="reviews" className={sectionClass} aria-labelledby="reviews-heading">
-                      <ArticleSectionHeading
-                        id="reviews-heading"
-                        count={ratingStats.count > 0 ? ratingStats.count : undefined}
-                      >
-                        {t("sectionReviews")}
-                      </ArticleSectionHeading>
-                      <Suspense
-                        fallback={<div className="h-48 animate-pulse rounded-2xl border border-divider bg-bg-surface" />}
-                      >
-                        <PublicationReviewsSection publicationId={pub.id} slug={slug} />
-                      </Suspense>
-                    </section>
-                  )}
-
-                  {has.faq && (
-                    <section id="faq" className={sectionClass} aria-labelledby="faq-heading">
-                      <ArticleSectionHeading id="faq-heading">{t("sectionFaq")}</ArticleSectionHeading>
-                      <PublicationFAQ faqs={pub.faqs} />
-                    </section>
-                  )}
-
-                  {/* Article → Issue → Journal, closed where the article ends. */}
-                  <ArticleJournalContext
-                    journal={{
-                      name: journalName,
-                      href: journalHref,
-                      filterHref: !journalHref && pub.journal_name ? journalFilterPath(pub.journal_name) : null,
-                    }}
-                    issue={{
-                      label: issueName,
-                      href: issueHref,
-                      date: formatJournalDate(journalCtx?.issue?.published_date, locale),
-                    }}
-                    details={details}
+              {has.abstract && (
+                <section id="abstract" className={sectionClass("abstract")} aria-labelledby="abstract-heading">
+                  <PublicationAbstractSection
+                    abstract={pub.abstract || ""}
+                    abstractKm={pub.abstract_km}
+                    references={pub.references}
+                    heading={t("sectionAbstract")}
+                    publicationTitle={locale === "km" && pub.title_km ? pub.title_km : pub.title}
+                    locale={locale}
                   />
+                </section>
+              )}
+              {/* No abstract: the keywords still lead the body. */}
+              <ArticleKeywords keywords={pub.keywords} className="mt-5" />
 
-                  <ArticlePrevNext {...neighbours} locale={locale} variant="full" />
-                </div>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
+              {has.toc && (
+                <section id="toc" className={sectionClass("toc")} aria-labelledby="toc-heading">
+                  <ArticleSectionHeading id="toc-heading">{t("sectionToc")}</ArticleSectionHeading>
+                  <TableOfContentsSection entries={pub.table_of_contents} />
+                </section>
+              )}
 
-      {/* ── What to read next ─────────────────────────────────────────────
-          Outside the <article>: it is about other works. Journal, then
-          author, then related articles, then books — de-duplicated. The
-          subject and author hub links (ResourceConnections) close the page
-          whether or not anything related was found. */}
-      <div className="border-t border-divider bg-bg-body py-14">
-        <div className="page-container">
-          {has.related && (
-            <section id="related" className={sectionClass} aria-labelledby="related-heading">
-              <h2 id="related-heading" className="mb-8 font-khmer-serif text-[24px] font-bold text-text-heading sm:text-[26px]">
-                {t("relatedScholarship")}
-              </h2>
-              <ArticleScholarship
+              {has.outcomes && (
+                <section id="outcomes" className={sectionClass("outcomes")} aria-labelledby="outcomes-heading">
+                  <ArticleSectionHeading id="outcomes-heading">{t("sectionOutcomes")}</ArticleSectionHeading>
+                  <LearningOutcomesSection outcomes={pub.learning_outcomes} intro={t("outcomesIntro")} />
+                </section>
+              )}
+
+              {/* Renders only when a file exists. tabIndex -1 makes it the
+                  focus target "Read article" moves to. */}
+              {has.fulltext && (
+                <section
+                  id="fulltext"
+                  tabIndex={-1}
+                  className={`${sectionClass("fulltext")} focus:outline-none`}
+                  aria-labelledby="fulltext-heading"
+                >
+                  <ArticleSectionHeading id="fulltext-heading">{t("sectionFullText")}</ArticleSectionHeading>
+                  <PDFPreviewSection
+                    title={pub.title}
+                    fileHref={fileHref}
+                    publicationId={pub.id}
+                    canDownload={access.canDownload}
+                    publisherHref={access.publisherHref}
+                    note={language ? t("fullTextIn", { language }) : t("fullTextHere")}
+                    reportEmail={siteConfig.email}
+                  />
+                </section>
+              )}
+
+              {has.figures && (
+                <section id="figures" className={sectionClass("figures")} aria-labelledby="figures-heading">
+                  <ArticleSectionHeading id="figures-heading" count={figures.length}>
+                    {t("sectionFigures")}
+                  </ArticleSectionHeading>
+                  <PublicationFigures
+                    figures={figures}
+                    locale={locale}
+                    labels={{
+                      figureLabel: t("figureLabel", { n: "{n}" }),
+                      fullSize: t("figureFullSize"),
+                      close: t("figureClose"),
+                      previous: t("figurePrevious"),
+                      next: t("figureNext"),
+                      position: t("figurePosition", { n: "{n}", total: "{total}" }),
+                      credit: t("figureCredit"),
+                    }}
+                  />
+                </section>
+              )}
+
+              {has.references && (
+                <section id="references" className={sectionClass("references")} aria-labelledby="references-heading">
+                  <ArticleSectionHeading id="references-heading" count={pub.references.length}>
+                    {t("sectionReferences")}
+                  </ArticleSectionHeading>
+                  <ReferencesSection references={pub.references} occurrences={citationOccurrences} />
+                </section>
+              )}
+
+              {has.authors && (
+                <section id="authors" className={sectionClass("authors")} aria-labelledby="authors-heading">
+                  <ArticleSectionHeading id="authors-heading">{t("sectionAuthors")}</ArticleSectionHeading>
+                  <AuthorBiosSection authorships={authorships} affiliations={affiliations} locale={locale} />
+                </section>
+              )}
+
+              {has.reviews && (
+                <section id="reviews" className={sectionClass("reviews")} aria-labelledby="reviews-heading">
+                  <ArticleSectionHeading
+                    id="reviews-heading"
+                    count={ratingStats.count > 0 ? ratingStats.count : undefined}
+                  >
+                    {t("sectionReviews")}
+                  </ArticleSectionHeading>
+                  <Suspense fallback={<div className="skeleton mt-4 h-48" />}>
+                    <PublicationReviewsSection publicationId={pub.id} slug={slug} />
+                  </Suspense>
+                </section>
+              )}
+
+              {has.faq && (
+                <section id="faq" className={sectionClass("faq")} aria-labelledby="faq-heading">
+                  <ArticleSectionHeading id="faq-heading">{t("sectionFaq")}</ArticleSectionHeading>
+                  <PublicationFAQ faqs={pub.faqs} />
+                </section>
+              )}
+
+              {has.details && (
+                <DetailsTable
+                  id="details"
+                  heading={t("sectionDetails")}
+                  rows={details}
+                  headingClassName={SECTION_HEADING_LATIN_FIRST}
+                />
+              )}
+              {has.cite && (
+                <CitePanel
+                  id="cite"
+                  citations={articleCitations(pub)}
+                  heading={t("citeArticle")}
+                  headingClassName={SECTION_HEADING_LATIN_FIRST}
+                  fullWidth
+                />
+              )}
+
+              <ArticlePrevNext {...neighbours} locale={locale} />
+
+              {/* Journal, then author, then related articles, then books,
+                  each item once under its strongest relation. */}
+              {has.related && (
+                <section id="related" className={SECTION} aria-labelledby="related-heading">
+                  <ArticleSectionHeading id="related-heading">{t("relatedScholarship")}</ArticleSectionHeading>
+                  <ArticleScholarship
+                    locale={locale}
+                    journal={{ name: journalName, href: journalHref, items: scholarship.journal }}
+                    author={
+                      primaryAuthor
+                        ? {
+                            name: primaryAuthor.full_name,
+                            scholarUrl: `https://scholar.google.com/scholar?q=${encodeURIComponent(primaryAuthor.full_name)}`,
+                            items: scholarship.authors,
+                          }
+                        : null
+                    }
+                    related={scholarship.related}
+                    books={<SimilarBooks books={libraryBooks.books} matchedOnTopic={libraryBooks.matchedOnTopic} />}
+                  />
+                </section>
+              )}
+              <ResourceConnections
                 locale={locale}
-                journal={{ name: journalName, href: journalHref, items: scholarship.journal }}
-                author={
-                  primaryAuthor
-                    ? {
-                        name: primaryAuthor.full_name,
-                        scholarUrl: `https://scholar.google.com/scholar?q=${encodeURIComponent(primaryAuthor.full_name)}`,
-                        items: scholarship.authors,
-                      }
-                    : null
-                }
-                related={scholarship.related}
-                books={<SimilarBooks books={libraryBooks.books} matchedOnTopic={libraryBooks.matchedOnTopic} />}
+                subjectNames={pub.subjects ?? []}
+                authorNames={authorships.map((a) => a.author?.full_name)}
+                variant="links"
+                className={SECTION}
+                headingClassName={SECTION_HEADING_LATIN_FIRST}
               />
-            </section>
-          )}
-          <ResourceConnections
-            locale={locale}
-            subjectNames={pub.subjects ?? []}
-            authorNames={authorships.map((a) => a.author?.full_name)}
-            className={has.related ? "mt-12 border-t border-divider pt-6" : ""}
-          />
+            </div>
+          </article>
         </div>
       </div>
 
-      <ArticleMobileDock
-        canRead={access.canReadOnline}
-        canDownload={access.canDownload}
-        fileHref={fileHref}
-        publisherHref={publisherHref}
-      />
-      <CiteArticleDialog publication={pub} labels={{ title: t("citeArticle"), close: t("close") }} />
+      <ArticleMobileDock access={access} fileHref={fileHref} askHref={askHref} />
     </>
   );
 }
