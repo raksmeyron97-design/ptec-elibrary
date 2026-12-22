@@ -1,17 +1,23 @@
 // /journals/<journal>/issues — every public issue of one journal, newest first,
-// grouped by volume. An issue is listed only when it has a published article
+// grouped by year, in the journal page's own two columns. An issue is listed only when it has a published article
 // (the same rule its own page and the sitemap use), so every link here resolves.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import PageJsonLd from "@/components/seo/PageJsonLd";
-import JournalBreadcrumb from "@/components/ui/journals/JournalBreadcrumb";
+import JournalLayout, { JOURNAL_H1, JOURNAL_LINK, JournalNameplate, JournalWebsiteButton } from "@/components/ui/journals/JournalLayout";
+import SectionNav from "@/components/ui/record/SectionNav";
+import { SECTION, SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
 import { breadcrumbSchema } from "@/lib/seo/schema";
 import { buildIssuesListMetadata, issuesListJsonLd, type JournalPageSeoInput } from "@/lib/seo/journal-seo";
 import { getJournalBySlug, getJournalOverview, type JournalSummary } from "@/lib/journals/data";
-import { formatJournalDate, issueLabel, issueSubtitle, journalTitle, officialTitleKm, type JournalIssue } from "@/lib/journals/types";
+import { formatJournalDate, issueLabel, issueSubtitle, journalTitle, officialTitleKm } from "@/lib/journals/types";
 import { issuePath, journalIssuesPath, journalPath, JOURNALS_PATH } from "@/lib/journals/urls";
+import { journalIssns } from "@/lib/journals/issn";
+import { groupIssuesByYear } from "@/lib/journals/order";
+import { langFor } from "@/lib/i18n/script";
+import { safeExternalUrl } from "@/lib/authors/links";
 import { getOrgIdentity } from "@/lib/system-settings/config";
 import { decodeSlugParam } from "@/lib/slug";
 
@@ -40,20 +46,7 @@ function toSeo(j: JournalSummary): JournalPageSeoInput {
   };
 }
 
-/** Issues grouped under their volume, in the order compareIssuesNewestFirst gave them. */
-function groupByVolume(issues: JournalIssue[]) {
-  const groups: { key: string; volume: JournalIssue["volume"]; issues: JournalIssue[] }[] = [];
-  for (const issue of issues) {
-    const key = issue.volume_id ?? "∅";
-    let g = groups.find((x) => x.key === key);
-    if (!g) {
-      g = { key, volume: issue.volume ?? null, issues: [] };
-      groups.push(g);
-    }
-    g.issues.push(issue);
-  }
-  return groups;
-}
+const TITLE_ID = "issues-title";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug: rawSlug, locale } = await params;
@@ -93,8 +86,15 @@ export default async function JournalIssuesPage({ params }: PageProps) {
     { label: t("breadcrumbIssues") },
   ];
 
+  const years = groupIssuesByYear(overview.issues);
+  const yearId = (year: number | null) => `issues-${year ?? "undated"}`;
+  // No year on any issue: the one group is simply "Issues".
+  const yearLabel = (year: number | null) =>
+    year ? String(year) : years.length === 1 ? t("issuesHeading") : t("yearNotStated");
+  const nav = years.map((g) => ({ id: yearId(g.year), label: yearLabel(g.year) }));
+
   return (
-    <section className="journal-page min-h-screen bg-bg-body py-6 sm:py-10">
+    <>
       <PageJsonLd
         nodes={[
           issuesListJsonLd(
@@ -114,65 +114,75 @@ export default async function JournalIssuesPage({ params }: PageProps) {
           ),
         ]}
       />
-      <div className="page-container-narrow">
-        <JournalBreadcrumb crumbs={crumbs} />
-        <h1 className="font-khmer-serif text-[26px] font-bold leading-tight text-text-heading sm:text-[32px]">
-          {t("issuesTitle", { journal: name })}
-        </h1>
-
-        {overview.issues.length === 0 ? (
-          <p className="mt-6 rounded-2xl border border-dashed border-divider bg-bg-surface p-6 text-[14px] text-text-muted">
-            {t("noIssues")}
-          </p>
-        ) : (
-          <div className="mt-8 space-y-8">
-            {groupByVolume(overview.issues).map((group) => {
-              const heading = group.volume
-                ? group.volume.year
-                  ? t("volumeYear", { volume: group.volume.volume_number, year: group.volume.year })
-                  : t("volumeHeading", { volume: group.volume.volume_number })
-                : t("noVolume");
-              return (
-                <section key={group.key} aria-labelledby={`vol-${group.key}`}>
-                  <h2 id={`vol-${group.key}`} className="text-[15px] font-bold text-text-heading">
-                    {heading}
-                  </h2>
-                  <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {group.issues.map((issue) => (
-                      <li key={issue.id}>
-                        <Link
-                          href={issuePath(journal.slug, issue.slug)}
-                          className="flex h-full flex-col rounded-xl border border-divider bg-bg-surface px-4 py-3 transition-colors hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
-                        >
-                          <span className="text-[15px] font-semibold text-text-heading">
-                            {issueLabel(issue, locale)}
-                            {issue.is_special_issue && (
-                              <span className="ml-2 rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-bold text-accent-text">
-                                {t("specialIssue")}
-                              </span>
-                            )}
-                          </span>
-                          {issueSubtitle(issue, locale) && (
-                            <span className="mt-0.5 text-[13.5px] text-text-body">{issueSubtitle(issue, locale)}</span>
-                          )}
-                          <span className="mt-1 text-[12.5px] text-text-muted">
-                            {[
-                              formatJournalDate(issue.published_date, locale),
-                              t("articleCount", { count: overview.issueArticleCounts[issue.id] ?? 0 }),
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </section>
+      <JournalLayout
+        crumbs={crumbs}
+        labelledBy={TITLE_ID}
+        head={
+          <h1 id={TITLE_ID} className={JOURNAL_H1}>
+            {t("issuesTitle", { journal: name })}
+          </h1>
+        }
+        aside={
+          <>
+            <JournalNameplate
+              label={t("issuesOf")}
+              name={name}
+              lang={langFor(name, locale) ?? undefined}
+              href={journalPath(journal.slug)}
+              issns={journalIssns(journal).map((r) => `${t(r.key)} ${r.value}`)}
+            />
+            <JournalWebsiteButton href={safeExternalUrl(journal.website_url)} locale={locale} />
+            <div className="mt-4 hidden lg:block">
+              <SectionNav variant="rail" items={nav} />
+            </div>
+          </>
+        }
+      >
+        <SectionNav variant="tabs" items={nav} />
+        {years.length === 0 && <p className="mt-6 text-[15px] text-text-muted">{t("noIssues")}</p>}
+        {years.map((group, i) => (
+          <section
+            key={yearId(group.year)}
+            id={yearId(group.year)}
+            aria-labelledby={`${yearId(group.year)}-heading`}
+            className={i === 0 && years.length > 1 ? `${SECTION} max-lg:mt-0 max-lg:border-t-0` : SECTION}
+          >
+            <h2 id={`${yearId(group.year)}-heading`} className={`${SECTION_HEADING_LATIN_FIRST} tabular-nums`}>
+              {yearLabel(group.year)}
+            </h2>
+            <ul className="mt-2 divide-y divide-divider">
+              {group.issues.map((issue) => {
+                const subtitle = issueSubtitle(issue, locale);
+                return (
+                  <li key={issue.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-3.5">
+                    <div className="min-w-0">
+                      <Link href={issuePath(journal.slug, issue.slug)} className={`${JOURNAL_LINK} text-[17px] font-semibold`}>
+                        {issueLabel(issue, locale)}
+                      </Link>
+                      {issue.is_special_issue && (
+                        <span className="ml-2 text-[14px] font-semibold text-accent-text">{t("specialIssue")}</span>
+                      )}
+                      {subtitle && (
+                        <p lang={langFor(subtitle, locale) ?? undefined} className="mt-0.5 break-words text-[15px] text-text-body">
+                          {subtitle}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-[14px] text-text-muted">
+                      {[
+                        formatJournalDate(issue.published_date, locale),
+                        t("articleCount", { count: overview.issueArticleCounts[issue.id] ?? 0 }),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </JournalLayout>
+    </>
   );
 }

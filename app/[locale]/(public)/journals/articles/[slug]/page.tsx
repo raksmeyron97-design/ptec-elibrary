@@ -76,7 +76,7 @@ import { publicationContributorViews } from "@/lib/publications/contributors";
 import { getArticleJournalContext, getIssue, type ArticleJournalContext as JournalContext } from "@/lib/journals/data";
 import { issueNeighbours } from "@/lib/journals/order";
 import { articlePath, issuePath, journalFilterPath, journalPath, JOURNALS_PATH } from "@/lib/journals/urls";
-import { formatJournalDate, issueLabel, journalTitle, languageName, officialTitleKm } from "@/lib/journals/types";
+import { formatJournalDate, issueLabel, issueYear, journalTitle, languageName, officialTitleKm } from "@/lib/journals/types";
 import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
 
 /**
@@ -310,11 +310,8 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     publishedAt: pub.published_at,
     issueDate: journalCtx?.issue?.published_date,
   });
-  const issueYear = journalCtx?.issue?.published_date
-    ? String(new Date(journalCtx.issue.published_date).getUTCFullYear())
-    : journalCtx?.issue?.volume?.year
-      ? String(journalCtx.issue.volume.year)
-      : year;
+  // The issue page's own rule, so the two never name different years.
+  const yearOfIssue = (journalCtx?.issue && issueYear(journalCtx.issue)) || year;
   const typeLabel =
     pub.article_type === "review"
       ? t("typeReview")
@@ -510,7 +507,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
 
   const crumb = "focus-field rounded-sm hover:text-brand hover:underline";
   const slash = <span aria-hidden="true" className="text-border-strong">/</span>;
-  const issueWithYear = `${issueName}${issueYear ? ` (${issueYear})` : ""}`;
+  const issueWithYear = `${issueName}${yearOfIssue ? ` (${yearOfIssue})` : ""}`;
   const trail = "hidden flex-wrap items-center gap-x-2 gap-y-1 lg:flex";
   const up =
     issueName && issueHref

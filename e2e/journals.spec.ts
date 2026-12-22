@@ -165,16 +165,18 @@ test.describe("journal page: identity, contents and trust", () => {
     await expect(doi).toHaveText(/^https:\/\/doi\.org\//);
   });
 
-  test("the rail starts level with the masthead, and states quality and access", async ({ page }) => {
+  test("the left column starts level with the title, and Details states quality and access once", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/journals/${CJTE}`);
     const masthead = await page.locator("#journal-masthead").boundingBox();
-    const rail = await page.locator("aside").filter({ has: page.locator("#journal-glance") }).boundingBox();
+    const rail = await page.getByRole("complementary").filter({ has: page.locator('a[href="#journal-details"]') }).boundingBox();
     expect(Math.abs((rail?.y ?? 0) - (masthead?.y ?? 0))).toBeLessThan(2);
-    const trust = page.locator('section[aria-labelledby="journal-trust"]');
-    await expect(trust).toContainText("Open access");
-    await expect(trust).toContainText("Double-blind peer review");
-    await expect(trust).toContainText("CC BY 4.0");
+    const details = page.locator("#journal-details");
+    await expect(details).toContainText("Open access");
+    await expect(details).toContainText("Double-blind peer review");
+    await expect(details).toContainText("CC BY 4.0");
+    const labels = await details.locator("dt").allTextContents();
+    expect(new Set(labels).size).toBe(labels.length);
   });
 
   test("PTEC authors in this journal comes from the staff flag", async ({ page }) => {
@@ -185,10 +187,46 @@ test.describe("journal page: identity, contents and trust", () => {
     await expect(block).not.toContainText("Chan Sophea");
   });
 
-  test("labelled ISSN chips: print and online are different numbers", async ({ page }) => {
+  test("labelled ISSNs: print and online are different numbers", async ({ page }) => {
     await page.goto(`/journals/${JCE}`);
     const masthead = page.locator("#journal-masthead");
     await expect(masthead).toContainText("Print ISSN 0021-9584");
     await expect(masthead).toContainText("Online ISSN 1938-1328");
+  });
+
+  test("the search box searches this journal, by a plain form", async ({ page }) => {
+    await page.goto(`/journals/${CJTE}`);
+    const box = page.getByRole("searchbox", { name: "Search this journal's articles" });
+    await box.fill("posting");
+    await box.press("Enter");
+    await page.waitForURL(/\/journals\?/);
+    const params = new URL(page.url()).searchParams;
+    expect(params.get("journal")).toBe(CJTE);
+    expect(params.get("q")).toBe("posting");
+  });
+});
+
+test.describe("issue pages", () => {
+  test("the issue names its journal, lists its articles and links back", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/journals/${CJTE}/issues/vol-7-issue-2`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Volume 7, Number 2 (2025)");
+    const article = page.getByRole("article");
+    await expect(article.getByRole("complementary").getByRole("link", { name: "Cambodian Journal of Teacher Education" })).toHaveAttribute(
+      "href",
+      `/journals/${CJTE}`,
+    );
+    await expect(article.locator(`a[href="/journals/articles/${ARTICLE}"]`)).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Older and newer issues" }).getByRole("link", { name: "All issues" }),
+    ).toHaveAttribute("href", `/journals/${CJTE}/issues`);
+  });
+
+  test("the issue list has one row per public issue, under its year", async ({ page }) => {
+    await page.goto(`/journals/${CJTE}/issues`);
+    await expect(page.getByRole("heading", { level: 2, name: "2025" })).toBeVisible();
+    await expect(page.locator(`article a[href="/journals/${CJTE}/issues/vol-7-issue-2"]`)).toHaveCount(1);
+    // Published, but it holds no article.
+    await expect(page.locator(`a[href="/journals/${CJTE}/issues/vol-7-issue-3"]`)).toHaveCount(0);
   });
 });
