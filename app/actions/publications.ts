@@ -24,6 +24,7 @@ import {
   PUBLICATION_DETAIL_SELECT_LEGACY,
   PUBLICATION_PUBLIC_DETAIL_SELECT,
   PUBLICATION_PUBLIC_DETAIL_SELECT_LEGACY,
+  publicAuthor,
   AUTHOR_SELECT_FULL,
   AUTHOR_SELECT_LEGACY,
   isMissingColumnError,
@@ -292,11 +293,12 @@ export async function getPublicationBySlug(slug: string): Promise<{
   const pub = mapRowToPublication(data);
   // Never expose a personal author email on the PUBLIC detail page — it would
   // otherwise be serialized into client-component props even when not displayed.
-  // Admin fetches (getPublicationForAdmin) keep the email for editing.
+  // The same goes for the profile of an author the library has hidden. Admin
+  // fetches (getPublicationForAdmin) keep both for editing.
   if (pub.authorships) {
     pub.authorships = pub.authorships.map((a) => ({
       ...a,
-      author: { ...a.author, email: null },
+      author: publicAuthor(a.author),
     }));
   }
   return { data: pub, error: null };

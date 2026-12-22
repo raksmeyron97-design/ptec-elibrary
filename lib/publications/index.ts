@@ -217,10 +217,39 @@ function mapAuthorship(row: any): PublicationAuthorship {
       ...("website_url" in a ? { website_url: a.website_url ?? null } : {}),
       ...("google_scholar_url" in a ? { google_scholar_url: a.google_scholar_url ?? null } : {}),
       ...("research_gate_url" in a ? { research_gate_url: a.research_gate_url ?? null } : {}),
+      ...("is_published" in a ? { is_published: a.is_published !== false } : {}),
     },
     author_order: row.author_order ?? 1,
     is_corresponding: row.is_corresponding ?? false,
     affiliation_ids: row.affiliation_ids ?? [],
+  };
+}
+
+/**
+ * An author as a PUBLIC article page may receive them.
+ *
+ * The email never leaves. A hidden profile (`is_published = false`) keeps what
+ * is part of the published work (the name and the profile's address; the
+ * affiliations and the corresponding mark live on the authorship) and
+ * withholds the person's own profile: biography, photo, position, stated
+ * institution, ORCID and links. That is the rule /authors/[slug] follows
+ * (`profileVisible` in lib/authors/profile.ts).
+ *
+ * Only an explicit false hides: a pre-0125 row was never asked the question.
+ */
+export function publicAuthor(author: PublicationAuthor): PublicationAuthor {
+  if (author.is_published !== false) return { ...author, email: null };
+  return {
+    id: author.id,
+    full_name: author.full_name,
+    full_name_km: author.full_name_km,
+    ...(author.slug !== undefined ? { slug: author.slug } : {}),
+    orcid: null,
+    email: null,
+    bio: null,
+    bio_km: null,
+    photo_url: null,
+    is_published: false,
   };
 }
 
