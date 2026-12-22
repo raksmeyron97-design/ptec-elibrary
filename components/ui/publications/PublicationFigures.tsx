@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
+import { BUTTON_SECONDARY } from "@/components/ui/record/styles";
+import { langFor } from "@/lib/i18n/script";
 import type { PublicationFigure } from "@/lib/publications";
 
 /**
@@ -39,8 +41,8 @@ export default function PublicationFigures({
   labels: {
     /** "Figure {n}" */
     figureLabel: string;
-    /** "Enlarge figure {n}" */
-    enlarge: string;
+    /** "View full size" */
+    fullSize: string;
     close: string;
     previous: string;
     next: string;
@@ -101,54 +103,50 @@ export default function PublicationFigures({
     (locale === "km" && figure.caption_km?.trim() ? figure.caption_km : figure.caption)?.trim() ||
     null;
 
+  const stop = locale === "km" ? "។" : ".";
+  const colon = locale === "km" ? "៖ " : ": ";
+
   const active = openIndex === null ? null : figures[openIndex];
   const activeCaption = active ? captionFor(active) : null;
 
   return (
     <>
-      <ol className="space-y-10">
+      <ol className="mt-5 space-y-10">
         {figures.map((figure, index) => {
           const number = index + 1;
           const caption = captionFor(figure);
           return (
             <li key={figure.id}>
               <figure>
-                {/* A fixed-ratio frame with the image contained inside it.
-                    An uploaded figure's size is not recorded, so any
-                    intrinsic-size approach reflows the article as each image
-                    decodes; a 16:10 box reserves the space up front, and a
-                    tall or wide figure is letterboxed on paper rather than
-                    cropped. The full image is one tap away. */}
-                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-divider bg-paper">
+                <figcaption className="text-[15px] leading-[1.6] text-text-heading [&:lang(km)]:leading-[1.75]">
+                  <span className="font-semibold text-brand">{fill(labels.figureLabel, { n: number })}{stop}</span>{" "}
+                  {caption && <span lang={langFor(caption, locale) ?? undefined}>{caption}</span>}
+                </figcaption>
+                {/* A fixed-ratio frame with the image contained inside it. An
+                    uploaded figure's size is not recorded, so this reserves the
+                    space up front, and a tall or wide figure is letterboxed
+                    rather than cropped. White in both themes: a chart's axes
+                    are drawn for paper. */}
+                <div className="relative mt-3 aspect-[16/10] w-full overflow-hidden rounded-lg border border-divider bg-white">
                   <Image
                     src={figure.image_url}
                     alt={figure.alt_text?.trim() || ""}
                     fill
-                    sizes="(max-width: 1024px) 100vw, 760px"
+                    sizes="(max-width: 1023px) 100vw, 1060px"
                     className="object-contain p-2"
                   />
                 </div>
-
-                <figcaption className="mt-3 text-[14px] leading-6 text-text-body [&:lang(km)]:leading-7">
-                  <span className="font-bold text-text-heading">{fill(labels.figureLabel, { n: number })}.</span>{" "}
-                  {caption}
-                  {figure.credit && (
-                    <span className="mt-1 block text-[12.5px] text-text-muted">
-                      {labels.credit}: {figure.credit}
-                    </span>
-                  )}
-                </figcaption>
-                {/* A real button, always visible — a control that appears
-                    only on :hover is one a phone user does not have. Its
-                    name says which figure it opens. */}
-                <button
-                  type="button"
-                  onClick={() => setOpenIndex(index)}
-                  className="mt-1.5 -ml-2 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-semibold text-brand transition-colors hover:bg-brand/5"
-                >
-                  <Maximize2 className="h-4 w-4" aria-hidden="true" />
-                  {fill(labels.enlarge, { n: number })}
-                </button>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <p className="min-w-0 text-[13.5px] leading-[1.6] text-text-muted">
+                    {figure.credit && `${labels.credit}${colon}${figure.credit}`}
+                  </p>
+                  {/* A real button, always visible; its name says which figure. */}
+                  <button type="button" onClick={() => setOpenIndex(index)} className={BUTTON_SECONDARY}>
+                    <Maximize2 aria-hidden="true" />
+                    {labels.fullSize}
+                    <span className="sr-only">: {fill(labels.figureLabel, { n: number })}</span>
+                  </button>
+                </div>
               </figure>
             </li>
           );
@@ -165,26 +163,26 @@ export default function PublicationFigures({
         onClick={(event) => {
           if (event.target === dialogRef.current) setOpenIndex(null);
         }}
-        className="max-h-[92vh] w-[min(1100px,94vw)] rounded-2xl border border-divider bg-bg-surface p-0 text-text-body backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+        className="max-h-[92vh] w-[min(1100px,94vw)] m-auto rounded-xl border border-divider bg-bg-surface p-0 text-text-body backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       >
         {active && (
           <div className="flex max-h-[92vh] flex-col">
-            <div className="flex items-center justify-between gap-3 border-b border-divider px-4 py-3">
-              <p id={titleId} className="min-w-0 truncate text-[13.5px] font-bold text-text-heading">
-                {fill(labels.figureLabel, { n: (openIndex ?? 0) + 1 })}
-                {activeCaption ? ` — ${activeCaption}` : ""}
+            <div className="flex items-start justify-between gap-4 border-b border-divider py-2 pl-5 pr-2">
+              <p id={titleId} className="max-h-[22vh] min-w-0 overflow-y-auto py-2 text-[15px] leading-[1.6] text-text-heading [&:lang(km)]:leading-[1.75]">
+                <span className="font-semibold text-brand">{fill(labels.figureLabel, { n: (openIndex ?? 0) + 1 })}{stop}</span>
+                {activeCaption && ` ${activeCaption}`}
               </p>
               <button
                 type="button"
                 onClick={() => setOpenIndex(null)}
                 aria-label={labels.close}
-                className="focus-field inline-flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:text-text-heading"
+                className="focus-field inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:text-text-heading"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex min-h-0 flex-1 items-center justify-center bg-paper p-3">
+            <div className="flex min-h-0 flex-1 items-center justify-center bg-white p-3">
               <Image
                 src={active.image_url}
                 alt={active.alt_text?.trim() || ""}
@@ -195,25 +193,31 @@ export default function PublicationFigures({
               />
             </div>
 
+            {active.credit && (
+              <p className="border-t border-divider px-5 py-2.5 text-[13.5px] leading-[1.6] text-text-muted">
+                {labels.credit}{colon}{active.credit}
+              </p>
+            )}
+
             {figures.length > 1 && (
               <div className="flex items-center justify-between gap-3 border-t border-divider px-4 py-2.5">
                 <button
                   type="button"
                   onClick={() => step(-1)}
                   aria-label={labels.previous}
-                  className="focus-field inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-text-muted transition-colors hover:text-brand"
+                  className="focus-field inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[14px] font-semibold text-text-muted transition-colors hover:text-brand"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   {labels.previous}
                 </button>
-                <p aria-live="polite" className="text-[12.5px] text-text-muted tabular-nums">
+                <p aria-live="polite" className="text-[13.5px] text-text-muted tabular-nums">
                   {fill(labels.position, { n: (openIndex ?? 0) + 1, total: figures.length })}
                 </p>
                 <button
                   type="button"
                   onClick={() => step(1)}
                   aria-label={labels.next}
-                  className="focus-field inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-text-muted transition-colors hover:text-brand"
+                  className="focus-field inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[14px] font-semibold text-text-muted transition-colors hover:text-brand"
                 >
                   {labels.next}
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />

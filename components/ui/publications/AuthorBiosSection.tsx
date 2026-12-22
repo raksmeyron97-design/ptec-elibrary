@@ -8,25 +8,7 @@ import { orcidUrl } from "@/lib/seo/identifiers";
 import { secondaryValue } from "@/lib/publications/integrity";
 
 /**
- * Two-letter monogram. Empty segments are filtered before taking first
- * characters: a name with a leading/double space previously yielded an empty
- * string, so that one author's avatar rendered blank while everyone else's
- * showed initials. Falls back to "?" so the treatment is never inconsistent.
- */
-function initials(name: string): string {
-  const letters = name
-    .split(/\s+/)
-    .map((w) => w.trim())
-    .filter(Boolean)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-  return letters || "?";
-}
-
-/**
- * "About the authors": photo/initials, name, corresponding mark, position,
+ * The authors: photo when there is one, name, corresponding mark, position,
  * affiliations, ORCID, and biography when available — as a list.
  *
  * A biography recorded in both languages is disclosed, not duplicated: see the
@@ -50,7 +32,7 @@ export default async function AuthorBiosSection({
     // entry to the height of its neighbour's long biography (700 px of empty
     // card on the live article); a list lets each author take the room their
     // entry needs.
-    <ul className="divide-y divide-divider">
+    <ul className="mt-2 divide-y divide-divider">
       {authorships.map(({ author, is_corresponding, affiliation_ids }) => {
         const authorAffiliations = affiliation_ids
           .map((id) => affiliationById.get(id))
@@ -68,19 +50,12 @@ export default async function AuthorBiosSection({
         const translatedName = secondaryValue(author.full_name, author.full_name_km);
 
         return (
-          <li key={author.id} className="flex gap-4 py-5 first:pt-1">
-            {author.photo_url ? (
+          <li key={author.id} className="flex gap-4 py-4">
+            {author.photo_url && (
               <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-divider bg-paper">
                 {/* The name is right beside it, so the photo adds nothing a
                     screen reader needs: decorative. */}
                 <Image src={author.photo_url} alt="" fill sizes="48px" className="object-cover" />
-              </div>
-            ) : (
-              <div
-                aria-hidden="true"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-paper text-[15px] font-bold text-text-muted"
-              >
-                {initials(author.full_name)}
               </div>
             )}
             <div className="min-w-0 flex-1">
@@ -89,21 +64,21 @@ export default async function AuthorBiosSection({
                   (stored slug from 0125, name-derived fallback). The
                   corresponding mark is a sibling of the heading, not inside
                   it, so the heading's name is the person's name alone. */}
-              <h3 className="text-[16px] font-bold leading-snug text-text-heading">
+              <h3 className="text-[16px] font-semibold leading-[1.6] text-text-heading">
                 <Link
                   href={`/authors/${author.slug || slugify(author.full_name)}`}
-                  className="rounded-sm underline-offset-4 transition-colors hover:text-brand hover:underline"
+                  className="focus-field rounded-sm text-brand hover:underline"
                 >
                   {author.full_name}
                 </Link>
               </h3>
               {translatedName && (
-                <p lang="km" className="font-khmer-serif text-[14px] leading-7 text-text-muted">
+                <p lang="km" className="text-[14px] leading-7 text-text-muted">
                   {translatedName}
                 </p>
               )}
               {is_corresponding && (
-                <p className="mt-0.5 text-[12.5px] font-semibold text-brand">
+                <p className="mt-0.5 text-[14px] text-text-muted">
                   <span aria-hidden="true">* </span>
                   {t("correspondingAuthor")}
                 </p>
@@ -114,19 +89,19 @@ export default async function AuthorBiosSection({
                   their authorship of THIS article, and they can differ when
                   someone has since moved institution. */}
               {author.position_title?.trim() && (
-                <p className="mt-1 text-[13.5px] font-semibold leading-5 text-text-body">{author.position_title}</p>
+                <p className="mt-1 text-[15px] leading-[1.6] text-text-body">{author.position_title}</p>
               )}
               {/* A missing affiliation is left blank, not announced, and a
                   value is never substituted from a neighbouring field. */}
               {authorAffiliations.length > 0 ? (
-                <p className="mt-1 text-[13.5px] leading-6 text-text-muted">
+                <p className="mt-1 text-[14.5px] leading-[1.6] text-text-muted">
                   {authorAffiliations
                     .map((a) => [a.name, a.city, a.country].filter(Boolean).join(", "))
                     .join(" · ")}
                 </p>
               ) : (
                 author.affiliation_name?.trim() && (
-                  <p className="mt-1 text-[13.5px] leading-6 text-text-muted">{author.affiliation_name}</p>
+                  <p className="mt-1 text-[14.5px] leading-[1.6] text-text-muted">{author.affiliation_name}</p>
                 )
               )}
               {orcidUrl(author.orcid) && (
@@ -134,15 +109,8 @@ export default async function AuthorBiosSection({
                   href={orcidUrl(author.orcid)!}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1.5 inline-flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-text-muted transition-colors hover:text-brand"
+                  className="mt-1.5 focus-field inline-flex min-h-8 items-center rounded-sm text-[14px] text-brand hover:underline"
                 >
-                  {/* Decorative ORCID brand mark; the visible "ORCID" text is the label */}
-                  <span
-                    aria-hidden="true"
-                    className="flex h-4 w-4 items-center justify-center rounded-full bg-[#A6CE39] text-[9px] font-bold italic text-black"
-                  >
-                    iD
-                  </span>
                   ORCID
                 </a>
               )}
@@ -162,15 +130,15 @@ export default async function AuthorBiosSection({
                   lang={leadBioLang}
                   className={
                     leadBioLang === "km"
-                      ? "mt-3 max-w-[72ch] font-khmer-serif text-[14px] leading-8 text-text-body"
-                      : "mt-3 max-w-[72ch] text-[14.5px] leading-7 text-text-body"
+                      ? "mt-3 text-[14px] leading-8 text-text-body"
+                      : "mt-3 text-[14.5px] leading-7 text-text-body"
                   }
                 >
                   {leadBio}
                 </p>
               )}
               {altBio && (
-                <details className="group mt-2 max-w-[72ch]">
+                <details className="group mt-2">
                   <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg text-[13px] font-semibold text-text-muted transition-colors hover:text-brand [&::-webkit-details-marker]:hidden">
                     <ChevronRight
                       aria-hidden="true"
@@ -182,7 +150,7 @@ export default async function AuthorBiosSection({
                     lang={altBioLang}
                     className={
                       altBioLang === "km"
-                        ? "mt-2 font-khmer-serif text-[14px] leading-8 text-text-muted"
+                        ? "mt-2 text-[14px] leading-8 text-text-muted"
                         : "mt-2 text-[14.5px] leading-7 text-text-muted"
                     }
                   >

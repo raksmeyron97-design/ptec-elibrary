@@ -28,12 +28,12 @@ export default async function SimilarBooks({
 
   return (
     <section aria-labelledby="library-books-heading">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-divider pb-2.5">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h3 id="library-books-heading" className="font-khmer-serif text-[18px] font-bold leading-snug text-text-heading">
+          <h3 id="library-books-heading" className="text-[16px] font-semibold leading-[1.6] text-text-heading">
             {matchedOnTopic ? t("relatedFromLibrary") : t("moreFromLibrary")}
           </h3>
-          <p className="mt-0.5 text-[13px] text-text-muted">
+          <p className="mt-0.5 text-[14px] leading-[1.65] text-text-muted">
             {matchedOnTopic ? t("relatedFromLibrarySubtitle") : t("moreFromLibrarySubtitle")}
           </p>
         </div>

@@ -7,7 +7,7 @@
 //   - `tabs`: the sticky, horizontally scrollable text tabs under the reading
 //     action on a phone — the only place the index is mounted there.
 //
-// The caller lists only sections this record has (lib/theses/record.ts), so no
+// The caller lists only sections this record has, so no
 // anchor points at an empty heading. The active marker answers "which heading
 // did I last scroll past?", measured from element tops — intersection alone
 // picks the wrong section after a jump, because the tall section above the
@@ -18,12 +18,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { localizeDigits } from "./display";
+import { localizeDigits } from "@/components/ui/theses/record/display";
 
 export type SectionNavItem = {
   id: string;
   label: string;
-  /** A shorter label for the phone's tabs ("Cite" for "Cite this thesis"). */
+  /** A shorter label for the phone's tabs ("Cite" for "Cite this article"). */
   short?: string;
   count?: number;
 };

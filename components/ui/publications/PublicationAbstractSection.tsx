@@ -28,6 +28,7 @@ import { useTranslations } from "next-intl";
 import { ChevronDown, Clock, FileText } from "lucide-react";
 import AbstractLanguageSwitch from "@/components/ui/publications/AbstractLanguageSwitch";
 import AbstractReaderDialog from "@/components/ui/publications/AbstractReaderDialog";
+import CitationPopover from "@/components/ui/publications/CitationPopover";
 import AcademicText from "@/components/ui/publications/AcademicText";
 import ArticleSectionHeading from "@/components/ui/publications/article/ArticleSectionHeading";
 import ReaderToolbar from "@/components/ui/reader/ReaderToolbar";
@@ -168,6 +169,7 @@ function ExpandableAcademicBlock({
             text={text}
             references={references}
             sourceId={sourceId}
+            popoverCitations
             paragraphClassName="mt-[0.75em] first:mt-0"
             citationLabel={(number) => t("citationReference", { number })}
             missingCitationLabel={() => t("citationMissing")}
@@ -176,7 +178,7 @@ function ExpandableAcademicBlock({
         {!expanded && overflowing && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-bg-surface to-transparent print:hidden"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-bg-body to-transparent print:hidden"
           />
         )}
         {/* Without JavaScript the control never appears, so never clip. */}
@@ -304,7 +306,6 @@ export default function PublicationAbstractSection({
       lang="en"
       languageLabel={t("abstractEnglish")}
       textSize={textSize}
-      className="font-sans"
       collapsible={abstract.length > LONG_ABSTRACT_CHARS}
     />
   ) : null;
@@ -317,91 +318,71 @@ export default function PublicationAbstractSection({
       lang="km"
       languageLabel={t("abstractKhmer")}
       textSize={textSize}
-      className="font-khmer-serif"
       collapsible={abstractKm.length > LONG_ABSTRACT_CHARS}
     />
   ) : null;
 
   return (
-    <article className="max-w-[70ch]">
-      {/* Heading first, then the reading cost. The word count used to sit
-          above the heading, so the section opened on "6 min read · 1,166
-          words" and only then said what was being read. */}
+    <div>
       <ArticleSectionHeading
         id="abstract-heading"
-        className="mb-3"
         aside={
-          longText && <ReaderToolbar
-            textSize={textSize}
-            canDecrease={canDecrease}
-            canIncrease={canIncrease}
-            onDecrease={decreaseTextSize}
-            onIncrease={increaseTextSize}
-            onReset={resetTextSize}
-            mode="inline"
-            // One "Aa" beside the heading rather than a four-button strip: the
-            // heading of the section a reader came for should outweigh the
-            // control that resizes it.
-            variant="compact"
-            onOpen={() => setReaderOpen(true)}
-            announce={!readerOpen}
-            actionButtonRef={openReaderButtonRef}
-          />
+          (longText || choice.switchable) && (
+            <div className="flex flex-wrap items-center gap-x-5">
+              {longText && (
+                <ReaderToolbar
+                  textSize={textSize}
+                  canDecrease={canDecrease}
+                  canIncrease={canIncrease}
+                  onDecrease={decreaseTextSize}
+                  onIncrease={increaseTextSize}
+                  onReset={resetTextSize}
+                  mode="inline"
+                  variant="compact"
+                  onOpen={() => setReaderOpen(true)}
+                  announce={!readerOpen}
+                  actionButtonRef={openReaderButtonRef}
+                />
+              )}
+              {choice.switchable && (
+                <div id={LANGUAGE_SWITCH_ID}>
+                  <AbstractLanguageSwitch
+                    variant="text"
+                    active={activeLang}
+                    onChange={selectLang}
+                    groupLabel={t("abstractLanguageLabel")}
+                    options={[
+                      { lang: "en", label: t("abstractTabEnglish"), name: t("abstractEnglish"), controls: PANEL_ID.en },
+                      { lang: "km", label: t("abstractTabKhmer"), name: t("abstractKhmer"), controls: PANEL_ID.km },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+          )
         }
       >
         {heading}
       </ArticleSectionHeading>
 
-      {/* One meta line about the text you are about to read: which language it
-          is in, then how long it is. The switch is FIRST and stays put — right
-          -aligning it against the meter looked balanced until you pressed it,
-          because the meter is withheld for Khmer and the control then jumped
-          across the row. */}
-      {(choice.switchable || showMeter) && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {choice.switchable && (
-            <div id={LANGUAGE_SWITCH_ID}>
-              <AbstractLanguageSwitch
-                active={activeLang}
-                onChange={selectLang}
-                groupLabel={t("abstractLanguageLabel")}
-                options={[
-                  {
-                    lang: "en",
-                    label: t("abstractLanguageEnShort"),
-                    name: t("abstractEnglish"),
-                    controls: PANEL_ID.en,
-                  },
-                  {
-                    lang: "km",
-                    label: t("abstractLanguageKmShort"),
-                    name: t("abstractKhmer"),
-                    controls: PANEL_ID.km,
-                  },
-                ]}
-              />
-            </div>
-          )}
-          {showMeter && (
-            <p className="flex flex-wrap items-center gap-3 text-[12px] text-text-muted">
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("abstractMinRead", { count: readingMinutes })}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("abstractWordCount", { count: words })}
-              </span>
-            </p>
-          )}
-        </div>
+      {showMeter && (
+        <p className="mt-1 flex flex-wrap items-center gap-3 text-[13.5px] text-text-muted">
+          <span className="inline-flex items-center gap-1">
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("abstractMinRead", { count: readingMinutes })}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("abstractWordCount", { count: words })}
+          </span>
+        </p>
       )}
 
       <div className="mt-3">
         {choice.none ? (
           <p className="text-[15px] text-text-muted">{t("abstractNone")}</p>
         ) : (
-          <>
+          <CitationPopover references={references}>
             {/* DOM order is the reader's language first, so a screen reader
                 and a no-JS browser both meet the useful one first. */}
             {(activeLang === "km" ? ["km", "en"] : ["en", "km"] as const).map((lang) => {
@@ -424,7 +405,7 @@ export default function PublicationAbstractSection({
                 </div>
               );
             })}
-          </>
+          </CitationPopover>
         )}
       </div>
 
@@ -468,6 +449,6 @@ export default function PublicationAbstractSection({
         onReset={resetTextSize}
         returnFocusRef={openReaderButtonRef}
       />
-    </article>
+    </div>
   );
 }

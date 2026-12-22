@@ -55,3 +55,26 @@ export function articleAccess(pub: ArticleAccessInput): ArticleAccess {
     ? { kind: "publisher", mainAction: "publisher", canDownload: false, publisherHref }
     : { kind: "recordOnly", mainAction: "ask", canDownload: false, publisherHref: null };
 }
+
+export type ArticleAccessNote =
+  /** The librarian's own words, shown as written. */
+  | { text: string }
+  /** A `publicationDetail` message key, with the licence where it names one. */
+  | {
+      key: "accessNoteOpen" | "accessNoteDownloadable" | "downloadReadOnlyBody" | "downloadRightsNote" | "citationOnlyNote" | "noFileBody";
+      license?: string;
+    };
+
+/** The one sentence under the main button: what this reader may do, and why not more. */
+export function articleAccessNote(pub: ArticleAccessInput): ArticleAccessNote {
+  const { kind, canDownload } = articleAccess(pub);
+  if (kind === "open") return { key: "accessNoteOpen", license: pub.license?.trim() };
+  if (canDownload) return { key: "accessNoteDownloadable" };
+  if (kind === "publisher") return { key: "citationOnlyNote" };
+  if (kind === "recordOnly") return { key: "noFileBody" };
+  // Reading only. The librarian's words can say why ("embargoed until print")
+  // where a general line cannot.
+  const { reason, message } = resolveDownloadAccess(pub);
+  if (reason === "policy") return message ? { text: message } : { key: "downloadReadOnlyBody" };
+  return { key: "downloadRightsNote" };
+}

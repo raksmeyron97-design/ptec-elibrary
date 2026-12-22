@@ -72,7 +72,16 @@ test.describe("the article sits inside the journal graph", () => {
     expect(article.isPartOf.isPartOf.isPartOf["@type"]).toBe("Periodical");
     // The breadcrumb names the journal and the issue as real pages.
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-    await expect(crumbs.getByRole("link", { name: "Journals" })).toHaveAttribute("href", "/journals");
+    // In the markup at every width; on screen from `lg`. A phone shows one step
+    // back to the issue instead (redesign step 2).
+    await expect(crumbs.locator("a", { hasText: /^Journals$/ })).toHaveAttribute("href", "/journals");
+    await expect(crumbs.locator("a", { hasText: /^Cambodian Journal of Teacher Education$/ })).toHaveAttribute(
+      "href",
+      "/journals/cambodian-journal-of-teacher-education",
+    );
+    const issue = crumbs.getByRole("link", { name: /Vol\. 7, No\. 2/ });
+    await expect(issue).toBeVisible();
+    await expect(issue).toHaveAttribute("href", "/journals/cambodian-journal-of-teacher-education/issues/vol-7-issue-2");
   });
 
   test("the journal page is a Periodical and links its issues", async ({ page }) => {

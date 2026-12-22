@@ -12,7 +12,7 @@ import AxeBuilder from "@axe-core/playwright";
  *   from-what-chemistry-can-do-…           third-party rights: read, never download
  *   assessment-literacy-scoping-review     no file at all
  *
- * Both projects run it: the desktop rail and the phone dock each have a test
+ * Both projects run it: the desktop left column and the phone dock each have a test
  * that skips on the other viewport.
  */
 const FLAGSHIP = "/journals/articles/first-posting-graduates-longitudinal";
@@ -79,7 +79,12 @@ test.describe("journal article: header", () => {
       const trail = document.querySelector('nav[aria-label="Breadcrumb"]')!;
       const inTrail = (t: string) => [...trail.querySelectorAll("a")].find((e) => e.textContent?.trim() === t) ?? null;
       return {
-        journal: top(inTrail("Cambodian Journal of Teacher Education")),
+        // On a phone the trail is one step back, and the journal is beside the type.
+        journal: top(
+          innerWidth < 1024
+            ? document.querySelector('#publication-masthead a[href="/journals/cambodian-journal-of-teacher-education"]')
+            : inTrail("Cambodian Journal of Teacher Education"),
+        ),
         title: top(document.querySelector("h1")),
         authors: top(document.querySelector('ul[aria-label="Authors"]')),
         doi: top(document.querySelector('a[href="https://doi.org/10.5281/zenodo.9000001"]')),
@@ -87,8 +92,14 @@ test.describe("journal article: header", () => {
         abstract: top(document.getElementById("abstract")),
       };
     });
-    const sequence = [order.journal, order.title, order.authors, order.doi, order.actions, order.abstract];
+    // The main button sits under the title on a phone. On a laptop it is in the
+    // left column, beside the title and above the abstract (redesign step 2).
+    const sequence = isPhone(page)
+      ? [order.journal, order.title, order.authors, order.doi, order.actions, order.abstract]
+      : [order.journal, order.title, order.authors, order.doi, order.abstract];
     expect(sequence.every((y) => y >= 0)).toBe(true);
+    expect(order.actions).toBeGreaterThan(order.journal);
+    expect(order.actions).toBeLessThan(order.abstract);
     expect([...sequence].sort((a, b) => a - b)).toEqual(sequence);
     // The point of the compact masthead: before, it was 928 px tall and the
     // abstract began below a laptop's fold.
@@ -108,7 +119,14 @@ test.describe("journal article: header", () => {
 
   test("the DOI resolves at doi.org and the journal chain links to real pages", async ({ page }) => {
     await open(page, FLAGSHIP);
-    await expect(page.getByRole("link", { name: /10\.5281\/zenodo\.9000001/ })).toHaveAttribute(
+    // Once in the header, once in Details: the same address both times.
+    const dois = page.getByRole("link", { name: /10\.5281\/zenodo\.9000001/ });
+    await expect(dois).toHaveCount(2);
+    await expect(page.locator("#details").getByRole("link", { name: /zenodo/ })).toHaveAttribute(
+      "href",
+      "https://doi.org/10.5281/zenodo.9000001",
+    );
+    await expect(dois.first()).toHaveAttribute(
       "href",
       "https://doi.org/10.5281/zenodo.9000001",
     );
@@ -221,42 +239,93 @@ test.describe("journal article: navigation", () => {
   });
 });
 
-test.describe("journal article: citation dialog", () => {
-  test("opens from Cite, closes on Escape, and returns focus", async ({ page }) => {
+test.describe("journal article: cite", () => {
+  test("Cite leads to every format on the page, by keyboard too", async ({ page }) => {
     await open(page, FLAGSHIP);
-    // Cite is drawn once, and WHERE depends on the width: the tool rail from
-    // `lg`, the row under the primary buttons below it. Either way there is
-    // exactly one, which is the property worth asserting.
-    const cite = page.getByRole("button", { name: "Cite", exact: true });
+    const cite = page.locator("#article-actions").getByRole("link", { name: "Cite", exact: true });
     await expect(cite).toHaveCount(1);
     await cite.click();
-    const dialog = page.getByRole("dialog", { name: "Cite this article" });
+    await expect(page).toHaveURL(/#cite$/);
+    const panel = page.locator("#cite");
+    await expect(panel.getByRole("heading", { name: "Cite this article" })).toBeInViewport();
+    for (const f of ["APA", "MLA", "Chicago", "IEEE", "BibTeX", "RIS"]) {
+      await expect(panel.getByRole("tab", { name: f })).toHaveCount(1);
+    }
+    await panel.getByRole("tab", { name: "APA" }).focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowLeft");
+    await expect(panel.getByRole("tab", { name: "BibTeX" })).toHaveAttribute("aria-selected", "true");
+    await expect(panel.locator("pre")).toContainText("@article");
+    await expect(panel.getByRole("button", { name: "Copy citation" })).toBeVisible();
+  });
+});
+
+test.describe("journal article: references and figures", () => {
+  test("a number in the abstract opens the reference by keyboard, and Escape returns focus", async ({ page }) => {
+    await open(page, FLAGSHIP);
+    const number = page.locator("#abstract-panel-en a[data-reference]").nth(1);
+    await number.focus();
+    await page.keyboard.press("Enter");
+    const box = page.getByRole("dialog", { name: "Reference 2" });
+    await expect(box).toBeFocused();
+    await expect(box).toBeInViewport({ ratio: 1 });
+    await expect(box).toContainText("The impact of induction");
+    await expect(box.getByRole("link", { name: /Open DOI/ })).toHaveAttribute("href", "https://doi.org/10.3102/0034654311403323");
+    await expect(box.getByRole("link", { name: /Google Scholar/ })).toHaveAttribute("href", /^https:\/\/scholar\.google\.com\/scholar\?q=/);
+    await page.keyboard.press("Escape");
+    await expect(box).toBeHidden();
+    await expect(number).toBeFocused();
+    // The address did not change: nothing jumped.
+    expect(new URL(page.url()).hash).toBe("");
+    await number.click();
+    await page.getByRole("dialog").getByRole("link", { name: "Show in the list" }).click();
+    await expect(page.locator("#references li").nth(1)).toBeInViewport();
+  });
+
+  test("a figure opens full size and gives focus back", async ({ page }) => {
+    await open(page, FLAGSHIP);
+    const button = page.locator("#figures").getByRole("button", { name: /View full size/ }).first();
+    await button.click();
+    const dialog = page.locator("#figures dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "BibTeX" }).click();
-    await expect(dialog.locator("pre")).toContainText("@article");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(cite).toBeFocused();
+    await expect(button).toBeFocused();
+  });
+});
+
+test.describe("journal article: without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("a number still links to its entry in the reference list", async ({ page }) => {
+    await page.goto(FLAGSHIP);
+    const number = page.locator("#abstract-panel-en a[data-reference]").first();
+    const href = (await number.getAttribute("href"))!;
+    expect(href).toMatch(/^#reference-/);
+    await number.click();
+    await expect(page.locator(href)).toBeInViewport();
   });
 });
 
 test.describe("journal article: locales and accessibility", () => {
   test("Khmer: the page is translated, the English title keeps its own language", async ({ page }) => {
     await open(page, `/km${FLAGSHIP}`);
-    await expect(page.getByRole("navigation", { name: /./ }).getByRole("link", { name: "ទស្សនាវដ្ដី" }).first()).toBeVisible();
+    // The trail is translated: whole from `lg`, one step back on a phone.
+    const trail = page.locator("main nav").first();
+    await expect(trail.locator("a", { hasText: /^ទស្សនាវដ្ដី$/ })).toHaveAttribute("href", "/km/journals");
+    await expect(trail.getByRole("link", { name: "ភាគ 7 លេខ 2 (2025)" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveAttribute("lang", "en");
-    await expect(page.getByRole("button", { name: "ដកស្រង់", exact: true })).toBeVisible();
+    await expect(page.locator("#article-actions").getByRole("link", { name: "ដកស្រង់", exact: true })).toBeVisible();
   });
 
   test("each utility is drawn once, wherever the width puts it", async ({ page }) => {
     await open(page, FLAGSHIP);
-    // The rail carries them from `lg` and the inline row below it. Rendering
-    // both would give a screen reader four "Share" buttons on one article.
-    for (const name of ["Cite", "Save", "Share"]) {
+    // One panel, in the left column or under the title. Rendering two would
+    // give a screen reader four "Share" buttons on one article.
+    for (const name of ["Save", "Share"]) {
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(1);
     }
-    const inRail = isPhone(page) ? 0 : 1;
-    await expect(page.locator("#article-actions").getByRole("button", { name: "Cite", exact: true })).toHaveCount(1 - inRail);
+    await expect(page.locator("main").getByRole("link", { name: "Read article" }).first()).toBeVisible();
+    await expect(page.locator("#article-actions").getByRole("link", { name: "Cite", exact: true })).toHaveCount(1);
   });
 
   test("no WCAG A/AA violations on the article", async ({ page }) => {

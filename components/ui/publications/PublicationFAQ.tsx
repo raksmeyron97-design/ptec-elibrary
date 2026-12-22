@@ -7,7 +7,7 @@ import type { PublicationFaq } from "@/lib/publications";
  */
 export default function PublicationFAQ({ faqs }: { faqs: PublicationFaq[] }) {
   return (
-    <div className="divide-y divide-divider/70 border-y border-divider/70">
+    <div className="mt-3 divide-y divide-divider">
       {faqs.map((faq, i) => (
         <details key={i} className="group">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-[15px] font-semibold text-text-heading transition-colors hover:text-brand [&::-webkit-details-marker]:hidden">

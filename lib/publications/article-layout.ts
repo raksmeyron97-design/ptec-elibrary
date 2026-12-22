@@ -33,6 +33,8 @@ export const ARTICLE_SECTIONS = [
   "authors",
   "reviews",
   "faq",
+  "details",
+  "cite",
   "related",
 ] as const;
 

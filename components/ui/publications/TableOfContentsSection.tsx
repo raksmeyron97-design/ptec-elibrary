@@ -24,7 +24,7 @@ function isPageLocator(page: string): boolean {
  */
 export default function TableOfContentsSection({ entries }: { entries: PublicationTocEntry[] }) {
   return (
-    <ol className="divide-y divide-divider/70">
+    <ol className="mt-3 divide-y divide-divider">
       {entries.map((entry, i) => {
         const page = entry.page?.trim() || "";
         const asLocator = page !== "" && isPageLocator(page);
@@ -39,7 +39,7 @@ export default function TableOfContentsSection({ entries }: { entries: Publicati
             <div className="min-w-0 flex-1">
               <p className="text-[15px] leading-6 text-text-body">{entry.title}</p>
               {entry.title_km && (
-                <p lang="km" className="font-khmer-serif text-[13.5px] leading-7 text-text-muted">{entry.title_km}</p>
+                <p lang="km" className="text-[14px] leading-7 text-text-muted">{entry.title_km}</p>
               )}
               {page !== "" && !asLocator && (
                 <p className="mt-0.5 text-[13px] leading-6 text-text-muted">{page}</p>

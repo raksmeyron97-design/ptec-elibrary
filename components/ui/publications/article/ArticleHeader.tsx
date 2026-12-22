@@ -1,116 +1,109 @@
 import { getTranslations } from "next-intl/server";
-import AccessBadge from "@/components/ui/publications/AccessBadge";
-import PublicationAccessNotice from "@/components/ui/publications/PublicationAccessNotice";
+import { Link } from "@/i18n/navigation";
+import ArticleAccessLabel from "@/components/ui/publications/ArticleAccessLabel";
 import ArticleAuthors from "@/components/ui/publications/article/ArticleAuthors";
-import ArticleActions from "@/components/ui/publications/article/ArticleActions";
-import ArticleDoi from "@/components/ui/publications/article/ArticleDoi";
-import { EYEBROW, KHMER_RE } from "@/components/ui/publications/article/styles";
+import { hasKhmer } from "@/lib/i18n/script";
+import { articleAccess } from "@/lib/publications/article-access";
 import { secondaryValue } from "@/lib/publications/integrity";
-import type { DownloadAccess } from "@/lib/publications/access";
 import type { Publication, PublicationAuthorship } from "@/lib/publications";
 import type { NumberedAffiliation } from "@/lib/publications/article-layout";
 
 export const ARTICLE_TITLE_ID = "article-title";
 
+const Dot = () => <span aria-hidden="true" className="font-normal text-text-muted">{" · "}</span>;
+
+/** The citation line with the journal's name in italics, as a reference list sets it. */
+function CitationLine({ line, journal }: { line: string; journal: string | null }) {
+  if (!journal || !line.startsWith(journal)) return <>{line}</>;
+  return (
+    <>
+      <em>{journal}</em>
+      {line.slice(journal.length)}
+    </>
+  );
+}
+
 /**
- * The journal article's masthead — compact, so the abstract starts on the
- * first screen (articles redesign, 2026-10-02).
+ * The article's title block: type, title, translated title, authors with their
+ * institutions, the citation line and the DOI as a full address.
  *
- * Measured before: the header block was 928 px tall at 1440×1000 and the
- * abstract began at 1,158 px (1,566 px on a 375×812 phone). It stacked a back
- * link, a journal block, an eyebrow, a display-size title, numbered
- * affiliations, a corresponding-author line, a five-row identity list, a view
- * count, the buttons and an access notice box. Now:
- *
- *   type · title · translated title · authors (affiliations folded) ·
- *   ONE citation line · ONE line of DOI / access / date · the primary action
- *   and one line saying how the reader gets the text.
- *
- * Journal and issue are no longer restated here: the page's visible
- * breadcrumb names them (and links them), and "Publication details" at the
- * end of the article carries every remaining fact. Previous / next stay at
- * the end of the article, where a reader who finished it looks.
- *
- * Everything here is a fact the record carries; a missing DOI, date or
- * affiliation removes its piece, and nothing is filled in.
+ * Nothing stands between the title, the authors and the abstract except the
+ * citation line, which is what Google Scholar asks of an article page. The
+ * journal and issue are in the left column and the breadcrumb; every other
+ * fact is in Details. A fact the record does not hold removes its line.
  */
 export default async function ArticleHeader({
   pub,
   typeLabel,
+  journal = null,
   authorships,
   markerFor,
   affiliations,
   fallbackNames,
   citationLine,
-  dates,
-  counts,
-  doi,
-  access,
-  fileHref,
-  shareUrl,
-  publisherHref,
+  doiHref,
 }: {
   pub: Publication;
   typeLabel: string;
+  /** Named beside the type below `lg`, where the left column does not name it. */
+  journal?: { name: string; href: string | null } | null;
   authorships: PublicationAuthorship[];
   markerFor: Map<string, number>;
   affiliations: NumberedAffiliation[];
   fallbackNames: string[];
   citationLine: string;
-  /** Already formatted in the reader's locale. */
-  dates: { published: string | null };
-  /** From publicationMetrics(): null means "do not show", never zero. */
-  counts: { views: number | null; downloads: number | null };
-  doi: { value: string; href: string } | null;
-  access: DownloadAccess;
-  fileHref: string;
-  shareUrl: string;
-  /**
-   * Where a CITATION-ONLY record's full text lives — its DOI, else the
-   * article's page at the publisher (0167). Null when the library holds the
-   * file, or when the record links nowhere.
-   */
-  publisherHref: string | null;
+  /** The validated DOI's https://doi.org address, or null. */
+  doiHref: string | null;
 }) {
   const t = await getTranslations("publicationDetail");
   const translatedTitle = secondaryValue(pub.title, pub.title_km);
   // The title's own language, so hyphenation and the screen-reader voice
-  // follow the words rather than the page: an English title on /km is still
-  // English.
-  const titleLang = KHMER_RE.test(pub.title) ? "km" : pub.language && pub.language !== "km" ? pub.language : "en";
-  // A step below the old display sizes (42 / 38 / 34 px at lg): a 125-character
-  // title was four lines at 38 px. The title is never truncated, so a very long
-  // one steps down again rather than filling a screen.
-  const titleSize =
-    pub.title.length > 200
-      ? "text-[22px] sm:text-[26px] lg:text-[28px]"
-      : pub.title.length > 120
-        ? "text-[23px] sm:text-[28px] lg:text-[32px]"
-        : "text-[24px] sm:text-[31px] lg:text-[35px]";
+  // follow the words rather than the page.
+  const titleLang = hasKhmer(pub.title) ? "km" : pub.language && pub.language !== "km" ? pub.language : "en";
+  // Never truncated; a very long title steps down instead of filling a screen.
+  const titleSize = pub.title.length > 200 ? "text-[24px] lg:text-[32px]" : "text-[28px] lg:text-[38px]";
 
   return (
-    <header id="publication-masthead" className="scroll-mt-24">
-      {/* ── What is this ── */}
-      <p className={`text-accent-text ${EYEBROW}`}>{typeLabel}</p>
+    <header id="publication-masthead" className="scroll-mt-[calc(var(--ptec-sticky-top)+1rem)]">
+      {/* Running text, so on a phone the line breaks inside the journal's name
+          rather than leaving a separator alone at the end of a line. */}
+      <p className="text-[14px] font-semibold leading-[1.6] text-brand [&:lang(km)]:leading-[1.75]">
+        {typeLabel}
+        {journal && (
+          <span className="lg:hidden">
+            <Dot />
+            {journal.href ? (
+              <Link href={journal.href} className="focus-field rounded-sm hover:underline">{journal.name}</Link>
+            ) : (
+              journal.name
+            )}
+          </span>
+        )}
+        {articleAccess(pub).kind === "open" && (
+          <span className="[&_[data-access]]:align-bottom">
+            {/* A space the line may break after, so it never indents a new line. */}
+            {"\u2003"}
+            <ArticleAccessLabel article={pub} />
+          </span>
+        )}
+      </p>
       <h1
         id={ARTICLE_TITLE_ID}
         lang={titleLang}
-        className={`mt-1.5 max-w-[980px] text-balance break-words font-khmer-serif font-bold leading-[1.22] tracking-[-0.01em] text-text-heading hyphens-auto [&:lang(km)]:leading-[1.55] [&:lang(km)]:tracking-normal ${titleSize}`}
+        className={`mt-2 break-words font-record font-bold leading-[1.18] text-brand [&:lang(km)]:leading-[1.6] ${titleSize}`}
       >
         {pub.title}
       </h1>
-      {/* A sibling, never a second <h1>; lang makes a screen reader switch
-          voice instead of reading Khmer with an English engine. */}
+      {/* A sibling, never a second <h1>; lang makes a screen reader switch voice. */}
       {translatedTitle && (
         <p
-          lang={KHMER_RE.test(translatedTitle) ? "km" : "en"}
-          className="mt-2 max-w-[980px] font-khmer-serif text-[16px] leading-[1.7] text-text-muted sm:text-[17px]"
+          lang={hasKhmer(translatedTitle) ? "km" : "en"}
+          className="mt-3 font-record text-[16px] leading-[1.8] text-text-body lg:text-[18px]"
         >
           {translatedTitle}
         </p>
       )}
 
-      {/* ── Who wrote it ── */}
       <ArticleAuthors
         authorships={authorships}
         markerFor={markerFor}
@@ -118,63 +111,31 @@ export default async function ArticleHeader({
         fallbackNames={fallbackNames}
       />
 
-      {/* ── Where it appeared: one citation line, one line of identifiers ── */}
-      {(citationLine || doi || dates.published) && (
-        <div className="mt-4 space-y-1 border-t border-divider pt-3">
+      {(citationLine || doiHref) && (
+        <div className="mt-4 text-[15px] leading-[1.7] text-text-heading">
           {citationLine && (
-            <p className="text-[14.5px] leading-6 text-text-body">
+            <p>
               <span className="sr-only">{t("fieldCiteThis")}: </span>
-              <cite className="not-italic">{citationLine}</cite>
+              <cite className="not-italic">
+                <CitationLine line={citationLine} journal={pub.journal_name} />
+              </cite>
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-text-muted">
-            {doi && <ArticleDoi doi={doi.value} href={doi.href} />}
-            <AccessBadge
-              license={pub.license}
-              labels={{
-                openAccess: t("openAccess"),
-                licensed: t("accessLicensed"),
-                rightsUnstated: t("accessRightsUnstated"),
-              }}
-            />
-            {dates.published && (
-              <span>
-                {t("fieldPublished")} {dates.published}
-              </span>
-            )}
-            {/* Usage is not identity, but it costs no line of its own here.
-                publicationMetrics() returns null rather than zero, so a record
-                nobody has opened yet says nothing. */}
-            {counts.views !== null && <span>{t("srViews", { count: counts.views })}</span>}
-            {counts.downloads !== null && <span>{t("srDownloads", { count: counts.downloads })}</span>}
-          </div>
+          {doiHref && (
+            <p>
+              <a
+                href={doiHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="focus-field inline-block rounded-sm py-0.5 text-brand [overflow-wrap:anywhere] hover:underline"
+              >
+                {doiHref}
+                <span className="sr-only"> ({t("doiOpensNewTab")})</span>
+              </a>
+            </p>
+          )}
         </div>
       )}
-
-      {/* ── How do I read it ── */}
-      <div className="mt-4">
-        <ArticleActions
-          id={pub.id}
-          title={pub.title}
-          fileHref={fileHref}
-          shareUrl={shareUrl}
-          canRead={access.canReadOnline}
-          canDownload={access.canDownload}
-          publisherHref={publisherHref}
-        />
-        <PublicationAccessNotice
-          access={access}
-          citationOnly={!!publisherHref}
-          labels={{
-            unavailableHeading: t("downloadUnavailable"),
-            readOnlyBody: t("downloadReadOnlyBody"),
-            rightsBody: t("downloadRightsNote"),
-            noFileHeading: t("noFileHeading"),
-            noFileBody: t("noFileBody"),
-            citationOnlyBody: t("citationOnlyNote"),
-          }}
-        />
-      </div>
     </header>
   );
 }

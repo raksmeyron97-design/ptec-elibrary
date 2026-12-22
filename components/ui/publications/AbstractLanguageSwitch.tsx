@@ -1,5 +1,7 @@
 "use client";
 
+import { TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
+import { hasKhmer } from "@/lib/i18n/script";
 import type { AbstractLang } from "@/lib/publications/abstract-language";
 
 /**
@@ -26,6 +28,7 @@ export default function AbstractLanguageSwitch({
   groupLabel,
   options,
   className = "",
+  variant = "track",
 }: {
   active: AbstractLang;
   onChange: (lang: AbstractLang) => void;
@@ -34,7 +37,32 @@ export default function AbstractLanguageSwitch({
   /** In display order. `label` is the short chip, `name` the accessible name. */
   options: { lang: AbstractLang; label: string; name: string; controls: string }[];
   className?: string;
+  /** "text": plain underlined tabs, for the abstract on the page. "track": the
+   *  fullscreen reader's 44px switch. */
+  variant?: "track" | "text";
 }) {
+  if (variant === "text") {
+    return (
+      <div role="group" aria-label={groupLabel} className={`flex gap-5 print:hidden ${className}`}>
+        {options.map((option) => (
+          <button
+            key={option.lang}
+            type="button"
+            // The label's own script: on /km the English tab is a Khmer word.
+            lang={hasKhmer(option.label) ? "km" : "en"}
+            onClick={() => onChange(option.lang)}
+            aria-pressed={option.lang === active}
+            aria-controls={option.controls}
+            aria-label={option.name}
+            className={`${TEXT_TAB} min-h-11 text-[15px] lg:min-h-10 ${option.lang === active ? TEXT_TAB_ON : TEXT_TAB_OFF}`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       role="group"
