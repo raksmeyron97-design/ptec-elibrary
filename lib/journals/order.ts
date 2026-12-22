@@ -4,7 +4,7 @@
 // agree and pagination never shuffles (the rule lib/search/ranking.ts states
 // for search).
 
-import type { JournalIssue } from "@/lib/journals/types";
+import { issueYear, type JournalIssue } from "@/lib/journals/types";
 
 /** A leading integer, or null: "114" → 114, "e1023" → null, "7A" → 7. */
 function leadingInt(v: string | null | undefined): number | null {
@@ -112,4 +112,30 @@ export function compareIssuesNewestFirst(a: OrderableIssue, b: OrderableIssue): 
     cmpText(a.title, b.title) ||
     cmpText(a.id, b.id)
   );
+}
+
+/**
+ * Issues under their year, newest year first; issues with no known year last,
+ * under null. The input order (compareIssuesNewestFirst) is kept inside a year.
+ */
+export function groupIssuesByYear<T extends Parameters<typeof issueYear>[0]>(
+  issues: readonly T[],
+): { year: number | null; issues: T[] }[] {
+  const groups = new Map<number | null, T[]>();
+  for (const issue of issues) {
+    const year = issueYear(issue);
+    const group = groups.get(year);
+    if (group) group.push(issue);
+    else groups.set(year, [issue]);
+  }
+  return [...groups]
+    .map(([year, list]) => ({ year, issues: list }))
+    .sort((a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity));
+}
+
+/** The issues either side of one, in a newest-first list. None for an issue that is not in it. */
+export function adjacentIssues<T extends { id: string }>(issues: readonly T[], id: string): { newer: T | null; older: T | null } {
+  const at = issues.findIndex((i) => i.id === id);
+  if (at === -1) return { newer: null, older: null };
+  return { newer: issues[at - 1] ?? null, older: issues[at + 1] ?? null };
 }

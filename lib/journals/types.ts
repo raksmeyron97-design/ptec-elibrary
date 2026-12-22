@@ -240,6 +240,38 @@ export function issueLabel(
   return (locale === "km" && issue.title_km) || issue.title || "";
 }
 
+type IssueName = Parameters<typeof issueLabel>[0];
+type IssueDates = { published_date?: string | null; volume?: { year?: number | null } | null };
+
+/**
+ * The year an issue belongs to: its volume's, else that of its own date. The
+ * volume first, because a 2023 volume whose last issue went online in
+ * February 2024 is still cited as 2023.
+ */
+export function issueYear(issue: IssueDates): number | null {
+  if (issue.volume?.year) return issue.volume.year;
+  const d = issue.published_date ? new Date(issue.published_date) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.getUTCFullYear() : null;
+}
+
+/** Adds "(2023)" unless the text already says the year. */
+function withYear(text: string, year: number | null): string {
+  return !year || !text || toLatinDigits(text).includes(String(year)) ? text : `${text} (${year})`;
+}
+
+/** "Vol. 5, No. 2 (2023)". */
+export function issueLabelWithYear(issue: IssueName & IssueDates, locale: string): string {
+  return withYear(issueLabel(issue, locale), issueYear(issue));
+}
+
+/** "Volume 5, Number 2 (2023)": the label written out, for a heading. */
+export function issueHeading(issue: IssueName & IssueDates, locale: string): string {
+  const vol = issue.volume?.volume_number;
+  const num = issue.issue_number;
+  if (locale === "km" || issue.issue_label || (!vol && !num)) return issueLabelWithYear(issue, locale);
+  return withYear([vol && `Volume ${vol}`, num && `Number ${num}`].filter(Boolean).join(", "), issueYear(issue));
+}
+
 const KHMER_DIGITS = "០១២៣៤៥៦៧៨៩";
 const toLatinDigits = (s: string) => s.replace(/[០-៩]/g, (d) => String(KHMER_DIGITS.indexOf(d)));
 
