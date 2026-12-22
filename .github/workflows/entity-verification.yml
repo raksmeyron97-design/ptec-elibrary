@@ -117,13 +117,22 @@ jobs:
         run: |
           set -uo pipefail
 
+          # One bad answer means "ask again", never "stop". GitHub runs this
+          # with `bash -e`, and the site drops requests while the box restarts
+          # onto the new image, which is the moment being waited for. Without
+          # `|| true`, that one failed fetch ended the job as a red run.
           fingerprint() {
             curl -sS --max-time 20 "$SITE/" \
               | grep -oE '/_next/static/chunks/webpack-[a-f0-9]+\.js' \
-              | head -1
+              | head -1 || true
           }
 
           before=$(fingerprint)
+          for _ in 1 2 3 4; do
+            [ -n "$before" ] && break
+            sleep 15
+            before=$(fingerprint)
+          done
           if [ -z "$before" ]; then
             echo "::warning title=No fingerprint::Could not read a /_next/static chunk from $SITE/ — verifying whatever is live instead of waiting."
             echo "waited=unknown" >> "$GITHUB_OUTPUT"
