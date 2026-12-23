@@ -27,6 +27,7 @@ import {
   publicAuthor,
   AUTHOR_SELECT_FULL,
   AUTHOR_SELECT_LEGACY,
+  MAX_PUBLICATION_FIGURES,
   isMissingColumnError,
   type Publication,
   type PublicationAuthor,
@@ -441,7 +442,7 @@ export async function savePublicationFigures(
 
   const rows = figures
     .filter((f) => f.image_url?.trim())
-    .slice(0, 40)
+    .slice(0, MAX_PUBLICATION_FIGURES)
     .map((f, i) => ({
       publication_id: publicationId,
       image_url: f.image_url.trim(),
@@ -452,15 +453,30 @@ export async function savePublicationFigures(
       sort_order: i,
     }));
 
-  const { error: delErr } = await supabase
+  // The new rows go in before the old ones come out, as for the tables below:
+  // a failed insert must leave the last saved figures where they were.
+  const { data: stored, error: readErr } = await supabase
     .from("publication_figures")
-    .delete()
+    .select("id")
     .eq("publication_id", publicationId);
-  if (delErr) return { success: false, error: delErr.message };
+  if (readErr) return { success: false, error: readErr.message };
 
+  let added: string[] = [];
   if (rows.length > 0) {
-    const { error } = await supabase.from("publication_figures").insert(rows);
+    const { data, error } = await supabase.from("publication_figures").insert(rows).select("id");
     if (error) return { success: false, error: error.message };
+    added = (data ?? []).map((r) => r.id as string);
+  }
+  if (stored && stored.length > 0) {
+    const { error } = await supabase
+      .from("publication_figures")
+      .delete()
+      .in("id", stored.map((r) => r.id as string));
+    if (error) {
+      // Leave one set, not two.
+      if (added.length > 0) await supabase.from("publication_figures").delete().in("id", added);
+      return { success: false, error: error.message };
+    }
   }
 
   const { data: pub } = await supabase
@@ -563,6 +579,39 @@ export async function savePublicationTables(
   });
   revalidateAll(pub.slug as string);
   return { success: true };
+}
+
+/**
+ * An article's figures and tables for the editor, each null when it could not
+ * be read in full. The public readers above answer [] for a failed read; an
+ * editor that believed that would save "none" over what is stored.
+ */
+export async function loadPublicationMedia(
+  publicationId: string,
+): Promise<{ figures: PublicationFigure[] | null; tables: PublicationTable[] | null }> {
+  let supabase: Awaited<ReturnType<typeof requirePermission>>["supabase"];
+  try {
+    ({ supabase } = await requirePermission("publications", "write"));
+  } catch {
+    return { figures: null, tables: null };
+  }
+  const [figures, tables] = await Promise.all([
+    supabase
+      .from("publication_figures")
+      .select("id, image_url, caption, caption_km, alt_text, credit, sort_order")
+      .eq("publication_id", publicationId)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("publication_tables")
+      .select("id, caption, caption_km, notes, credit, header, rows, sort_order")
+      .eq("publication_id", publicationId)
+      .order("sort_order", { ascending: true }),
+  ]);
+  const mapped = tables.error ? [] : (tables.data ?? []).map(mapRowToTable);
+  return {
+    figures: figures.error ? null : (figures.data ?? []).map(mapRowToFigure),
+    tables: tables.error || mapped.includes(null) ? null : mapped.filter((t) => t !== null),
+  };
 }
 
 // ── Publication mutations ──────────────────────────────────────────────────────

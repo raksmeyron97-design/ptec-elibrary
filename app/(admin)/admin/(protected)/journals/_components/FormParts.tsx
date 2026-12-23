@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronRight } from "lucide-react";
+import { AlertCircle, ChevronRight } from "lucide-react";
 
 import { UnsavedPill } from "@/components/admin/kit/form";
 import { LINK, MUTED, SECTION_TITLE } from "./styles";
@@ -48,13 +48,31 @@ export function Fold({
   );
 }
 
-/** The bar that stays in view: what state the form is in, and its one main button. */
-export function SaveBar({ dirty, children }: { dirty: boolean; children: React.ReactNode }) {
+/** The bar that stays in view: what state the form is in, what went wrong, and its one main button. */
+export function SaveBar({
+  dirty,
+  status,
+  error,
+  children,
+}: {
+  dirty: boolean;
+  /** Replaces the two standard sentences, for a form with more to say. */
+  status?: string;
+  /** Why the last save failed. Here, because the bar is on screen wherever the form is scrolled. */
+  error?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   const t = useTranslations("adminJournals");
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-divider bg-bg-surface px-4 py-3 shadow-lg">
-      <p className="text-sm" aria-live="polite">
-        {dirty ? <UnsavedPill label={t("unsaved")} /> : <span className="text-text-muted">{t("noUnsaved")}</span>}
+      {error && (
+        <p role="alert" className="flex basis-full items-start gap-2.5 text-sm leading-6 text-danger-text [&:lang(km)]:leading-[1.75]">
+          <AlertCircle className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{error}</span>
+        </p>
+      )}
+      <p className="min-w-0 flex-1 basis-40 text-sm" aria-live="polite">
+        {dirty ? <UnsavedPill label={status ?? t("unsaved")} /> : <span className="text-text-muted">{status ?? t("noUnsaved")}</span>}
       </p>
       <div className="ml-auto flex flex-wrap gap-2.5">{children}</div>
     </div>

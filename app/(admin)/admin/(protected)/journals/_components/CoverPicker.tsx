@@ -39,6 +39,7 @@ export default function CoverPicker({
   value,
   onChange,
   disabled,
+  avif,
 }: {
   /** Id of the file input, for a link elsewhere that sends the librarian here. */
   id?: string;
@@ -46,6 +47,8 @@ export default function CoverPicker({
   value: CoverValue;
   onChange: (next: CoverValue) => void;
   disabled?: boolean;
+  /** Accept AVIF too (article covers), with the sentences that say so. */
+  avif?: { hint: string; wrongType: (name: string) => string };
 }) {
   const t = useTranslations("adminJournals");
   const ownId = `cover${useId().replace(/:/g, "")}`;
@@ -64,8 +67,8 @@ export default function CoverPicker({
   function pick(file: File | undefined) {
     if (inputRef.current) inputRef.current.value = "";
     if (!file) return;
-    if (!(COVER_ACCEPTED_MIME as readonly string[]).includes(file.type)) {
-      setError(t("coverWrongType"));
+    if (!(COVER_ACCEPTED_MIME as readonly string[]).includes(file.type) && !(avif && file.type === "image/avif")) {
+      setError(avif ? avif.wrongType(file.name) : t("coverWrongType"));
       return;
     }
     if (file.size > COVER_MAX_BYTES) {
@@ -102,7 +105,7 @@ export default function CoverPicker({
                 ref={inputRef}
                 id={inputId}
                 type="file"
-                accept={COVER_ACCEPT_ATTR}
+                accept={avif ? `${COVER_ACCEPT_ATTR},image/avif` : COVER_ACCEPT_ATTR}
                 className="sr-only"
                 aria-describedby={hintId}
                 disabled={disabled}
@@ -134,7 +137,7 @@ export default function CoverPicker({
             </p>
           ) : (
             <p id={hintId} className={HINT_CLASS}>
-              {t("coverHint")}
+              {avif?.hint ?? t("coverHint")}
             </p>
           )}
         </div>

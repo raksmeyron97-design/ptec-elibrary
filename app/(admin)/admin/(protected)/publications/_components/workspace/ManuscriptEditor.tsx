@@ -17,12 +17,10 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Bold, Italic, Redo2, Subscript, Superscript, Undo2 } from "lucide-react";
 import type { PublicationReference } from "@/lib/publications";
 import {
   citationToken,
@@ -31,14 +29,13 @@ import {
   splitCitationKeys,
 } from "@/lib/publications/citations";
 import type { EditorLocale } from "./shared";
-import { LOCALE_LABEL } from "./shared";
 
 export interface ManuscriptEditorHandle {
   /** Insert (or merge into an adjacent group) a citation at the saved caret. */
   insertCitation: (referenceIds: readonly string[]) => boolean;
-  focus: () => void;
-  /** True once the administrator has placed a real caret in this editor. */
-  hasCaret: () => boolean;
+  /** Wrap what is selected at the saved caret, for the toolbar under both editors. */
+  format: (open: string, close: string) => void;
+  history: (command: "undo" | "redo") => void;
 }
 
 export interface ManuscriptEditorProps {
@@ -48,27 +45,19 @@ export interface ManuscriptEditorProps {
   references: PublicationReference[];
   disabled?: boolean;
   required?: boolean;
-  placeholder: string;
   id: string;
   name: string;
   /** Editor height; the workspace passes mode-appropriate classes. */
   heightClass?: string;
   describedBy?: string;
   invalid?: boolean;
-  /** Fired whenever caret availability changes (drives the Insert button). */
-  onCaretStateChange?: (hasCaret: boolean) => void;
-  /** Cmd/Ctrl+Shift+C — let the workspace open the citation manager. */
-  onRequestCitationPanel?: () => void;
+  /** The editor the toolbar acts on is the last one that held the caret. */
+  onFocus?: () => void;
+  /** Cmd/Ctrl+Shift+C: open the list of references to cite. */
+  onRequestCitation?: () => void;
 }
 
 type Selection = { start: number; end: number };
-
-const FORMATS = [
-  { label: "Bold", open: "**", close: "**", icon: Bold },
-  { label: "Italic", open: "*", close: "*", icon: Italic },
-  { label: "Subscript", open: "<sub>", close: "</sub>", icon: Subscript },
-  { label: "Superscript", open: "<sup>", close: "</sup>", icon: Superscript },
-] as const;
 
 // Metrics-critical classes shared by the textarea and its overlay. Any
 // divergence here breaks the alignment between visible text and caret.
@@ -124,32 +113,22 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
       references,
       disabled = false,
       required = false,
-      placeholder,
       id,
       name,
       heightClass = "h-[min(60vh,34rem)] min-h-[20rem]",
       describedBy,
       invalid = false,
-      onCaretStateChange,
-      onRequestCitationPanel,
+      onFocus,
+      onRequestCitation,
     },
     forwardedRef,
   ) {
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const overlayRef = useRef<HTMLDivElement | null>(null);
     const selectionRef = useRef<Selection>({ start: value.length, end: value.length });
-    const hasCaretRef = useRef(false);
-    const [, forceCaretRender] = useState(false);
 
     const isKhmer = locale === "km";
     const fontClass = isKhmer ? "font-khmer-serif" : "";
-
-    const markCaret = useCallback(() => {
-      if (hasCaretRef.current) return;
-      hasCaretRef.current = true;
-      onCaretStateChange?.(true);
-      forceCaretRender((v) => !v);
-    }, [onCaretStateChange]);
 
     const rememberSelection = useCallback(() => {
       const textarea = textareaRef.current;
@@ -187,7 +166,7 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
         if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "c") {
           event.preventDefault();
           rememberSelection();
-          onRequestCitationPanel?.();
+          onRequestCitation?.();
           return;
         }
 
@@ -211,7 +190,7 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
           }
         }
       },
-      [onRequestCitationPanel, rememberSelection],
+      [onRequestCitation, rememberSelection],
     );
 
     const applyFormat = useCallback(
@@ -226,9 +205,8 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
           : { start: start + open.length, end: start + open.length };
         textarea.setSelectionRange(caret.start, caret.end);
         selectionRef.current = caret;
-        markCaret();
       },
-      [disabled, markCaret],
+      [disabled],
     );
 
     const runHistory = useCallback((command: "undo" | "redo") => {
@@ -267,7 +245,6 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
             const caret = adjacent.start + merged.length;
             textarea.setSelectionRange(caret, caret);
             selectionRef.current = { start: caret, end: caret };
-            markCaret();
             return true;
           }
         }
@@ -281,20 +258,19 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
         const caret = start + inserted.length;
         textarea.setSelectionRange(caret, caret);
         selectionRef.current = { start: caret, end: caret };
-        markCaret();
         return true;
       },
-      [disabled, references, markCaret],
+      [disabled, references],
     );
 
     useImperativeHandle(
       forwardedRef,
       () => ({
         insertCitation,
-        focus: () => textareaRef.current?.focus(),
-        hasCaret: () => hasCaretRef.current,
+        format: applyFormat,
+        history: runHistory,
       }),
-      [insertCitation],
+      [insertCitation, applyFormat, runHistory],
     );
 
     // Overlay segments: plain runs + token pills. Recomputed per keystroke,
@@ -334,53 +310,6 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
           invalid ? "border-danger" : "border-divider"
         }`}
       >
-        <div
-          role="toolbar"
-          aria-label={`Format ${LOCALE_LABEL[locale]} abstract`}
-          className="flex flex-wrap items-center gap-0.5 border-b border-divider bg-paper/50 px-1.5 py-1"
-        >
-          {FORMATS.map((format) => (
-            <button
-              key={format.label}
-              type="button"
-              disabled={disabled}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => applyFormat(format.open, format.close)}
-              aria-label={`${format.label} in ${LOCALE_LABEL[locale]} abstract`}
-              title={format.label}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <format.icon className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ))}
-          <span aria-hidden="true" className="mx-1 h-5 w-px bg-divider" />
-          <button
-            type="button"
-            disabled={disabled}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => runHistory("undo")}
-            aria-label={`Undo in ${LOCALE_LABEL[locale]} abstract`}
-            title="Undo (⌘Z)"
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Undo2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => runHistory("redo")}
-            aria-label={`Redo in ${LOCALE_LABEL[locale]} abstract`}
-            title="Redo (⇧⌘Z)"
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Redo2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <span className="ml-auto hidden px-1.5 text-[11px] text-text-muted sm:block">
-            ⌘⇧C cites at the caret
-          </span>
-        </div>
-
         <div className={`relative ${heightClass}`}>
           <div
             ref={overlayRef}
@@ -398,7 +327,6 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
             value={value}
             disabled={disabled}
             required={required}
-            placeholder={placeholder}
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
             spellCheck={!isKhmer}
@@ -408,7 +336,7 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
             }}
             onScroll={syncScroll}
             onFocus={() => {
-              markCaret();
+              onFocus?.();
               rememberSelection();
             }}
             onSelect={rememberSelection}
@@ -416,7 +344,7 @@ const ManuscriptEditor = forwardRef<ManuscriptEditorHandle, ManuscriptEditorProp
             onKeyUp={rememberSelection}
             onClick={guardTokenClick}
             onBlur={rememberSelection}
-            className={`absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-brand outline-none transition selection:bg-brand/20 placeholder:text-text-muted/50 disabled:cursor-not-allowed ${SHARED_METRICS} ${fontClass} overflow-y-auto`}
+            className={`absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-brand outline-none transition selection:bg-brand/20 disabled:cursor-not-allowed ${SHARED_METRICS} ${fontClass} overflow-y-auto`}
           />
         </div>
       </div>
