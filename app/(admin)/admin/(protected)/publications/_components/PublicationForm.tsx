@@ -37,7 +37,6 @@ import {
   Paperclip,
   Users,
   AlertCircle,
-  History,
   ListChecks,
   Plus,
   ShieldCheck,
@@ -70,7 +69,8 @@ import PublicationContext from "./workspace/PublicationContext";
 import ContentWorkspace from "./workspace/ContentWorkspace";
 import SaveBar, { type AutosaveState } from "./workspace/SaveBar";
 import ReviewPublishPanel from "./workspace/ReviewPublishPanel";
-import DoiStart, { type DoiApplyPayload } from "./workspace/DoiStart";
+import ArticleStart, { DOI_FIELD_ID, type DoiApplyPayload } from "./workspace/ArticleStart";
+import DraftNotice from "./workspace/DraftNotice";
 import { articlePath, ARTICLES_BASE_PATH } from "@/lib/journals/urls";
 import { capSlug } from "@/lib/slug";
 
@@ -610,6 +610,7 @@ export default function PublicationForm({
     if (payload.fullText === "pdf" || payload.fullText === "link") setFullText(payload.fullText);
     if (typeof payload.sourceUrl === "string") setSourceUrl(payload.sourceUrl);
     setDraftBanner(null);
+    setDoiStepOpen(false);
     markDirty();
   }, [draftBanner, markDirty]);
 
@@ -862,17 +863,27 @@ export default function PublicationForm({
     setConfirmUnpublish(true);
   }, [publicationId, publishing]);
 
+  /**
+   * A new article opens on the DOI page. The form stays mounted (hidden)
+   * behind it, so going back to the DOI page loses nothing typed.
+   */
+  const showForm = useCallback((open: boolean) => {
+    setDoiStepOpen(!open);
+    requestAnimationFrame(() => document.getElementById(open ? "pf-field-title" : DOI_FIELD_ID)?.focus());
+  }, []);
+
   // ── Cmd/Ctrl+S saves from anywhere in the form ─────────────────────────
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        void handleSave();
+        // On the DOI page there is no article in view to save.
+        if (!doiStepOpen) void handleSave();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleSave]);
+  }, [handleSave, doiStepOpen]);
 
   // ── Step rail ──────────────────────────────────────────────────────────
   // A brand-new, untouched article has nothing wrong with it yet. Before this,
@@ -928,9 +939,23 @@ export default function PublicationForm({
   }, []);
 
   const publicHref = isPublished && initial?.slug ? articlePath(slug || initial.slug) : null;
-
+  const draftNotice = draftBanner && (
+    <DraftNotice updatedAt={draftBanner.updatedAt} stale={draftBanner.stale} onRestore={restoreDraft} onDiscard={discardDraft} />
+  );
 
   return (
+    <>
+    {doiStepOpen && (
+      <ArticleStart
+        draftNotice={draftNotice}
+        onApply={(payload) => {
+          applyFromDoi(payload);
+          showForm(true);
+        }}
+        onSkip={() => showForm(true)}
+      />
+    )}
+    <div hidden={doiStepOpen}>
     <FormShell
       backHref="/admin/publications"
       backLabel="Back to publications"
@@ -1002,49 +1027,15 @@ export default function PublicationForm({
         </div>
       )}
 
-      {draftBanner && (
-        <div
-          role="status"
-          className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-text-body sm:mx-6"
-        >
-          <History className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
-          <p className="min-w-0 flex-1">
-            A recovery draft from{" "}
-            {new Date(draftBanner.updatedAt).toLocaleString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-              day: "numeric",
-              month: "short",
-            })}{" "}
-            was found{draftBanner.stale ? " (older than the last saved version)" : ""}. Restore it?
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={restoreDraft}
-              className="min-h-9 cursor-pointer rounded-lg bg-brand px-3 text-[12.5px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
-            >
-              Restore draft
-            </button>
-            <button
-              type="button"
-              onClick={discardDraft}
-              className="min-h-9 cursor-pointer rounded-lg border border-divider px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
-            >
-              Discard
-            </button>
-          </div>
-        </div>
-      )}
+      {draftNotice && <div className="mx-4 mt-4 sm:mx-6">{draftNotice}</div>}
 
       {/* Panels stay mounted so field values survive a step switch. */}
             <div id="pub-panel-basic" role="tabpanel" aria-labelledby="pub-tab-basic" tabIndex={-1} hidden={activeStep !== "basic"} className="space-y-8">
-              {!isEdit && doiStepOpen && <DoiStart onApply={applyFromDoi} onSkip={() => setDoiStepOpen(false)} />}
-              {!isEdit && !doiStepOpen && !prefilledFrom && (
+              {!isEdit && !prefilledFrom && (
                 <button
                   type="button"
                   className="text-sm font-medium text-brand underline-offset-2 hover:underline"
-                  onClick={() => setDoiStepOpen(true)}
+                  onClick={() => showForm(false)}
                 >
                   Fill from a DOI instead
                 </button>
@@ -1768,5 +1759,7 @@ export default function PublicationForm({
         }}
       />
     </FormShell>
+    </div>
+    </>
   );
 }
