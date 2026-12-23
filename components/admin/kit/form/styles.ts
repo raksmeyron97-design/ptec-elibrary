@@ -69,3 +69,20 @@ export const FIELD_FULL_CLASS = "sm:col-span-2";
 /** Dashed dropzone frame, shared by cover, avatar, logo and favicon pickers. */
 export const DROPZONE_CLASS =
   "focus-field flex w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-divider bg-paper/40 p-8 text-center transition-all duration-200 hover:border-admin-accent/50 hover:bg-admin-accent-soft/40";
+
+/* ── Button recipes ─────────────────────────────────────────────────────────
+   Exported as class strings rather than components so a caller can put them on
+   a <button type="submit">, an <a>, or a next/link without this module having
+   to model every element. They live in this file, which has no "use client",
+   so a server page can use them too. All three carry .focus-field: the admin panel's
+   focus ring comes from the token system (docs/ACCESSIBILITY-FOCUS.md), never
+   from a hand-written ring utility. */
+
+export const BTN_PRIMARY =
+  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-admin-accent px-5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-admin-accent-hover disabled:cursor-not-allowed disabled:opacity-60";
+
+export const BTN_SECONDARY =
+  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-divider bg-bg-surface px-5 text-sm font-semibold text-text-body shadow-sm transition-all duration-200 hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60";
+
+export const BTN_DANGER =
+  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold text-danger transition-all duration-200 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60";

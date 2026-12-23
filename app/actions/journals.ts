@@ -79,25 +79,27 @@ export type AdminJournalRow = Journal & { articleCount: number; issueCount: numb
 
 export async function listJournalsForAdmin(): Promise<{ data: AdminJournalRow[]; error: string | null }> {
   const { supabase } = await requirePermission("publications", "read");
-  const [first, articles] = await Promise.all([
+  const [first, articles, issues] = await Promise.all([
     supabase.from("journals").select(JOURNAL_SELECT).order("title"),
-    supabase.from("publications").select("journal_id, issue_id").not("journal_id", "is", null),
+    supabase.from("publications").select("journal_id").not("journal_id", "is", null),
+    supabase.from("journal_issues").select("journal_id"),
   ]);
   const journals = isMissingColumn(first.error)
     ? await supabase.from("journals").select(JOURNAL_SELECT_BASE).order("title")
     : first;
   if (journals.error) return { data: [], error: journals.error.message };
-  const counts = new Map<string, { a: number; i: Set<string> }>();
-  for (const r of (articles.data ?? []) as { journal_id: string; issue_id: string | null }[]) {
-    const c = counts.get(r.journal_id) ?? { a: 0, i: new Set<string>() };
-    c.a += 1;
-    if (r.issue_id) c.i.add(r.issue_id);
-    counts.set(r.journal_id, c);
-  }
+  const tally = (rows: { journal_id: string }[] | null) => {
+    const counts = new Map<string, number>();
+    for (const r of rows ?? []) counts.set(r.journal_id, (counts.get(r.journal_id) ?? 0) + 1);
+    return counts;
+  };
+  const articleCounts = tally(articles.data);
+  // Every issue the journal has, as its "Issues and contents" tab lists them.
+  const issueCounts = tally(issues.data);
   return {
     data: (journals.data ?? []).map((row) => {
       const j = mapRowToJournal(row);
-      return { ...j, articleCount: counts.get(j.id)?.a ?? 0, issueCount: counts.get(j.id)?.i.size ?? 0 };
+      return { ...j, articleCount: articleCounts.get(j.id) ?? 0, issueCount: issueCounts.get(j.id) ?? 0 };
     }),
     error: null,
   };
@@ -126,21 +128,30 @@ export type AdminIssueArticle = {
   publication_date: string | null;
   issue_position: number | null;
   is_published: boolean;
+  article_type: string | null;
 };
 
 export type AdminJournalDetail = {
   journal: Journal;
+  /**
+   * "Share with the national website" (0190). Beside the journal, not on it:
+   * the public pages share the `Journal` type and must not carry a setting
+   * that means nothing to a reader. Null when it could not be read (0190 has
+   * not reached this database, or the read failed): the form then leaves the
+   * switch out and does not send it, so a save never turns it off by accident.
+   */
+  shareNational: boolean | null;
   volumes: JournalVolume[];
   issues: (JournalIssue & { articleCount: number; articles: AdminIssueArticle[] })[];
   /** Published articles in the journal — the readiness panel's indexing rule. */
   publishedArticleCount: number;
 };
 
-const ADMIN_ARTICLE_COLUMNS = "id, slug, title, issue_id, page_start, page_end, article_no, publication_date, is_published";
+const ADMIN_ARTICLE_COLUMNS = "id, slug, title, issue_id, page_start, page_end, article_no, publication_date, is_published, article_type";
 
 export async function getJournalForAdmin(id: string): Promise<AdminJournalDetail | null> {
   const { supabase } = await requirePermission("publications", "read");
-  const [first, volumes, issues, articlesFirst] = await Promise.all([
+  const [first, volumes, issues, articlesFirst, share] = await Promise.all([
     supabase.from("journals").select(JOURNAL_SELECT).eq("id", id).maybeSingle(),
     supabase.from("journal_volumes").select(VOLUME_SELECT).eq("journal_id", id),
     supabase
@@ -148,6 +159,9 @@ export async function getJournalForAdmin(id: string): Promise<AdminJournalDetail
       .select(`${ISSUE_SELECT}, journal_volumes!journal_issues_volume_in_journal(${VOLUME_SELECT})`)
       .eq("journal_id", id),
     supabase.from("publications").select(`${ADMIN_ARTICLE_COLUMNS}, issue_position`).eq("journal_id", id),
+    // On its own: a database without 0190 (the deploy window) must lose this
+    // switch, not the 0166 profile the read above carries.
+    supabase.from("journals").select("share_national").eq("id", id).maybeSingle(),
   ]);
   const journal = isMissingColumn(first.error)
     ? await supabase.from("journals").select(JOURNAL_SELECT_BASE).eq("id", id).maybeSingle()
@@ -171,6 +185,7 @@ export async function getJournalForAdmin(id: string): Promise<AdminJournalDetail
   }
   return {
     journal: mapRowToJournal(journal.data),
+    shareNational: typeof share.data?.share_national === "boolean" ? share.data.share_national : null,
     volumes: (volumes.data ?? []).map(mapRowToVolume),
     issues: (issues.data ?? [])
       .map(mapRowToIssue)
@@ -191,6 +206,10 @@ export type MappingReportRow = {
   volume: string | null;
   issue_no: string | null;
   mapping_status: JournalMappingStatus;
+  /** The article's title; its slug when the title could not be read. */
+  title: string;
+  /** The journal the article is linked to, when it is linked. */
+  journal_title: string | null;
 };
 
 /** journal_mapping_report (0148) — every article that is NOT cleanly mapped, plus the totals. */
@@ -202,17 +221,33 @@ export async function getJournalMappingReport(): Promise<{
   const { supabase } = await requirePermission("publications", "read");
   const { data, error } = await supabase
     .from("journal_mapping_report")
-    .select("id, slug, is_published, journal_name, volume, issue_no, mapping_status");
+    .select("id, slug, is_published, journal_name, volume, issue_no, journal_id, mapping_status");
   const counts: Record<JournalMappingStatus, number> = {
     mapped: 0, partial: 0, invalid: 0, ambiguous: 0, unmapped: 0, no_journal: 0,
   };
   if (error) return { counts, problems: [], error: error.message };
-  const rows = (data ?? []) as MappingReportRow[];
+  const rows = (data ?? []) as (Omit<MappingReportRow, "title" | "journal_title"> & { journal_id: string | null })[];
   for (const r of rows) counts[r.mapping_status] = (counts[r.mapping_status] ?? 0) + 1;
+  const wrong = rows.filter((r) => r.mapping_status !== "mapped" && r.mapping_status !== "no_journal");
+  // The view carries no titles, and a librarian knows an article by its title.
+  const titles = new Map<string, string>();
+  const journalTitles = new Map<string, string>();
+  if (wrong.length > 0) {
+    const [articles, journals] = await Promise.all([
+      supabase.from("publications").select("id, title").in("id", wrong.map((r) => r.id)),
+      supabase.from("journals").select("id, title"),
+    ]);
+    for (const a of (articles.data ?? []) as { id: string; title: string }[]) titles.set(a.id, a.title);
+    for (const j of (journals.data ?? []) as { id: string; title: string }[]) journalTitles.set(j.id, j.title);
+  }
   return {
     counts,
-    problems: rows
-      .filter((r) => r.mapping_status !== "mapped" && r.mapping_status !== "no_journal")
+    problems: wrong
+      .map(({ journal_id, ...r }) => ({
+        ...r,
+        title: titles.get(r.id) || r.slug,
+        journal_title: (journal_id && journalTitles.get(journal_id)) || null,
+      }))
       .sort((a, b) => (a.journal_name ?? "").localeCompare(b.journal_name ?? "") || a.slug.localeCompare(b.slug)),
     error: null,
   };
@@ -254,6 +289,8 @@ export type JournalInput = {
   author_guidelines_url?: string | null;
   editorial_board_url?: string | null;
   metadata_source?: string | null;
+  /** 0190. Left out of the write entirely when a caller does not state it. */
+  share_national?: boolean;
 };
 
 /** The 0166 column names, for writing a row to a database that predates them. */
@@ -313,6 +350,7 @@ function normalizeInput(input: JournalInput): { row: Record<string, unknown> } |
       is_published: !!input.is_published,
       is_indexable: !!input.is_indexable,
       ...profile,
+      ...(input.share_national === undefined ? {} : { share_national: input.share_national === true }),
     },
   };
 }
@@ -402,12 +440,20 @@ export async function updateJournal(id: string, input: JournalInput): Promise<Re
   const normalized = normalizeInput(input);
   if ("error" in normalized) return { ok: false, error: normalized.error };
   const { data: before } = await supabase.from("journals").select("slug").eq("id", id).maybeSingle();
-  let { data, error } = await supabase.from("journals").update(normalized.row).eq("id", id).select("id, slug");
+  let row = normalized.row;
+  let { data, error } = await supabase.from("journals").update(row).eq("id", id).select("id, slug");
+  if (isMissingColumn(error) && "share_national" in row) {
+    // Before 0190 lands: a switch that is off loses nothing by being left
+    // out; one that is on cannot be kept, so say so instead of dropping it.
+    if (row.share_national === true) return { ok: false, error: "errorSchemaPending" };
+    row = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "share_national"));
+    ({ data, error } = await supabase.from("journals").update(row).eq("id", id).select("id, slug"));
+  }
   if (isMissingColumn(error)) {
     // Before 0166 lands: save what this database can hold, but only when the
     // librarian set none of the new fields — otherwise say why it failed.
-    if (profileWriteError(normalized.row) !== "errorSchemaPending") {
-      ({ data, error } = await supabase.from("journals").update(withoutProfile(normalized.row)).eq("id", id).select("id, slug"));
+    if (profileWriteError(row) !== "errorSchemaPending") {
+      ({ data, error } = await supabase.from("journals").update(withoutProfile(row)).eq("id", id).select("id, slug"));
     } else {
       return { ok: false, error: "errorSchemaPending" };
     }

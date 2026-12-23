@@ -37,6 +37,8 @@ export type JournalLookupResult = {
   /** Registries that could not be reached (timeout, 5xx) — not the same as "no record". */
   unavailable: LookupSource[];
   suggestion: JournalSuggestion;
+  /** Which registry each suggested value came from. */
+  origins: Partial<Record<keyof JournalSuggestion, LookupSource>>;
 };
 
 /**
@@ -166,6 +168,19 @@ export function mergeSuggestions(
   if (portal?.country) out.country = portal.country;
   if (crossref?.subjects?.length) out.subjects = crossref.subjects;
   return out;
+}
+
+/** Which registry each merged value came from: Crossref wins wherever both state one. */
+export function suggestionOrigins(
+  merged: JournalSuggestion,
+  crossref: JournalSuggestion | null,
+): Partial<Record<keyof JournalSuggestion, LookupSource>> {
+  return Object.fromEntries(
+    (Object.keys(merged) as (keyof JournalSuggestion)[]).map((k) => [
+      k,
+      crossref?.[k] !== undefined ? "crossref" : "issn_portal",
+    ]),
+  );
 }
 
 /** The suggested fields that differ from what the form holds now — what the librarian is asked about. */

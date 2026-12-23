@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
 
 import {
   reorderIssueArticles,
@@ -12,23 +12,49 @@ import {
   updateJournalVolume,
   type AdminIssueArticle,
 } from "@/app/actions/journals";
-import { StatusBadge, useToast } from "@/components/admin/kit";
-import { BTN_PRIMARY, BTN_SECONDARY, ButtonBusy, Field, Switch, TEXTAREA_CLASS } from "@/components/admin/kit/form";
+import { useToast } from "@/components/admin/kit";
+import { ButtonBusy, Field, Switch, TEXTAREA_CLASS, useDirtyGuard } from "@/components/admin/kit/form";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
-import { issueLabel, titleRestatesNumbering, type JournalIssue, type JournalVolume } from "@/lib/journals/types";
+import {
+  formatJournalDate,
+  issueHeading,
+  issueLabel,
+  issueYear,
+  titleRestatesNumbering,
+  type Journal,
+  type JournalIssue,
+  type JournalVolume,
+} from "@/lib/journals/types";
+import { issuePath } from "@/lib/journals/urls";
 import CoverPicker, { uploadJournalCover, type CoverValue } from "./CoverPicker";
+import { SaveBar } from "./FormParts";
+import { StatusDot } from "./PageParts";
+import { LINK, MUTED, PANEL, PRIMARY, SECONDARY, SECTION_TITLE } from "./styles";
 
 type IssueRow = JournalIssue & { articleCount: number; articles: AdminIssueArticle[] };
 
+const ARTICLE_TYPES = ["article", "review", "account", "editorial"] as const;
+const articleType = (v: string | null) => ARTICLE_TYPES.find((type) => type === v);
+
 /**
- * Volumes and issues, grouped as readers meet them. Numbers are NOT editable
- * here — they come from the articles (0148 finds or creates the issue an
- * article names), and renumbering one would silently move every article in
- * it. Everything an issue page shows is editable: label, titles, date,
- * descriptions, cover, special-issue flag, visibility — and the order of its
- * table of contents.
+ * Volumes and issues: the list on the left, the chosen issue on the right, and
+ * each issue at an address of its own (`?tab=issues&issue=<id>`). Numbers are
+ * NOT editable here. They come from the articles (0148 finds or creates the
+ * issue an article names), and renumbering one would silently move every
+ * article in it.
  */
-export default function IssuesEditor({ volumes, issues }: { volumes: JournalVolume[]; issues: IssueRow[] }) {
+export default function IssuesEditor({
+  journal,
+  volumes,
+  issues,
+  issueId,
+}: {
+  journal: Pick<Journal, "id" | "slug" | "is_published">;
+  volumes: JournalVolume[];
+  issues: IssueRow[];
+  /** From the address; the newest issue when it names none of this journal's. */
+  issueId?: string;
+}) {
   const t = useTranslations("adminJournals");
   const canEdit = useCan("journals.edit");
 
@@ -46,47 +72,86 @@ export default function IssuesEditor({ volumes, issues }: { volumes: JournalVolu
     return loose.length > 0 ? [...sorted, { volume: null, issues: loose }] : sorted;
   }, [volumes, issues]);
 
-  return (
-    <section aria-labelledby="journal-issues" className="max-w-5xl space-y-6">
-      <div>
-        <h2 id="journal-issues" className="text-base font-semibold text-text-heading">{t("issuesHeading")}</h2>
-        <p className="mt-1 text-sm text-text-muted">{t("issuesHint")}</p>
-      </div>
+  if (groups.length === 0) {
+    return (
+      <p className={`${PANEL} p-6 ${MUTED}`}>
+        {t("noIssuesYet")} {t("issuesAuto")}
+      </p>
+    );
+  }
 
-      {issues.length === 0 && volumes.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-divider bg-bg-surface p-5 text-sm text-text-muted">{t("noIssuesYet")}</p>
-      ) : (
-        groups.map((g) => (
-          <div key={g.volume?.id ?? "none"} className="rounded-2xl border border-divider bg-bg-surface">
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-divider px-5 py-3">
-              <h3 className="text-sm font-semibold text-text-heading">
-                {g.volume ? `${t("issueVolume")} ${g.volume.volume_number}` : t("issuesHeading")}
-              </h3>
-              {g.volume && <VolumeYear volume={g.volume} canEdit={canEdit} />}
-            </div>
-            {g.issues.length === 0 ? (
-              <p className="px-5 py-4 text-sm text-text-muted">{t("noIssuesYet")}</p>
-            ) : (
-              <ul className="divide-y divide-divider">
-                {g.issues.map((issue) => (
-                  <IssueItem key={issue.id} issue={issue} canEdit={canEdit} />
-                ))}
-              </ul>
-            )}
+  const chosen = issues.find((i) => i.id === issueId) ?? groups.find((g) => g.issues.length > 0)?.issues[0];
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[260px_minmax(0,1fr)] xl:items-start">
+      <nav aria-label={t("issuesNav")} className={`${PANEL} py-2`}>
+        {groups.map(({ volume, issues: rows }) => (
+          <div key={volume?.id ?? "none"} className="py-2">
+            <h2 className="px-4 pb-1 text-[13px] font-semibold leading-6 text-text-muted">
+              {volume ? [t("issueVolumeN", { volume: volume.volume_number }), volume.year].filter(Boolean).join(" · ") : t("issueNoVolume")}
+            </h2>
+            {rows.length === 0 && volume && <EmptyVolume volume={volume} canEdit={canEdit} />}
+            <ul>
+              {rows.map((i) => {
+                const current = i.id === chosen?.id;
+                return (
+                  <li key={i.id}>
+                    <Link
+                      href={`/admin/journals/${journal.id}?tab=issues&issue=${i.id}`}
+                      scroll={false}
+                      aria-current={current ? "true" : undefined}
+                      className={`focus-field focus-inset flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm ${
+                        current ? "bg-admin-accent-soft font-semibold text-admin-accent-text" : "text-text-heading hover:bg-paper"
+                      }`}
+                    >
+                      <IssueName issue={i} />
+                      <span className="shrink-0 font-normal text-text-muted">
+                        {!i.is_published && <>{t("draft")} · </>}
+                        {t("articleCount", { count: i.articleCount })}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        ))
+        ))}
+        <p className={`mx-4 mt-1 border-t border-divider py-3 text-[13px] leading-5 text-text-muted [&:lang(km)]:leading-[1.75]`}>{t("issuesAuto")}</p>
+      </nav>
+
+      {chosen && (
+        // A new issue, or a different set of articles in the same one, starts
+        // the form again: an order can only be saved for the articles it lists.
+        <IssueForm
+          key={`${chosen.id}|${chosen.articles.map((a) => a.id).sort().join()}`}
+          issue={chosen}
+          journal={journal}
+          canEdit={canEdit}
+        />
       )}
-    </section>
+    </div>
   );
 }
 
-function VolumeYear({ volume, canEdit }: { volume: JournalVolume; canEdit: boolean }) {
+/** "Number 2" under its volume, or the issue's own label or title when it has no number. */
+function IssueName({ issue }: { issue: IssueRow }) {
+  const t = useTranslations("adminJournals");
+  const locale = useLocale();
+  return (
+    <span className="min-w-0 break-words">
+      {!issue.issue_label && issue.issue_number ? t("issueNumberN", { number: issue.issue_number }) : issueLabel(issue, locale)}
+    </span>
+  );
+}
+
+/** A volume no issue names yet: its year is all there is to set. */
+function EmptyVolume({ volume, canEdit }: { volume: JournalVolume; canEdit: boolean }) {
   const t = useTranslations("adminJournals");
   const toast = useToast();
   const router = useRouter();
-  const [year, setYear] = useState(volume.year ? String(volume.year) : "");
+  const stored = volume.year ? String(volume.year) : "";
+  const [year, setYear] = useState(stored);
   const [busy, setBusy] = useState(false);
-  const dirty = year !== (volume.year ? String(volume.year) : "");
 
   async function save() {
     setBusy(true);
@@ -98,35 +163,28 @@ function VolumeYear({ volume, canEdit }: { volume: JournalVolume; canEdit: boole
   }
 
   return (
-    <div className="flex items-end gap-2">
-      <Field label={t("volumeYearField", { volume: volume.volume_number })}>
-        {(p) => (
-          <input
-            {...p}
-            inputMode="numeric"
-            className={`${p.className} h-9 w-24`}
-            value={year}
-            placeholder="YYYY"
-            disabled={!canEdit}
-            onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
-          />
-        )}
-      </Field>
-      {canEdit && dirty && (
-        <button type="button" className={BTN_SECONDARY} disabled={busy} onClick={save}>
-          {busy ? <ButtonBusy label={t("saving")} /> : t("saveIssue")}
-        </button>
+    <div className="space-y-2 px-4 pb-1">
+      <p className="text-sm text-text-muted">{t("noIssuesYet")}</p>
+      {canEdit && (
+        <div className="flex items-end gap-2">
+          <Field label={t("volumeYearField", { volume: volume.volume_number })}>
+            {(p) => <input {...p} inputMode="numeric" value={year} disabled={busy} onChange={(e) => setYear(digits(e.target.value))} />}
+          </Field>
+          {year !== stored && (
+            <button type="button" className={SECONDARY.replace("h-12 sm:h-11", "h-11")} disabled={busy} onClick={save}>
+              {busy ? <ButtonBusy label={t("saving")} /> : t("saveChanges")}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-function IssueItem({ issue, canEdit }: { issue: IssueRow; canEdit: boolean }) {
-  const t = useTranslations("adminJournals");
-  const locale = useLocale();
-  const toast = useToast();
-  const router = useRouter();
-  const initial = {
+const digits = (v: string) => v.replace(/\D/g, "").slice(0, 4);
+
+function toState(issue: IssueRow) {
+  return {
     title: issue.title ?? "",
     title_km: issue.title_km ?? "",
     issue_label: issue.issue_label ?? "",
@@ -135,17 +193,72 @@ function IssueItem({ issue, canEdit }: { issue: IssueRow; canEdit: boolean }) {
     description_km: issue.description_km ?? "",
     is_special_issue: issue.is_special_issue,
     is_published: issue.is_published,
+    volume_year: issue.volume?.year ? String(issue.volume.year) : "",
+    order: issue.articles.map((a) => a.id),
   };
-  const [form, setForm] = useState(initial);
-  const [cover, setCover] = useState<CoverValue>({ url: issue.cover_url, file: null });
-  const [phase, setPhase] = useState<"idle" | "uploading" | "saving">("idle");
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial) || !!cover.file || cover.url !== issue.cover_url;
-  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const restates =
-    !!form.title.trim() && titleRestatesNumbering(form.title, issue.volume?.volume_number, issue.issue_number);
-  const disabled = !canEdit || phase !== "idle";
+}
+type IssueState = ReturnType<typeof toState>;
 
-  async function save() {
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The chosen issue as one draft with one Save: its contents order, its details
+ * and its volume's year. Only the parts that changed are sent, and each part
+ * that saved counts as saved even when a later one is refused.
+ */
+function IssueForm({
+  issue,
+  journal,
+  canEdit,
+}: {
+  issue: IssueRow;
+  journal: Pick<Journal, "slug" | "is_published">;
+  canEdit: boolean;
+}) {
+  const t = useTranslations("adminJournals");
+  const locale = useLocale();
+  const toast = useToast();
+  const router = useRouter();
+  const [saved, setSaved] = useState<IssueState>(() => toState(issue));
+  const [form, setForm] = useState(saved);
+  const [cover, setCover] = useState<CoverValue>({ url: issue.cover_url, file: null });
+  const [savedCover, setSavedCover] = useState(issue.cover_url);
+  const [phase, setPhase] = useState<"idle" | "uploading" | "saving">("idle");
+  const [announce, setAnnounce] = useState("");
+
+  const coverDirty = !!cover.file || cover.url !== savedCover;
+  const dirty = coverDirty || !same(form, saved);
+  useDirtyGuard(dirty);
+  const disabled = !canEdit || phase !== "idle";
+  const set = <K extends keyof IssueState>(k: K, v: IssueState[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  const byId = new Map(issue.articles.map((a) => [a.id, a]));
+  const rows = form.order.map((id) => byId.get(id)).filter((a): a is AdminIssueArticle => !!a);
+  const volume = issue.volume ?? null;
+  const heading = issueHeading({ ...issue, published_date: null, volume: volume && { ...volume, year: null } }, locale);
+  const restates = !!form.title.trim() && titleRestatesNumbering(form.title, volume?.volume_number, issue.issue_number);
+  const date = formatJournalDate(issue.published_date, locale);
+  // The issue has a public page only with a published article in it (journal_issues_public).
+  const isPublic = journal.is_published && issue.is_published && issue.articles.some((a) => a.is_published);
+
+  function move(index: number, delta: -1 | 1) {
+    const target = index + delta;
+    if (target < 0 || target >= rows.length) return;
+    const order = form.order.slice();
+    const [id] = order.splice(index, 1);
+    order.splice(target, 0, id);
+    set("order", order);
+    setAnnounce(t("movedAnnounce", { title: rows[index].title, position: target + 1 }));
+    // Focus follows the moved row; at either end the button just used is off, so its pair takes over.
+    const pressed = delta < 0 ? "up" : "down";
+    const atEnd = delta < 0 ? target === 0 : target === rows.length - 1;
+    const button = atEnd ? (pressed === "up" ? "down" : "up") : pressed;
+    requestAnimationFrame(() => document.getElementById(`toc-${id}-${button}`)?.focus());
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (disabled || !dirty) return;
     let coverUrl = cover.url;
     if (cover.file) {
       setPhase("uploading");
@@ -153,190 +266,250 @@ function IssueItem({ issue, canEdit }: { issue: IssueRow; canEdit: boolean }) {
         coverUrl = await uploadJournalCover(cover.file);
       } catch (err) {
         setPhase("idle");
-        return toast.error(t("errorCoverUpload", { message: err instanceof Error ? err.message : String(err) }));
+        toast.error(t("errorCoverUpload", { message: err instanceof Error ? err.message : String(err) }));
+        return;
       }
+      // Kept, so a retry after a refused save does not upload it again.
+      setCover({ url: coverUrl, file: null });
     }
     setPhase("saving");
-    const res = await updateJournalIssue(issue.id, { ...form, cover_url: coverUrl });
-    setPhase("idle");
-    if (!res.ok) {
-      if (cover.file) setCover({ url: coverUrl, file: null });
-      return toast.error(t(res.error));
+
+    const { order, volume_year, ...details } = form;
+    const { order: savedOrder, volume_year: savedYear, ...savedDetails } = saved;
+    const steps: { run: () => Promise<{ ok: true } | { ok: false; error: Parameters<typeof t>[0] }>; done: () => void }[] = [];
+    if (!same(order, savedOrder)) {
+      steps.push({ run: () => reorderIssueArticles(issue.id, order), done: () => setSaved((s) => ({ ...s, order })) });
     }
-    setCover({ url: coverUrl, file: null });
-    toast.success(t("saved"));
+    if (coverUrl !== savedCover || !same(details, savedDetails)) {
+      steps.push({
+        run: () => updateJournalIssue(issue.id, { ...details, cover_url: coverUrl }),
+        done: () => {
+          setSaved((s) => ({ ...s, ...details }));
+          setSavedCover(coverUrl);
+        },
+      });
+    }
+    if (volume && volume_year !== savedYear) {
+      steps.push({
+        run: () => updateJournalVolume(volume.id, { year: volume_year ? Number(volume_year) : null, label: volume.label }),
+        done: () => setSaved((s) => ({ ...s, volume_year })),
+      });
+    }
+    let failed: Parameters<typeof t>[0] | null = null;
+    for (const step of steps) {
+      const res = await step.run();
+      if (!res.ok) {
+        failed = res.error;
+        break;
+      }
+      step.done();
+    }
+    setPhase("idle");
+    if (failed) toast.error(t(failed));
+    else toast.success(t("issueSaved"));
     router.refresh();
   }
 
-  const label = issueLabel(issue, locale);
-  // What the label field falls back to: the label built from the numbers alone.
-  const numberedLabel = issueLabel({ ...issue, issue_label: null }, locale);
+  function discard() {
+    setForm(saved);
+    setCover({ url: savedCover, file: null });
+    setAnnounce("");
+  }
+
+  const tag = (l: "en" | "km", label: string) => ({
+    label: (
+      <>
+        {label}
+        <span className="sr-only"> ({l === "en" ? t("english") : t("khmer")})</span>
+      </>
+    ),
+    labelSuffix: (
+      <span className="text-[13px] text-text-muted" lang={l} aria-hidden="true">
+        {l === "en" ? t("english") : t("khmer")}
+      </span>
+    ),
+  });
+  const moveButton =
+    "focus-field inline-flex h-11 w-11 items-center justify-center rounded-lg border border-divider text-text-body hover:text-admin-accent-text disabled:opacity-40";
 
   return (
-    <li>
-      <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3 hover:bg-paper/60 [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-transform group-open:rotate-90" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="font-semibold text-text-heading">{label}</span>
-            <span className="ml-2 text-xs text-text-muted">
-              {[issue.published_date, t("unmatchedCount", { count: issue.articleCount })].filter(Boolean).join(" · ")}
-            </span>
-          </span>
-          {issue.is_special_issue && <StatusBadge tone="info">{t("issueSpecial")}</StatusBadge>}
-          <StatusBadge tone={issue.is_published ? "success" : "neutral"}>
-            {issue.is_published ? t("issuePublished") : t("draft")}
-          </StatusBadge>
-        </summary>
+    <form onSubmit={save} noValidate className="min-w-0">
+      <div className={PANEL}>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5">
+          <div className="min-w-0">
+            <h2 className={`${SECTION_TITLE} text-xl`}>{heading}</h2>
+            <p className={`mt-0.5 ${MUTED}`}>
+              {[issueYear(issue), date && t("onlineDate", { date })].filter(Boolean).join(" · ")}
+              {isPublic && (
+                <>
+                  {(issueYear(issue) || date) && " · "}
+                  <a
+                    href={issuePath(journal.slug, issue.slug)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${LINK} inline-flex items-center gap-1.5`}
+                  >
+                    {t("viewPage")}
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sr-only">({t("newTab")})</span>
+                  </a>
+                </>
+              )}
+            </p>
+          </div>
+          <div className="min-w-36">
+            <Switch
+              variant="row"
+              checked={form.is_published}
+              onChange={(v) => set("is_published", v)}
+              label={t("published")}
+              disabled={disabled}
+            />
+          </div>
+        </div>
 
-        <div className="grid gap-6 border-t border-divider bg-paper/30 px-5 py-5 lg:grid-cols-2">
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t("issueDate")}>
-                {(p) => <input {...p} type="date" value={form.published_date} disabled={disabled} onChange={(e) => set("published_date", e.target.value)} />}
-              </Field>
-              <Field label={t("issueLabelField")} hint={t("issueLabelHint", { label: numberedLabel })}>
-                {(p) => <input {...p} value={form.issue_label} disabled={disabled} onChange={(e) => set("issue_label", e.target.value)} />}
-              </Field>
-            </div>
-            <Field label={t("issueTitle")} hint={restates ? t("issueTitleRestates") : undefined}>
-              {(p) => <input {...p} value={form.title} disabled={disabled} onChange={(e) => set("title", e.target.value)} />}
+        <section aria-labelledby="issue-contents" className="border-t border-divider">
+          <div className="px-5 py-4">
+            <h3 id="issue-contents" className={SECTION_TITLE}>
+              {t("tocHeading")}
+            </h3>
+            <p className={`mt-0.5 ${MUTED}`}>{t("tocHint")}</p>
+            <p className="sr-only" aria-live="polite">
+              {announce}
+            </p>
+          </div>
+          {rows.length === 0 ? (
+            <p className={`border-t border-divider px-5 py-4 ${MUTED}`}>{t("noArticlesInIssue")}</p>
+          ) : (
+            <ol className="divide-y divide-divider border-t border-divider">
+              {rows.map((a, i) => {
+                const type = articleType(a.article_type);
+                const pages = a.page_start ? (a.page_end ? `${a.page_start}–${a.page_end}` : a.page_start) : null;
+                return (
+                  <li key={a.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3.5 text-sm sm:flex-nowrap">
+                    <span className="w-5 shrink-0 leading-6 tabular-nums text-text-muted" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 basis-[calc(100%-2.25rem)] sm:basis-0">
+                      <Link
+                        href={`/admin/publications/edit/${a.id}`}
+                        className="focus-field break-words rounded-sm font-medium leading-6 text-text-heading underline-offset-2 hover:text-admin-accent-text hover:underline"
+                      >
+                        {a.title}
+                      </Link>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] leading-6 text-text-muted">
+                        {type && <span>{t(`articleType.${type}`)}</span>}
+                        {!a.is_published && <StatusDot on={false} label={t("draftArticle")} />}
+                      </span>
+                    </span>
+                    {pages && (
+                      <span className="ml-9 shrink-0 leading-6 tabular-nums text-text-body sm:ml-0">
+                        <span className="sr-only">{t("pagesShort", { range: pages })}</span>
+                        <span aria-hidden="true">{pages}</span>
+                      </span>
+                    )}
+                    {canEdit && rows.length > 1 && (
+                      <span className="ml-auto flex shrink-0 gap-1.5">
+                        <button
+                          id={`toc-${a.id}-up`}
+                          type="button"
+                          className={moveButton}
+                          disabled={i === 0 || disabled}
+                          onClick={() => move(i, -1)}
+                          aria-label={`${t("moveUp")}: ${a.title}`}
+                        >
+                          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          id={`toc-${a.id}-down`}
+                          type="button"
+                          className={moveButton}
+                          disabled={i === rows.length - 1 || disabled}
+                          onClick={() => move(i, 1)}
+                          aria-label={`${t("moveDown")}: ${a.title}`}
+                        >
+                          <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+
+        <section aria-labelledby="issue-details" className="space-y-5 border-t border-divider px-5 py-5">
+          <h3 id="issue-details" className={SECTION_TITLE}>
+            {t("issueDetails")}
+          </h3>
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+            <Field label={t("issueDate")}>
+              {(p) => <input {...p} type="date" value={form.published_date} disabled={disabled} onChange={(e) => set("published_date", e.target.value)} />}
             </Field>
-            <Field label={t("issueTitleKm")}>
+            {volume && (
+              <Field label={t("volumeYear")} hint={t("volumeYearHint", { volume: volume.volume_number })}>
+                {(p) => (
+                  <input {...p} inputMode="numeric" value={form.volume_year} disabled={disabled} onChange={(e) => set("volume_year", digits(e.target.value))} />
+                )}
+              </Field>
+            )}
+            <Field {...tag("en", t("issueTitle"))} hint={restates ? t("issueTitleRestates") : t("issueTitleHint")}>
+              {(p) => <input {...p} lang="en" value={form.title} disabled={disabled} onChange={(e) => set("title", e.target.value)} />}
+            </Field>
+            <Field {...tag("km", t("issueTitle"))}>
               {(p) => <input {...p} lang="km" value={form.title_km} disabled={disabled} onChange={(e) => set("title_km", e.target.value)} />}
             </Field>
-            <Field label={t("issueDescription")}>
-              {(p) => <textarea {...p} rows={3} className={TEXTAREA_CLASS} value={form.description} disabled={disabled} onChange={(e) => set("description", e.target.value)} />}
-            </Field>
-            <Field label={t("issueDescriptionKm")}>
-              {(p) => <textarea {...p} rows={3} lang="km" className={TEXTAREA_CLASS} value={form.description_km} disabled={disabled} onChange={(e) => set("description_km", e.target.value)} />}
-            </Field>
-            <CoverPicker label={t("issueCover")} value={cover} onChange={setCover} disabled={disabled} />
-            <div className="space-y-3">
-              <Switch checked={form.is_special_issue} onChange={(v) => set("is_special_issue", v)} label={t("issueSpecial")} disabled={disabled} />
-              <Switch checked={form.is_published} onChange={(v) => set("is_published", v)} label={t("issuePublished")} disabled={disabled} />
-            </div>
-            {canEdit && (
-              <div className="flex justify-end">
-                <button type="button" className={BTN_PRIMARY} disabled={!dirty || phase !== "idle"} onClick={save}>
-                  {phase === "uploading" ? (
-                    <ButtonBusy label={t("uploadingCover")} />
-                  ) : phase === "saving" ? (
-                    <ButtonBusy label={t("saving")} />
-                  ) : (
-                    t("saveIssue")
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <IssueToc issueId={issue.id} articles={issue.articles} canEdit={canEdit} />
-        </div>
-      </details>
-    </li>
-  );
-}
-
-/**
- * The issue's table of contents as a DRAFT order with an explicit Save — the
- * Featured shelf's rule (0149): this publishes a public ordering, and a
- * mis-move is not undone by pressing the button again. Move up / Move down are
- * the mechanism; focus follows the moved row and a live region announces where
- * it landed. The server re-checks the set (set_issue_article_order refuses a
- * stale page with errorStale).
- */
-function IssueToc({ issueId, articles, canEdit }: { issueId: string; articles: AdminIssueArticle[]; canEdit: boolean }) {
-  const t = useTranslations("adminJournals");
-  const toast = useToast();
-  const router = useRouter();
-  const [order, setOrder] = useState(articles);
-  const [busy, setBusy] = useState(false);
-  const [announce, setAnnounce] = useState("");
-  const dirty = order.map((a) => a.id).join() !== articles.map((a) => a.id).join();
-
-  function move(index: number, delta: -1 | 1) {
-    const target = index + delta;
-    if (target < 0 || target >= order.length) return;
-    const next = order.slice();
-    const [item] = next.splice(index, 1);
-    next.splice(target, 0, item);
-    setOrder(next);
-    setAnnounce(t("movedAnnounce", { title: item.title, position: target + 1 }));
-    requestAnimationFrame(() => {
-      document.getElementById(`toc-${issueId}-${item.id}-${delta < 0 ? "up" : "down"}`)?.focus();
-    });
-  }
-
-  async function save() {
-    setBusy(true);
-    const res = await reorderIssueArticles(issueId, order.map((a) => a.id));
-    setBusy(false);
-    if (!res.ok) return toast.error(t(res.error));
-    toast.success(t("orderSaved"));
-    router.refresh();
-  }
-
-  return (
-    <div>
-      <h4 className="text-sm font-semibold text-text-heading">{t("tocHeading")}</h4>
-      <p className="mt-1 text-xs text-text-muted">{t("tocHint")}</p>
-      <p className="sr-only" aria-live="polite">{announce}</p>
-      {order.length === 0 ? (
-        <p className="mt-3 text-sm text-text-muted">{t("noArticlesInIssue")}</p>
-      ) : (
-        <ol className="mt-3 divide-y divide-divider rounded-xl border border-divider bg-bg-surface">
-          {order.map((a, i) => (
-            <li key={a.id} className="flex items-start gap-3 px-3 py-2.5">
-              <span className="mt-0.5 w-5 shrink-0 text-right text-xs tabular-nums text-text-muted">{i + 1}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium leading-snug text-text-heading">{a.title}</span>
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-text-muted">
-                  {a.page_start && <span>{t("pagesShort", { range: a.page_end ? `${a.page_start}–${a.page_end}` : a.page_start })}</span>}
-                  {!a.is_published && <StatusBadge tone="neutral">{t("draftArticle")}</StatusBadge>}
-                  <Link href={`/admin/publications/edit/${a.id}`} className="focus-field rounded font-medium text-brand hover:underline">
-                    {t("editArticle")}
-                  </Link>
-                </span>
-              </span>
-              {canEdit && order.length > 1 && (
-                <span className="flex shrink-0 gap-1">
-                  <button
-                    id={`toc-${issueId}-${a.id}-up`}
-                    type="button"
-                    className="focus-field inline-flex h-8 w-8 items-center justify-center rounded-md border border-divider text-text-muted hover:text-brand disabled:opacity-40"
-                    disabled={i === 0 || busy}
-                    onClick={() => move(i, -1)}
-                    aria-label={`${t("moveUp")}: ${a.title}`}
-                  >
-                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    id={`toc-${issueId}-${a.id}-down`}
-                    type="button"
-                    className="focus-field inline-flex h-8 w-8 items-center justify-center rounded-md border border-divider text-text-muted hover:text-brand disabled:opacity-40"
-                    disabled={i === order.length - 1 || busy}
-                    onClick={() => move(i, 1)}
-                    aria-label={`${t("moveDown")}: ${a.title}`}
-                  >
-                    <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </span>
+            <Field {...tag("en", t("fieldDescription"))}>
+              {(p) => (
+                <textarea {...p} rows={4} lang="en" className={TEXTAREA_CLASS} value={form.description} disabled={disabled} onChange={(e) => set("description", e.target.value)} />
               )}
-            </li>
-          ))}
-        </ol>
-      )}
-      {canEdit && dirty && (
-        <div className="mt-3 flex justify-end gap-2">
-          <button type="button" className={BTN_SECONDARY} disabled={busy} onClick={() => setOrder(articles)}>
-            {t("resetOrder")}
-          </button>
-          <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={save}>
-            {busy ? <ButtonBusy label={t("saving")} /> : t("saveOrder")}
-          </button>
+            </Field>
+            <Field {...tag("km", t("fieldDescription"))}>
+              {(p) => (
+                <textarea {...p} rows={4} lang="km" className={TEXTAREA_CLASS} value={form.description_km} disabled={disabled} onChange={(e) => set("description_km", e.target.value)} />
+              )}
+            </Field>
+            <Field
+              label={t("issueLabelField")}
+              hint={t("issueLabelHint", { label: issueLabel({ ...issue, issue_label: null }, locale) })}
+            >
+              {(p) => <input {...p} value={form.issue_label} disabled={disabled} onChange={(e) => set("issue_label", e.target.value)} />}
+            </Field>
+          </div>
+          <CoverPicker label={t("issueCover")} value={cover} onChange={setCover} disabled={disabled} />
+          <div className="border-t border-divider pt-4">
+            <Switch
+              variant="row"
+              checked={form.is_special_issue}
+              onChange={(v) => set("is_special_issue", v)}
+              label={t("issueSpecial")}
+              disabled={disabled}
+            />
+          </div>
+        </section>
+      </div>
+
+      {canEdit && (
+        <div className="sticky bottom-4 z-30 mt-5">
+          <SaveBar dirty={dirty}>
+            {dirty && (
+              <button type="button" className={SECONDARY} disabled={phase !== "idle"} onClick={discard}>
+                {t("discard")}
+              </button>
+            )}
+            <button type="submit" className={PRIMARY} disabled={!dirty || phase !== "idle"}>
+              {phase === "uploading" ? (
+                <ButtonBusy label={t("uploadingCover")} />
+              ) : phase === "saving" ? (
+                <ButtonBusy label={t("saving")} />
+              ) : (
+                t("saveIssue")
+              )}
+            </button>
+          </SaveBar>
         </div>
       )}
-    </div>
+    </form>
   );
 }
