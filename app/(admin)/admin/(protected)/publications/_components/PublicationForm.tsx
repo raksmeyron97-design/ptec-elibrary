@@ -938,6 +938,10 @@ export default function PublicationForm({
       description={pageDescription}
       headerActions={headerActions}
       contentKey={activeStep}
+      // Both are load-bearing: every uncontrolled field (volume, DOI, dates…)
+      // is read from this form element and marks the form unsaved through it.
+      formRef={formRef}
+      onFormChange={markDirty}
       onSubmit={(e) => {
         e.preventDefault();
         void handleSave();
