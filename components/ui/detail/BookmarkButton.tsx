@@ -20,6 +20,7 @@ export default function BookmarkButton({
   label,
   plain = false,
   iconLabel,
+  motion = false,
 }: {
   id: string;
   contentType: "thesis" | "publication";
@@ -35,10 +36,13 @@ export default function BookmarkButton({
    */
   plain?: boolean;
   iconLabel?: { save: string; remove: string };
+  /** The journal pages' motion: once the save is kept, the icon fills gold and swells once. */
+  motion?: boolean;
 }) {
   const t = useTranslations("resourceActions");
   const [saved, setSaved] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
 
   const isBookmarked = contentType === "thesis" ? isThesisBookmarked : isPublicationBookmarked;
   const toggleBookmark = contentType === "thesis" ? toggleThesisBookmark : togglePublicationBookmark;
@@ -60,7 +64,11 @@ export default function BookmarkButton({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        setSaved(toggleBookmark(id));
+        const next = toggleBookmark(id);
+        // Read back: a browser that refuses storage has kept nothing.
+        const kept = motion ? isBookmarked(id) : next;
+        setSaved(kept);
+        setJustSaved(kept);
         window.dispatchEvent(new CustomEvent(BOOKMARK_CHANGE_EVENT));
       }}
       aria-pressed={saved}
@@ -88,7 +96,11 @@ export default function BookmarkButton({
     >
       <Bookmark
         aria-hidden="true"
-        className={`h-4 w-4 shrink-0 transition-transform duration-200 ${saved ? "scale-110" : "scale-100"}`}
+        className={
+          motion
+            ? `h-4 w-4 shrink-0 ${saved ? "fill-accent" : ""} ${justSaved ? "jr-saved" : ""}`
+            : `h-4 w-4 shrink-0 transition-transform duration-200 ${saved ? "scale-110" : "scale-100"}`
+        }
         fill={saved ? "currentColor" : "none"}
         strokeWidth={2}
       />

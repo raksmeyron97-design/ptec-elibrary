@@ -311,12 +311,12 @@ export default async function JournalPage({ params }: PageProps) {
             </div>
             <JournalWebsiteButton href={website} locale={locale} note />
             <div className="mt-4 hidden lg:block">
-              <SectionNav variant="rail" items={sections} />
+              <SectionNav motion variant="rail" items={sections} />
             </div>
           </>
         }
       >
-        <SectionNav variant="tabs" items={sections} />
+        <SectionNav motion variant="tabs" items={sections} />
 
         {current && (
           <section id="journal-current" aria-labelledby="journal-current-heading" className={sectionClass("journal-current")}>

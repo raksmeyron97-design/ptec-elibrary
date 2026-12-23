@@ -14,7 +14,7 @@ export default function PublicationTables() {
         const captionId = `caption-${item.id}`;
         return (
           <li key={item.id}>
-            <figure>
+            <figure data-media={item.id}>
               <figcaption
                 id={captionId}
                 className="text-[15px] leading-[1.6] text-text-heading [&:lang(km)]:leading-[1.75]"

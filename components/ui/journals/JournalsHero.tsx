@@ -59,10 +59,10 @@ export default function JournalsHero({
           {t("titleLead")}
           <span className="text-gold-200">{t("titleKey")}</span>
         </h1>
-        <p className="mt-3 max-w-[600px] text-[17px] leading-[1.6] text-white/85 max-sm:hidden [&:lang(km)]:leading-[1.75]">
+        <p className="jr-hero-2 mt-3 max-w-[600px] text-[17px] leading-[1.6] text-white/85 max-sm:hidden [&:lang(km)]:leading-[1.75]">
           {t("intro")}
         </p>
-        <Form action={action} role="search" className={`mt-4 max-w-[772px] lg:mt-6 ${HERO_SEARCH_FRAME}`}>
+        <Form action={action} role="search" className={`jr-hero-3 mt-4 max-w-[772px] lg:mt-6 ${HERO_SEARCH_FRAME}`}>
           {kept.map(([name, value]) => (
             <input key={`${name}-${value}`} type="hidden" name={name} value={value} />
           ))}

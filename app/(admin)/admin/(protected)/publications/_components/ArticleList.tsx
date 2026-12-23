@@ -321,6 +321,7 @@ export default function ArticleList({
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="min-w-0 sm:flex-1 @4xl:w-52 @4xl:flex-none">
               <SearchableSelect
+                menuClassName="adm-menu"
                 name="status"
                 options={statusOptions}
                 value={filters.status}
@@ -335,6 +336,7 @@ export default function ArticleList({
             </div>
             <div className="min-w-0 sm:flex-1 @4xl:w-44 @4xl:flex-none">
               <SearchableSelect
+                menuClassName="adm-menu"
                 name="type"
                 options={typeOptions}
                 value={filters.type}

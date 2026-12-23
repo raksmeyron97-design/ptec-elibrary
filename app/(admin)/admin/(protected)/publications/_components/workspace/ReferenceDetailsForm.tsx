@@ -73,6 +73,7 @@ export default function ReferenceDetailsForm({
   const choice = (key: "type" | "thesisKind", label: string, value: string, options: { value: string; label: string }[]) => (
     <Field label={label} htmlFor={`${id}-${key}`}>
       <SearchableSelect
+        menuClassName="adm-menu"
         id={`${id}-${key}`}
         name={`${id}-${key}`}
         options={options}

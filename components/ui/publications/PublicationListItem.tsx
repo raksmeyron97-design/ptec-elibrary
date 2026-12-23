@@ -75,7 +75,7 @@ export default function PublicationListItem({
         <Link
           href={articlePath(publication.slug)}
           prefetch={false}
-          className="focus-field rounded-sm text-brand underline-offset-[3px] hover:underline"
+          className="jr-title focus-field rounded-sm text-brand"
         >
           {publication.title}
         </Link>

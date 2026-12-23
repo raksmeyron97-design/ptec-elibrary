@@ -1,0 +1,18 @@
+@media (prefers-reduced-motion:no-preference){
+section[aria-labelledby=t] h1{animation:mv 420ms cubic-bezier(.22,1,.36,1) backwards}
+section[aria-labelledby=t] h1+p,section[aria-labelledby=t] h1~form{animation:rise 420ms cubic-bezier(.22,1,.36,1) 70ms backwards}
+section[aria-labelledby=t] h1~form{animation-delay:140ms}
+section[aria-labelledby=t]>img{animation:settle 1400ms cubic-bezier(.22,1,.36,1) backwards}
+div:has(>ul[role=listbox]){animation:pop 140ms cubic-bezier(.22,1,.36,1) backwards;transform-origin:50% 0}
+button[aria-haspopup=listbox]>svg{transition:transform 180ms cubic-bezier(.22,1,.36,1)}
+button[aria-expanded=true]>svg{transform:rotate(180deg)}
+details[open]>:not(summary){animation:rise 200ms cubic-bezier(.22,1,.36,1) backwards}
+button,main a{transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease}
+main button:active{transform:scale(.98)}
+main h3>a{background:linear-gradient(currentColor,currentColor) 0 96%/0 1px no-repeat;transition:background-size 220ms cubic-bezier(.22,1,.36,1)}
+main h3>a:is(:hover,:focus-visible){background-size:100% 1px;text-decoration:none}
+}
+@keyframes mv{from{transform:translateY(8px)}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+@keyframes settle{from{transform:scale(1.05)}}

@@ -16,10 +16,12 @@ export default function ArticleTable({
   table,
   labelledBy,
   fullSize = false,
+  className = "",
 }: {
   table: PublicationTable;
   labelledBy: string;
   fullSize?: boolean;
+  className?: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState({ x: false, y: false });
@@ -58,7 +60,7 @@ export default function ArticleTable({
       ref={frame}
       {...(reachable ? { tabIndex: 0, role: "region", "aria-labelledby": labelledBy } : {})}
       data-scrolls-sideways={scrolls.x ? "" : undefined}
-      className={`focus-field overflow-auto ${fullSize ? "min-h-0 flex-1 px-4 py-4 sm:px-5" : "mt-3"}`}
+      className={`${className} focus-field overflow-auto ${fullSize ? "min-h-0 flex-1 px-4 py-4 sm:px-5" : "mt-3"}`}
     >
       <table
         aria-labelledby={labelledBy}

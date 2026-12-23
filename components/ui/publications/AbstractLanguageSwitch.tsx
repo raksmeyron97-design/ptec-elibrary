@@ -1,7 +1,9 @@
 "use client";
 
-import { TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
+import { useRef } from "react";
+import { TEXT_TAB, TEXT_TAB_CURRENT, TEXT_TAB_MARKER, TEXT_TAB_OFF } from "@/components/ui/record/styles";
 import { hasKhmer } from "@/lib/i18n/script";
+import { MARKER, useGlidingMarker } from "@/lib/motion/use-gliding-marker";
 import type { AbstractLang } from "@/lib/publications/abstract-language";
 
 /**
@@ -41,12 +43,16 @@ export default function AbstractLanguageSwitch({
    *  fullscreen reader's 44px switch. */
   variant?: "track" | "text";
 }) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  useGlidingMarker(groupRef, active, variant === "text");
+
   if (variant === "text") {
     return (
-      <div role="group" aria-label={groupLabel} className={`flex gap-5 print:hidden ${className}`}>
+      <div ref={groupRef} role="group" aria-label={groupLabel} className={`flex gap-5 print:hidden ${className}`}>
         {options.map((option) => (
           <button
             key={option.lang}
+            data-item={option.lang}
             type="button"
             // The label's own script: on /km the English tab is a Khmer word.
             lang={hasKhmer(option.label) ? "km" : "en"}
@@ -54,9 +60,10 @@ export default function AbstractLanguageSwitch({
             aria-pressed={option.lang === active}
             aria-controls={option.controls}
             aria-label={option.name}
-            className={`${TEXT_TAB} min-h-11 text-[15px] lg:min-h-10 ${option.lang === active ? TEXT_TAB_ON : TEXT_TAB_OFF}`}
+            className={`${TEXT_TAB} relative min-h-11 text-[15px] lg:min-h-10 ${option.lang === active ? TEXT_TAB_CURRENT : TEXT_TAB_OFF}`}
           >
             {option.label}
+            {option.lang === active && <span {...MARKER} className={TEXT_TAB_MARKER} />}
           </button>
         ))}
       </div>

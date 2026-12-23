@@ -8,6 +8,7 @@ import { journalIssns } from "@/lib/journals/issn";
 import { journalPath } from "@/lib/journals/urls";
 import IssuesEditor from "../_components/IssuesEditor";
 import JournalForm from "../_components/JournalForm";
+import { TabContent } from "../_components/motion";
 import { JournalPageHeader, LinkTabs, StatusDot } from "../_components/PageParts";
 import { SECONDARY } from "../_components/styles";
 
@@ -62,21 +63,23 @@ export default async function EditJournalPage({
         ]}
       />
 
-      {tab === "details" ? (
-        <JournalForm
-          key={journal.id}
-          initial={journal}
-          shareNational={detail.shareNational}
-          publishedArticleCount={detail.publishedArticleCount}
-        />
-      ) : (
-        <IssuesEditor
-          journal={journal}
-          volumes={detail.volumes}
-          issues={detail.issues}
-          issueId={Array.isArray(issue) ? issue[0] : issue}
-        />
-      )}
+      <TabContent name={tab}>
+        {tab === "details" ? (
+          <JournalForm
+            key={journal.id}
+            initial={journal}
+            shareNational={detail.shareNational}
+            publishedArticleCount={detail.publishedArticleCount}
+          />
+        ) : (
+          <IssuesEditor
+            journal={journal}
+            volumes={detail.volumes}
+            issues={detail.issues}
+            issueId={Array.isArray(issue) ? issue[0] : issue}
+          />
+        )}
+      </TabContent>
     </div>
   );
 }

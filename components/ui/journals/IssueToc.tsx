@@ -53,7 +53,7 @@ export default async function IssueToc({
                     >
                       <Link
                         href={articlePath(a.slug)}
-                        className="focus-field rounded-sm text-brand underline-offset-[3px] hover:underline"
+                        className="jr-title focus-field rounded-sm text-brand"
                       >
                         {a.title}
                       </Link>

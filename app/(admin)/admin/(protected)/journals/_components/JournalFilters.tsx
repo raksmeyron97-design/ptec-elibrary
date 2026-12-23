@@ -66,6 +66,7 @@ export default function JournalFilters({
       </div>
       <div className="sm:w-56">
         <SearchableSelect
+          menuClassName="adm-menu"
           name="status"
           options={options}
           value={status}

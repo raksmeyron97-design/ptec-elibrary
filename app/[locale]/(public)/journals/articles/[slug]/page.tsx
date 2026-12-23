@@ -627,12 +627,12 @@ export default async function PublicationDetailPage({ params }: PageProps) {
                 askHref={askHref}
               />
               <div className="mt-3 hidden lg:block">
-                <SectionNav variant="rail" items={[{ id: "publication-masthead", label: t("overview") }, ...navItems]} />
+                <SectionNav motion variant="rail" items={[{ id: "publication-masthead", label: t("overview") }, ...navItems]} />
               </div>
             </aside>
 
             <div className="order-3 min-w-0 lg:col-start-2 lg:row-start-2">
-              <SectionNav variant="tabs" items={navItems} />
+              <SectionNav motion variant="tabs" items={navItems} />
 
               {has.abstract && (
                 <section id="abstract" className={sectionClass("abstract")} aria-labelledby="abstract-heading">
@@ -773,6 +773,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
                   heading={t("citeArticle")}
                   headingClassName={SECTION_HEADING_LATIN_FIRST}
                   fullWidth
+                  motion
                 />
               )}
 

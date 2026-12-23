@@ -10,7 +10,14 @@ interface NavContextType {
 
 const NavContext = createContext<NavContextType | null>(null);
 
-export function ClientNavWrapper({ children }: { children: ReactNode }) {
+export function ClientNavWrapper({
+  children,
+  dim = true,
+}: {
+  children: ReactNode;
+  /** False when the page shows the wait itself: the whole page is then neither dimmed nor blocked. */
+  dim?: boolean;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -24,9 +31,11 @@ export function ClientNavWrapper({ children }: { children: ReactNode }) {
     <NavContext.Provider value={{ isPending, navigate }}>
       <div
         className={
-          isPending
-            ? "opacity-60 transition-opacity duration-200 pointer-events-none"
-            : "transition-opacity duration-200"
+          !dim
+            ? undefined
+            : isPending
+              ? "opacity-60 transition-opacity duration-200 pointer-events-none"
+              : "transition-opacity duration-200"
         }
       >
         {children}

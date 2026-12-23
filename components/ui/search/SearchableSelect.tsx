@@ -44,6 +44,8 @@ interface SearchableSelectProps {
   searchLabel?: string;
   /** Shown when no option matches the search. */
   noResultsText?: string;
+  /** Extra class for the open menu, e.g. a page's own entrance motion. `data-side` says where it opened. */
+  menuClassName?: string;
 }
 
 function normalize(options: string[] | SearchableSelectOption[]): SearchableSelectOption[] {
@@ -66,6 +68,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
   searchPlaceholder = "Search..",
   searchLabel = ariaLabel ? `Search ${ariaLabel}` : "Search options",
   noResultsText = "No results found.",
+  menuClassName = "",
 }, ref) {
   const isControlled = value !== undefined;
   const normalizedOptions = normalize(options);
@@ -314,7 +317,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
         </span>
         <Icon
           name="chevron-right"
-          className={`text-text-muted transition-transform ${
+          className={`${menuClassName ? "motion-reduce:transition-none " : ""}text-text-muted transition-transform ${
             chevron === "down"
               ? isOpen ? "-rotate-90" : "rotate-90"
               : isOpen ? "rotate-90" : "rotate-0"
@@ -325,9 +328,10 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
       {/* Dropdown Menu */}
       {isOpen && !disabled && (
         <div
+          data-side={dropUp ? "top" : "bottom"}
           className={`absolute z-50 w-full rounded-lg border border-divider bg-bg-surface p-2 shadow-xl ${
             dropUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
-          }`}
+          } ${menuClassName}`}
         >
           {/*
             ARIA 1.2 combobox with `aria-activedescendant`: the SEARCH FIELD is

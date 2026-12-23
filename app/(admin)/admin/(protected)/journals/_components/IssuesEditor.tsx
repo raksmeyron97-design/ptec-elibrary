@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -26,10 +26,12 @@ import {
   type JournalVolume,
 } from "@/lib/journals/types";
 import { issuePath } from "@/lib/journals/urls";
+import { play } from "@/lib/motion/motion";
 import CoverPicker, { uploadJournalCover, type CoverValue } from "./CoverPicker";
 import { SaveBar } from "./FormParts";
 import { StatusDot } from "./PageParts";
-import { LINK, MUTED, PANEL, PRIMARY, SECONDARY, SECTION_TITLE } from "./styles";
+import { SaveButton, useSavedTick } from "./motion";
+import { LINK, MUTED, PANEL, SECONDARY, SECTION_TITLE } from "./styles";
 
 type IssueRow = JournalIssue & { articleCount: number; articles: AdminIssueArticle[] };
 
@@ -225,6 +227,30 @@ function IssueForm({
   const [savedCover, setSavedCover] = useState(issue.cover_url);
   const [phase, setPhase] = useState<"idle" | "uploading" | "saving">("idle");
   const [announce, setAnnounce] = useState("");
+  const [savedTick, showSavedTick] = useSavedTick();
+
+  // Rows that change place slide there from where they are seen now, which is
+  // part-way when the last move is still running.
+  const listRef = useRef<HTMLOListElement>(null);
+  const lastMove = useRef<{ id: string; tops: Map<string, number> } | null>(null);
+  const sliding = useRef<(Animation | null)[]>([]);
+  const rowEls = () => [...(listRef.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+  useLayoutEffect(() => {
+    const was = lastMove.current;
+    lastMove.current = null;
+    if (!was) return;
+    for (const a of sliding.current) a?.cancel();
+    sliding.current = rowEls().flatMap((row) => {
+      const id = row.dataset.row ?? "";
+      const by = (was.tops.get(id) ?? 0) - row.getBoundingClientRect().top;
+      return [
+        was.tops.has(id) && by !== 0 ? play(row, [{ transform: `translateY(${by}px)` }, { transform: "none" }], 240) : null,
+        id === was.id
+          ? play(row, [{ backgroundColor: "var(--ptec-admin-accent-soft)" }, { backgroundColor: "transparent" }], 700, { easing: "ease" })
+          : null,
+      ];
+    });
+  }, [form.order]);
 
   const coverDirty = !!cover.file || cover.url !== savedCover;
   const dirty = coverDirty || !same(form, saved);
@@ -247,6 +273,7 @@ function IssueForm({
     const order = form.order.slice();
     const [id] = order.splice(index, 1);
     order.splice(target, 0, id);
+    lastMove.current = { id, tops: new Map(rowEls().map((row) => [row.dataset.row ?? "", row.getBoundingClientRect().top])) };
     set("order", order);
     setAnnounce(t("movedAnnounce", { title: rows[index].title, position: target + 1 }));
     // Focus follows the moved row; at either end the button just used is off, so its pair takes over.
@@ -306,7 +333,10 @@ function IssueForm({
     }
     setPhase("idle");
     if (failed) toast.error(t(failed));
-    else toast.success(t("issueSaved"));
+    else {
+      toast.success(t("issueSaved"));
+      showSavedTick();
+    }
     router.refresh();
   }
 
@@ -381,12 +411,12 @@ function IssueForm({
           {rows.length === 0 ? (
             <p className={`border-t border-divider px-5 py-4 ${MUTED}`}>{t("noArticlesInIssue")}</p>
           ) : (
-            <ol className="divide-y divide-divider border-t border-divider">
+            <ol ref={listRef} className="divide-y divide-divider border-t border-divider">
               {rows.map((a, i) => {
                 const type = articleType(a.article_type);
                 const pages = a.page_start ? (a.page_end ? `${a.page_start}–${a.page_end}` : a.page_start) : null;
                 return (
-                  <li key={a.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3.5 text-sm sm:flex-nowrap">
+                  <li key={a.id} data-row={a.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3.5 text-sm sm:flex-nowrap">
                     <span className="w-5 shrink-0 leading-6 tabular-nums text-text-muted" aria-hidden="true">
                       {i + 1}
                     </span>
@@ -498,15 +528,7 @@ function IssueForm({
                 {t("discard")}
               </button>
             )}
-            <button type="submit" className={PRIMARY} disabled={!dirty || phase !== "idle"}>
-              {phase === "uploading" ? (
-                <ButtonBusy label={t("uploadingCover")} />
-              ) : phase === "saving" ? (
-                <ButtonBusy label={t("saving")} />
-              ) : (
-                t("saveIssue")
-              )}
-            </button>
+            <SaveButton label={t("saveIssue")} uploading={t("uploadingCover")} phase={phase} saved={savedTick && !dirty} disabled={!dirty} />
           </SaveBar>
         </div>
       )}

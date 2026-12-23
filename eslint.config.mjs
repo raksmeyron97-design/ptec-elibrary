@@ -33,6 +33,9 @@ const eslintConfig = defineConfig([
     // react-hooks plugin is registered for, so the rules block below made
     // ESLint crash on it ("could not find plugin react-hooks").
     "scripts/**/*.bundle.cjs",
+    // A fragment of the mockup's script, kept to read timings from. It is not a
+    // module and nothing imports it.
+    "docs/journals-redesign/motion/reference.js",
   ]),
   {
     // These rules flag patterns that are either intentional (dynamic Supabase

@@ -25,6 +25,7 @@ import { ButtonBusy, Field } from "@/components/admin/kit/form";
 import type { ArticleFromDoi } from "@/lib/publications/doi-article";
 import { shortDate } from "@/lib/short-date";
 import { JournalPageHeader } from "../../../journals/_components/PageParts";
+import { SPINNER, SteadyLabel } from "../../../journals/_components/motion";
 import { LINK, MUTED, PANEL, PRIMARY, SECONDARY, SECTION_TITLE } from "../../../journals/_components/styles";
 
 export const DOI_FIELD_ID = "article-doi";
@@ -147,14 +148,13 @@ export default function ArticleStart({
           </Field>
           {/* One main button at a time: once an article is found, that is "Use these details". */}
           <button type="submit" className={`${found ? SECONDARY : PRIMARY} sm:mt-[26px]`} disabled={busy !== null}>
-            {busy === "lookup" ? (
-              <ButtonBusy label={t("lookupBusy")} />
-            ) : (
-              <>
-                <Search className="h-4 w-4" aria-hidden="true" />
-                {t("lookup")}
-              </>
-            )}
+            <SteadyLabel
+              show={busy === "lookup" ? "busy" : "idle"}
+              faces={{
+                idle: { icon: <Search className="h-4 w-4" aria-hidden="true" />, text: t("lookup") },
+                busy: { icon: SPINNER, text: t("lookupBusy") },
+              }}
+            />
           </button>
         </div>
         <p className={`mt-3 ${MUTED}`}>
@@ -261,7 +261,7 @@ function Facts({
   const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   return (
-    <dl className="divide-y divide-divider border-t border-divider text-sm leading-6 [&:lang(km)]:leading-[1.75]">
+    <dl className="adm-facts divide-y divide-divider border-t border-divider text-sm leading-6 [&:lang(km)]:leading-[1.75]">
       {article.title && <Row label={t("rowTitle")}>{article.title}</Row>}
       {article.journalTitle && (
         <Row label={t("rowJournal")}>

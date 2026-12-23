@@ -37,13 +37,19 @@ export function Fold({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <details open={open || forceOpen} onToggle={(e) => setOpen(e.currentTarget.open)} className="group border-t border-divider pt-2">
+    <details open={open || forceOpen} onToggle={(e) => {
+        // A field that holds an error is never folded away.
+        if (forceOpen) e.currentTarget.open = true;
+        else setOpen(e.currentTarget.open);
+      }} className="group border-t border-divider pt-2">
       <summary className={`${LINK} flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm [&::-webkit-details-marker]:hidden`}>
         <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
         {title}
       </summary>
-      <p className={MUTED}>{hint}</p>
-      <div className="mt-4 space-y-5">{children}</div>
+      <div className="adm-fold">
+        <p className={MUTED}>{hint}</p>
+        <div className="mt-4 space-y-5">{children}</div>
+      </div>
     </details>
   );
 }

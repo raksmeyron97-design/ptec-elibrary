@@ -133,12 +133,12 @@ export default async function JournalIssuesPage({ params }: PageProps) {
             />
             <JournalWebsiteButton href={safeExternalUrl(journal.website_url)} locale={locale} />
             <div className="mt-4 hidden lg:block">
-              <SectionNav variant="rail" items={nav} />
+              <SectionNav motion variant="rail" items={nav} />
             </div>
           </>
         }
       >
-        <SectionNav variant="tabs" items={nav} />
+        <SectionNav motion variant="tabs" items={nav} />
         {years.length === 0 && <p className="mt-6 text-[15px] text-text-muted">{t("noIssues")}</p>}
         {years.map((group, i) => (
           <section

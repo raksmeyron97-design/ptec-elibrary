@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* The journal pages' motion, kept in its own file. Brought in here rather than
+   by those pages because a stylesheet of its own is one more request before
+   their first paint: +150 ms, measured on a slow phone. */
+@import "../components/ui/journals/journal-motion.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* The committee org chart's wide layout. A printed A4 page is narrower than
