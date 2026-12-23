@@ -211,6 +211,22 @@ The lightbox is a native `<dialog>` opened with `showModal()` — the browser
 supplies the focus trap, the inert backdrop and Escape-to-close, none of which a
 hand-rolled modal would get right three times over.
 
+### Tables (`publication_tables`, 0191)
+
+The same access rules and the same reasons as the figures: its own query, its
+own save, `[]` on any error. Figures and tables share one full-size view
+(`components/ui/publications/ArticleMedia.tsx`).
+
+`lib/publications/tables.ts` is the one definition of a table: `checkTables()`
+runs on every save and again on every read, and the migration repeats its
+column and row limits as CHECK constraints. Cells are plain text and are
+printed as text, never as HTML. The CSV is made in the browser from the cells
+already on the page, so there is no second public address to protect, and it
+goes through `lib/export/csv`'s spreadsheet-formula guard.
+
+`savePublicationTables()` stores the new tables before it removes the old ones,
+so a failed save never loses cells that somebody typed.
+
 ---
 
 ## Files

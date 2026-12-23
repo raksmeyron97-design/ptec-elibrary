@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { AppRole } from "@/lib/types/roles";
 import { ADMIN_PANEL_ROLES } from "@/lib/types/roles";
-import { getPublicationBySlug, getPublicationFigures } from "@/app/actions/publications";
+import { getPublicationBySlug, getPublicationFigures, getPublicationTables } from "@/app/actions/publications";
 import { articleIsOpenAccess } from "@/lib/journals/open-access";
 import type { PublicationAffiliation } from "@/lib/publications";
 import { toCitationLine, citationYear, authorList } from "@/lib/citations";
@@ -18,7 +18,9 @@ import TableOfContentsSection from "@/components/ui/publications/TableOfContents
 import LearningOutcomesSection from "@/components/ui/publications/LearningOutcomesSection";
 import AuthorBiosSection from "@/components/ui/publications/AuthorBiosSection";
 import PublicationFAQ from "@/components/ui/publications/PublicationFAQ";
+import ArticleMediaProvider from "@/components/ui/publications/ArticleMedia";
 import PublicationFigures from "@/components/ui/publications/PublicationFigures";
+import PublicationTables from "@/components/ui/publications/PublicationTables";
 import SimilarBooks from "@/components/ui/publications/SimilarBooks";
 import PublicationReviewsSection from "@/components/ui/publications/PublicationReviewsSection";
 import { getPublicationRatingStats } from "@/app/actions/publication-reviews";
@@ -215,6 +217,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     relatedItems,
     libraryBooks,
     figures,
+    tables,
     authorWorks,
     journalCtx,
     pageOrg,
@@ -258,6 +261,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     // getPublicationFigures for why). Returns [] rather than throwing when the
     // table is not there yet, so the section simply does not render.
     getPublicationFigures(pub.id),
+    getPublicationTables(pub.id),
     getAuthorOtherWorks({ currentId: pub.id, authorId: primaryAuthor?.id ?? null }),
     getArticleJournalContext(pub),
     getOrgIdentity(),
@@ -366,6 +370,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     outcomes: pub.learning_outcomes.length > 0,
     fulltext: pub.has_pdf,
     figures: figures.length > 0,
+    tables: tables.length > 0,
     references: pub.references.length > 0,
     authors: authorships.length > 0,
     reviews: showReviews,
@@ -384,6 +389,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     outcomes: t("sectionOutcomes"),
     fulltext: t("sectionFullText"),
     figures: t("sectionFigures"),
+    tables: t("sectionTables"),
     references: t("sectionReferences"),
     authors: t("sectionAuthors"),
     reviews: t("sectionReviews"),
@@ -392,7 +398,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
     cite: t("citeArticle"),
     related: t("sectionRelated"),
   });
-  const counts: Partial<Record<string, number>> = { figures: figures.length, references: pub.references.length };
+  const counts: Partial<Record<string, number>> = { figures: figures.length, tables: tables.length, references: pub.references.length };
   const navItems: SectionNavItem[] = sections.map((s) => ({
     ...s,
     count: counts[s.id],
@@ -679,26 +685,41 @@ export default async function PublicationDetailPage({ params }: PageProps) {
                 </section>
               )}
 
-              {has.figures && (
-                <section id="figures" className={sectionClass("figures")} aria-labelledby="figures-heading">
-                  <ArticleSectionHeading id="figures-heading" count={figures.length}>
-                    {t("sectionFigures")}
-                  </ArticleSectionHeading>
-                  <PublicationFigures
-                    figures={figures}
-                    locale={locale}
-                    labels={{
-                      figureLabel: t("figureLabel", { n: "{n}" }),
-                      fullSize: t("figureFullSize"),
-                      close: t("figureClose"),
-                      previous: t("figurePrevious"),
-                      next: t("figureNext"),
-                      position: t("figurePosition", { n: "{n}", total: "{total}" }),
-                      credit: t("figureCredit"),
-                    }}
-                  />
-                </section>
-              )}
+              {/* One full-size view for the figures and the tables together. */}
+              <ArticleMediaProvider
+                slug={slug}
+                figures={figures}
+                tables={tables}
+                locale={locale}
+                labels={{
+                  figure: t("figureLabel", { n: "{n}" }),
+                  table: t("tableLabel", { n: "{n}" }),
+                  fullSize: t("figureFullSize"),
+                  downloadCsv: t("tableDownloadCsv"),
+                  close: t("figureClose"),
+                  previous: t("mediaPrevious", { item: "{item}" }),
+                  next: t("mediaNext", { item: "{item}" }),
+                  credit: t("figureCredit"),
+                }}
+              >
+                {has.figures && (
+                  <section id="figures" className={sectionClass("figures")} aria-labelledby="figures-heading">
+                    <ArticleSectionHeading id="figures-heading" count={figures.length}>
+                      {t("sectionFigures")}
+                    </ArticleSectionHeading>
+                    <PublicationFigures />
+                  </section>
+                )}
+
+                {has.tables && (
+                  <section id="tables" className={sectionClass("tables")} aria-labelledby="tables-heading">
+                    <ArticleSectionHeading id="tables-heading" count={tables.length}>
+                      {t("sectionTables")}
+                    </ArticleSectionHeading>
+                    <PublicationTables />
+                  </section>
+                )}
+              </ArticleMediaProvider>
 
               {has.references && (
                 <section id="references" className={sectionClass("references")} aria-labelledby="references-heading">

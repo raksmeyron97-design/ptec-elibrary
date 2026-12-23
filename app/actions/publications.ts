@@ -40,6 +40,7 @@ import {
   upgradeLegacyCitationTokens,
   validatePublicationCitations,
 } from "@/lib/publications/citations";
+import { checkTables, mapRowToTable, type PublicationTable, type PublicationTableInput, type TableProblem } from "@/lib/publications/tables";
 import { isValidOrcid, normalizeOrcid } from "@/lib/seo/identifiers";
 import { safeExternalUrl } from "@/lib/authors/links";
 import { slugify as slugifyValue } from "@/lib/book-utils";
@@ -359,6 +360,29 @@ export async function getPublicationForAdmin(id: string): Promise<{
 // ── Figures (visual content, migration 0125) ─────────────────────────────────
 
 /**
+ * May the caller see this article's figures and tables?
+ *
+ * The public detail page only ever passes an already-published id; the admin
+ * editor passes drafts. Probing an arbitrary draft id must not leak what it
+ * holds, so a draft needs the publications read permission.
+ */
+async function mayReadMedia(supabase: ReturnType<typeof createServiceClient>, publicationId: string): Promise<boolean> {
+  const { data: parent } = await supabase
+    .from("publications")
+    .select("is_published")
+    .eq("id", publicationId)
+    .maybeSingle();
+  if (!parent) return false;
+  if (parent.is_published) return true;
+  try {
+    await requirePermission("publications", "read");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A publication's figures, in display order.
  *
  * Its own query rather than an embed in PUBLICATION_DETAIL_SELECT: the figures
@@ -369,23 +393,7 @@ export async function getPublicationForAdmin(id: string): Promise<{
  */
 export async function getPublicationFigures(publicationId: string): Promise<PublicationFigure[]> {
   const supabase = createServiceClient();
-
-  // The public detail page only ever passes an already-published id; the admin
-  // editor passes drafts. Probing an arbitrary draft id must not leak its
-  // figures, so a draft's figures require the publications read permission.
-  const { data: parent } = await supabase
-    .from("publications")
-    .select("is_published")
-    .eq("id", publicationId)
-    .maybeSingle();
-  if (!parent) return [];
-  if (!parent.is_published) {
-    try {
-      await requirePermission("publications", "read");
-    } catch {
-      return [];
-    }
-  }
+  if (!(await mayReadMedia(supabase, publicationId))) return [];
 
   const { data, error } = await supabase
     .from("publication_figures")
@@ -465,6 +473,95 @@ export async function savePublicationFigures(
     count: rows.length,
   });
   revalidateAll((pub?.slug as string | undefined) ?? null);
+  return { success: true };
+}
+
+// ── Tables (migration 0191) ──────────────────────────────────────────────────
+
+/**
+ * A publication's tables, in display order. Its own query for the reason the
+ * figures have one, and [] on any error, so the page keeps working on a
+ * database 0191 has not reached.
+ */
+export async function getPublicationTables(publicationId: string): Promise<PublicationTable[]> {
+  const supabase = createServiceClient();
+  if (!(await mayReadMedia(supabase, publicationId))) return [];
+
+  const { data, error } = await supabase
+    .from("publication_tables")
+    .select("id, caption, caption_km, notes, credit, header, rows, sort_order")
+    .eq("publication_id", publicationId)
+    .order("sort_order", { ascending: true });
+
+  if (error) {
+    console.warn("[publications] tables unavailable:", error.message);
+    return [];
+  }
+  return (data ?? []).map(mapRowToTable).filter((t) => t !== null);
+}
+
+/**
+ * Replace a publication's tables; the array's order is the order readers see.
+ *
+ * Checked in full before anything is written, and one bad table refuses the
+ * whole save. The new rows go in BEFORE the old ones come out: a cataloguer
+ * types these cells by hand, so a failed insert must leave the last saved
+ * tables where they were.
+ */
+export async function savePublicationTables(
+  publicationId: string,
+  tables: PublicationTableInput[],
+): Promise<{ success: true } | { success: false; error: string } | { success: false; problem: TableProblem; index: number }> {
+  let admin: Awaited<ReturnType<typeof requirePermission>>;
+  try {
+    admin = await requirePermission("publications", "write");
+  } catch (error) {
+    return { success: false, error: errorMessage(error) };
+  }
+  const { supabase, userId } = admin;
+
+  const check = checkTables(tables);
+  if (!check.ok) return { success: false, problem: check.problem, index: check.index };
+
+  const { data: pub, error: pubErr } = await supabase
+    .from("publications")
+    .select("slug")
+    .eq("id", publicationId)
+    .maybeSingle();
+  if (pubErr || !pub) return { success: false, error: pubErr?.message ?? "Article not found" };
+
+  const { data: old, error: oldErr } = await supabase
+    .from("publication_tables")
+    .select("id")
+    .eq("publication_id", publicationId);
+  if (oldErr) return { success: false, error: oldErr.message };
+
+  let added: string[] = [];
+  if (check.tables.length > 0) {
+    const { data, error } = await supabase
+      .from("publication_tables")
+      .insert(check.tables.map((t, i) => ({ ...t, publication_id: publicationId, sort_order: i })))
+      .select("id");
+    if (error) return { success: false, error: error.message };
+    added = (data ?? []).map((r) => r.id as string);
+  }
+
+  if (old && old.length > 0) {
+    const { error } = await supabase
+      .from("publication_tables")
+      .delete()
+      .in("id", old.map((r) => r.id as string));
+    if (error) {
+      // Leave one set, not two.
+      if (added.length > 0) await supabase.from("publication_tables").delete().in("id", added);
+      return { success: false, error: error.message };
+    }
+  }
+
+  await logAdminAction(userId, "publication.tables.save", "publications", publicationId, {
+    count: check.tables.length,
+  });
+  revalidateAll(pub.slug as string);
   return { success: true };
 }
 

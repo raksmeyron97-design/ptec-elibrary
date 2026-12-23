@@ -29,6 +29,7 @@ export const ARTICLE_SECTIONS = [
   "outcomes",
   "fulltext",
   "figures",
+  "tables",
   "references",
   "authors",
   "reviews",

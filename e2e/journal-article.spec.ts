@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -7,7 +8,7 @@ import AxeBuilder from "@axe-core/playwright";
  * Runs against the seeded stack (supabase/seed.sql §11), whose five published
  * articles cover every access state:
  *
- *   first-posting-graduates-longitudinal   downloadable; figures, references, FAQ
+ *   first-posting-graduates-longitudinal   downloadable; figures, tables, references, FAQ
  *   khmer-literacy-assessment-framework    read online only, librarian's reason
  *   from-what-chemistry-can-do-…           third-party rights: read, never download
  *   assessment-literacy-scoping-review     no file at all
@@ -209,6 +210,7 @@ test.describe("journal article: navigation", () => {
     await open(page, NO_FILE);
     const bare = page.getByRole("navigation", { name: "On this page" });
     await expect(bare.getByRole("link", { name: "Figures" })).toHaveCount(0);
+    await expect(bare.getByRole("link", { name: "Tables" })).toHaveCount(0);
     await expect(bare.getByRole("link", { name: "References" })).toHaveCount(0);
   });
 
@@ -286,11 +288,66 @@ test.describe("journal article: references and figures", () => {
     await open(page, FLAGSHIP);
     const button = page.locator("#figures").getByRole("button", { name: /View full size/ }).first();
     await button.click();
-    const dialog = page.locator("#figures dialog");
+    const dialog = page.locator("dialog[data-article-media]");
     await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(button).toBeFocused();
+  });
+});
+
+test.describe("journal article: tables", () => {
+  test("a table is a real table: column and row headings, caption, notes and source", async ({ page }) => {
+    await open(page, FLAGSHIP);
+    const table = page.locator("#tables").getByRole("table").first();
+    await expect(table).toHaveAccessibleName(/^Table 1\. Graduates observed/);
+    await expect(table.getByRole("columnheader")).toHaveCount(5);
+    await expect(table.getByRole("rowheader")).toHaveCount(3);
+    await expect(table.getByRole("row", { name: /^Rural/ }).getByRole("cell")).toHaveText(["27", "88", "79", "90%"]);
+    await expect(page.locator("#tables figure").first()).toContainText("Source: PTEC Longitudinal Study, 2025");
+  });
+
+  test("the CSV holds the same cells, readable by a spreadsheet", async ({ page }) => {
+    await open(page, FLAGSHIP);
+    const download = page.waitForEvent("download");
+    await page.locator("#tables").getByRole("button", { name: /^Download CSV ?: Table 2$/ }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("first-posting-graduates-longitudinal-table-2.csv");
+    const text = readFileSync(await file.path(), "utf8");
+    expect(text.startsWith("\uFEFF,Questioning,Group work,")).toBe(true);
+    expect(text).toContain("\r\nWaves 1–2,-0.42,-0.37,");
+  });
+
+  test("full size by keyboard: steps between figures and tables, and gives focus back", async ({ page }) => {
+    await open(page, FLAGSHIP);
+    const button = page.locator("#tables").getByRole("button", { name: /^View full size ?: Table 1$/ });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.locator("dialog[data-article-media]");
+    await expect(dialog).toHaveAccessibleName(/^Table 1\./);
+    await dialog.getByRole("button", { name: /^Previous: Figure/ }).click();
+    await expect(dialog).toHaveAccessibleName(/^Figure 3\./);
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog).toHaveAccessibleName(/^Table 1\./);
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog).toHaveAccessibleName(/^Table 2\./);
+    // The last one: there is no next, and focus is still inside.
+    await expect(dialog.getByRole("button", { name: /^Next:/ })).toHaveCount(0);
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test("a wide table scrolls in its own frame, never the page", async ({ page }) => {
+    await open(page, FLAGSHIP);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    test.skip(!isPhone(page), "the seed table fits a desktop page");
+    const frame = page.locator("#tables").getByRole("region", { name: /^Table 2\./ });
+    await frame.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   });
 });
 
