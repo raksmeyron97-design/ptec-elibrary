@@ -131,6 +131,14 @@ function buildRpcPayload(data: PublicationData, references: unknown): Record<str
   };
 }
 
+const REVISION_CONFLICT = {
+  success: false,
+  conflict: true,
+  error:
+    "Someone saved a newer version of this publication while you were editing. " +
+    "Reload the page to continue from the latest version — your text can be copied out first.",
+} as const;
+
 /**
  * Save the publication row, authorships, and supporting files in ONE
  * transaction with optimistic concurrency (RPC save_publication_atomic).
@@ -194,6 +202,15 @@ export async function savePublicationWorkspace(
   if (useRpc) {
     let previousPdfUrl: string | null = null;
     if (isUpdate) {
+      // A stale page is refused here, before any work is sent. This is only an
+      // early answer: save_publication_atomic decides under its row lock, and
+      // refuses a save that arrives in between with P0001 (0192).
+      const { data: stored } = await supabase
+        .from("publications")
+        .select("content_revision")
+        .eq("id", input.publicationId as string)
+        .maybeSingle();
+      if (stored && stored.content_revision !== input.expectedRevision) return REVISION_CONFLICT;
       // The stored address, from the service-only locations table (0181).
       previousPdfUrl = await getPublicationPdfUrl(input.publicationId as string, supabase).catch(() => null);
     }
@@ -233,15 +250,7 @@ export async function savePublicationWorkspace(
       return { success: true, id: row.id, revision: row.revision };
     }
 
-    if (error.code === "40001" || error.message?.includes("publication_revision_conflict")) {
-      return {
-        success: false,
-        conflict: true,
-        error:
-          "Someone saved a newer version of this publication while you were editing. " +
-          "Reload the page to continue from the latest version — your text can be copied out first.",
-      };
-    }
+    if (error.code === "40001" || error.message?.includes("publication_revision_conflict")) return REVISION_CONFLICT;
     if (error.code === "23505") {
       return { success: false, error: "A publication with this slug already exists." };
     }

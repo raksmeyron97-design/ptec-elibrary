@@ -1,28 +1,22 @@
 "use client";
 
-import { FieldEmptyState } from "@/components/admin/kit/form";
-
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { Plus } from "lucide-react";
+
 import {
-  searchPublicationAuthors,
-  upsertPublicationAuthor,
   getPublicationAffiliations,
+  searchPublicationAuthors,
   upsertPublicationAffiliation,
+  upsertPublicationAuthor,
 } from "@/app/actions/publications";
 import { getPtecStaffFlags, setAuthorPtecStaff } from "@/app/actions/article-doi";
-import type { PublicationAuthor, PublicationAffiliation } from "@/lib/publications";
-import { INPUT_CLASS, LABEL_CLASS } from "../../theses/_components/form-styles";
-import {
-  ArrowDown,
-  ArrowUp,
-  Loader2,
-  Mail,
-  Plus,
-  Search,
-  UserPlus,
-  Users,
-  X,
-} from "lucide-react";
+import { ButtonBusy, ERROR_CLASS, Field } from "@/components/admin/kit/form";
+import SearchableSelect from "@/components/ui/search/SearchableSelect";
+import type { PublicationAffiliation, PublicationAuthor } from "@/lib/publications";
+import { PAIR } from "../../journals/_components/FormParts";
+import { LINK, MUTED, RECORD_TITLE, SECONDARY } from "../../journals/_components/styles";
+import { MoveButtons, PHONE_TEXT, Quiet, TextField, moved } from "./workspace/parts";
 
 export type AuthorshipRow = {
   author: PublicationAuthor;
@@ -30,6 +24,10 @@ export type AuthorshipRow = {
   affiliation_ids: string[];
 };
 
+const CHECKBOX = "focus-field h-[18px] w-[18px] cursor-pointer rounded border-divider accent-admin-accent";
+const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Who wrote the article, in the order it prints them, and the institution of each. */
 export default function AuthorshipEditor({
   value,
   onChange,
@@ -39,440 +37,477 @@ export default function AuthorshipEditor({
   onChange: (rows: AuthorshipRow[]) => void;
   disabled?: boolean;
 }) {
-  const [affiliations, setAffiliations] = useState<PublicationAffiliation[]>([]);
-  const [searchQ, setSearchQ] = useState("");
-  const [results, setResults] = useState<PublicationAuthor[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-  const [showNewAuthor, setShowNewAuthor] = useState(false);
-  const [showNewAffiliation, setShowNewAffiliation] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const searchBoxRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // New-author mini form
-  const [newAuthor, setNewAuthor] = useState({ full_name: "", full_name_km: "", orcid: "", email: "" });
-  // New-affiliation mini form
-  const [newAffiliation, setNewAffiliation] = useState({ name: "", name_km: "", city: "", country: "" });
+  const t = useTranslations("adminArticles.form.authors");
+  const tf = useTranslations("adminArticles.form");
+  const tj = useTranslations("adminJournals");
+  const [institutions, setInstitutions] = useState<PublicationAffiliation[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
-    getPublicationAffiliations().then(({ data }) => setAffiliations(data ?? []));
+    getPublicationAffiliations()
+      .then(({ data }) => setInstitutions(data ?? []))
+      .catch(() => undefined);
   }, []);
 
   // PTEC staff (0162) is a fact about the PERSON — it lists them under "PTEC
   // authors in this journal" on every journal page — so it is read and saved
   // per author, at once, not with this article.
-  const [ptecFlags, setPtecFlags] = useState<Record<string, boolean>>({});
-  const [ptecError, setPtecError] = useState("");
-  const authorIdsKey = value.map((r) => r.author.id).sort().join(",");
+  const [staff, setStaff] = useState<Record<string, boolean>>({});
+  const [staffError, setStaffError] = useState(false);
+  const idsKey = value.map((r) => r.author.id).sort().join(",");
   useEffect(() => {
-    if (!authorIdsKey) return;
+    if (!idsKey) return;
     let cancelled = false;
-    getPtecStaffFlags(authorIdsKey.split(",")).then((flags) => {
-      if (!cancelled) setPtecFlags((prev) => ({ ...prev, ...flags }));
-    });
+    getPtecStaffFlags(idsKey.split(","))
+      .then((flags) => {
+        if (!cancelled) setStaff((prev) => ({ ...prev, ...flags }));
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [authorIdsKey]);
+  }, [idsKey]);
 
-  async function togglePtec(id: string, next: boolean) {
-    setPtecError("");
-    setPtecFlags((prev) => ({ ...prev, [id]: next }));
-    const res = await setAuthorPtecStaff(id, next);
-    if (!res.ok) {
-      setPtecFlags((prev) => ({ ...prev, [id]: !next }));
-      setPtecError(res.error ?? "Could not update the PTEC staff flag.");
-    }
+  async function markStaff(id: string, on: boolean) {
+    setStaffError(false);
+    setStaff((prev) => ({ ...prev, [id]: on }));
+    const ok = await setAuthorPtecStaff(id, on).then((r) => r.ok, () => false);
+    if (ok) return;
+    setStaff((prev) => ({ ...prev, [id]: !on }));
+    setStaffError(true);
   }
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
-        setShowResults(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const patch = (index: number, change: Partial<AuthorshipRow>) => onChange(value.map((r, i) => (i === index ? { ...r, ...change } : r)));
+  const nameOf = (id: string) => institutions.find((a) => a.id === id)?.name;
 
-  const runSearch = (q: string) => {
-    setSearchQ(q);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      setSearching(true);
-      const { data } = await searchPublicationAuthors(q);
-      setResults(data ?? []);
-      setSearching(false);
-      setShowResults(true);
-    }, 250);
-  };
-
-  const addAuthor = (author: PublicationAuthor) => {
+  function add(author: PublicationAuthor) {
     if (value.some((r) => r.author.id === author.id)) return;
     onChange([...value, { author, is_corresponding: false, affiliation_ids: [] }]);
-    setSearchQ("");
-    setResults([]);
-    setShowResults(false);
-  };
-
-  const removeRow = (index: number) => {
-    onChange(value.filter((_, i) => i !== index));
-  };
-
-  const moveRow = (index: number, dir: -1 | 1) => {
-    const next = index + dir;
-    if (next < 0 || next >= value.length) return;
-    const copy = [...value];
-    [copy[index], copy[next]] = [copy[next], copy[index]];
-    onChange(copy);
-  };
-
-  const patchRow = (index: number, patch: Partial<AuthorshipRow>) => {
-    onChange(value.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  };
-
-  const toggleAffiliation = (index: number, affId: string) => {
-    const row = value[index];
-    const ids = row.affiliation_ids.includes(affId)
-      ? row.affiliation_ids.filter((id) => id !== affId)
-      : [...row.affiliation_ids, affId];
-    patchRow(index, { affiliation_ids: ids });
-  };
-
-  const handleCreateAuthor = async () => {
-    setError("");
-    if (!newAuthor.full_name.trim()) {
-      setError("Author name is required.");
-      return;
-    }
-    setSaving(true);
-    const { data, error: err } = await upsertPublicationAuthor(newAuthor);
-    setSaving(false);
-    if (err || !data) {
-      setError(err ?? "Failed to create author.");
-      return;
-    }
-    addAuthor(data);
-    setNewAuthor({ full_name: "", full_name_km: "", orcid: "", email: "" });
-    setShowNewAuthor(false);
-  };
-
-  const handleCreateAffiliation = async () => {
-    setError("");
-    if (!newAffiliation.name.trim()) {
-      setError("Affiliation name is required.");
-      return;
-    }
-    setSaving(true);
-    const { data, error: err } = await upsertPublicationAffiliation(newAffiliation);
-    setSaving(false);
-    if (err || !data) {
-      setError(err ?? "Failed to create affiliation.");
-      return;
-    }
-    setAffiliations((prev) =>
-      prev.some((a) => a.id === data.id) ? prev : [...prev, data].sort((a, b) => a.name.localeCompare(b.name)),
-    );
-    setNewAffiliation({ name: "", name_km: "", city: "", country: "" });
-    setShowNewAffiliation(false);
-  };
+  }
 
   return (
-    <div className="space-y-4">
-      {ptecError && (
-        <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger-text">{ptecError}</p>
-      )}
-      {error && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>
-      )}
-
-      {/* ── Author search / add ── */}
-      <div ref={searchBoxRef} className="relative">
-        <label className={LABEL_CLASS}>Add author</label>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-            <input
-              type="text"
-              value={searchQ}
-              disabled={disabled}
-              onChange={(e) => runSearch(e.target.value)}
-              onFocus={() => searchQ && setShowResults(true)}
-              placeholder="Search existing authors…"
-              className={`${INPUT_CLASS} pl-9`}
-            />
-            {showResults && (
-              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-divider bg-bg-surface shadow-lg">
-                {searching ? (
-                  <div className="flex items-center gap-2 px-3 py-2.5 text-sm text-text-muted">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching…
-                  </div>
-                ) : results.length === 0 ? (
-                  <div className="px-3 py-2.5 text-sm text-text-muted">No matching authors.</div>
-                ) : (
-                  results.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => addAuthor(a)}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-paper transition-colors cursor-pointer"
-                    >
-                      <span className="font-medium text-text-heading">
-                        {a.full_name}
-                        {a.full_name_km && <span className="ml-2 text-xs text-text-muted">{a.full_name_km}</span>}
-                      </span>
-                      {a.orcid && <span className="text-[10px] font-mono text-text-muted">{a.orcid}</span>}
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setShowNewAuthor((v) => !v)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-divider px-3 text-sm font-medium text-text-body hover:bg-paper transition-colors cursor-pointer"
-          >
-            <UserPlus className="h-4 w-4" /> New
-          </button>
-        </div>
-
-        {/* Inline new-author form */}
-        {showNewAuthor && (
-          <div className="mt-2 grid grid-cols-1 gap-3 rounded-xl border border-divider bg-paper/40 p-4 md:grid-cols-2">
-            <div>
-              <label className={LABEL_CLASS}>Full name (EN)</label>
-              <input
-                value={newAuthor.full_name}
-                onChange={(e) => setNewAuthor({ ...newAuthor, full_name: e.target.value })}
-                className={INPUT_CLASS}
-                placeholder="e.g. Sok San"
-              />
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>Full name (KH, optional)</label>
-              <input
-                value={newAuthor.full_name_km}
-                onChange={(e) => setNewAuthor({ ...newAuthor, full_name_km: e.target.value })}
-                className={INPUT_CLASS}
-                placeholder="e.g. សុខ សាន"
-              />
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>ORCID (optional)</label>
-              <input
-                value={newAuthor.orcid}
-                onChange={(e) => setNewAuthor({ ...newAuthor, orcid: e.target.value })}
-                className={INPUT_CLASS}
-                placeholder="0000-0000-0000-0000"
-              />
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>Email (optional)</label>
-              <input
-                type="email"
-                value={newAuthor.email}
-                onChange={(e) => setNewAuthor({ ...newAuthor, email: e.target.value })}
-                className={INPUT_CLASS}
-                placeholder="author@example.com"
-              />
-            </div>
-            <div className="md:col-span-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowNewAuthor(false)}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-text-muted hover:bg-paper transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateAuthor}
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand/90 disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
-                Add author
-              </button>
-            </div>
-          </div>
-        )}
+    <Quiet className="space-y-4">
+      <div className="flex flex-wrap items-end gap-2.5">
+        <AuthorSearch onPick={add} chosen={value} disabled={disabled} />
+        <button type="button" className={SECONDARY} disabled={disabled} aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t("newAuthor")}
+        </button>
       </div>
 
-      {/* ── Author rows ── */}
-      {value.length === 0 ? (
-        <FieldEmptyState
-          icon={Users}
-          title="No authors yet"
-          description="Search for an existing author above, or create a new one. The order you add them in is the order readers and citations see."
+      {adding && (
+        <NewAuthor
+          onCancel={() => setAdding(false)}
+          onCreated={(author) => {
+            add(author);
+            setAdding(false);
+          }}
         />
-      ) : (
-        <ul className="space-y-2">
-          {value.map((row, i) => (
-            <li key={row.author.id} className="rounded-xl border border-divider bg-bg-surface p-3">
-              <div className="flex items-start gap-3">
-                <div className="flex flex-col gap-0.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => moveRow(i, -1)}
-                    disabled={i === 0 || disabled}
-                    className="rounded p-0.5 text-text-muted hover:text-brand disabled:opacity-30 transition cursor-pointer"
-                    aria-label="Move author up"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveRow(i, 1)}
-                    disabled={i === value.length - 1 || disabled}
-                    className="rounded p-0.5 text-text-muted hover:text-brand disabled:opacity-30 transition cursor-pointer"
-                    aria-label="Move author down"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-brand/10 px-1.5 text-[10px] font-bold text-brand">{i + 1}</span>
-                    <span className="truncate text-sm font-semibold text-text-heading">{row.author.full_name}</span>
-                    {row.author.full_name_km && (
-                      <span className="truncate text-xs text-text-muted">{row.author.full_name_km}</span>
-                    )}
-                    {row.author.email && (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-text-muted">
-                        <Mail className="h-3 w-3" /> {row.author.email}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                    <label className="inline-flex items-center gap-1.5 text-xs text-text-body cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={row.is_corresponding}
-                        disabled={disabled}
-                        onChange={(e) => patchRow(i, { is_corresponding: e.target.checked })}
-                        className="h-3.5 w-3.5 accent-[var(--color-brand,#172554)]"
-                      />
-                      Corresponding author
-                    </label>
-
-                    <label
-                      className="inline-flex items-center gap-1.5 text-xs text-text-body cursor-pointer"
-                      title="Lists this person under “PTEC authors” on every journal page. Saved immediately, for all their articles."
-                    >
-                      <input
-                        type="checkbox"
-                        checked={ptecFlags[row.author.id] === true}
-                        disabled={disabled || !(row.author.id in ptecFlags)}
-                        onChange={(e) => void togglePtec(row.author.id, e.target.checked)}
-                        className="h-3.5 w-3.5 accent-[var(--color-brand,#172554)]"
-                      />
-                      PTEC staff
-                    </label>
-
-                    {affiliations.map((aff) => (
-                      <label key={aff.id} className="inline-flex items-center gap-1.5 text-xs text-text-muted cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={row.affiliation_ids.includes(aff.id)}
-                          disabled={disabled}
-                          onChange={() => toggleAffiliation(i, aff.id)}
-                          className="h-3.5 w-3.5 accent-[var(--color-brand,#172554)]"
-                        />
-                        {aff.name}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => removeRow(i)}
-                  disabled={disabled}
-                  className="rounded p-1 text-text-muted hover:text-red-500 transition cursor-pointer"
-                  aria-label={`Remove ${row.author.full_name}`}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
       )}
 
-      {/* ── Affiliation quick-add ── */}
-      <div>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => setShowNewAffiliation((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline transition cursor-pointer"
-        >
-          <Plus className="h-3.5 w-3.5" /> Add affiliation
-        </button>
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
 
-        {showNewAffiliation && (
-          <div className="mt-2 grid grid-cols-1 gap-3 rounded-xl border border-divider bg-paper/40 p-4 md:grid-cols-2">
-            <div>
-              <label className={LABEL_CLASS}>Name (EN)</label>
-              <input
-                value={newAffiliation.name}
-                onChange={(e) => setNewAffiliation({ ...newAffiliation, name: e.target.value })}
-                className={INPUT_CLASS}
-                placeholder="e.g. the author's university or institute"
-              />
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>Name (KH, optional)</label>
-              <input
-                value={newAffiliation.name_km}
-                onChange={(e) => setNewAffiliation({ ...newAffiliation, name_km: e.target.value })}
-                className={INPUT_CLASS}
-              />
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>City (optional)</label>
-              <input
-                value={newAffiliation.city}
-                onChange={(e) => setNewAffiliation({ ...newAffiliation, city: e.target.value })}
-                className={INPUT_CLASS}
-                placeholder="Phnom Penh"
-              />
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>Country (optional)</label>
-              <input
-                value={newAffiliation.country}
-                onChange={(e) => setNewAffiliation({ ...newAffiliation, country: e.target.value })}
-                className={INPUT_CLASS}
-                placeholder="Cambodia"
-              />
-            </div>
-            <div className="md:col-span-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowNewAffiliation(false)}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-text-muted hover:bg-paper transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateAffiliation}
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand/90 disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
-                Add affiliation
-              </button>
-            </div>
-          </div>
+      {value.length === 0 ? (
+        <p className={`border-t border-divider pt-4 ${MUTED}`}>{t("none")}</p>
+      ) : (
+        <ol className="divide-y divide-divider border-t border-divider">
+          {value.map((row, i) => {
+            const open = openId === row.author.id;
+            const named = row.affiliation_ids.map(nameOf).filter(Boolean).join("; ");
+            return (
+              <li key={row.author.id} className="py-3.5 last:pb-0">
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                  <span className="w-5 shrink-0 text-sm leading-7 tabular-nums text-text-muted">{i + 1}</span>
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className={RECORD_TITLE}>{row.author.full_name}</p>
+                    {row.author.full_name_km && (
+                      <p lang="km" className={MUTED}>
+                        {row.author.full_name_km}
+                      </p>
+                    )}
+                    <p className="text-[13px] leading-6 text-text-muted">
+                      {named || (row.affiliation_ids.length > 0 ? "" : t("noInstitution"))}
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-x-5">
+                      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-text-body sm:min-h-9">
+                        <input
+                          type="checkbox"
+                          className={CHECKBOX}
+                          checked={row.is_corresponding}
+                          disabled={disabled}
+                          onChange={(e) => patch(i, { is_corresponding: e.target.checked })}
+                        />
+                        {t("corresponding")}
+                        <span className="sr-only">: {row.author.full_name}</span>
+                      </label>
+                      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-text-body sm:min-h-9">
+                        <input
+                          type="checkbox"
+                          className={CHECKBOX}
+                          checked={staff[row.author.id] === true}
+                          disabled={disabled || !(row.author.id in staff)}
+                          onChange={(e) => void markStaff(row.author.id, e.target.checked)}
+                        />
+                        {t("ptecStaff")}
+                        <span className="sr-only">: {row.author.full_name}</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div className="ml-auto flex gap-2">
+                    <MoveButtons
+                      id={`author-${row.author.id}`}
+                      index={i}
+                      count={value.length}
+                      labels={{ up: t("up", { n: i + 1 }), down: t("down", { n: i + 1 }) }}
+                      disabled={disabled}
+                      onMove={(by) => {
+                        const next = moved(value, i, by);
+                        if (!next) return;
+                        onChange(next);
+                        setAnnouncement(t("moved", { name: row.author.full_name, n: i + by + 1 }));
+                      }}
+                    />
+                    <button type="button" className={SECONDARY} disabled={disabled} aria-expanded={open} onClick={() => setOpenId(open ? null : row.author.id)}>
+                      {open ? tf("text.close") : tj("editArticle")}
+                      <span className="sr-only">: {row.author.full_name}</span>
+                    </button>
+                  </div>
+                </div>
+                {open && (
+                  <Institutions
+                    ids={row.affiliation_ids}
+                    all={institutions}
+                    disabled={disabled}
+                    onChange={(ids) => patch(i, { affiliation_ids: ids })}
+                    onCreated={(created) => {
+                      setInstitutions((prev) =>
+                        prev.some((a) => a.id === created.id) ? prev : [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
+                      );
+                    }}
+                    onRemoveAuthor={() => {
+                      setOpenId(null);
+                      onChange(value.filter((_, x) => x !== i));
+                      document.getElementById("pf-field-authors")?.focus();
+                    }}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {staffError && (
+        <p role="alert" className={ERROR_CLASS}>
+          {t("ptecFailed")}
+        </p>
+      )}
+      {value.length > 0 && <p className="text-[13px] leading-6 text-text-muted [&:lang(km)]:leading-[1.75]">{t("ptecHint")}</p>}
+    </Quiet>
+  );
+}
+
+/** Find an author the library has. The list opens under the field; Tab and the arrow keys reach it. */
+function AuthorSearch({ onPick, chosen, disabled }: { onPick: (a: PublicationAuthor) => void; chosen: AuthorshipRow[]; disabled: boolean }) {
+  const t = useTranslations("adminArticles.form.authors");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [results, setResults] = useState<PublicationAuthor[] | "searching" | "failed">([]);
+  const root = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const asked = useRef(0);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  function search(text: string) {
+    setQ(text);
+    if (timer.current) clearTimeout(timer.current);
+    const mine = ++asked.current;
+    if (!text.trim()) {
+      setOpen(false);
+      return;
+    }
+    setResults("searching");
+    setOpen(true);
+    timer.current = setTimeout(async () => {
+      const found = await searchPublicationAuthors(text).catch(() => ({ data: null }));
+      // An answer to an earlier question must not replace a later one.
+      if (mine === asked.current) setResults(found.data ?? "failed");
+    }, 250);
+  }
+
+  function step(from: EventTarget, by: 1 | -1) {
+    const stops = Array.from(root.current?.querySelectorAll<HTMLElement>("input, li button:not([disabled])") ?? []);
+    stops[stops.indexOf(from as HTMLElement) + by]?.focus();
+  }
+
+  const message =
+    results === "searching" ? t("searching") : results === "failed" ? t("searchFailed") : results.length === 0 ? t("noneFound") : null;
+
+  return (
+    <div
+      ref={root}
+      className="relative min-w-0 flex-1 basis-60"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === field.current) e.preventDefault();
+        if (!open) return;
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          step(e.target, e.key === "ArrowDown" ? 1 : -1);
+        } else if (e.key === "Escape") {
+          setOpen(false);
+          field.current?.focus();
+        }
+      }}
+    >
+      <Field label={t("add")} htmlFor="pf-field-authors">
+        {(p) => (
+          <input
+            {...p}
+            ref={field}
+            type="text"
+            className={`${p.className} ${PHONE_TEXT}`}
+            value={q}
+            autoComplete="off"
+            placeholder={t("searchPlaceholder")}
+            disabled={disabled}
+            onChange={(e) => search(e.target.value)}
+            onFocus={() => setOpen(q.trim() !== "")}
+          />
         )}
+      </Field>
+      <p className="sr-only" aria-live="polite">
+        {open ? (message ?? t("resultsFound", { count: results.length })) : ""}
+      </p>
+      {open && (
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-72 overflow-y-auto rounded-lg border border-divider bg-bg-surface p-1.5 shadow-lg">
+          {message !== null || typeof results === "string" ? (
+            <p className={`px-3 py-2.5 ${MUTED}`}>{message}</p>
+          ) : (
+            <ul>
+              {results.map((a) => {
+                const already = chosen.some((r) => r.author.id === a.id);
+                return (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      disabled={already}
+                      onClick={() => {
+                        onPick(a);
+                        search("");
+                        field.current?.focus();
+                      }}
+                      className="focus-field flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-x-3 rounded-md px-3 py-1.5 text-left text-sm text-text-heading hover:bg-paper disabled:cursor-default disabled:text-text-muted"
+                    >
+                      {a.full_name}
+                      {a.full_name_km && <span lang="km">{a.full_name_km}</span>}
+                      <span className="text-[13px] text-text-muted">{already ? t("already") : a.orcid}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewAuthor({ onCreated, onCancel }: { onCreated: (a: PublicationAuthor) => void; onCancel: () => void }) {
+  const t = useTranslations("adminArticles.form.authors");
+  const [form, setForm] = useState({ full_name: "", full_name_km: "", orcid: "", email: "" });
+  const set = (key: keyof typeof form) => (value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  return (
+    <InlineForm
+      required={form.full_name}
+      requiredMessage={t("nameRequired")}
+      submitLabel={t("create")}
+      failed={(reason) => t("createFailed", { reason })}
+      onCancel={onCancel}
+      submit={async () => {
+        const { data, error } = await upsertPublicationAuthor(form);
+        if (!data) throw new Error(error ?? "");
+        onCreated(data);
+      }}
+      name={(error) => <TextField id="new-author-name" label={t("nameEn")} lang="en" value={form.full_name} onChange={set("full_name")} error={error} />}
+    >
+      <TextField label={t("nameEn")} lang="km" value={form.full_name_km} onChange={set("full_name_km")} />
+      <TextField label="ORCID" value={form.orcid} onChange={set("orcid")} placeholder="0000-0000-0000-0000" />
+      <TextField label={t("email")} type="email" value={form.email} onChange={set("email")} hint={t("emailHint")} />
+    </InlineForm>
+  );
+}
+
+/** One author's institutions on this article, and the way to take the author off it. */
+function Institutions({
+  ids,
+  all,
+  disabled,
+  onChange,
+  onCreated,
+  onRemoveAuthor,
+}: {
+  ids: string[];
+  all: PublicationAffiliation[];
+  disabled: boolean;
+  onChange: (ids: string[]) => void;
+  onCreated: (a: PublicationAffiliation) => void;
+  onRemoveAuthor: () => void;
+}) {
+  const t = useTranslations("adminArticles.form.authors");
+  const tf = useTranslations("adminArticles.form");
+  const tj = useTranslations("adminJournals");
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState({ name: "", name_km: "", city: "", country: "" });
+  const set = (key: keyof typeof form) => (value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  const chosen = ids.map((id) => all.find((a) => a.id === id)).filter((a) => a !== undefined);
+
+  return (
+    <div className="mt-3 space-y-4 rounded-lg bg-paper p-4 sm:ml-8">
+      <div>
+        <p className="text-sm font-medium text-text-body">{t("institutions")}</p>
+        {chosen.length === 0 ? (
+          <p className={MUTED}>{t("noInstitution")}</p>
+        ) : (
+          <ul className="divide-y divide-divider">
+            {chosen.map((a) => (
+              <li key={a.id} className="flex items-center justify-between gap-3 text-sm text-text-heading">
+                <span className="min-w-0 py-1.5">{a.name}</span>
+                <button type="button" className={`${LINK} min-h-11 cursor-pointer`} disabled={disabled} onClick={() => onChange(ids.filter((id) => id !== a.id))}>
+                  <span aria-hidden="true">{tf("media.remove")}</span>
+                  <span className="sr-only">{t("removeInstitution", { name: a.name })}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="min-w-0 flex-1 basis-56">
+          <SearchableSelect
+            name="add_institution"
+            options={all.filter((a) => !ids.includes(a.id)).map((a) => ({ value: a.id, label: a.name }))}
+            value=""
+            onChange={(id) => onChange([...ids, id])}
+            placeholder={t("chooseInstitution")}
+            ariaLabel={t("addInstitution")}
+            disabled={disabled}
+            chevron="down"
+            searchPlaceholder={tj("searchOptions")}
+            searchLabel={tj("searchIn", { field: t("institutions") })}
+            noResultsText={tj("noOptions")}
+          />
+        </div>
+        <button type="button" className={SECONDARY} disabled={disabled} aria-expanded={creating} onClick={() => setCreating((v) => !v)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t("newInstitution")}
+        </button>
+      </div>
+      {creating && (
+        <InlineForm
+          required={form.name}
+          requiredMessage={t("institutionRequired")}
+          submitLabel={t("createInstitution")}
+          failed={(reason) => t("institutionFailed", { reason })}
+          onCancel={() => setCreating(false)}
+          submit={async () => {
+            const { data, error } = await upsertPublicationAffiliation(form);
+            if (!data) throw new Error(error ?? "");
+            onCreated(data);
+            if (!ids.includes(data.id)) onChange([...ids, data.id]);
+            setForm({ name: "", name_km: "", city: "", country: "" });
+            setCreating(false);
+          }}
+          name={(error) => <TextField label={t("institutionName")} lang="en" value={form.name} onChange={set("name")} error={error} />}
+        >
+          <TextField label={t("institutionName")} lang="km" value={form.name_km} onChange={set("name_km")} />
+          <TextField label={t("city")} value={form.city} onChange={set("city")} />
+          <TextField label={t("country")} value={form.country} onChange={set("country")} />
+        </InlineForm>
+      )}
+      <button type="button" className="focus-field min-h-11 cursor-pointer rounded-sm text-sm font-medium text-danger underline-offset-2 hover:underline" disabled={disabled} onClick={onRemoveAuthor}>
+        {t("remove")}
+      </button>
+    </div>
+  );
+}
+
+/** A new record made without leaving the article. Not a <form>: it sits inside the article's own. */
+function InlineForm({
+  required,
+  requiredMessage,
+  submitLabel,
+  failed,
+  submit,
+  onCancel,
+  name,
+  children,
+}: {
+  /** The one value that must be there. */
+  required: string;
+  requiredMessage: string;
+  submitLabel: string;
+  failed: (reason: string) => string;
+  submit: () => Promise<void>;
+  onCancel: () => void;
+  /** The required field, given its error. */
+  name: (error: string | undefined) => React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const tj = useTranslations("adminJournals");
+  const [busy, setBusy] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => root.current?.querySelector("input")?.focus(), []);
+
+  async function run() {
+    if (!required.trim()) {
+      setMissing(true);
+      root.current?.querySelector("input")?.focus();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await submit();
+    } catch (e) {
+      setError(failed(reasonOf(e)));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div ref={root} className="@container space-y-5 border-y border-divider py-4">
+      <div className={PAIR}>
+        {name(missing && !required.trim() ? requiredMessage : undefined)}
+        {children}
+      </div>
+      {error && (
+        <p role="alert" className={ERROR_CLASS}>
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2.5">
+        <button type="button" className={SECONDARY} disabled={busy} onClick={onCancel}>
+          {tj("cancel")}
+        </button>
+        <button type="button" className={SECONDARY} disabled={busy} onClick={() => void run()}>
+          {busy ? <ButtonBusy label={tj("saving")} /> : submitLabel}
+        </button>
       </div>
     </div>
   );

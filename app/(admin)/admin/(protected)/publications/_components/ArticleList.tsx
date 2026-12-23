@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Search } from "lucide-react";
 
+import { publishPublicationValidated } from "@/app/actions/publication-workspace";
 import { deletePublication, togglePublicationPublishStatus } from "@/app/actions/publications";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
 import { ConfirmDialog, useToast } from "@/components/admin/kit";
 import { ButtonBusy, INPUT_CLASS } from "@/components/admin/kit/form";
 import SearchableSelect from "@/components/ui/search/SearchableSelect";
 import { articlePath } from "@/lib/journals/urls";
+import type { PublicationReviewResult } from "@/lib/publications/review";
 import { StatusDot } from "../../journals/_components/PageParts";
 import { DANGER, LINK, MUTED, PANEL, RECORD_TITLE, SECONDARY } from "../../journals/_components/styles";
 
@@ -107,6 +109,8 @@ export default function ArticleList({
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<BulkAction | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** Articles that were not published, each with the first thing to fix. */
+  const [blocked, setBlocked] = useState<{ id: string; title: string; reason: string }[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<Column>>(new Set(["downloads"]));
 
   useEffect(() => {
@@ -164,14 +168,26 @@ export default function ArticleList({
   async function run(action: BulkAction, targets: ArticleRow[]) {
     if (busy || targets.length === 0) return;
     setBusy(action);
-    const results = await Promise.allSettled(
-      targets.map((r) => (action === "delete" ? deletePublication(r.id) : togglePublicationPublishStatus(r.id, action === "publish"))),
-    );
+    setBlocked([]);
+    // Publishing goes through the same checks as the article's own page.
+    const act = (id: string) =>
+      action === "publish" ? publishPublicationValidated(id) : action === "delete" ? deletePublication(id) : togglePublicationPublishStatus(id, false);
+    const results = await Promise.allSettled(targets.map((r) => act(r.id)));
     // The actions answer { success: false } rather than throwing, so both are failures.
     const failed = targets.filter((_, i) => {
       const r = results[i];
       return r.status === "rejected" || !r.value.success;
     });
+    if (action === "publish") {
+      setBlocked(
+        failed.map((r) => {
+          const res = results[targets.indexOf(r)];
+          const review = res.status === "fulfilled" && "review" in res.value ? (res.value.review as PublicationReviewResult | undefined) : undefined;
+          const first = review?.errors[0];
+          return { id: r.id, title: r.title, reason: first ? t(`form.check.${first.code}`, first.values) : t("publishTryAgain") };
+        }),
+      );
+    }
     const done = targets.length - failed.length;
     setBusy(null);
     setConfirming(false);
@@ -254,6 +270,25 @@ export default function ArticleList({
 
   return (
     <div>
+      {blocked.length > 0 && (
+        <section role="alert" className="mb-5 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm leading-6 text-warning-text [&:lang(km)]:leading-[1.75]">
+          <h2 className="font-semibold">{t("publishBlockedTitle", { count: blocked.length })}</h2>
+          <p>{t("publishBlockedHint")}</p>
+          <ul className="mt-1">
+            {blocked.map((b) => (
+              <li key={b.id} className="break-words py-1.5">
+                <Link href={`/admin/publications/edit/${b.id}`} className="focus-field rounded-sm font-medium underline underline-offset-2">
+                  {b.title}
+                </Link>
+                : {b.reason}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={`${SECONDARY} mt-2`} onClick={() => setBlocked([])}>
+            {t("closeList")}
+          </button>
+        </section>
+      )}
       <div className={`${PANEL} @container`}>
         <div className="flex flex-col gap-3 p-4 @4xl:flex-row">
           <form

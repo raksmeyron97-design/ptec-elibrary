@@ -32,6 +32,9 @@ export interface PublicationAuthor {
   is_published?: boolean;
 }
 
+/** The most figures one article may have; savePublicationFigures keeps no more. */
+export const MAX_PUBLICATION_FIGURES = 40;
+
 export interface PublicationAffiliation {
   id: string;
   name: string;

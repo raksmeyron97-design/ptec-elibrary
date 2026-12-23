@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { hasKhmer } from "@/lib/i18n/script";
 import { MUTED, PAGE_TITLE } from "./styles";
 
 /** A status as a dot and a word: filled when readers can see the record, hollow when they cannot. */
@@ -43,7 +44,7 @@ export function JournalPageHeader({
       {back && <BackLink label={back} href={backHref} />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className={`min-w-0 max-w-3xl flex-1 basis-0 ${back ? "max-sm:basis-full" : "max-sm:min-w-[180px]"}`}>
-          <h1 className={`${PAGE_TITLE} text-text-heading`}>{title}</h1>
+          <h1 lang={hasKhmer(title) ? "km" : undefined} className={`${PAGE_TITLE} text-text-heading`}>{title}</h1>
           {description && <p className={`mt-1 ${MUTED}`}>{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">{actions}</div>}
@@ -67,8 +68,8 @@ export function LinkTabs({
           key={tab.href}
           href={tab.href}
           aria-current={tab.current ? "page" : undefined}
-          className={`focus-field -mb-px inline-flex min-h-12 items-center gap-1.5 border-b-2 text-sm font-semibold transition-colors sm:min-h-11 ${
-            tab.current ? "border-admin-accent text-admin-accent-text" : "border-transparent text-text-body hover:text-text-heading"
+          className={`focus-field relative -mb-px inline-flex min-h-12 items-center gap-1.5 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 text-sm font-semibold transition-colors sm:min-h-11 ${
+            tab.current ? "text-admin-accent-text after:bg-admin-accent" : "text-text-body hover:text-text-heading"
           }`}
         >
           {tab.label}

@@ -8,6 +8,7 @@ import {
   normalizeDoi,
   validatePublicationCitations,
   type CitationSource,
+  type CitationValidationIssue,
 } from "@/lib/publications/citations";
 import {
   detectKhmerFieldLanguageMismatch,
@@ -19,10 +20,35 @@ export type ReviewSeverity = "error" | "warning" | "recommendation";
 
 export type ReviewStep = "basic" | "authors" | "content" | "details" | "files";
 
+export type ReviewCode =
+  | "missing_title"
+  | "missing_slug"
+  | "invalid_publication_doi"
+  | "invalid_publication_date"
+  | "missing_publication_date"
+  | "title_km_language"
+  | "issue_without_journal"
+  | "page_end_only"
+  | "page_range_reversed"
+  | "no_authors"
+  | "missing_abstract"
+  | "abstract_km_language"
+  | "no_khmer_abstract"
+  | "uncited_references"
+  | "likely_duplicate_reference"
+  | "missing_keywords"
+  | "missing_full_text_link"
+  | "no_cover"
+  | "no_license"
+  | "no_subjects"
+  | CitationValidationIssue["code"];
+
 export interface PublicationReviewItem {
   severity: ReviewSeverity;
-  code: string;
+  code: ReviewCode;
   message: string;
+  /** The numbers in `message`, for a screen that words the finding from its code (adminArticles.form.check). */
+  values?: Record<string, number>;
   /** Which workspace step resolves this item. */
   step: ReviewStep;
   /** Optional DOM id suffix the workspace can focus/scroll to. */
@@ -80,11 +106,12 @@ export function buildPublicationReview(
   const items: PublicationReviewItem[] = [];
   const push = (
     severity: ReviewSeverity,
-    code: string,
+    code: ReviewCode,
     message: string,
     step: ReviewStep,
     field?: string,
-  ) => items.push({ severity, code, message, step, ...(field ? { field } : {}) });
+    values?: Record<string, number>,
+  ) => items.push({ severity, code, message, step, ...(field ? { field } : {}), ...(values ? { values } : {}) });
 
   // ── Identity ────────────────────────────────────────────────────────────
   if (!text(input.title)) {
@@ -209,7 +236,9 @@ export function buildPublicationReview(
   ];
   const citationValidation = validatePublicationCitations(input.references ?? [], sources);
   for (const issue of citationValidation.errors) {
-    push("error", issue.code, issue.message, "content", issue.field === "citation" ? "citations" : "references");
+    push("error", issue.code, issue.message, "content", issue.field === "citation" ? "citations" : "references", {
+      n: (issue.referenceIndex ?? 0) + 1,
+    });
   }
   const references = citationValidation.references;
 
@@ -224,6 +253,7 @@ export function buildPublicationReview(
         : `${uncited.length} references are never cited in an abstract.`,
       "content",
       "references",
+      { count: uncited.length },
     );
   }
 
@@ -246,6 +276,7 @@ export function buildPublicationReview(
         `Reference ${index + 1} looks like a duplicate of reference ${strong.existingIndex + 1}.`,
         "content",
         "references",
+        { n: index + 1, other: strong.existingIndex + 1 },
       );
     }
   }
