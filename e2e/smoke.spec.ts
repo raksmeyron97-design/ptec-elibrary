@@ -22,7 +22,7 @@ test.describe('PTEC Library Smoke Tests', () => {
   test('journals page loads', async ({ page }) => {
     await page.goto('/journals');
     await expect(
-      page.getByRole('heading', { name: 'Journals', exact: true }),
+      page.getByRole('heading', { level: 1, name: 'Journals and articles' }),
     ).toBeVisible();
   });
 

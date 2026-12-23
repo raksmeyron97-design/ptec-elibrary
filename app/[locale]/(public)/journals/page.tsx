@@ -1,65 +1,63 @@
-import { Link } from "@/i18n/navigation";
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { getTranslations } from "next-intl/server";
 import { getPublications } from "@/app/actions/publications";
 import { isSubscribed } from "@/app/actions/subscriptions";
-import SubscribeButton from "@/components/ui/books/SubscribeButton";
-import type { Publication } from "@/lib/publications";
-import { academicTextToPlainText } from "@/lib/publications/citations";
-import { citationYear, authorList } from "@/lib/citations";
 import PageJsonLd from "@/components/seo/PageJsonLd";
-import { publicationsCollectionJsonLd } from "@/lib/seo/publication-seo";
-import PublicationCard from "@/components/ui/publications/PublicationCard";
-import PublicationListItem from "@/components/ui/publications/PublicationListItem";
-import ResultToolbar from "@/components/ui/listing/ResultToolbar";
-import AppliedFilters, { type AppliedFilter } from "@/components/ui/listing/AppliedFilters";
-import PublicationFilters from "@/components/ui/publications/PublicationFilters";
-import PublicationsHero from "@/components/ui/publications/PublicationsHero";
-import Icon from "@/components/ui/core/Icon";
-import Pagination from "@/components/ui/core/Pagination";
-import { ClientNavWrapper } from "@/components/ui/books/ClientNavWrapper";
-import { PAGE_SIZE_OPTIONS, resolvePageSize } from "@/lib/pagination";
-import { getTranslations } from "next-intl/server";
-import {
-  buildListingMetadata,
-  isPageOutOfRange,
-  parsePageParam,
-} from "@/lib/seo/listing-metadata";
-import { getOrgIdentity } from "@/lib/system-settings/config";
-import { getCollectionStats } from "@/lib/collection-stats";
-import { chooseCountLabel } from "@/lib/listing-count";
-import { getPtecAuthoredPublicationIds, getPublicJournals, type JournalSummary } from "@/lib/journals/data";
-import { journalTitle } from "@/lib/journals/types";
-import { articlePath, JOURNALS_PATH, PTEC_PUBLICATIONS_URL } from "@/lib/journals/urls";
-import { ExternalLink } from "lucide-react";
-import JournalShelf from "@/components/ui/journals/JournalShelf";
 import HubIntro from "@/components/seo/HubIntro";
-import SparseCollectionNotice from "@/components/seo/SparseCollectionNotice";
+import { ClientNavWrapper } from "@/components/ui/books/ClientNavWrapper";
+import SubscribeButton from "@/components/ui/books/SubscribeButton";
+import Pagination from "@/components/ui/core/Pagination";
+import ArticleListing, { type FilterGroup } from "@/components/ui/journals/ArticleListing";
+import JournalIndex from "@/components/ui/journals/JournalIndex";
+import { JOURNAL_LINK } from "@/components/ui/journals/JournalLayout";
+import JournalsHero from "@/components/ui/journals/JournalsHero";
+import AppliedFilters, { type AppliedFilter } from "@/components/ui/listing/AppliedFilters";
+import PublicationListItem from "@/components/ui/publications/PublicationListItem";
+import { Link } from "@/i18n/navigation";
+import { authorList, citationYear } from "@/lib/citations";
+import { getCollectionStats } from "@/lib/collection-stats";
+import { langFor } from "@/lib/i18n/script";
+import { getPtecAuthoredPublicationIds, getPublicJournals, type JournalSummary } from "@/lib/journals/data";
+import {
+  clearFilters,
+  FACETS,
+  filterListing,
+  firstParam,
+  isNarrowed,
+  listingHref,
+  listingParams,
+  OFFERED_SORTS,
+  parseListingQuery,
+  resolveJournalNames,
+  resolveSort,
+  SORTERS,
+  toListingRow,
+  type FacetKey,
+  type RawParams,
+} from "@/lib/journals/listing";
+import { journalTitle } from "@/lib/journals/types";
+import { JOURNALS_PATH } from "@/lib/journals/urls";
+import { chooseCountLabel } from "@/lib/listing-count";
+import { resolvePageSize } from "@/lib/pagination";
+import { buildListingMetadata, isPageOutOfRange, parsePageParam } from "@/lib/seo/listing-metadata";
+import { publicationsCollectionJsonLd } from "@/lib/seo/publication-seo";
+import { createClient } from "@/lib/supabase/server";
+import { getOrgIdentity } from "@/lib/system-settings/config";
 
 export const dynamic = "force-dynamic";
 
-type SP = {
-  q?: string;
-  keyword?: string;
-  subject?: string;
-  type?: string;
-  journal?: string;
-  year?: string;
-  language?: string;
-  /** "1" — only articles with a PTEC-staff author (the "By PTEC authors" row's "See all"). */
-  ptec?: string;
-  page?: string;
-  size?: string;
-  sort?: string;
-  view?: string;
-};
+/** Every parameter that makes the address something other than the plain list. */
+const VARIANT_PARAMS = [
+  "q", "keyword", "subject", "type", "journal", "year", "language", "ptec", "access", "size", "sort", "view",
+] as const;
+const isVariant = (params: RawParams) => VARIANT_PARAMS.some((key) => !!firstParam(params[key]));
 
 export async function generateMetadata({
   searchParams,
   params: routeParams,
 }: {
-  searchParams: Promise<SP>;
+  searchParams: Promise<RawParams>;
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   // Everything that does not need `locale` starts at once; only the
@@ -74,7 +72,7 @@ export async function generateMetadata({
     getOrgIdentity(),
   ]);
   const tSeo = await getTranslations({ locale, namespace: "publications" });
-  const page = parsePageParam(params.page);
+  const page = parsePageParam(firstParam(params.page));
   return buildListingMetadata({
     org,
     // An empty collection renders only "No publications are currently
@@ -92,46 +90,8 @@ export async function generateMetadata({
     // served page 1's articles under its own indexable, self-canonical URL.
     // `stats` is already awaited above for isEmpty — this costs no extra read.
     outOfRange: isPageOutOfRange(page, stats?.publications, resolvePageSize(undefined)),
-    hasFilters: !!(
-      params.q ||
-      params.keyword ||
-      params.subject ||
-      params.type ||
-      params.journal ||
-      params.year ||
-      params.language ||
-      params.ptec ||
-      params.size ||
-      params.sort ||
-      params.view
-    ),
+    hasFilters: isVariant(params),
   });
-}
-
-function matchesQ(pub: Publication, q: string): boolean {
-  const needle = q.toLowerCase();
-  const abstract = academicTextToPlainText(pub.abstract, pub.references);
-  return [pub.title, pub.title_km, abstract, pub.author_names, pub.journal_name]
-    .some((field) => field?.toLowerCase().includes(needle));
-}
-
-// Sort orders offered by the toolbar. The listing previously had none at all:
-// results arrived in whatever order getPublications() returned, so a reader
-// could not put the newest article first — the single most common thing anyone
-// asks of a research repository.
-const SORTERS: Record<string, (a: Publication, b: Publication) => number> = {
-  newest: (a, b) => pubTime(b) - pubTime(a),
-  oldest: (a, b) => pubTime(a) - pubTime(b),
-  title: (a, b) => a.title.localeCompare(b.title),
-  views: (a, b) => (b.view_count || 0) - (a.view_count || 0),
-  downloads: (a, b) => (b.download_count || 0) - (a.download_count || 0),
-};
-
-/** The article's own date, falling back to its repository publish date. */
-function pubTime(p: Publication): number {
-  const raw = p.publication_date ?? p.published_at;
-  const t = raw ? new Date(raw).getTime() : NaN;
-  return Number.isNaN(t) ? 0 : t;
 }
 
 // Streamed after the shell — the only place this route reads user state.
@@ -148,35 +108,35 @@ async function SubscribeBadge() {
       filterValue="all"
       displayLabel="Journal articles"
       initialSubscribed={subscribed}
+      className="focus-field inline-flex min-h-11 items-center gap-1.5 rounded-sm text-[14px] font-medium"
       tooltipSubscribed="ឈប់ទទួលការជូនដំណឹងអំពីអត្ថបទសិក្សាថ្មីៗ"
       tooltipUnsubscribed="ទទួលបានការជូនដំណឹងពេលមានអត្ថបទសិក្សាថ្មីៗ"
     />
   );
 }
 
-export default async function PublicationsPage({
+export default async function JournalsPage({
   searchParams,
   params: routeParams,
 }: {
-  searchParams: Promise<SP>;
+  searchParams: Promise<RawParams>;
   params: Promise<{ locale: string }>;
 }) {
-  // The translators and both params are independent of each other, so they
-  // resolve together instead of stacking round-trips.
-  const [t, tJ, params, { locale }] = await Promise.all([
+  const [t, tJ, tHub, params, { locale }] = await Promise.all([
     getTranslations("publications"),
     getTranslations("journals"),
+    getTranslations("journals.hub"),
     searchParams,
     routeParams,
   ]);
   const basePath = locale === "km" ? `/km${JOURNALS_PATH}` : JOURNALS_PATH;
+  const showJournals = firstParam(params.view) === "journals";
 
-  // Fetch every published article once, then facet/filter in-page —
-  // same approach as the theses listing (dataset is institutional-scale).
+  // Every published article once, then filtered in the page: right for
+  // hundreds of articles, not for thousands (docs/journals-redesign/PLAN.md).
   //
-  // Journals are read beside the articles, not per article. A failed journal
-  // read is NOT "there are no journals": the listing still lists every
-  // article, it only loses the journal shelf and the canonical facet labels.
+  // A failed journal read is NOT "there are no journals": the list still
+  // holds every article and only loses the journals' own names.
   const [{ data }, stats, journalList, ptecIdList] = await Promise.all([
     getPublications({}),
     getCollectionStats(),
@@ -184,88 +144,31 @@ export default async function PublicationsPage({
       console.warn("[journals] listing: journals unavailable:", e instanceof Error ? e.message : e);
       return null;
     }),
-    // Supplementary: a failed read hides the row and the filter, never the listing.
     getPtecAuthoredPublicationIds().catch((e): string[] | null => {
       console.warn("[journals] listing: PTEC-authored articles unavailable:", e instanceof Error ? e.message : e);
       return null;
     }),
   ]);
-  const ptecIds = new Set(ptecIdList ?? []);
   const all = data ?? [];
-  const journalById = new Map((journalList ?? []).map((j) => [j.id, j]));
-  // `?journal=` takes a journal SLUG (the facet writes one) or, for links
-  // minted before 0148, the journal NAME the old listing filtered on.
-  const journalFilter = params.journal
-    ? (journalList ?? []).find((j) => j.slug === params.journal) ?? null
-    : null;
+  const ptecIds = new Set(ptecIdList ?? []);
+  const journals = journalList?.filter((j) => j.articleCount > 0) ?? null;
+  const journalBySlug = new Map((journalList ?? []).map((j) => [j.slug, j]));
 
-  const publications = all.filter((pub) => {
-    if (params.q && !matchesQ(pub, params.q)) return false;
-    if (params.keyword && !pub.keywords.some((k) => k.toLowerCase() === params.keyword!.toLowerCase())) return false;
-    if (params.subject && !pub.subjects.some((sub) => sub.toLowerCase() === params.subject!.toLowerCase())) return false;
-    if (params.type && pub.article_type !== params.type) return false;
-    if (params.journal) {
-      if (journalFilter ? pub.journal_id !== journalFilter.id : pub.journal_name !== params.journal) return false;
-    }
-    if (params.year && citationYear(pub) !== params.year) return false;
-    if (params.language && pub.language !== params.language) return false;
-    if (params.ptec === "1" && !ptecIds.has(pub.id)) return false;
-    return true;
-  });
+  const slugById = new Map((journalList ?? []).map((j) => [j.id, j.slug]));
+  const rows = all.map((p) => toListingRow(p, slugById, ptecIds));
+  const asked = resolveJournalNames(parseListingQuery(params), rows);
+  // Not knowing who the PTEC authors are is not "there are none".
+  const query = ptecIdList ? asked : { ...asked, ptec: false };
+  const { matched, facets } = filterListing(rows, query);
 
-  // Facet options derived from the full published set: a canonical journal is
-  // offered by slug under its canonical title; an article not mapped to a
-  // public journal is still findable under the name it carries.
-  const journalOptions = new Map<string, string>();
-  for (const p of all) {
-    const j = p.journal_id ? journalById.get(p.journal_id) : undefined;
-    if (j) journalOptions.set(j.slug, journalTitle(j, locale));
-    else if (p.journal_name) journalOptions.set(p.journal_name, p.journal_name);
-  }
-  const journals = [...journalOptions.entries()]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  const years = [...new Set(all.map((p) => citationYear(p)).filter(Boolean))].sort().reverse() as string[];
-
-  // Hero: repository stats + most-used keywords across the published set
-  const totalDownloads = all.reduce((sum, p) => sum + (p.download_count || 0), 0);
-  const keywordCounts = new Map<string, number>();
-  for (const p of all) {
-    for (const kw of p.keywords ?? []) {
-      const key = kw.trim();
-      if (key) keywordCounts.set(key, (keywordCounts.get(key) ?? 0) + 1);
-    }
-  }
-  const popularKeywords = [...keywordCounts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([kw]) => kw);
-
-  const sort = params.sort && SORTERS[params.sort] ? params.sort : "newest";
-  const sorted = [...publications].sort(SORTERS[sort]);
-  // List is the default and grid is opt-in: this is a research repository, and
-  // a row carrying authors, source and an abstract line triages a result far
-  // better than a poster whose cover is a shared journal-issue image.
-  const isGrid = params.view === "grid";
-
+  const sort = resolveSort(query.sort);
+  const sorted = matched.map((r) => r.pub).sort(SORTERS[sort]);
   const total = sorted.length;
-  const pageSize = resolvePageSize(params.size);
+  const pageSize = resolvePageSize(query.size);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.min(Math.max(1, Number(params.page) || 1), totalPages);
+  const page = Math.min(parsePageParam(firstParam(params.page)), totalPages);
   const paged = sorted.slice((page - 1) * pageSize, page * pageSize);
-
-  const hasFilters = !!(
-    params.q || params.keyword || params.subject || params.type || params.journal || params.year || params.language || params.ptec
-  );
-
-  // "By PTEC authors": the college's own research, newest first. The row
-  // shows a few; "See all" applies the ptec filter to the listing below.
-  const PTEC_ROW = 4;
-  const ptecArticles = [...all].filter((p) => ptecIds.has(p.id)).sort(SORTERS.newest);
-  // Facets offer only what the collection holds (a facet with one value
-  // narrows nothing).
-  const typesPresent = [...new Set(all.map((p) => p.article_type))];
-  const languagesPresent = [...new Set(all.map((p) => p.language).filter(Boolean))];
+  const narrowed = isNarrowed(query);
 
   const typeLabels: Record<string, string> = {
     article: t("typeArticle"),
@@ -273,36 +176,74 @@ export default async function PublicationsPage({
     account: t("typeAccount"),
     editorial: t("typeEditorial"),
   };
+  const valueLabel: Record<FacetKey, (value: string) => string> = {
+    access: (v) => tJ(`articleAccess.${v as "open" | "readHere" | "publisher" | "recordOnly"}`),
+    // A library translation of a title is not the journal's name (decision 2026-10-02).
+    journal: (v) => {
+      const journal = journalBySlug.get(v);
+      return journal ? journalTitle(journal, locale) : v;
+    },
+    year: (v) => v,
+    type: (v) => typeLabels[v] ?? v,
+  };
+  const facetHeading: Record<FacetKey, string> = {
+    access: tJ("accessLabel"),
+    journal: t("journalLabel"),
+    year: t("yearLabel"),
+    type: t("typeLabel"),
+  };
 
-  // Every active narrowing, named, above the results — replacing the lone
-  // "Filtered by keyword: <value> ✕" line, which covered one of six facets and
-  // put a raw ✕ glyph inside a link as its only remove affordance.
-  const appliedFilters: AppliedFilter[] = [
-    params.q ? { key: "q", label: t("searchLabel"), value: params.q } : null,
-    params.type ? { key: "type", label: t("typeLabel"), value: typeLabels[params.type] ?? params.type } : null,
-    params.journal
-      ? {
-          key: "journal",
-          label: t("journalLabel"),
-          // A library translation of the title is not the journal's name (decision 2026-10-02).
-          value: journalFilter ? journalTitle(journalFilter, locale) : params.journal,
-        }
-      : null,
-    params.year ? { key: "year", label: t("yearLabel"), value: params.year } : null,
-    params.language
-      ? { key: "language", label: t("languageLabel"), value: params.language === "km" ? "ខ្មែរ" : "English" }
-      : null,
-    params.keyword ? { key: "keyword", label: t("keywordLabel"), value: params.keyword } : null,
-    params.subject ? { key: "subject", label: t("subjectLabel"), value: params.subject } : null,
-    params.ptec === "1" ? { key: "ptec", label: t("ptecFilterLabel"), value: t("ptecFilterValue") } : null,
-  ].filter((f): f is AppliedFilter => f !== null);
+  // One article leaves nothing to filter.
+  const groups: FilterGroup[] =
+    all.length < 2
+      ? []
+      : [
+          {
+            key: "ptec" as const,
+            heading: tHub("ptecHeading"),
+            options: facets.ptec.map((o) => ({ ...o, label: tHub("ptecOption") })),
+          },
+          ...FACETS.map((key) => ({
+            key,
+            heading: facetHeading[key],
+            options: facets[key].map((o) => {
+              const label = valueLabel[key](o.value);
+              return { ...o, label, lang: key === "journal" ? (langFor(label, locale) ?? undefined) : undefined };
+            }),
+          })),
+        ]
+          .filter((g) => g.options.length > 0)
+          .map((g) => ({ ...g, showAll: tHub("showMore", { count: g.options.length }) }));
+  const appliedCount = groups.reduce((n, g) => n + (g.key === "ptec" ? Number(query.ptec) : query[g.key].length), 0);
 
-  // `total` is the filtered count. The denominator is the canonical published
-  // total from lib/collection-stats.ts — the same figure the homepage shows
-  // for "Publications" — so "3 of 41" reconciles across surfaces. `all.length`
-  // is the full fetched set and agrees with it by construction, but the
-  // canonical service is what the page states.
-  const countChoice = chooseCountLabel(total, stats?.publications ?? null, hasFilters);
+  // Everything the list has been narrowed to, each with its way back: a
+  // keyword, a subject or a language has no control of its own on the page.
+  const without = (patch: Partial<typeof query>) => listingHref(basePath, { ...query, ...patch });
+  const narrowings: (AppliedFilter | false | "")[] = [
+    query.q && { key: "q", label: t("searchLabel"), value: query.q, href: without({ q: "" }) },
+    query.keyword && { key: "keyword", label: t("keywordLabel"), value: query.keyword, href: without({ keyword: "" }) },
+    query.subject && { key: "subject", label: t("subjectLabel"), value: query.subject, href: without({ subject: "" }) },
+    query.language && {
+      key: "language",
+      label: t("languageLabel"),
+      value: query.language === "km" ? "ខ្មែរ" : "English",
+      href: without({ language: "" }),
+    },
+    query.ptec && { key: "ptec", label: t("ptecFilterLabel"), value: t("ptecFilterValue"), href: without({ ptec: false }) },
+    ...FACETS.flatMap((key) =>
+      query[key].map((value) => ({
+        key,
+        label: facetHeading[key],
+        value: valueLabel[key](value),
+        href: without({ [key]: query[key].filter((v) => v !== value) }),
+      })),
+    ),
+  ];
+  const applied = narrowings.filter((f) => !!f);
+
+  // The denominator is the canonical published total, so "3 of 41" agrees
+  // with the figure every other page states.
+  const countChoice = chooseCountLabel(total, stats?.publications ?? null, narrowed);
   const countLabel =
     countChoice.kind === "none"
       ? t("noResults")
@@ -310,10 +251,20 @@ export default async function PublicationsPage({
         ? t("resultCountFiltered", { count: countChoice.count, total: countChoice.total })
         : t("resultCount", { count: countChoice.count });
 
+  const sortLabels: Record<string, string> = {
+    newest: tHub("sortNewest"),
+    title: t("sortTitle"),
+    oldest: t("sortOldest"),
+    views: t("sortViews"),
+    downloads: t("sortDownloads"),
+  };
+  // An older link's order stays named while it is in use.
+  const sortValues = [...new Set<string>([...OFFERED_SORTS, sort])];
+
   // Locale-aware CollectionPage + ItemList for the clean (indexable) listing.
-  const isCleanListing = !hasFilters && !params.size && !params.sort && !params.view;
-  const collectionSchema = isCleanListing
-    ? publicationsCollectionJsonLd({
+  const collectionSchema = isVariant(params)
+    ? null
+    : publicationsCollectionJsonLd({
         org: await getOrgIdentity(),
         locale,
         page,
@@ -329,233 +280,80 @@ export default async function PublicationsPage({
           year: citationYear(p),
           doi: p.doi,
         })),
-      })
-    : null;
+      });
+
+  const kept = showJournals ? [] : listingParams(query).filter(([key]) => key !== "q");
+  const pageParams: RawParams = {};
+  for (const [key, value] of listingParams(query)) pageParams[key] = [pageParams[key] ?? [], value].flat();
 
   return (
     <ClientNavWrapper>
-      <PageJsonLd nodes={[collectionSchema ? collectionSchema : null]} />
-      <div className="journal-page min-h-screen bg-bg-body">
-        <div className="page-container py-6 md:py-8">
-          {/* ── Hero: search-first header (Scholar-style) ── */}
-          <PublicationsHero
-            stats={{
-              // Canonical published total (lib/collection-stats.ts), not the
-              // length of the fetched array — the hero states a collection
-              // size, so it must be the same number the homepage states.
-              publications: stats?.publications ?? all.length,
-              journals: journals.length,
-              years: years.length,
-              downloads: totalDownloads,
-            }}
-            popularKeywords={popularKeywords}
-            currentQuery={params.q ?? ""}
-            preservedParams={{
-              keyword: params.keyword,
-              type: params.type,
-              journal: params.journal,
-              year: params.year,
-              language: params.language,
-            }}
-            labels={{
-              eyebrow: t("heroEyebrow"),
-              title: t("title"),
-              subtitle: t("subtitle"),
-              searchPlaceholder: t("searchPlaceholder"),
-              searchButton: t("heroSearchButton"),
-              popular: t("heroPopular"),
-              statPublications: t("statPublications"),
-              statJournals: t("statJournals"),
-              statYears: t("statYears"),
-              statDownloads: t("statDownloads"),
-            }}
-            badge={
-              <Suspense fallback={null}>
-                <SubscribeBadge />
-              </Suspense>
-            }
-            formAction={basePath}
-            note={
-              <span className="inline-flex flex-wrap items-center gap-x-1.5">
-                <span>{tJ("officialPublicationsNote")}</span>
-                <a
-                  href={PTEC_PUBLICATIONS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-brand underline-offset-2 hover:underline"
-                >
-                  {tJ("officialPublicationsLink")}
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="sr-only"> {tJ("opensNewTab")}</span>
-                </a>
-              </span>
-            }
-          />
-          <HubIntro hub="journals" locale={locale} show={!hasFilters && page === 1} className="mb-6" />
+      <PageJsonLd nodes={[collectionSchema]} />
+      <div className="journal-page min-h-screen bg-bg-body pb-20 lg:pb-[72px]">
+        <JournalsHero action={basePath} query={showJournals ? "" : query.q} kept={kept} />
+        <div className="page-container">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-divider">
+            <nav aria-label={tHub("view")} className="flex gap-7 lg:gap-8">
+              <Tab href={JOURNALS_PATH} current={!showJournals} label={tHub("articlesTab")} count={stats?.publications ?? all.length} />
+              <Tab href={`${JOURNALS_PATH}?view=journals`} current={showJournals} label={tHub("journalsTab")} count={journals?.length ?? null} />
+            </nav>
+            <Suspense fallback={null}>
+              <SubscribeBadge />
+            </Suspense>
+          </div>
 
-          {/* Every public journal, each a link to its own page. This is what
-              makes /journals/<journal> reachable from the collection hub —
-              a journal page no hub links to is an orphan. Hidden while a
-              filter or search narrows the listing. */}
-          {/* Only when it adds something: while every article in the collection
-              is a PTEC article, the list below already shows exactly these. */}
-          {!hasFilters && page === 1 && ptecArticles.length > 0 && all.length > ptecArticles.length && (
-            <section aria-labelledby="ptec-research-heading" className="mt-5">
-              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-                <div>
-                  <h2 id="ptec-research-heading" className="text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted">
-                    {tJ("ptecResearchHeading")}
-                  </h2>
-                  <p className="mt-0.5 text-[13px] text-text-muted">{tJ("ptecResearchIntro")}</p>
-                </div>
-                {ptecArticles.length > PTEC_ROW && (
-                  <Link href={`${JOURNALS_PATH}?ptec=1`} className="text-[13px] font-semibold text-brand hover:underline">
-                    {tJ("ptecResearchAll", { count: ptecArticles.length })}
-                  </Link>
-                )}
-              </div>
-              {/* A horizontal row on a phone (one card tall, swipe for more);
-                  two columns from sm. Stacked, three cards were ~570 px above
-                  the article list. */}
-              <ul className="-mx-[var(--page-gutter)] mt-3 flex snap-x snap-mandatory scroll-px-[var(--page-gutter)] gap-3 overflow-x-auto px-[var(--page-gutter)] pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
-                {ptecArticles.slice(0, PTEC_ROW).map((p) => (
-                  <li key={p.id} className="w-[82%] shrink-0 snap-start sm:w-auto">
-                    <Link
-                      href={articlePath(p.slug)}
-                      className="group flex h-full flex-col rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm transition-colors hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
-                    >
-                      <span className="font-khmer-serif text-[15px] font-bold leading-snug text-text-heading group-hover:text-brand">
-                        {locale === "km" && p.title_km ? p.title_km : p.title}
-                      </span>
-                      {authorList(p).length > 0 && (
-                        <span className="mt-1 text-[12.5px] text-text-body">{authorList(p).join(", ")}</span>
-                      )}
-                      <span className="mt-auto pt-2 text-[12px] text-text-muted">
-                        {[p.journal_name, citationYear(p)].filter(Boolean).join(" · ")}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-
-          <div className="mt-5 space-y-4">
-            <PublicationFilters
-              filters={{
-                q: params.q ?? "",
-                type: params.type ?? "",
-                journal: params.journal ?? "",
-                year: params.year ?? "",
-                language: params.language ?? "",
-                keyword: params.keyword ?? "",
-              }}
-              journals={journals}
-              years={years}
-              types={typesPresent}
-              languages={languagesPresent}
-              labels={{
-                searchPlaceholder: t("searchPlaceholder"),
-                allTypes: t("allTypes"),
-                allJournals: t("allJournals"),
-                allYears: t("allYears"),
-                allLanguages: t("allLanguages"),
-                clear: t("clearFilters"),
-                typeLabel: t("typeLabel"),
-                journalLabel: t("journalLabel"),
-                yearLabel: t("yearLabel"),
-                languageLabel: t("languageLabel"),
-                types: {
-                  article: t("typeArticle"),
-                  review: t("typeReview"),
-                  account: t("typeAccount"),
-                  editorial: t("typeEditorial"),
-                },
-              }}
-            />
-
-            {/* What the collection has been narrowed to, and how to widen
-                it — above the results, before the count. */}
-            {appliedFilters.length > 0 && (
-              <AppliedFilters
-                filters={appliedFilters}
-                params={params as Record<string, string | undefined>}
+          {showJournals ? (
+            <JournalIndex journals={journals} locale={locale} />
+          ) : (
+            <>
+              <HubIntro hub="journals" locale={locale} show={!narrowed && page === 1} className="mt-6" />
+              <ArticleListing
                 basePath={basePath}
-                heading={t("filteredBy")}
-                clearAllLabel={t("clearAll")}
-              />
-            )}
-
-            {/* Count + rows-per-page + sort + view. The count used to be a
-                13px grey line on its own with no controls beside it: the
-                listing offered no way to sort at all, and no way to switch
-                between a scan-friendly list and the cover grid. */}
-            <ResultToolbar
-              countLabel={countLabel}
-              query={params.q}
-              params={params as Record<string, string | undefined>}
-              isGrid={isGrid}
-              sort={sort}
-              pageSize={pageSize}
-              pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
-              basePath={basePath}
-              pageSizeId="publications-page-size"
-              sortOptions={[
-                { value: "newest", label: t("sortNewest") },
-                { value: "oldest", label: t("sortOldest") },
-                { value: "title", label: t("sortTitle") },
-                { value: "views", label: t("sortViews") },
-                { value: "downloads", label: t("sortDownloads") },
-              ]}
-              sortDefaultLabel={t("sortNewest")}
-              viewLabels={{ group: t("viewMode"), list: t("viewList"), grid: t("viewGrid") }}
-              total={total}
-            />
-
-            {/* Results */}
-            {total === 0 ? (
-              <div className="flex min-h-[280px] sm:min-h-[360px] flex-col items-center justify-center rounded-2xl border border-dashed border-divider bg-bg-surface p-6 sm:p-10 text-center">
-                <Icon name="search-off" className="mb-3 text-4xl sm:text-5xl text-text-muted" />
-                <h2 className="text-lg sm:text-xl font-bold text-text-body">{t("noResults")}</h2>
-                <p className="mt-2 max-w-sm text-sm leading-6 text-text-muted">
-                  {hasFilters ? t("noResultsFiltered") : t("noResultsEmpty")}
-                </p>
-                {hasFilters && (
-                  <Link
-                    href={JOURNALS_PATH}
-                    className="mt-5 inline-flex h-10 items-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-contrast transition hover:bg-brand-hover"
-                  >
-                    {t("clearFilters")}
-                  </Link>
+                query={query}
+                groups={groups}
+                total={total}
+                countLabel={countLabel}
+                appliedCount={appliedCount}
+                labels={{
+                  filters: tHub("filtersLabel"),
+                  filterHeading: tHub("filterHeading"),
+                  applied: tHub("activeFilters", { count: appliedCount }),
+                  apply: tHub("apply"),
+                  showFewer: tHub("showFewer"),
+                  showArticles: tHub("showArticles", { count: total }),
+                  results: tHub("results"),
+                  sortBy: tHub("sortBy"),
+                  sortSearch: tHub("sortSearch"),
+                  sortSearchLabel: tHub("sortSearchLabel"),
+                  sortNone: tHub("sortNone"),
+                }}
+                sort={sort}
+                sortOptions={total > 1 ? sortValues.map((value) => ({ value, label: sortLabels[value] })) : []}
+              >
+                {applied.length > 0 && (
+                  <div className="border-b border-divider py-1.5">
+                    <AppliedFilters
+                      plain
+                      filters={applied}
+                      params={{}}
+                      basePath={basePath}
+                      heading={t("filteredBy")}
+                      clearAllLabel={t("clearAll")}
+                      clearHref={listingHref(basePath, clearFilters(query))}
+                      removeLabel={(f) => tHub("removeFilter", { label: f.label, value: f.value })}
+                    />
+                  </div>
                 )}
-              </div>
-            ) : (
-              <>
-                {/* Card/row titles are h3s; this keeps the outline h1 → h2 → h3. */}
-                <h2 className="sr-only">{t("resultsHeading")}</h2>
-                {isGrid ? (
-                  // Column count is capped by how many results there actually
-                  // are. A five-column track holding one card left it stranded
-                  // at the left edge of twelve hundred empty pixels — the
-                  // repository is young, and the grid has to look deliberate
-                  // at three items as well as at fifty.
-                  <div
-                    className={`grid gap-4 sm:gap-5 ${
-                      total === 1
-                        ? "grid-cols-1 sm:max-w-[280px]"
-                        : total === 2
-                          ? "grid-cols-2 sm:max-w-[580px]"
-                          : total === 3
-                            ? "grid-cols-2 sm:grid-cols-3 sm:max-w-[880px]"
-                            : total < 8
-                              ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
-                              : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5"
-                    }`}
-                  >
-                    {paged.map((pub) => (
-                      <PublicationCard key={pub.id} publication={pub} />
-                    ))}
+                {total === 0 ? (
+                  <div className="py-8 text-[16px] text-text-body">
+                    <p>{narrowed ? t("noResultsFiltered") : t("noResultsEmpty")}</p>
+                    {narrowed && (
+                      <p className="mt-2">
+                        <Link href={JOURNALS_PATH} className={`${JOURNAL_LINK} inline-flex min-h-11 items-center font-semibold`}>
+                          {t("clearFilters")}
+                        </Link>
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <ol>
@@ -564,50 +362,44 @@ export default async function PublicationsPage({
                     ))}
                   </ol>
                 )}
-                {!hasFilters && !params.q && total < 5 && (
-                  <p className="mt-6 rounded-xl border border-dashed border-divider bg-bg-surface px-4 py-3 text-center text-[13px] text-text-muted">
-                    {t("growingNote")}
-                  </p>
+                {total > 0 && (
+                  <Pagination
+                    largeTargets
+                    currentPage={page}
+                    totalPages={totalPages}
+                    totalItems={total}
+                    pageSize={pageSize}
+                    searchParams={pageParams}
+                    basePath={basePath}
+                  />
                 )}
-              </>
-            )}
-
-            {total > 0 && (
-              <Pagination
-                currentPage={page}
-                totalPages={totalPages}
-                totalItems={total}
-                pageSize={pageSize}
-                searchParams={params as Record<string, string | undefined>}
-                basePath={basePath}
-                /* No pageSizeOptions here: <ResultToolbar> above already owns
-                   "Rows per page". Passing it to both rendered the same
-                   control twice on one screen — once where you set the view
-                   up, once at the foot of it. The footer keeps page
-                   navigation only, matching the theses listing. */
-              />
-            )}
-            {/* Every public journal, each a link to its own page — what keeps
-                /journals/<journal> from being an orphan. After the results
-                (articles redesign): the articles are what a reader came for,
-                and the shelf above them put the first one below the fold. */}
-            {!hasFilters && journalList && journalList.length > 0 && (
-              <JournalShelf journals={journalList} locale={locale} />
-            )}
-
-            {/* SEO Phase 3.8: a young collection says what the library is for,
-                how to add to it and where the rest is — unfiltered list only. */}
-            <SparseCollectionNotice
-              hub="journals"
-              total={stats?.publications ?? null}
-              locale={locale}
-              show={!hasFilters && page === 1}
-              title={tJ("contributeTitle")}
-              body={tJ("contributeBody")}
-            />
-          </div>
+                <p className="mt-6 border-y border-divider py-6 text-[15px] text-text-body">
+                  <strong className="font-semibold text-text-heading">{tHub("submitLead")}</strong> {tHub("submitBody")}{" "}
+                  <Link href="/?action=deposit#contribute" className={`${JOURNAL_LINK} font-semibold`}>
+                    {tHub("submitLink")}
+                  </Link>
+                </p>
+              </ArticleListing>
+            </>
+          )}
         </div>
       </div>
     </ClientNavWrapper>
+  );
+}
+
+/** One of the two views. A link, so each has its own address. */
+function Tab({ href, current, label, count }: { href: string; current: boolean; label: string; count: number | null }) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={`focus-field inline-flex min-h-[52px] items-center gap-1.5 text-[16px] lg:min-h-[60px] ${
+        current ? "font-semibold text-brand shadow-[inset_0_-2px_0_var(--ptec-brand)]" : "text-text-body hover:text-brand"
+      }`}
+    >
+      {label}
+      {count !== null && <span className="font-normal tabular-nums">{count}</span>}
+    </Link>
   );
 }
