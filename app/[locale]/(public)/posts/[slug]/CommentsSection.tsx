@@ -2,8 +2,13 @@
 
 import { useState, useCallback, useTransition, useRef, useEffect, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ChevronDown, Heart } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { play } from "@/lib/motion/play";
+import { langFor } from "@/lib/i18n/script";
+import { BUTTON_PRIMARY, SECTION_HEADING_LATIN_FIRST, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
 import { createComment, deleteComment, updateComment, toggleCommentLike, getCommentLikes } from "@/app/actions/post-comments";
 
 /* ─── Types ─── */
@@ -24,13 +29,9 @@ interface Props {
   postId: string;
   postSlug: string;
   initialComments: Comment[];
-  commentCount: number;
   currentUserId: string | null;
-  /** Panel-role viewer: shows the staff badge and is allowed to see this
-   *  post before it is published. NOT sufficient to moderate a comment. */
-  isAdmin: boolean;
   /** May this viewer soft-delete somebody ELSE's comment? Narrower than
-   *  `isAdmin` on purpose: the delete runs under RLS, where only
+   *  "works in the admin panel" on purpose: the delete runs under RLS, where only
    *  `public.is_admin()` (admin / super_admin) may touch another user's row.
    *  Offering the control to staff and librarians made it look as though the
    *  comment had been removed when the write had matched nothing. */
@@ -60,72 +61,45 @@ function timeAgo(iso: string, t: PostsT, locale: string): string {
   return new Date(iso).toLocaleDateString(locale === "km" ? "km-KH" : "en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-/* ─── Avatar with gold ring ─── */
-function Avatar({ name, size = "md", isAdmin }: { name: string; size?: "sm" | "md"; isAdmin?: boolean }) {
-  const colors = [
-    "from-[#DDB022] to-[#d97706]",
-    "from-[#4f46e5] to-[#7c3aed]",
-    "from-[#0e7490] to-[#0f9d6b]",
-    "from-[#db2777] to-[#9333ea]",
-  ];
-  const idx = name.charCodeAt(0) % colors.length;
-  const dim = size === "sm" ? "w-7 h-7 text-xs" : "w-9 h-9 text-sm";
+/** A quiet text control under a comment. */
+const ACTION =
+  "focus-field inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm text-[14px] font-medium text-text-muted transition-colors duration-150 hover:text-brand disabled:cursor-not-allowed disabled:opacity-60";
+
+const DELETE = ACTION.replace("hover:text-brand", "hover:text-danger");
+
+/* ─── Avatar: the first letter of a name ─── */
+function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
   return (
-    <div className={`relative flex-none shrink-0`}>
-      <div className={`${dim} rounded-full bg-gradient-to-br ${colors[idx]}
-                       flex items-center justify-center text-white font-bold
-                       ring-2 ring-white/80 shadow-sm`}>
-        {getInitial(name)}
-      </div>
-      {isAdmin && (
-        <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full
-                         bg-[#DDB022] border-2 border-white flex items-center justify-center">
-          <svg width="7" height="7" viewBox="0 0 24 24" fill="white">
-            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-          </svg>
-        </span>
-      )}
-    </div>
+    <span
+      aria-hidden="true"
+      className={`flex flex-none items-center justify-center rounded-full bg-brand/10 font-semibold text-brand ${
+        size === "sm" ? "size-8 text-[13px]" : "size-10 text-[15px]"
+      }`}
+    >
+      {getInitial(name)}
+    </span>
   );
 }
 
-/* ─── Heart reaction button ─── */
-function HeartButton({ count, liked, onToggle, disabled }: {
-  count: number; liked: boolean; onToggle: () => void; disabled?: boolean;
-}) {
-  const [burst, setBurst] = useState(false);
-  const handle = () => {
-    // Always fire onToggle — when not logged in it redirects to /auth/login
-    if (!liked && !disabled) { setBurst(true); setTimeout(() => setBurst(false), 600); }
-    onToggle();
-  };
+/* ─── Like button ─── */
+function HeartButton({ count, liked, onToggle }: { count: number; liked: boolean; onToggle: () => void }) {
+  const t = useTranslations("posts");
+  const icon = useRef<HTMLSpanElement>(null);
   return (
     <button
       type="button"
-      onClick={handle}
-      className={`cmnt-heart-btn group relative inline-flex items-center gap-1
-                  text-xs font-semibold transition-all duration-200
-                  ${disabled ? "opacity-40 cursor-not-allowed" : ""}
-                  ${liked ? "text-rose-500" : "text-text-muted hover:text-rose-400"}`}
+      // Fires when signed out too: that is what leads to the login page.
+      onClick={() => {
+        if (!liked) play(icon.current, [{ transform: "scale(.7)" }, { transform: "scale(1.18)", offset: 0.6 }, { transform: "none" }], 240);
+        onToggle();
+      }}
+      aria-pressed={liked}
+      className={`${ACTION} ${liked ? "!text-danger" : ""}`}
     >
-      <span className={`relative transition-transform duration-200 ${burst ? "scale-125" : "scale-100"}`}>
-        {/* burst particles */}
-        {burst && (
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            {[0,60,120,180,240,300].map((deg) => (
-              <span key={deg}
-                className="absolute w-1 h-1 rounded-full bg-rose-400 cmnt-particle"
-                style={{ "--deg": `${deg}deg` } as React.CSSProperties}
-              />
-            ))}
-          </span>
-        )}
-        <svg width="13" height="13" viewBox="0 0 24 24"
-          fill={liked ? "currentColor" : "none"}
-          stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
-        </svg>
+      <span ref={icon} className="flex">
+        <Heart aria-hidden="true" className="size-4" fill={liked ? "currentColor" : "none"} />
       </span>
+      {liked ? t("liked") : t("like")}
       {count > 0 && <span className="tabular-nums">{count}</span>}
     </button>
   );
@@ -176,7 +150,7 @@ function TypingDots() {
   return (
     <span className="inline-flex items-center gap-0.5 px-1">
       {[0,1,2].map(i => (
-        <span key={i} className="w-1.5 h-1.5 rounded-full bg-[#DDB022] cmnt-typing-dot"
+        <span key={i} className="w-1.5 h-1.5 rounded-full bg-brand/50 cmnt-typing-dot"
           style={{ animationDelay: `${i * 0.18}s` }} />
       ))}
     </span>
@@ -227,9 +201,9 @@ function useTypingPresence(postId: string, currentUserId: string | null) {
 }
 
 /* ─── Auto-grow textarea ─── */
-function AutoTextarea({ value, onChange, onFocus, onBlur, placeholder, disabled, maxLength, className }: {
+function AutoTextarea({ value, onChange, onFocus, onBlur, label, placeholder, disabled, maxLength, className }: {
   value: string; onChange: (v: string) => void; onFocus?: () => void; onBlur?: () => void;
-  placeholder?: string; disabled?: boolean; maxLength?: number; className?: string;
+  label: string; placeholder?: string; disabled?: boolean; maxLength?: number; className?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -245,6 +219,7 @@ function AutoTextarea({ value, onChange, onFocus, onBlur, placeholder, disabled,
       onChange={e => onChange(e.target.value)}
       onFocus={onFocus}
       onBlur={onBlur}
+      aria-label={label}
       placeholder={placeholder}
       disabled={disabled}
       maxLength={maxLength}
@@ -288,64 +263,54 @@ function CommentForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       {/* The box is the field boundary; `focus-shell` (app/globals.css) gives it
-          the shared focus state and keeps the textarea from drawing a second
-          one. Replaces an `isFocused` flag whose setter was never called, so
-          the gold ring it described could never actually render. */}
-      <div className="focus-shell relative rounded-xl border border-divider bg-paper
-                      [--focus-border-color:var(--ptec-accent)]
-                      [--focus-ring-color:rgba(221,176,34,0.18)]">
+          the shared focus state and keeps the textarea from drawing a second one. */}
+      <div className="focus-shell rounded-lg border border-reader-control-border bg-bg-surface">
         <AutoTextarea
           value={body}
           onChange={setBody}
           onFocus={onTypingStart}
           onBlur={onTypingStop}
+          label={placeholder ?? t("writeComment")}
           placeholder={placeholder ?? t("commentPlaceholder")}
           disabled={isPending}
           maxLength={2000}
-          className="px-4 pt-3 pb-10 text-sm text-text-heading font-sans
-                     outline-none bg-transparent placeholder:text-text-muted
-                     disabled:opacity-60 min-h-[80px]"
+          className="block min-h-[88px] bg-transparent px-4 py-3 text-[16px] text-text-heading outline-none placeholder:text-text-muted disabled:opacity-60"
         />
-        {/* char counter inside box */}
-        <span className={`absolute bottom-3 left-4 text-[10px] tabular-nums transition-colors
-                          ${charLeft < 100 ? "text-amber-500" : "text-text-muted/50"}`}>
-          {body.length > 0 && t("commentCharsLeft", { n: charLeft })}
-        </span>
-        {/* submit inside box */}
-        <div className="absolute bottom-2 right-2">
-          <button
-            type="submit"
-            disabled={isPending || !body.trim()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold
-                       bg-gradient-to-r from-[#DDB022] to-[#d97706] text-white
-                       shadow-sm transition-all duration-200
-                       hover:shadow-[0_2px_12px_rgba(221,176,34,0.4)] hover:brightness-105
-                       disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
-          >
-            {isPending
-              ? <span className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
-              : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                </svg>
-            }
-            {isEdit ? t("commentSave") : parentId ? t("commentReply") : t("commentPost")}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="submit" disabled={isPending || !body.trim()} aria-busy={isPending} className={BUTTON_PRIMARY}>
+          {isEdit ? t("commentSave") : parentId ? t("commentReply") : t("commentPost")}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={isPending} className={ACTION}>
+            {t("commentCancel")}
           </button>
-        </div>
+        )}
+        {charLeft < 200 && (
+          <span className={`text-[14px] tabular-nums ${charLeft < 50 ? "text-danger" : "text-text-muted"}`}>
+            {t("commentCharsLeft", { n: charLeft })}
+          </span>
+        )}
       </div>
 
-      {error && <p className="text-xs text-red-500 font-sans px-1">{error}</p>}
-
-      {onCancel && (
-        <button type="button" onClick={onCancel} disabled={isPending}
-          className="self-start text-xs text-text-muted hover:text-text-heading
-                     transition-colors font-sans disabled:opacity-60">
-          {t("commentCancel")}
-        </button>
-      )}
+      {error && <p role="alert" className="text-[14px] text-danger">{error}</p>}
     </form>
+  );
+}
+
+const BODY = "mt-1 whitespace-pre-wrap text-[16px] leading-[1.7] text-text-body [overflow-wrap:anywhere] [&:lang(km)]:leading-[1.9]";
+
+/* ─── Who wrote it, and when ─── */
+function CommentHead({ name, date, note }: { name: string; date: string; note?: string }) {
+  return (
+    <p className="text-[14px] text-text-muted">
+      <strong className="text-[15px] font-semibold text-text-heading">{name}</strong>
+      {" · "}
+      {date}
+      {note && ` ${note}`}
+    </p>
   );
 }
 
@@ -365,19 +330,13 @@ function ReplyItem({ reply, currentUserId, canModerate, postSlug, onDelete }: {
   if (deleted) return null;
 
   return (
-    <div className="flex gap-2.5 group/reply cmnt-fade-in">
+    <div className="cmnt-fade-in flex gap-3">
       <Avatar name={authorName} size="sm" />
-      <div className="flex-1 min-w-0">
-        <div className="cmnt-bubble-reply rounded-2xl rounded-tl-sm px-3.5 py-2.5
-                        bg-bg-surface border border-divider/60">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="font-semibold text-text-heading text-xs font-sans">{authorName}</span>
-            <span className="text-text-muted text-[10px] font-sans">{timeAgo(reply.created_at, t, locale)}</span>
-          </div>
-          <p className="text-text-body text-sm font-sans leading-relaxed whitespace-pre-wrap">{reply.body}</p>
-        </div>
-        <div className="flex items-center gap-3 mt-1.5 pl-1">
-          <HeartButton count={likes} liked={liked} onToggle={toggle} disabled={!currentUserId} />
+      <div className="min-w-0 flex-1">
+        <CommentHead name={authorName} date={timeAgo(reply.created_at, t, locale)} />
+        <p lang={langFor(reply.body, locale) ?? undefined} className={BODY}>{reply.body}</p>
+        <div className="flex flex-wrap items-center gap-x-5">
+          <HeartButton count={likes} liked={liked} onToggle={toggle} />
           {canDelete && (
             <button type="button" onClick={() => {
               if (!confirm(t("commentDeleteReplyConfirm"))) return;
@@ -385,8 +344,7 @@ function ReplyItem({ reply, currentUserId, canModerate, postSlug, onDelete }: {
                 const res = await deleteComment(reply.id, postSlug);
                 if (!res.error) { setDeleted(true); onDelete(); }
               });
-            }} disabled={isDeleting}
-              className="text-[11px] text-text-muted hover:text-red-500 transition-colors font-sans">
+            }} disabled={isDeleting} className={DELETE}>
               {isDeleting ? "…" : t("commentDelete")}
             </button>
           )}
@@ -398,10 +356,10 @@ function ReplyItem({ reply, currentUserId, canModerate, postSlug, onDelete }: {
 
 /* ─── Comment item ─── */
 function CommentItem({
-  comment, replies, currentUserId, isAdmin, canModerate, postId, postSlug, onReplySuccess,
+  comment, replies, currentUserId, canModerate, postId, postSlug, onReplySuccess,
 }: {
   comment: Comment; replies: Comment[]; currentUserId: string | null;
-  isAdmin: boolean; canModerate: boolean; postId: string; postSlug: string;
+  canModerate: boolean; postId: string; postSlug: string;
   onReplySuccess: () => void;
 }) {
   const t = useTranslations("posts");
@@ -441,18 +399,10 @@ function CommentItem({
   if (deleted) return null;
 
   return (
-    <div className="cmnt-fade-in flex gap-3">
-      {/* Avatar col */}
-      <div className="flex flex-col items-center gap-0">
-        <Avatar name={authorName} size="md" isAdmin={isAdmin && comment.user_id !== currentUserId} />
-        {/* thread line */}
-        {(replies.length > 0 || showReply) && showReplies && (
-          <div className="w-px flex-1 mt-2 bg-gradient-to-b from-[#DDB022]/30 to-transparent min-h-[20px]" />
-        )}
-      </div>
+    <div className="cmnt-fade-in flex gap-3.5">
+      <Avatar name={authorName} />
 
-      <div className="flex-1 min-w-0 pb-2">
-        {/* Bubble */}
+      <div className="min-w-0 flex-1">
         {isEditing ? (
           <div className="mb-2">
             <CommentForm
@@ -471,85 +421,46 @@ function CommentItem({
               }}
               onCancel={() => { setIsEditing(false); setEditError(null); }}
             />
-            {editError && <p className="text-xs text-red-500 font-sans px-1 mt-1">{editError}</p>}
+            {editError && <p role="alert" className="mt-1 text-[14px] text-danger">{editError}</p>}
           </div>
         ) : (
-          <div className={`cmnt-bubble rounded-2xl rounded-tl-sm px-4 py-3
-                           border transition-all duration-200
-                           ${isOwner
-                             ? "bg-[#DDB022]/5 border-[#DDB022]/20"
-                             : "bg-bg-surface border-divider/70"}`}>
-            <div className="flex items-start justify-between gap-2 mb-1.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-text-heading text-sm font-sans">{authorName}</span>
-                {isAdmin && comment.user_id !== currentUserId && (
-                  <span className="text-[9px] font-bold text-white bg-gradient-to-r
-                                   from-[#DDB022] to-[#d97706] px-1.5 py-0.5 rounded-full uppercase tracking-wide">
-                    {t("commentBadgeAdmin")}
-                  </span>
-                )}
-                {isOwner && (
-                  <span className="text-[9px] font-bold text-[#806211] bg-[#DDB022]/15
-                                   px-1.5 py-0.5 rounded-full border border-[#DDB022]/30 uppercase tracking-wide">
-                    {t("commentBadgeYou")}
-                  </span>
-                )}
-                <span className="text-text-muted text-xs font-sans">{timeAgo(comment.created_at, t, locale)}</span>
-              </div>
-              {/* edit indicator — from DB is_edited flag or local edit */}
-              {(comment.is_edited || editedBody !== comment.body) && (
-                <span className="text-[9px] text-text-muted italic font-sans">{t("commentEdited")}</span>
+          <>
+            <CommentHead
+              name={isOwner ? `${authorName} (${t("commentBadgeYou")})` : authorName}
+              date={timeAgo(comment.created_at, t, locale)}
+              // From the DB flag, or an edit made just now.
+              note={comment.is_edited || editedBody !== comment.body ? t("commentEdited") : undefined}
+            />
+            <p lang={langFor(editedBody, locale) ?? undefined} className={BODY}>{editedBody}</p>
+
+            <div className="flex flex-wrap items-center gap-x-5">
+              <HeartButton count={likes} liked={liked} onToggle={toggleLike} />
+              <button type="button" onClick={handleReplyClick} aria-expanded={showReply} className={ACTION}>
+                {t("commentReply")}
+              </button>
+              {canEdit && (
+                <button type="button" onClick={() => setIsEditing(true)} className={ACTION}>
+                  {t("commentEdit")}
+                </button>
+              )}
+              {canDelete && (
+                <button type="button" onClick={handleDelete} disabled={isDeleting} className={DELETE}>
+                  {isDeleting ? "…" : t("commentDelete")}
+                </button>
+              )}
+              {replies.length > 0 && (
+                <button type="button" onClick={() => setShowReplies(v => !v)} aria-expanded={showReplies} className={ACTION}>
+                  {showReplies ? t("commentHideReplies") : t("commentReplyCount", { count: replies.length })}
+                  <ChevronDown aria-hidden="true" className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${showReplies ? "rotate-180" : ""}`} />
+                </button>
               )}
             </div>
-            <p className="text-text-body text-sm font-sans leading-relaxed whitespace-pre-wrap">
-              {editedBody}
-            </p>
-          </div>
-        )}
-
-        {/* Action row */}
-        {!isEditing && (
-          <div className="flex items-center gap-3 mt-2 pl-1">
-            <HeartButton count={likes} liked={liked} onToggle={toggleLike} disabled={!currentUserId} />
-
-            <button type="button" onClick={handleReplyClick}
-              className={`text-xs font-semibold font-sans transition-colors
-                          ${showReply ? "text-[#DDB022]" : "text-text-muted hover:text-[#DDB022]"}`}>
-              {t("commentReply")}
-            </button>
-
-            {canEdit && (
-              <button type="button" onClick={() => setIsEditing(true)}
-                className="text-xs text-text-muted hover:text-[#4f46e5] transition-colors font-sans">
-                {t("commentEdit")}
-              </button>
-            )}
-
-            {canDelete && (
-              <button type="button" onClick={handleDelete} disabled={isDeleting}
-                className="text-xs text-text-muted hover:text-red-500 transition-colors font-sans disabled:opacity-60">
-                {isDeleting ? "…" : t("commentDelete")}
-              </button>
-            )}
-
-            {replies.length > 0 && (
-              <button type="button" onClick={() => setShowReplies(v => !v)}
-                className="ml-auto text-xs font-semibold font-sans text-text-muted
-                           hover:text-[#DDB022] transition-colors flex items-center gap-1">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-                     className={`transition-transform duration-200 ${showReplies ? "rotate-180" : ""}`}>
-                  <path d="M6 9l6 6 6-6"/>
-                </svg>
-                {showReplies ? t("commentHideReplies") : t("commentReplyCount", { count: replies.length })}
-              </button>
-            )}
-          </div>
+          </>
         )}
 
         {/* Reply form */}
         {showReply && !isEditing && (
-          <div className="mt-3 cmnt-fade-in">
+          <div className="cmnt-fade-in mb-2 mt-2">
             <CommentForm
               postId={postId} postSlug={postSlug} parentId={comment.id}
               placeholder={t("commentReplyTo", { name: authorName })}
@@ -561,7 +472,7 @@ function CommentItem({
 
         {/* Replies */}
         {replies.length > 0 && showReplies && (
-          <div className="mt-3 flex flex-col gap-3 pl-2">
+          <div className="mt-3 flex flex-col gap-4 border-l border-divider pl-4">
             {replies.map(reply => (
               <ReplyItem key={reply.id} reply={reply}
                 currentUserId={currentUserId} canModerate={canModerate}
@@ -576,10 +487,10 @@ function CommentItem({
 
 /* ─── Main export ─── */
 export default function CommentsSection({
-  postId, postSlug, initialComments, currentUserId, isAdmin, canModerate,
+  postId, postSlug, initialComments, currentUserId, canModerate,
 }: Props) {
   const t = useTranslations("posts");
-  const router = useRouter();
+  const locale = useLocale();
   const supabase = useMemo(() => createClient(), []);
   const [comments, setComments] = useState<Comment[]>(initialComments);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -620,48 +531,23 @@ export default function CommentsSection({
     return () => { supabase.removeChannel(channel); };
   }, [supabase, postId, refresh]);
 
-  async function handleAddClick() {
-    if (!currentUserId) {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push("/auth/login"); return; }
-    }
-  }
-
   const totalCount = topLevel.length;
 
   return (
-    <section className="mt-12 pt-8 border-t border-divider">
-
-      {/* ── Section header ── */}
-      <div className="flex items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex items-center justify-center w-7 h-7 rounded-lg
-                           bg-gradient-to-br from-[#DDB022] to-[#d97706] shadow-sm">
-            <svg className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-            </svg>
-          </span>
-          <h2 className="font-khmer-serif font-bold text-text-heading text-xl m-0 leading-none">
-            {t("commentsHeading")}
-          </h2>
+    <section aria-labelledby="post-comments" data-rise className="mt-11 border-t border-divider pt-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+        <h2 id="post-comments" className={`${SECTION_HEADING_LATIN_FIRST} scroll-mt-24`}>
+          {t("commentsHeading")}
           {totalCount > 0 && (
-            <span className="rounded-full bg-[#DDB022]/15 border border-[#DDB022]/30
-                             px-2.5 py-0.5 text-xs font-bold text-[#806211] tabular-nums">
-              {totalCount}
-            </span>
+            <span className="ml-2.5 font-sans text-[15px] font-normal tabular-nums text-text-muted">{totalCount}</span>
           )}
-        </div>
+        </h2>
 
-        {/* Sort toggle */}
         {totalCount > 1 && (
-          <div className="flex items-center gap-1 p-0.5 bg-bg-surface border border-divider rounded-lg">
+          <div role="group" aria-label={t("sortLabel")} className="flex gap-5">
             {(["oldest", "newest"] as const).map(s => (
-              <button key={s} type="button" onClick={() => setSort(s)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold font-sans transition-all
-                            ${sort === s
-                              ? "bg-[#DDB022] text-white shadow-sm"
-                              : "text-text-muted hover:text-text-heading"}`}>
+              <button key={s} type="button" onClick={() => setSort(s)} aria-pressed={sort === s}
+                className={`${TEXT_TAB} min-h-11 ${sort === s ? TEXT_TAB_ON : TEXT_TAB_OFF}`}>
                 {s === "oldest" ? t("sortOldest") : t("sortNewest")}
               </button>
             ))}
@@ -669,75 +555,31 @@ export default function CommentsSection({
         )}
       </div>
 
-      {/* ── Comment form / login prompt ── */}
       {currentUserId ? (
-        <div className="mb-8 rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm
-                        relative overflow-hidden">
-          {/* gold top accent line */}
-          <div className="absolute top-0 left-0 right-0 h-0.5
-                          bg-gradient-to-r from-[#DDB022] via-[#d97706] to-transparent" />
-          <p className="text-xs font-bold text-[#806211] uppercase tracking-wider mb-3 font-sans">
-            {t("writeComment")}
-          </p>
+        <div className="mt-4">
           <CommentForm
             postId={postId} postSlug={postSlug} onSuccess={() => { stopTyping(); refresh(); }}
-            placeholder={t("commentPlaceholder")}
             onTypingStart={startTyping}
             onTypingStop={stopTyping}
           />
         </div>
       ) : (
-        <button type="button" onClick={handleAddClick}
-          className="mb-8 w-full flex items-center gap-3
-                     bg-bg-surface border border-dashed border-divider rounded-2xl p-4
-                     hover:border-[#DDB022] hover:bg-[#DDB022]/5 transition-all group text-left">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#DDB022]/20 to-[#d97706]/20
-                          border border-[#DDB022]/30 flex items-center justify-center shrink-0
-                          group-hover:from-[#DDB022] group-hover:to-[#d97706]
-                          group-hover:border-transparent transition-all">
-            <svg className="h-4 w-4 text-accent-text group-hover:text-blue-950 transition-colors"
-                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-                 strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
-            </svg>
-          </div>
-          <div>
-            <p className="text-sm font-bold text-text-heading font-sans
-                          group-hover:text-accent-text transition-colors">{t("commentLoginTitle")}</p>
-            <p className="text-xs text-text-muted font-sans">{t("commentLoginBody")}</p>
-          </div>
-          <svg className="ml-auto h-4 w-4 text-text-muted group-hover:text-[#DDB022]
-                          transition-all group-hover:translate-x-0.5 shrink-0"
-               viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-               strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>
-          </svg>
-        </button>
+        <p className="mt-2.5 text-text-body">
+          {totalCount === 0 && `${t("commentsEmptyTitle")}${locale === "km" ? "។" : "."} `}
+          <Link href="/auth/login" className="focus-field rounded-sm font-semibold text-brand hover:underline">
+            {t("commentLoginTitle")}
+          </Link>
+        </p>
       )}
 
-      {/* ── Comments list ── */}
-      {topLevel.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-14 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#DDB022]/10 to-[#d97706]/10
-                          border border-[#DDB022]/20 flex items-center justify-center mb-4">
-            <svg className="h-6 w-6 text-[#DDB022]/60" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-            </svg>
-          </div>
-          <p className="font-khmer-serif font-bold text-text-heading text-base">{t("commentsEmptyTitle")}</p>
-          <p className="text-xs text-text-muted font-sans mt-1">{t("commentsEmptyBody")}</p>
-        </div>
-      ) : (
-        <div key={refreshKey} className="flex flex-col gap-5">
+      {totalCount > 0 && (
+        <div key={refreshKey} className="mt-7 flex flex-col gap-6">
           {topLevel.map(comment => (
             <CommentItem
               key={comment.id}
               comment={comment}
               replies={repliesFor(comment.id)}
               currentUserId={currentUserId}
-              isAdmin={isAdmin}
               canModerate={canModerate}
               postId={postId}
               postSlug={postSlug}
@@ -747,61 +589,25 @@ export default function CommentsSection({
         </div>
       )}
 
-      {/* ── Typing indicator from other users ── */}
+      {/* Someone else is writing. */}
       {typingUsers.length > 0 && (
-        <div className="flex items-center gap-2 mt-4 cmnt-fade-in">
-          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#DDB022]/30 to-[#d97706]/30
-                          flex items-center justify-center text-[10px] text-[#806211] font-bold">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
-            </svg>
-          </div>
-          <div className="cmnt-bubble-reply rounded-2xl rounded-tl-sm px-3.5 py-2
-                          bg-bg-surface border border-divider/60">
-            <TypingDots />
-          </div>
-          <span className="text-[10px] text-text-muted font-sans">
-            {t("commentTyping")}
-          </span>
-        </div>
+        <p className="cmnt-fade-in mt-4 flex items-center gap-2 text-[14px] text-text-muted">
+          <TypingDots />
+          {t("commentTyping")}
+        </p>
       )}
 
-      {/* ── Scoped styles ── */}
       <style>{`
-        .cmnt-fade-in {
-          animation: cmntFadeIn 0.25s ease forwards;
+        @media (prefers-reduced-motion: no-preference) {
+          .cmnt-fade-in { animation: cmntFadeIn 0.25s ease; }
+          .cmnt-typing-dot { animation: cmntTypingBounce 1.2s ease-in-out infinite; }
         }
         @keyframes cmntFadeIn {
           from { opacity: 0; transform: translateY(6px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-
-        .cmnt-typing-dot {
-          animation: cmntTypingBounce 1.2s ease-in-out infinite;
         }
         @keyframes cmntTypingBounce {
           0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
           40%            { transform: translateY(-4px); opacity: 1; }
-        }
-
-        .cmnt-particle {
-          animation: cmntParticleBurst 0.6s ease-out forwards;
-          transform-origin: center;
-        }
-        @keyframes cmntParticleBurst {
-          0%   { transform: rotate(var(--deg)) translateY(0) scale(1); opacity: 1; }
-          100% { transform: rotate(var(--deg)) translateY(10px) scale(0); opacity: 0; }
-        }
-
-        .cmnt-heart-btn:not(:disabled):hover svg {
-          filter: drop-shadow(0 0 4px rgba(244,63,94,0.5));
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .cmnt-fade-in,
-          .cmnt-typing-dot,
-          .cmnt-particle { animation: none !important; }
         }
       `}</style>
     </section>

@@ -36,9 +36,10 @@ export type PostsListParams = {
   year?: string; // "YYYY"
   when?: string; // "upcoming" | "past" — event-time filter (events only)
   sort?: string; // PostSort
-  /** Internal: omit a post (the featured story) so it isn't shown twice on the
-   *  clean listing. Part of the params so it keys the cache correctly. */
-  excludeId?: string;
+  /** Internal: omit posts already shown above the list (the featured story and
+   *  the next event) so none appears twice on the clean listing. Part of the
+   *  params so it keys the cache correctly. */
+  excludeIds?: string[];
 };
 
 export type PostListItem = {
@@ -162,7 +163,7 @@ export const getPostsPage = unstable_cache(
       supabase.from("posts").select(listSelect(withEvents), { count: "exact" }),
     );
 
-    if (params.excludeId) query = query.neq("id", params.excludeId);
+    if (params.excludeIds?.length) query = query.not("id", "in", `(${params.excludeIds.join(",")})`);
 
     const category = params.category && params.category !== "All"
       ? normalizeCategory(params.category)
@@ -277,6 +278,32 @@ export const getFeaturedPost = unstable_cache(
     return newest ? mapRow(newest) : null;
   },
   ["posts-featured"],
+  { revalidate: 300, tags: ["posts"] },
+);
+
+/**
+ * The soonest event still to come, for the top of the hub: published, public,
+ * and neither cancelled nor postponed. Null when nothing is planned, or before
+ * the event columns exist. The caller re-checks the date against request time,
+ * because this answer can be a few minutes old.
+ */
+export const getNextEvent = unstable_cache(
+  async (): Promise<PostListItem | null> => {
+    if (!(await eventColumnsAvailable())) return null;
+    const { data, error } = await publicBase(createPublicClient().from("posts").select(listSelect(true)))
+      .eq("category", "Event")
+      .gte("event_start_at", new Date().toISOString())
+      .is("event_status_override", null)
+      .order("event_start_at", { ascending: true })
+      .limit(1);
+    if (error) {
+      console.error("[getNextEvent] query failed:", error.message);
+      return null;
+    }
+    const row = (data ?? [])[0];
+    return row ? mapRow(row) : null;
+  },
+  ["posts-next-event"],
   { revalidate: 300, tags: ["posts"] },
 );
 

@@ -126,7 +126,12 @@ Performance before/after is recorded in the pull request.
     container, and `overflow: hidden` makes one — a reveal inside an
     overflow-hidden section silently never plays. Clip with
     `overflow-clip` instead. Keep `.reveal` to blocks about a screen tall
-    or less.
+    or less. **The one exception is News & Events** (`/posts`,
+    `/posts/[slug]`): items there rise ONCE and then stay put, which a
+    scroll-linked animation cannot do. That is
+    `components/ui/posts/PostsMotion.tsx`: one IntersectionObserver, no
+    scroll listener, `data-rise` / `data-line` on the items. Do not put
+    `.reveal` on the same page.
 15. **In the reader, a finger on the page is not activity.** A tap toggles
     the HUD (classified in `useReaderGestures`, beside swipe, pinch and
     double-tap), a finger scroll DOWN hides it, and a scroll the controls
@@ -145,15 +150,15 @@ Pinned by `lib/glass-tokens.test.ts`, `lib/nav/shell-routes.test.ts`,
 
 - `InfiniteBookGrid` (whose cards carry `.reveal`) is imported by nothing:
   the real `/books` grid does not reveal. Extending `.reveal` to it, and to
-  theses, paths and posts, is open.
+  theses and paths, is open.
 - The Share grid (the fallback when the phone's own sheet is unavailable)
   hand-rolls its sheet and its close button is 32 px; moving it onto
   `GlassSheet` fixes both.
 - Several public components still hard-code English accessible names
-  (`GoogleSearchModal`, `AdvancedSearchModal`, the posts `ImageGallery`).
+  (`GoogleSearchModal`, `AdvancedSearchModal`).
 
-- The `/books` and `/posts` filter sheets still hand-roll their sheet; they
-  are candidates for `GlassSheet`.
+- The `/books` filter sheet still hand-rolls its sheet; it is a candidate
+  for `GlassSheet`.
 - `ThesisSidebar` has no translations at all (its mobile "Filters" pill is
   English on `/km`).
 - The PWA "new version" toast in `UpdateAvailable` is English-only.

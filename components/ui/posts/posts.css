@@ -1,0 +1,197 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   News & Events (/posts and /posts/[slug]): the rules a utility cannot say.
+   Imported by those two pages only. The scroll motion is PostsMotion.tsx.
+
+   The resting state is always the final state: a start state exists only in a
+   keyframe, inside `prefers-reduced-motion: no-preference`. Layered, so the
+   utilities on the same elements still win.
+   ────────────────────────────────────────────────────────────────────────── */
+
+@layer components {
+  /* A title's underline draws from the left. */
+  .post-title {
+    background: linear-gradient(currentColor, currentColor) 0 98% / 0 1px no-repeat;
+  }
+  .post-title:hover {
+    background-size: 100% 1px;
+  }
+
+  /* ── The filter row ───────────────────────────────────────────────────── */
+  @media (min-width: 48rem) {
+    .posts-bar {
+      position: sticky;
+      top: var(--ptec-sticky-top);
+      z-index: 20;
+    }
+    .posts-bar[data-stuck] {
+      box-shadow: 0 14px 18px -16px rgb(11 21 48 / 0.35);
+    }
+  }
+  @media (min-width: 64rem) {
+    /* The floating menu is on screen: step down below it, and cover the strip
+       behind it so posts do not show through around the pill. */
+    :root:has([data-nav-pill="shown"]) .posts-bar[data-stuck] {
+      transform: translateY(72px);
+    }
+    .posts-bar[data-stuck]::before {
+      content: "";
+      position: absolute;
+      inset: auto 0 100%;
+      height: 72px;
+      background: var(--ptec-bg-app);
+    }
+  }
+
+  /* ── Photos ───────────────────────────────────────────────────────────── */
+  /* The top of a post: one large photo and two beside it. */
+  .post-mosaic {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .post-mosaic > .post-tile {
+    aspect-ratio: 3 / 2;
+  }
+  .post-mosaic[data-count="1"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .post-mosaic[data-count="3"] > .post-tile:first-child {
+    grid-column: span 2;
+  }
+  @media (min-width: 48rem) {
+    .post-mosaic[data-count="1"] > .post-tile {
+      aspect-ratio: 2 / 1;
+    }
+    .post-mosaic[data-count="3"] {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+    .post-mosaic[data-count="3"] > .post-tile {
+      aspect-ratio: auto;
+    }
+    .post-mosaic[data-count="3"] > .post-tile:first-child {
+      grid-column: auto;
+      grid-row: span 2;
+      aspect-ratio: 3 / 2;
+    }
+  }
+
+  /* The Photos section: rows of four with one large photo every nine, first on
+     the left, then on the right. Fewer than five photos stay one size. */
+  .post-gallery {
+    display: grid;
+    gap: 12px;
+    grid-auto-flow: dense;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .post-gallery .post-tile {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 3 / 2;
+  }
+  .post-gallery[data-large] > li:nth-child(9n + 1) {
+    grid-column: span 2;
+  }
+  @media (min-width: 48rem) {
+    .post-gallery {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .post-gallery[data-large] > li:nth-child(18n + 1) {
+      grid-column: 1 / span 2;
+      grid-row: span 2;
+    }
+    .post-gallery[data-large] > li:nth-child(18n + 10) {
+      grid-column: 3 / span 2;
+      grid-row: span 2;
+    }
+    .post-gallery[data-large] > li:nth-child(9n + 1) > .post-tile {
+      aspect-ratio: auto;
+    }
+  }
+
+  .post-eye {
+    opacity: 0;
+  }
+  .post-tile:is(:hover, :focus-visible) > .post-eye {
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .post-gallery:has(.post-tile:hover) .post-tile:not(:hover) > img {
+      filter: brightness(0.72);
+    }
+  }
+  @media (hover: none) {
+    .post-eye {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .post-title {
+      transition: background-size 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .posts-bar {
+      transition:
+        box-shadow 240ms ease,
+        transform 300ms cubic-bezier(0.25, 0.1, 0.25, 1);
+    }
+    .post-go > svg {
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .post-go:hover > svg {
+      transform: translateX(4px);
+    }
+    .post-zoom,
+    .post-tile > img {
+      transition:
+        transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
+        filter 300ms ease;
+    }
+    .post-eye {
+      transform: translateY(8px);
+      transition:
+        opacity 220ms ease,
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .post-tile:is(:hover, :focus-visible) > .post-eye {
+      transform: none;
+    }
+    @media (hover: hover) {
+      .post-card:hover .post-zoom,
+      a:hover > * > .post-zoom {
+        transform: scale(1.025);
+      }
+      .post-tile:hover > img {
+        transform: scale(1.05);
+      }
+    }
+
+    /* First paint: the title settles, the line under it follows. */
+    .post-head {
+      animation: post-settle-up 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .post-head-2 {
+      animation: post-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 70ms backwards;
+    }
+    .post-settle {
+      animation: post-settle 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .post-pop {
+      animation: post-pop 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 50% 0;
+    }
+  }
+}
+
+@keyframes post-settle-up {
+  from { transform: translateY(8px); }
+}
+@keyframes post-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes post-settle {
+  from { transform: scale(1.05); }
+}
+@keyframes post-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}

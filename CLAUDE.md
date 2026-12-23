@@ -285,7 +285,7 @@ motivated it is `docs/SECURITY_MONITORING_AUDIT.md`.
 - `LanguageSwitcher.tsx` does real path-based switching (`router.replace(pathname + query, { locale })` from `i18n/navigation.ts`), not just a cookie write + refresh.
 - `lib/seo/alternates.ts`'s `localeAlternates(path, locale)` builds reciprocal `canonical` + `hreflang` (`en`/`km`/`x-default`) — wired into every public `generateMetadata` and into `lib/seo/listing-metadata.ts`'s `buildListingMetadata()`. `app/sitemap.ts` emits one canonical (English) entry per URL with `alternates.languages` covering both locales, rather than doubling entries.
 - Translation strings live in `messages/en.json` and `messages/km.json`.
-- Khmer fonts (Hanuman, Suwannaphum, Angkor, KantumruyPro, NotoSerifKhmer) are loaded in `app/fonts.ts` and applied as CSS variables on `<html>`.
+- Khmer fonts (Hanuman, Suwannaphum, KantumruyPro, NotoSerifKhmer) are loaded in `app/fonts.ts` and applied as CSS variables on `<html>`.
 
 ### PWA, Offline & Push
 
