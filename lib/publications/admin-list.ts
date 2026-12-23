@@ -2,13 +2,19 @@
 // how a long byline is shortened. Pure.
 
 /**
+ * Each character that means something to ILIKE or to the quoted filter value,
+ * as it must be sent. ILIKE needs a backslash before `\`, `%` and `_`, and the
+ * quotes need every backslash doubled, so those carry both layers.
+ */
+const LITERAL: Record<string, string> = { "\\": "\\\\\\\\", "%": "\\\\%", _: "\\\\_", '"': '\\"' };
+
+/**
  * A title search, in English or Khmer, as a PostgREST `or` filter. What was
- * typed is looked for literally: `%`, `_` and `\` lose their meaning as
- * patterns, and quoting keeps a comma or a bracket from ending the filter.
+ * typed is looked for literally, and quoting keeps a comma or a bracket from
+ * ending the filter.
  */
 export function articleSearchFilter(q: string): string {
-  const literal = q.replace(/[\\%_]/g, "\\$&");
-  const quoted = `"%${literal.replace(/[\\"]/g, "\\$&")}%"`;
+  const quoted = `"%${q.replace(/[\\%_"]/g, (c) => LITERAL[c])}%"`;
   return `title.ilike.${quoted},title_km.ilike.${quoted}`;
 }
 

@@ -9,6 +9,8 @@ describe("articleSearchFilter", () => {
   it("keeps a comma, a quote and pattern characters literal", () => {
     expect(articleSearchFilter('a,b)"')).toContain('title.ilike."%a,b)\\"%"');
     expect(articleSearchFilter("100%")).toContain('title.ilike."%100\\\\%%"');
+    expect(articleSearchFilter("a_b")).toContain(String.raw`title.ilike."%a\\_b%"`);
+    expect(articleSearchFilter("a\\b")).toContain(String.raw`title.ilike."%a\\\\b%"`);
   });
 });
 
