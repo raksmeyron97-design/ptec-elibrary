@@ -30,7 +30,8 @@ describe("articleSections — no dead anchors", () => {
   it("orders the body the way a scholarly article reads", () => {
     expect(ARTICLE_SECTIONS.indexOf("abstract")).toBeLessThan(ARTICLE_SECTIONS.indexOf("fulltext"));
     expect(ARTICLE_SECTIONS.indexOf("fulltext")).toBeLessThan(ARTICLE_SECTIONS.indexOf("figures"));
-    expect(ARTICLE_SECTIONS.indexOf("figures")).toBeLessThan(ARTICLE_SECTIONS.indexOf("references"));
+    expect(ARTICLE_SECTIONS.indexOf("figures")).toBeLessThan(ARTICLE_SECTIONS.indexOf("tables"));
+    expect(ARTICLE_SECTIONS.indexOf("tables")).toBeLessThan(ARTICLE_SECTIONS.indexOf("references"));
     expect(ARTICLE_SECTIONS.indexOf("references")).toBeLessThan(ARTICLE_SECTIONS.indexOf("authors"));
     expect(ARTICLE_SECTIONS.at(-1)).toBe("related");
   });

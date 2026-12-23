@@ -123,6 +123,8 @@ const ANON_WRITE_DENIED = [
   "resource_references",
   // 0085/0125 — public read of published figures; writes are admin-only.
   "publication_figures",
+  // 0191 — the same rule as the figures.
+  "publication_tables",
 ];
 
 describe.skipIf(!RUN)("RLS behavioral probes (live PostgREST)", () => {

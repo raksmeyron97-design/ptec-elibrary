@@ -999,6 +999,27 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 
+-- ── Tables (0191) ───────────────────────────────────────────────────────────
+-- Table 1 has everything a table can carry. Table 2 is wider than a phone, has
+-- an empty corner cell, negative numbers, and no notes or credit.
+
+INSERT INTO public.publication_tables
+  (id, publication_id, caption, caption_km, notes, credit, header, rows, sort_order)
+VALUES
+  ('99999999-9999-4999-8999-99999999f001', '99999999-9999-4999-8999-99999999b001',
+   'Graduates observed in each wave, by first posting.',
+   'ចំនួននិស្សិតបញ្ចប់ការសិក្សាដែលបានសង្កេតក្នុងជុំនីមួយៗ តាមកន្លែងបម្រើការដំបូង។',
+   'A dash marks a wave in which no visit took place.',
+   'PTEC Longitudinal Study, 2025',
+   '["Posting", "Schools", "Wave 1", "Wave 4", "Still teaching"]',
+   '[["Urban", "18", "64", "61", "95%"], ["Rural", "27", "88", "79", "90%"], ["Remote", "9", "31", "–", "–"]]', 0),
+  ('99999999-9999-4999-8999-99999999f002', '99999999-9999-4999-8999-99999999b001',
+   'Change in observed practice between waves, in standard deviations.', NULL, NULL, NULL,
+   '["", "Questioning", "Group work", "Formative assessment", "Use of materials", "Lesson planning", "Classroom language", "Homework review"]',
+   '[["Waves 1–2", "-0.42", "-0.37", "-0.51", "-0.12", "0.08", "-0.05", "-0.21"], ["Waves 2–3", "0.03", "-0.02", "0.06", "0.11", "0.15", "0.04", "0.01"], ["Waves 3–4", "0.01", "0.05", "0.02", "0.03", "0.02", "0.00", "-0.03"]]', 1)
+ON CONFLICT (id) DO NOTHING;
+
+
 -- ── Fill any author slug an earlier seed left NULL ──────────────────────────
 -- Same reason as section 4: ON CONFLICT DO NOTHING skips rows an earlier run
 -- created, and a NULL slug pushes /authors/[slug] onto its scan fallback.
