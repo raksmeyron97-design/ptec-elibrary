@@ -1,9 +1,8 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 
 import { listPublicationAuthors } from "@/app/actions/authors";
 import { getPublicationAffiliations } from "@/app/actions/publications";
-import { PageHeader } from "@/components/admin/kit";
+import { JournalPageHeader, LinkTabs } from "../../journals/_components/PageParts";
 import AuthorsClient from "./_components/AuthorsClient";
 import AffiliationsPanel from "./_components/AffiliationsPanel";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
@@ -20,26 +19,24 @@ import { requireRouteAccess } from "@/lib/admin/route-guard";
 export default async function PublicationAuthorsPage() {
   await requireRouteAccess("publications.authors");
 
-  const [{ data: authors, error }, { data: affiliations }] = await Promise.all([
+  const [t, { data: authors, error }, { data: affiliations }] = await Promise.all([
+    getTranslations("adminArticles"),
     listPublicationAuthors(),
     getPublicationAffiliations(),
   ]);
 
   return (
     <div className="w-full space-y-8">
-      <PageHeader
-        breadcrumb={
-          <Link
-            href="/admin/publications"
-            className="focus-field inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-text-muted transition-colors hover:text-brand"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Publications
-          </Link>
-        }
-        title="Authors & institutions"
-        description="Author records are shared across every publication, and each one has a public academic profile at /authors/…"
-      />
+      <div className="journal-page space-y-5">
+        <JournalPageHeader title={t("title")} description={t("authorsSubtitle")} />
+        <LinkTabs
+          label={t("title")}
+          tabs={[
+            { href: "/admin/publications", label: t("tabArticles"), current: false },
+            { href: "/admin/publications/authors", label: t("tabAuthors"), current: true },
+          ]}
+        />
+      </div>
 
       {error ? (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-4 py-3 text-sm text-danger">

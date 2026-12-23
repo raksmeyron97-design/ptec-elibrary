@@ -4,7 +4,7 @@
 // and every one of them was silently saved with the value it opened with.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 
 import type { Publication } from "@/lib/publications";
@@ -105,5 +105,21 @@ describe("<PublicationForm>", () => {
     expect(leave()).toBe(false);
     fireEvent.change(field("volume"), { target: { value: "42" } });
     expect(leave()).toBe(true);
+  });
+
+  it("opens a new article on the DOI page, and keeps the form's fields behind it", () => {
+    open();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("New journal article");
+    expect(field("volume").closest("[hidden]")).not.toBeNull();
+    // ⌘S has no article in view to save.
+    fireEvent.keyDown(window, { key: "s", metaKey: true });
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "The article has no DOI" }));
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    fireEvent.change(field("volume"), { target: { value: "42" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fill from a DOI instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "The article has no DOI" }));
+    expect(field("volume").value).toBe("42");
   });
 });

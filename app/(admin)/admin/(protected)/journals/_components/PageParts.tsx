@@ -12,10 +12,10 @@ export function StatusDot({ on, label }: { on: boolean; label: string }) {
   );
 }
 
-export function BackLink({ label }: { label: string }) {
+export function BackLink({ label, href = "/admin/journals" }: { label: string; href?: string }) {
   return (
     <Link
-      href="/admin/journals"
+      href={href}
       className="focus-field inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-text-muted transition-colors hover:text-admin-accent-text"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -27,18 +27,20 @@ export function BackLink({ label }: { label: string }) {
 /** The page's one heading, a line under it, and its actions on the right. */
 export function JournalPageHeader({
   back,
+  backHref,
   title,
   description,
   actions,
 }: {
   back?: string;
+  backHref?: string;
   title: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   return (
     <header>
-      {back && <BackLink label={back} />}
+      {back && <BackLink label={back} href={backHref} />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className={`min-w-0 max-w-3xl flex-1 basis-0 ${back ? "max-sm:basis-full" : "max-sm:min-w-[180px]"}`}>
           <h1 className={`${PAGE_TITLE} text-text-heading`}>{title}</h1>
