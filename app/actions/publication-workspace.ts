@@ -202,9 +202,9 @@ export async function savePublicationWorkspace(
   if (useRpc) {
     let previousPdfUrl: string | null = null;
     if (isUpdate) {
-      // Refused here, before the RPC: save_publication_atomic raises SQLSTATE 40001
-      // for a stale page, which PostgREST takes as "try again" and repeats without
-      // end, so the save never answers. The RPC still decides under its row lock.
+      // A stale page is refused here, before any work is sent. This is only an
+      // early answer: save_publication_atomic decides under its row lock, and
+      // refuses a save that arrives in between with P0001 (0192).
       const { data: stored } = await supabase
         .from("publications")
         .select("content_revision")

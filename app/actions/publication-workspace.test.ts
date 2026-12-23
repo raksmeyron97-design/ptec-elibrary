@@ -23,7 +23,7 @@ import { savePublicationWorkspace } from "./publication-workspace";
 const input = { publicationId: "p1", data: { title: "T", slug: "t" }, authorships: [], files: [] };
 
 describe("savePublicationWorkspace", () => {
-  it("refuses a stale page before the RPC, whose 40001 PostgREST would repeat without end", async () => {
+  it("refuses a stale page before the RPC, and says it is a conflict", async () => {
     const res = await savePublicationWorkspace({ ...input, expectedRevision: 4 } as unknown as Parameters<typeof savePublicationWorkspace>[0]);
     expect(res).toMatchObject({ success: false, conflict: true });
     expect(rpc).not.toHaveBeenCalled();
