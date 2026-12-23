@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { PTEC_PUBLICATIONS_URL } from "../lib/journals/urls";
 import { mergedSitemap } from "./utils/sitemap";
 import { jsonLdNodes } from "./utils/jsonld";
@@ -228,5 +228,133 @@ test.describe("issue pages", () => {
     await expect(page.locator(`article a[href="/journals/${CJTE}/issues/vol-7-issue-2"]`)).toHaveCount(1);
     // Published, but it holds no article.
     await expect(page.locator(`a[href="/journals/${CJTE}/issues/vol-7-issue-3"]`)).toHaveCount(0);
+  });
+});
+
+/** The main page (redesign step 4): articles with filters, and the journals A to Z. */
+test.describe("the main page", () => {
+  const rows = (page: Page) => page.getByRole("region", { name: "Results" }).locator('h3 a[href^="/journals/articles/"]');
+
+  test("a filter takes more than one value, and each count is the number of results", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/journals");
+    const all = await rows(page).count();
+    const types = page.getByRole("complementary", { name: "Filters" }).getByRole("group", { name: "Type" });
+    const count = async (name: string) =>
+      Number((await types.locator("label", { hasText: name }).innerText()).match(/(\d+)\s*$/)![1]);
+    const reviews = await count("Review");
+    const editorials = await count("Editorial");
+
+    // click, not check: a tick made while the page starts is applied a moment later.
+    await types.getByRole("checkbox", { name: "Review" }).click();
+    await page.waitForURL(/type=review/);
+    await expect(rows(page)).toHaveCount(reviews);
+    await types.getByRole("checkbox", { name: "Editorial" }).check();
+    await page.waitForURL(/type=review&type=editorial/);
+    await expect(rows(page)).toHaveCount(reviews + editorials);
+
+    await page.getByRole("link", { name: "Remove filter Type: Review" }).click();
+    await expect(page).toHaveURL(/\/journals\?type=editorial$/);
+    await expect(rows(page)).toHaveCount(editorials);
+    await page.getByRole("link", { name: "Remove filter Type: Editorial" }).click();
+    await expect(page).toHaveURL(/\/journals$/);
+    await expect(rows(page)).toHaveCount(all);
+  });
+
+  test("a filter ticked before the script has loaded is still applied", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.route("**/_next/static/chunks/**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.goto("/journals", { waitUntil: "commit" });
+    const box = page.getByRole("group", { name: "Type" }).getByRole("checkbox", { name: "Editorial" });
+    await box.click();
+    expect(new URL(page.url()).search).toBe("");
+    await page.waitForURL(/type=editorial/);
+    await expect(box).toBeChecked();
+  });
+
+  test("links from before the redesign still select", async ({ page }) => {
+    for (const query of ["journal=Journal%20of%20Chemical%20Education", "journal=journal-of-chemical-education"]) {
+      await page.goto(`/journals?${query}&view=grid&sort=views`);
+      expect(await rows(page).count()).toBeGreaterThan(0);
+      for (const cite of await page.getByRole("region", { name: "Results" }).locator("cite").allTextContents()) {
+        expect(cite).toBe("Journal of Chemical Education");
+      }
+      await expect(page.getByRole("link", { name: "Remove filter Journal: Journal of Chemical Education" })).toBeVisible();
+    }
+  });
+
+  test("a DOI finds its article, as a number or as an address", async ({ page }) => {
+    await page.goto(`/journals/articles/${ARTICLE}`);
+    const doi = await page.locator('meta[name="citation_doi"]').getAttribute("content");
+    for (const typed of [doi!, `https://doi.org/${doi}`]) {
+      await page.goto("/journals");
+      const box = page.getByRole("searchbox", { name: "Search articles" });
+      await box.fill(typed);
+      await box.press("Enter");
+      await page.waitForURL(/[?&]q=/);
+      await expect(rows(page)).toHaveCount(1);
+      await expect(rows(page)).toHaveAttribute("href", `/journals/articles/${ARTICLE}`);
+    }
+  });
+
+  test("the journals tab lists every journal with an article, A to Z", async ({ page }) => {
+    await page.goto("/journals");
+    await page.getByRole("navigation", { name: "View" }).getByRole("link", { name: /^Journals/ }).click();
+    await expect(page).toHaveURL(/\/journals\?view=journals$/);
+    const list = page.getByRole("region", { name: "Journals" });
+    const names = await list.getByRole("heading", { level: 3 }).allTextContents();
+    expect(names).toContain("Cambodian Journal of Teacher Education");
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
+    await expect(list.locator(`a[href="/journals/${CJTE}"]`)).toBeVisible();
+    await expect(list.locator('a[href="/journals/ptec-working-papers"]')).toHaveCount(0);
+  });
+
+  test("only the plain list is for search engines", async ({ page }) => {
+    await page.goto("/journals");
+    await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+    expect((await jsonLdNodes(page)).some((n) => n["@type"] === "CollectionPage")).toBe(true);
+    for (const variant of ["view=journals", "access=open", "year=2025&year=2024"]) {
+      await page.goto(`/journals?${variant}`);
+      await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex, ?follow/);
+      expect((await jsonLdNodes(page)).some((n) => n["@type"] === "CollectionPage")).toBe(false);
+    }
+  });
+
+  test("on a phone the filters open above the list, and close back to their button", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto("/journals");
+    const button = page.getByRole("button", { name: /^Filters/ });
+    const panel = page.getByRole("complementary", { name: "Filters" });
+    await expect(panel).toBeHidden();
+    await expect(async () => {
+      await button.click();
+      await expect(panel).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await panel.getByRole("checkbox", { name: "Editorial" }).check();
+    await page.waitForURL(/type=editorial/);
+    await panel.getByRole("button", { name: /^Show \d+ article/ }).click();
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the filters are a form that can be sent", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.goto("/journals?q=e");
+      const panel = page.getByRole("complementary", { name: "Filters" });
+      const types = panel.getByRole("group", { name: "Type" });
+      await types.getByRole("checkbox", { name: "Review" }).check();
+      await types.getByRole("checkbox", { name: "Editorial" }).check();
+      await panel.getByRole("button", { name: "Apply filters" }).click();
+      await page.waitForURL(/type=review/);
+      const params = new URL(page.url()).searchParams;
+      expect(params.getAll("type")).toEqual(["review", "editorial"]);
+      expect(params.get("q")).toBe("e");
+      expect(await rows(page).count()).toBeGreaterThan(0);
+    });
   });
 });

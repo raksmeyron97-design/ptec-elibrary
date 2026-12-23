@@ -8,7 +8,8 @@ type PaginationProps = {
   totalPages: number;
   totalItems: number;
   pageSize: number;
-  searchParams: Record<string, string | undefined>;
+  /** The page's current parameters; an array repeats its parameter. */
+  searchParams: Record<string, string | string[] | undefined>;
   basePath?: string; // e.g. "/books" or "/catalogs" — defaults to "/books"
   /**
    * When provided, renders a "Rows per page" selector wired to the URL. The
@@ -43,18 +44,20 @@ type PaginationProps = {
    * The results summary moves to the listing's own toolbar.
    */
   goTo?: boolean;
+  /** 48px page buttons on a phone and 44px from `lg` (the journal pages), instead of 40px. */
+  largeTargets?: boolean;
 };
 
 /** Build a href preserving existing filters, overriding the page param. */
 function pageHref(
-  searchParams: Record<string, string | undefined>,
+  searchParams: Record<string, string | string[] | undefined>,
   page: number,
   basePath: string,
   pageParam: string
 ): string {
   const p = new URLSearchParams();
   Object.entries(searchParams).forEach(([k, v]) => {
-    if (v && k !== pageParam) p.set(k, v);
+    if (k !== pageParam) for (const value of [v].flat()) if (value) p.append(k, value);
   });
   if (page > 1) p.set(pageParam, String(page));
   const qs = p.toString();
@@ -172,6 +175,7 @@ export default function Pagination({
   formatNumber = String,
   summary,
   goTo = false,
+  largeTargets = false,
 }: PaginationProps) {
   // useTranslations works in both Server and Client components — Pagination is
   // consumed from both (listing pages are RSC, admin UsersClient is client).
@@ -193,6 +197,9 @@ export default function Pagination({
 
   const prevHref = pageHref(searchParams, page - 1, basePath, pageParam);
   const nextHref = pageHref(searchParams, page + 1, basePath, pageParam);
+
+  const square = largeTargets ? "size-12 lg:size-11" : "h-10 w-10";
+  const numbered = largeTargets ? "h-12 min-w-12 lg:h-11 lg:min-w-11" : "h-10 min-w-10";
 
   const jumpStrip = totalPages > JUMP_STRIP_MIN_PAGES && (
     <nav
@@ -296,7 +303,9 @@ export default function Pagination({
             totalPages > 1 ? (
               <Form action={basePath} className="flex items-center gap-2 md:min-w-[200px] md:justify-end">
                 {Object.entries(searchParams).map(([k, v]) =>
-                  v && k !== pageParam ? <input key={k} type="hidden" name={k} value={v} /> : null,
+                  k === pageParam
+                    ? null
+                    : [v].flat().map((value) => (value ? <input key={`${k}-${value}`} type="hidden" name={k} value={value} /> : null)),
                 )}
                 <label htmlFor="pagination-go-to" className="whitespace-nowrap text-[14px] text-text-muted">
                   {t("goToLabel")}
@@ -364,7 +373,7 @@ export default function Pagination({
           <FilterLink
             href={prevHref}
             rel="prev"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-[10px] ${interactive}`}
+            className={`inline-flex ${square} items-center justify-center rounded-[10px] ${interactive}`}
             aria-label={t("previousPage")}
           >
             <ChevronLeftIcon />
@@ -372,7 +381,7 @@ export default function Pagination({
         ) : (
           <span
             aria-disabled="true"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-[10px] ${disabled}`}
+            className={`inline-flex ${square} items-center justify-center rounded-[10px] ${disabled}`}
           >
             <ChevronLeftIcon />
           </span>
@@ -399,7 +408,7 @@ export default function Pagination({
                 key={p}
                 aria-current="page"
                 aria-label={t("currentPage", { page: p })}
-                className="inline-flex h-10 min-w-10 items-center justify-center rounded-[10px] bg-brand px-3 text-[13.5px] font-semibold tabular-nums text-brand-contrast shadow-sm shadow-brand/25"
+                className={`inline-flex ${numbered} items-center justify-center rounded-[10px] bg-brand px-3 text-[13.5px] font-semibold tabular-nums text-brand-contrast shadow-sm shadow-brand/25`}
               >
                 {p}
               </span>
@@ -408,7 +417,7 @@ export default function Pagination({
                 key={p}
                 href={pageHref(searchParams, p, basePath, pageParam)}
                 aria-label={t("goToPage", { page: p })}
-                className={`inline-flex h-10 min-w-10 items-center justify-center rounded-[10px] px-3 text-[13.5px] font-medium tabular-nums ${interactive}`}
+                className={`inline-flex ${numbered} items-center justify-center rounded-[10px] px-3 text-[13.5px] font-medium tabular-nums ${interactive}`}
               >
                 {p}
               </FilterLink>
@@ -421,7 +430,7 @@ export default function Pagination({
           <FilterLink
             href={nextHref}
             rel="next"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-[10px] ${interactive}`}
+            className={`inline-flex ${square} items-center justify-center rounded-[10px] ${interactive}`}
             aria-label={t("nextPage")}
           >
             <ChevronRightIcon />
@@ -429,7 +438,7 @@ export default function Pagination({
         ) : (
           <span
             aria-disabled="true"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-[10px] ${disabled}`}
+            className={`inline-flex ${square} items-center justify-center rounded-[10px] ${disabled}`}
           >
             <ChevronRightIcon />
           </span>

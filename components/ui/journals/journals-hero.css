@@ -1,0 +1,19 @@
+/* The veil of the /journals photo band (PhotoBand). The band itself is in
+   components/ui/books/listing/listing-motion.css. Wide screens: navy under the
+   text, the photo on the right. Phones: a strip that fades into navy. */
+@layer components {
+  .jr-hero {
+    --eb-photo-h: 200px;
+    --eb-veil-mobile: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ptec-plate) 82%, transparent) 0,
+      var(--ptec-plate) 200px
+    );
+    --eb-veil-desktop: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 97%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 90%, transparent) 46%,
+      color-mix(in srgb, var(--ptec-plate) 35%, transparent) 100%
+    );
+  }
+}
