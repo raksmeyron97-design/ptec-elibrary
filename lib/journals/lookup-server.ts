@@ -10,6 +10,7 @@ import "server-only";
 import {
   issnForRequest,
   mergeSuggestions,
+  suggestionOrigins,
   parseCrossrefJournal,
   parseIssnPortalRecord,
   type JournalLookupResult,
@@ -85,13 +86,7 @@ export async function lookupJournalByIssn(raw: string): Promise<JournalLookupRes
   if (crossref.kind === "unavailable") unavailable.push("crossref");
   if (portal.kind === "found") sources.push("issn_portal");
   if (portal.kind === "unavailable") unavailable.push("issn_portal");
-  return {
-    issn,
-    sources,
-    unavailable,
-    suggestion: mergeSuggestions(
-      crossref.kind === "found" ? crossref.suggestion : null,
-      portal.kind === "found" ? portal.suggestion : null,
-    ),
-  };
+  const fromCrossref = crossref.kind === "found" ? crossref.suggestion : null;
+  const suggestion = mergeSuggestions(fromCrossref, portal.kind === "found" ? portal.suggestion : null);
+  return { issn, sources, unavailable, suggestion, origins: suggestionOrigins(suggestion, fromCrossref) };
 }

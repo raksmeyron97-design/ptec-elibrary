@@ -6,12 +6,14 @@ import { useTranslations } from "next-intl";
 
 import { addJournalAlias } from "@/app/actions/journals";
 import { useToast } from "@/components/admin/kit";
-import { BTN_SECONDARY, ButtonBusy, INPUT_CLASS } from "@/components/admin/kit/form";
+import { ButtonBusy, LABEL_CLASS } from "@/components/admin/kit/form";
+import SearchableSelect from "@/components/ui/search/SearchableSelect";
+import { SECONDARY } from "./styles";
 
 /**
- * "Add as another name of …" for one unmatched journal name. The alias goes
- * through addJournalAlias, which re-runs 0148's own mapping rule — nothing
- * here decides which articles move.
+ * "This name means …" for one unmatched journal name. The name is saved as an
+ * alias through addJournalAlias, which re-runs 0148's own mapping rule, so
+ * nothing here decides which articles move.
  */
 export default function AliasAssign({ name, journals }: { name: string; journals: { id: string; title: string }[] }) {
   const t = useTranslations("adminJournals");
@@ -20,6 +22,7 @@ export default function AliasAssign({ name, journals }: { name: string; journals
   const selectId = `alias${useId().replace(/:/g, "")}`;
   const [journalId, setJournalId] = useState("");
   const [busy, setBusy] = useState(false);
+  const chosen = journals.find((j) => j.id === journalId)?.title;
 
   async function add() {
     if (!journalId) return;
@@ -32,27 +35,32 @@ export default function AliasAssign({ name, journals }: { name: string; journals
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor={selectId} className="text-xs font-medium text-text-muted">
-        {t("addAsAliasOf")}
+    <div>
+      <label htmlFor={selectId} className={LABEL_CLASS}>
+        {t("nameMeans")}
       </label>
-      <select
-        id={selectId}
-        className={`${INPUT_CLASS} h-9 w-auto max-w-[260px]`}
-        value={journalId}
-        disabled={busy}
-        onChange={(e) => setJournalId(e.target.value)}
-      >
-        <option value="">{t("chooseJournal")}</option>
-        {journals.map((j) => (
-          <option key={j.id} value={j.id}>
-            {j.title}
-          </option>
-        ))}
-      </select>
-      <button type="button" className={BTN_SECONDARY} disabled={!journalId || busy} onClick={add}>
-        {busy ? <ButtonBusy label={t("saving")} /> : t("addAlias")}
-      </button>
+      <div className="flex gap-2.5">
+        <div className="min-w-0 flex-1 [&_button>span]:truncate">
+          <SearchableSelect
+            id={selectId}
+            name={selectId}
+            options={journals.map((j) => ({ value: j.id, label: j.title }))}
+            value={journalId}
+            onChange={setJournalId}
+            disabled={busy}
+            placeholder={t("chooseJournal")}
+            ariaLabel={`${t("nameMeans")}: ${chosen ?? t("chooseJournal")} (${name})`}
+            chevron="down"
+            searchPlaceholder={t("searchOptions")}
+            searchLabel={t("searchIn", { field: t("nameMeans") })}
+            noResultsText={t("noOptions")}
+          />
+        </div>
+        <button type="button" className={SECONDARY.replace("h-12 sm:h-11", "h-11")} disabled={!journalId || busy} onClick={add}>
+          {busy ? <ButtonBusy label={t("saving")} /> : t("link")}
+          <span className="sr-only">: {name}</span>
+        </button>
+      </div>
     </div>
   );
 }

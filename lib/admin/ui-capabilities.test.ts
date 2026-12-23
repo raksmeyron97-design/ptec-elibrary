@@ -91,7 +91,12 @@ const GATED_SURFACES: { file: string; label: string; ids: string[] }[] = [
   {
     label: "journal editor",
     file: `${ADMIN_ROOT}/journals/_components/JournalForm.tsx`,
-    ids: ["journals.create", "journals.edit", "journals.delete"],
+    ids: ["journals.edit", "journals.delete"],
+  },
+  {
+    label: "new journal",
+    file: `${ADMIN_ROOT}/journals/_components/NewJournal.tsx`,
+    ids: ["journals.create"],
   },
   {
     label: "journal issues",

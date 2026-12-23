@@ -39,22 +39,6 @@ export default function StickyActionBar({
   );
 }
 
-/* ── Button recipes ─────────────────────────────────────────────────────────
-   Exported as class strings rather than components so a caller can put them on
-   a <button type="submit">, an <a>, or a next/link without this module having
-   to model every element. All three carry .focus-field: the admin panel's
-   focus ring comes from the token system (docs/ACCESSIBILITY-FOCUS.md), never
-   from a hand-written ring utility. */
-
-export const BTN_PRIMARY =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-admin-accent px-5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-admin-accent-hover disabled:cursor-not-allowed disabled:opacity-60";
-
-export const BTN_SECONDARY =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-divider bg-bg-surface px-5 text-sm font-semibold text-text-body shadow-sm transition-all duration-200 hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60";
-
-export const BTN_DANGER =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold text-danger transition-all duration-200 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60";
-
 /** Spinner + label for a button mid-submit. */
 export function ButtonBusy({ label }: { label: string }) {
   return (

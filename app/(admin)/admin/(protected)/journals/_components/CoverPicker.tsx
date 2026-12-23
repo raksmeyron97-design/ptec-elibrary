@@ -10,9 +10,10 @@ import { useTranslations } from "next-intl";
 import { ImageIcon } from "lucide-react";
 
 import { uploadToZima } from "@/app/actions/upload";
-import { BTN_SECONDARY, HINT_CLASS, ERROR_CLASS } from "@/components/admin/kit/form";
+import { HINT_CLASS, ERROR_CLASS } from "@/components/admin/kit/form";
 import { COVER_ACCEPT_ATTR, COVER_ACCEPTED_MIME, COVER_MAX_BYTES } from "@/lib/catalog-cover-shared";
 import { isSafeImageSrc } from "@/lib/safe-image-src";
+import { SECONDARY } from "./styles";
 
 /** Journal covers live beside the articles' own files (`publications/` is the journals' upload resource). */
 export const JOURNAL_COVER_FOLDER = "publications/journals";
@@ -33,18 +34,22 @@ function formatSize(bytes: number) {
 }
 
 export default function CoverPicker({
+  id,
   label,
   value,
   onChange,
   disabled,
 }: {
+  /** Id of the file input, for a link elsewhere that sends the librarian here. */
+  id?: string;
   label: string;
   value: CoverValue;
   onChange: (next: CoverValue) => void;
   disabled?: boolean;
 }) {
   const t = useTranslations("adminJournals");
-  const inputId = `cover${useId().replace(/:/g, "")}`;
+  const ownId = `cover${useId().replace(/:/g, "")}`;
+  const inputId = id ?? ownId;
   const hintId = `${inputId}-hint`;
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,23 +93,26 @@ export default function CoverPicker({
         </div>
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap gap-2">
-            <label htmlFor={inputId} className={`${BTN_SECONDARY} cursor-pointer ${disabled ? "pointer-events-none opacity-60" : ""}`}>
-              {hasCover ? t("coverReplace") : t("coverUpload")}
-            </label>
-            <input
-              ref={inputRef}
-              id={inputId}
-              type="file"
-              accept={COVER_ACCEPT_ATTR}
-              className="sr-only"
-              aria-describedby={hintId}
-              disabled={disabled}
-              onChange={(e) => pick(e.target.files?.[0])}
-            />
+            {/* The input is out of sight, so the shell shows where the keyboard is. */}
+            <span className="focus-shell relative inline-flex rounded-lg">
+              <label htmlFor={inputId} className={`${SECONDARY} cursor-pointer ${disabled ? "pointer-events-none opacity-60" : ""}`}>
+                {hasCover ? t("coverReplace") : t("coverUpload")}
+              </label>
+              <input
+                ref={inputRef}
+                id={inputId}
+                type="file"
+                accept={COVER_ACCEPT_ATTR}
+                className="sr-only"
+                aria-describedby={hintId}
+                disabled={disabled}
+                onChange={(e) => pick(e.target.files?.[0])}
+              />
+            </span>
             {hasCover && (
               <button
                 type="button"
-                className={BTN_SECONDARY}
+                className={SECONDARY}
                 disabled={disabled}
                 onClick={() => {
                   setError(null);

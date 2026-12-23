@@ -10,22 +10,14 @@ import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
 
 import { lookupJournal } from "@/app/actions/journals";
-import { BTN_PRIMARY, BTN_SECONDARY, ButtonBusy } from "@/components/admin/kit/form";
+import { ButtonBusy } from "@/components/admin/kit/form";
 import { changedSuggestionFields, type JournalLookupResult, type JournalSuggestion } from "@/lib/journals/lookup";
 import { isValidIssn } from "@/lib/seo/identifiers";
+import { LOOKUP_FIELD_LABEL } from "./lookup-fields";
+import { MUTED, SECONDARY } from "./styles";
 
 type Key = keyof JournalSuggestion;
 export type LookupCurrent = Partial<Record<Key, string | string[] | null>>;
-
-const FIELD_LABEL: Record<Key, string> = {
-  title: "fieldTitle",
-  publisher_name: "fieldPublisher",
-  print_issn: "fieldPrintIssn",
-  e_issn: "fieldEIssn",
-  issn_l: "fieldIssnL",
-  country: "fieldCountry",
-  subjects: "fieldSubjects",
-};
 
 export default function IssnLookup({
   candidates,
@@ -91,9 +83,9 @@ export default function IssnLookup({
   }
 
   return (
-    <div className="rounded-xl border border-divider bg-paper/50 p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={BTN_SECONDARY} onClick={run} disabled={disabled || busy}>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" className={SECONDARY} onClick={run} disabled={disabled || busy}>
           {busy ? (
             <ButtonBusy label={t("lookupBusy")} />
           ) : (
@@ -103,14 +95,14 @@ export default function IssnLookup({
             </>
           )}
         </button>
-        <p className="min-w-0 text-xs text-text-muted" aria-live="polite">
-          {message ?? (issn ? `ISSN ${issn}` : t("lookupNeedIssn"))}
+        <p className={`min-w-0 flex-1 basis-52 ${MUTED}`} aria-live="polite">
+          {message ?? t("lookupSafe")}
         </p>
       </div>
 
       {result && (
-        <div className="mt-4">
-          <h4 className="text-sm font-semibold text-text-heading">{t("lookupHeading")}</h4>
+        <div className="mt-4 border-y border-divider py-4">
+          <h3 className="text-sm font-semibold text-text-heading">{t("lookupHeading")}</h3>
           {changed.length === 0 ? (
             <p className="mt-1 text-sm text-text-body">{t("lookupSame")}</p>
           ) : (
@@ -120,8 +112,8 @@ export default function IssnLookup({
                 <table className="w-full min-w-[480px] text-sm">
                   <thead className="text-left text-xs text-text-muted">
                     <tr>
-                      <th scope="col" className="w-8 py-1.5"><span className="sr-only">{t("lookupApply")}</span></th>
-                      <th scope="col" className="py-1.5 pr-3 font-semibold" />
+                      <td className="w-8 py-1.5" />
+                      <td className="py-1.5 pr-3" />
                       <th scope="col" className="py-1.5 pr-3 font-semibold">{t("lookupCurrent")}</th>
                       <th scope="col" className="py-1.5 font-semibold">{t("lookupSuggested")}</th>
                     </tr>
@@ -148,7 +140,7 @@ export default function IssnLookup({
                             />
                           </td>
                           <th scope="row" className="py-2 pr-3 text-left align-top font-medium text-text-body">
-                            <label htmlFor={id}>{t(FIELD_LABEL[k])}</label>
+                            <label htmlFor={id}>{t(LOOKUP_FIELD_LABEL[k])}</label>
                           </th>
                           <td className="py-2 pr-3 align-top text-text-muted">{show(current[k]) || t("lookupEmpty")}</td>
                           <td className="py-2 align-top font-medium text-text-heading">{show(result.suggestion[k])}</td>
@@ -159,10 +151,10 @@ export default function IssnLookup({
                 </table>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={BTN_SECONDARY} onClick={() => setResult(null)}>
+                <button type="button" className={SECONDARY} onClick={() => setResult(null)}>
                   {t("lookupDismiss")}
                 </button>
-                <button type="button" className={BTN_PRIMARY} onClick={apply} disabled={chosen.size === 0}>
+                <button type="button" className={SECONDARY} onClick={apply} disabled={chosen.size === 0}>
                   {t("lookupApply")}
                 </button>
               </div>

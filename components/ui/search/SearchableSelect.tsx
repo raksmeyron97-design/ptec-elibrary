@@ -16,6 +16,8 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 export type SearchableSelectOption = { value: string; label: string };
 
 interface SearchableSelectProps {
+  /** Id of the trigger button, so a visible `<label htmlFor>` can point at it. */
+  id?: string;
   name: string;
   options: string[] | SearchableSelectOption[];
   defaultValue?: string;
@@ -49,6 +51,7 @@ function normalize(options: string[] | SearchableSelectOption[]): SearchableSele
 }
 
 const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(function SearchableSelect({
+  id,
   name,
   options,
   defaultValue,
@@ -295,6 +298,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
       {/* Select Trigger — brand focus ring (was hardcoded teal #007c91) */}
       <button
         ref={ref}
+        id={id}
         type="button"
         disabled={disabled}
         onClick={handleToggle}

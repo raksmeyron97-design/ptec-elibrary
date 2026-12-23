@@ -33,6 +33,7 @@ export default function Switch({
   offDescription,
   disabled = false,
   tone = "brand",
+  variant = "box",
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
@@ -50,6 +51,11 @@ export default function Switch({
    * expected state and "off" is a deliberate restriction worth seeing.
    */
   tone?: "brand" | "success";
+  /**
+   * `box` frames the setting; `row` draws no frame of its own, for a list of
+   * settings that already sits inside a panel.
+   */
+  variant?: "box" | "row";
 }) {
   const labelId = useId();
   const descId = useId();
@@ -64,11 +70,13 @@ export default function Switch({
 
   return (
     <div
-      className={`rounded-xl border px-4 py-3.5 transition-colors ${
-        checked ? activeShell : "border-divider bg-paper"
-      }`}
+      className={
+        variant === "row"
+          ? ""
+          : `rounded-xl border px-4 py-3.5 transition-colors ${checked ? activeShell : "border-divider bg-paper"}`
+      }
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className={`flex justify-between gap-4 ${variant === "row" && !description ? "items-center" : "items-start"}`}>
         <div className="min-w-0">
           <p id={labelId} className="text-sm font-semibold text-text-heading">
             {label}
@@ -96,7 +104,7 @@ export default function Switch({
           <span
             aria-hidden="true"
             className={`relative block h-5 w-9 rounded-full transition-colors duration-150 ${
-              checked ? onColor : "bg-divider"
+              checked ? onColor : variant === "row" ? "bg-text-muted" : "bg-divider"
             }`}
           >
             <span

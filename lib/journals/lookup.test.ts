@@ -5,6 +5,7 @@ import {
   mergeSuggestions,
   parseCrossrefJournal,
   parseIssnPortalRecord,
+  suggestionOrigins,
 } from "./lookup";
 
 // Shapes captured from the live services on 2026-10-02 (trimmed).
@@ -151,5 +152,21 @@ describe("changedSuggestionFields", () => {
         { title: "journal of chemical education ", publisher_name: "", country: null },
       ),
     ).toEqual(["publisher_name", "country"]);
+  });
+});
+
+describe("suggestionOrigins", () => {
+  it("credits each value to the registry it came from", () => {
+    const crossref = { title: "Journal of X", publisher_name: "Press", e_issn: "1938-1328" };
+    const portal = { title: "Journal of x", print_issn: "0021-9584", issn_l: "0021-9584", country: "US" };
+    expect(suggestionOrigins(mergeSuggestions(crossref, portal), crossref)).toEqual({
+      title: "crossref",
+      publisher_name: "crossref",
+      e_issn: "crossref",
+      print_issn: "issn_portal",
+      issn_l: "issn_portal",
+      country: "issn_portal",
+    });
+    expect(suggestionOrigins(portal, null).title).toBe("issn_portal");
   });
 });
