@@ -1,0 +1,118 @@
+/* ══ Admin work pages ════════════════════════════════════════════════════
+   The shared parts of a page where someone works through a list: Inbox, Book
+   Requests, Review Queue, and the lists that follow. Loaded by
+   app/(admin)/layout.tsx after admin-shell.css, whose tokens it uses.
+   Design: docs/admin-redesign.
+
+   Flat, like the dashboard: a row ends in a hairline, a state is a coloured
+   word, and the only boxes are fields, buttons and things that float. */
+
+.adm-page { color: var(--adm-ink); font-size: 16px; line-height: 1.5; }
+.adm-page:lang(km) { line-height: 1.65; }
+
+/* The line under the band's description: "3 pending". */
+.adm-head-count { color: #F4DE8A; font-weight: 700; }
+
+/* ── Tabs with a count (components/admin/kit/PageTabs.tsx) ──────────────── */
+.adm-head:has(+ .adm-tabs) { margin-bottom: 0; }
+.adm-tabs {
+  position: sticky;
+  top: calc(-1 * var(--adm-pad-y, 24px));      /* a sticky offset counts from inside the page padding */
+  z-index: 20;
+  display: flex;
+  gap: 32px;
+  margin-inline: calc(-1 * var(--adm-pad-x));
+  padding-inline: var(--adm-pad-x);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--adm-line);
+  background: #fff;
+  scrollbar-width: none;
+}
+.adm-tabs::-webkit-scrollbar { display: none; }
+.adm-tab { position: relative; display: inline-flex; flex: none; align-items: center; gap: 8px; height: 49px; color: var(--adm-ink-2); font-size: 16px; white-space: nowrap; cursor: pointer; }
+.adm-tab > span { color: var(--adm-ink-3); font-size: 15px; font-variant-numeric: tabular-nums; }
+.adm-tab::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--adm-gold); transform: scaleX(0); transform-origin: 0 50%; }
+.adm-tab:hover { color: var(--adm-navy); }
+.adm-tab:is([aria-current="page"], [aria-pressed="true"]) { color: var(--adm-navy); font-weight: 700; }
+.adm-tab:is([aria-current="page"], [aria-pressed="true"]) > span { color: inherit; }
+.adm-tab:is([aria-current="page"], [aria-pressed="true"], :hover)::after { transform: none; }
+.adm-tab:focus-visible { outline-offset: -3px; }
+
+/* ── Tools above a list ─────────────────────────────────────────────────── */
+.adm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-block: 16px 14px; }
+.adm-find { position: relative; flex: 0 1 420px; min-width: 0; }
+.adm-find > svg { position: absolute; left: 14px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: var(--adm-icon); pointer-events: none; }
+.adm-find > input { width: 100%; height: 40px; padding-inline: 38px 12px; border: 1px solid #C9D1DF; border-radius: 8px; background: #fff; color: var(--adm-ink); font-size: 16px; }
+.adm-find > input::placeholder { color: var(--adm-ink-3); }
+
+/* ── Table ──────────────────────────────────────────────────────────────── */
+.adm-table { width: 100%; border-collapse: collapse; border-top: 1px solid #D6DAE0; text-align: start; }
+.adm-table :is(th, td) { padding: 13px 24px 13px 0; border-bottom: 1px solid var(--adm-line); text-align: start; vertical-align: top; font-weight: 400; }
+.adm-table :is(th, td):last-child { padding-right: 0; }
+.adm-table thead th { padding-block: 9px; border-color: #D6DAE0; color: var(--adm-ink-3); font-size: 15px; white-space: nowrap; }
+.adm-table tbody tr:hover { background: #F9FAFC; }
+
+/* ── Text and actions inside a row ──────────────────────────────────────── */
+.adm-title { color: var(--adm-ink); font-size: 16px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.adm-title:lang(km), .adm-page:lang(km) .adm-title { line-height: 1.7; }
+.adm-meta { color: var(--adm-ink-3); font-size: 15px; line-height: 1.5; }
+.adm-link { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; color: var(--adm-navy); font-size: 16px; cursor: pointer; }
+.adm-link > svg { flex: none; width: 17px; height: 17px; }
+.adm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.adm-link:disabled { opacity: .5; cursor: not-allowed; }
+.adm-act { display: inline-grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: var(--adm-ink-2); cursor: pointer; }
+.adm-act > svg { width: 18px; height: 18px; }
+.adm-act:is(:hover, [aria-expanded="true"]) { background: var(--adm-hover); color: var(--adm-navy); }
+.adm-act--danger:hover { color: var(--ptec-danger); }
+.adm-act:disabled { opacity: .45; cursor: not-allowed; }
+.adm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding-inline: 18px; border: 1px solid var(--adm-navy); border-radius: 8px; background: #fff; color: var(--adm-navy); font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.adm-btn > svg { width: 17px; height: 17px; }
+.adm-btn:hover { background: #F1F4FC; }
+.adm-btn--main { background: var(--adm-navy); color: #fff; }
+.adm-btn--main:hover { background: var(--ptec-brand-hover); }
+.adm-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* State words. The word says it; the colour only helps the eye. */
+.adm-word { font-weight: 700; white-space: nowrap; }
+.adm-word--wait { color: #7A3E0C; }
+.adm-word--go { color: var(--adm-navy); }
+.adm-word--ok { color: var(--ptec-success-text); }
+.adm-word--bad { color: var(--ptec-danger-text); }
+.adm-word--plain { color: var(--adm-ink); font-weight: 400; }
+
+/* ── List on the left, the open record on the right ─────────────────────── */
+.adm-split { display: grid; grid-template-columns: 400px minmax(0, 1fr); align-items: start; margin-inline-start: 0; }
+.adm-split > .adm-pane { position: sticky; top: calc(49px - var(--adm-pad-y, 24px)); max-height: calc(100dvh - var(--adm-bar-h) - 49px); overflow-y: auto; border-right: 1px solid var(--adm-line); scrollbar-width: thin; }
+.adm-split > .adm-open { min-width: 0; padding: 24px 0 0 36px; }
+.adm-pane-row { position: relative; display: flex; gap: 14px; width: 100%; padding: 14px 20px 14px 14px; border-bottom: 1px solid var(--adm-line); text-align: start; cursor: pointer; }
+.adm-pane-row:hover { background: #F9FAFC; }
+.adm-pane-row:is([aria-current="true"], [aria-pressed="true"]) { background: #F3F5FB; box-shadow: inset 3px 0 0 var(--adm-gold); }
+.adm-pane-row:focus-visible { outline-offset: -3px; }
+/* The actions of the open record stay in reach while its content scrolls. */
+.adm-bar { position: sticky; bottom: calc(-1 * var(--adm-pad-y, 24px)); z-index: 9; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 24px; padding-block: 14px; border-top: 1px solid #D6DAE0; background: #fff; }
+
+@media (max-width: 1100px) and (min-width: 768px) {
+  .adm-split { grid-template-columns: 330px minmax(0, 1fr); }
+  .adm-split > .adm-open { padding-left: 24px; }
+}
+/* On a phone the list and the record are two screens: the page shows one. */
+@media (max-width: 767px) {
+  .adm-tabs { gap: 26px; }
+  .adm-split { display: block; }
+  .adm-split > .adm-pane { position: static; max-height: none; overflow: visible; border-right: 0; }
+  .adm-split > .adm-open { padding: 16px 0 0; }
+  .adm-split[data-view="list"] > .adm-open,
+  .adm-split[data-view="record"] > .adm-pane { display: none; }
+  .adm-find { flex: 1 1 100%; }
+  .adm-find > input { height: 44px; }
+  .adm-act { width: 44px; height: 44px; }
+  .adm-link, .adm-btn { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .adm-tab::after { transition: transform .28s var(--adm-ease); }
+  .adm-tab, .adm-act, .adm-btn, .adm-pane-row, .adm-table tr { transition: background-color .18s, color .18s; }
+  /* No `forwards`: a finished animation that still applied would trap fixed
+     panels inside this element. Put it on what was just opened or switched. */
+  .adm-swap { animation: adm-swap .3s var(--adm-ease); }
+}
+@keyframes adm-swap { from { opacity: 0; translate: 0 8px; } }

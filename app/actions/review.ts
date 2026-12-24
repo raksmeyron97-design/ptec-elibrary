@@ -44,6 +44,19 @@ export type ReviewStatus = "pending_review" | "rejected";
 
 export type ReviewPerson = { id: string; name: string };
 
+export type ReviewFacts = {
+  /** As stored: "km", "Khmer", "km_en"… The page translates it. */
+  language: string | null;
+  year: string | null;
+  category: string | null;
+  department: string | null;
+  isbn: string | null;
+  pages: number | null;
+  advisor: string | null;
+  doi: string | null;
+  fileSizeKb: number | null;
+};
+
 export type ReviewItem = {
   id: string;
   type: ReviewItemType;
@@ -60,6 +73,8 @@ export type ReviewItem = {
   createdBy: ReviewPerson | null;
   assignedReviewer: ReviewPerson | null;
   license: string | null;
+  /** The stored values behind the checklist, so the page can show what each tick stands for. */
+  facts: ReviewFacts;
   quality: QualityReport;
   /** APA line built strictly from stored fields — what an export would emit */
   citationPreview: string;
@@ -91,10 +106,13 @@ const QUEUE_STATUSES = [
 const WORKFLOW_COLS =
   "created_by, updated_by, review_note, assigned_reviewer, submitted_at, verified_at, verified_by, license";
 
+/* `language` and `source_attribution` are what lib/metadata-quality.ts reads for
+   those two checks. Without them here, every thesis was "missing" its required
+   language and could never be verified in place. */
 const BOOK_BASE_COLS =
-  "id, title, slug, cover_url, status, created_at, language, published_at, description, category_id, isbn, pages, tags, authors(name)";
+  "id, title, slug, cover_url, status, created_at, language, published_at, description, category_id, isbn, pages, tags, source_attribution, authors(name), categories(name), departments(name)";
 const RESEARCH_BASE_COLS =
-  "id, title, cover_url, status, created_at, author_names, advisor_name, abstract, academic_year, has_file, file_size_kb, keywords, doi, department_id";
+  "id, title, cover_url, status, created_at, language, author_names, advisor_name, abstract, academic_year, has_file, file_size_kb, keywords, doi, department_id, source_attribution, departments(name)";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -190,6 +208,17 @@ function toItem(type: ReviewItemType, row: Row, people: Map<string, ReviewPerson
     createdBy: row.created_by ? (people.get(row.created_by) ?? null) : null,
     assignedReviewer: row.assigned_reviewer ? (people.get(row.assigned_reviewer) ?? null) : null,
     license: row.license ?? null,
+    facts: {
+      language: row.language ?? null,
+      year: yearOf(row, isBook),
+      category: row.categories?.name ?? null,
+      department: row.departments?.name ?? null,
+      isbn: row.isbn ?? null,
+      pages: row.pages ?? null,
+      advisor: row.advisor_name ?? null,
+      doi: row.doi ?? null,
+      fileSizeKb: row.file_size_kb ?? null,
+    },
     quality: evaluateQuality(isBook ? "book" : "thesis", row),
     citationPreview: apa({
       kind: isBook ? "book" : "thesis",

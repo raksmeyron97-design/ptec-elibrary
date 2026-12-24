@@ -9,15 +9,15 @@ the self-approval rule, reviewer assignment, review notes, `content_versions`
 — is migration 0086's and is **not** rewritten here. What changed is what a
 reviewer can see and answer without leaving the page.
 
-## Six tabs, two fetches
+## Five tabs, two fetches
 
 `getReviewQueues()` fetches exactly what it always did: the submitted backlog
-and the "published but never verified" queue. Five of the six tabs are **views
+and the "published but never verified" queue. Four of the five tabs are **views
 over the first one**, computed by `selectPendingView()`:
 
 | Tab | `?tab=` | Membership |
 |---|---|---|
-| All submitted | *(none)* | the whole pending queue — unchanged |
+| All submitted | `pending` | the whole pending queue — unchanged |
 | My queue | `mine` | `assigned_reviewer = me` |
 | Unassigned | `unassigned` | no reviewer **and** actionable |
 | Needs changes | `changes` | `status = changes_requested` |
@@ -106,10 +106,11 @@ instance: the reviewer is checking that the file opens and matches the
 metadata, which is what a plain viewer answers. Nothing is fetched until asked,
 so a queue of ten cards costs no PDF bytes.
 
-After a card leaves the queue, focus moves to the next card's heading and the
-remaining count is announced. Deliberately **not** an auto-advance that acts on
-its own: an action that scrolled and pre-selected the next record is how a stray
-Enter verifies the wrong book.
+The list and the open record sit side by side; on a phone they are two screens.
+When a record leaves the queue the next one opens, focus moves to its **title**
+and the remaining count is announced. Focus never lands on a button, and for a
+moment after the swap the buttons ignore clicks: opening the next record must
+not let a stray Enter or a double click verify the wrong book.
 
 ## What did not change
 

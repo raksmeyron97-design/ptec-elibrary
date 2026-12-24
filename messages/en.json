@@ -4726,7 +4726,9 @@
       "reason": "Reason",
       "requested": "Requested",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "author": "Author",
+      "file": "File"
     },
     "by": "by {author}",
     "isbn": "ISBN {isbn}",
@@ -4736,14 +4738,17 @@
       "reject": "Reject",
       "delete": "Delete",
       "details": "Details & note",
-      "hideDetails": "Hide details"
+      "approveNamed": "Approve {title}",
+      "detailsNamed": "Details and note for {title}",
+      "deleteNamed": "Delete {title}",
+      "close": "Close"
     },
     "note": {
       "label": "Admin note",
-      "placeholder": "Admin note (optional) — saved with the next status change…",
-      "current": "Current note: {note}"
+      "placeholder": "Optional. Also saved when you choose a status below.",
+      "save": "Save note",
+      "saving": "Saving…"
     },
-    "reasonLabel": "Reason",
     "empty": {
       "title": "No requests yet",
       "description": "When readers request books that aren't in the library, they'll appear here."
@@ -4764,13 +4769,26 @@
       "updated": "Request marked as {status}.",
       "deleted": "Request deleted.",
       "updateFailed": "Could not update the request — please try again.",
-      "deleteFailed": "Could not delete the request — please try again."
+      "deleteFailed": "Could not delete the request — please try again.",
+      "noteSaved": "Note saved."
     },
     "kind": {
       "deposit": "Deposit",
       "acquisition": "Request"
     },
-    "sourceLink": "Open submitted file ↗"
+    "sourceLink": "Open submitted file",
+    "range": "{count, plural, one {Showing 1 request} other {Showing {count} requests}}",
+    "noReason": "No reason given",
+    "tabs": "Requests by status",
+    "kinds": {
+      "label": "Type",
+      "all": "Requests and deposits",
+      "acquisition": "Requests only",
+      "deposit": "Deposits only",
+      "search": "Search types",
+      "none": "No results found."
+    },
+    "loading": "Loading book requests"
   },
   "adminAnnouncements": {
     "title": "Announcements",
@@ -5212,7 +5230,10 @@
     "waiting": "{count} waiting",
     "description": "Books and theses in the verification workflow. Approving verifies the metadata and publishes; “verify only” marks it checked without publishing. Editors cannot verify their own records.",
     "filters": {
-      "all": "All"
+      "allStatuses": "All statuses",
+      "label": "Status",
+      "option": "{status} ({count})",
+      "search": "Search status"
     },
     "status": {
       "draft": "Draft",
@@ -5225,20 +5246,16 @@
       "published": "Published",
       "archived": "Archived"
     },
-    "quality": "Quality {grade} · {score}%",
-    "verifiedBadge": "Verified",
     "typeBook": "E-Book",
     "typeThesis": "Thesis",
     "by": "by {author}",
-    "addedBy": "added by {name}",
+    "addedBy": "Added by {name}",
     "you": "(you)",
     "missing": "Missing: {fields}",
     "reviewerNote": "Reviewer note:",
     "actions": {
       "edit": "Edit",
       "preview": "Preview",
-      "details": "Details",
-      "hideDetails": "Hide details",
       "startReview": "Start review",
       "approvePublish": "Approve & publish",
       "verifyOnly": "Verify only",
@@ -5249,20 +5266,21 @@
       "cancelSchedule": "Cancel schedule",
       "verifyMetadata": "Verify metadata",
       "unpublishRequestChanges": "Unpublish & request changes",
-      "takeOver": "Take over"
+      "takeOver": "Take over",
+      "submitReview": "Submit for review"
     },
     "noteBox": {
-      "label": "What needs to change?",
       "recorded": "(recorded and shown to the editor)",
       "placeholder": "e.g. Author name doesn't match the title page; publication year missing",
       "send": "Send back with note",
       "cancel": "Cancel",
       "sendUnpublish": "Unpublish with note",
-      "reasonsLabel": "What needs to change? (pick any that apply)"
+      "reasonsLabel": "What needs to change? (pick any that apply)",
+      "close": "Close",
+      "noteLabel": "In your own words"
     },
     "details": {
       "checklist": "Metadata checklist",
-      "required": "required",
       "citation": "Citation preview",
       "unverifiedNote": "Shown with an “unverified” notice on public pages and excluded from repository feeds until verified.",
       "reviewer": "Assigned reviewer",
@@ -5277,7 +5295,7 @@
     "versions": {
       "load": "Load change history",
       "loading": "Loading…",
-      "none": "No recorded changes yet (history starts once migration 0086 is applied).",
+      "none": "No recorded changes yet.",
       "system": "System",
       "restore": "Restore",
       "restoreTitle": "Restore this previous version?",
@@ -5346,6 +5364,91 @@
       "rights": "Rights or licence",
       "incomplete": "Missing information",
       "other": "Other"
+    },
+    "addedOn": "Added {date}",
+    "find": "Title or author",
+    "menuSearch": "Search..",
+    "menuNoResults": "No results found.",
+    "noMatch": {
+      "title": "No records match",
+      "description": "Try another word or status.",
+      "clear": "Clear the search"
+    },
+    "pager": {
+      "label": "Pages",
+      "range": "{from} to {to} of {total}",
+      "perPage": "{count} per page",
+      "perPageLabel": "Records per page",
+      "perPageSearch": "Search records per page",
+      "page": "Page {page} of {total}",
+      "pageLabel": "Go to a page",
+      "pageSearch": "Search pages",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "record": {
+      "label": "Record under review",
+      "choose": "Choose a record to review.",
+      "back": "Back to the queue",
+      "status": "Status",
+      "quality": "Metadata quality",
+      "qualityValue": "{score}% complete · {grade}",
+      "reviewerSearch": "Search reviewers",
+      "unknownAuthor": "Author not known",
+      "ownRecord": "You added this record, so another reviewer must verify it.",
+      "reviewersOnly": "Only librarians and admins can verify or publish."
+    },
+    "checklist": {
+      "toCheck": "{count, plural, =0 {Nothing to fix} =1 {1 thing to check} other {# things to check}}",
+      "missing": "Missing",
+      "missingRequired": "Missing, required",
+      "added": "Added",
+      "complete": "Complete",
+      "notKnown": "Not known",
+      "tooShort": "Very short",
+      "looksWrong": "Looks wrong",
+      "notCounted": "Not counted yet",
+      "incomplete": "Incomplete",
+      "megabytes": "{size} MB",
+      "hints": {
+        "description": "Make it longer so readers can find and cite it.",
+        "license": "Without a license, this record stays out of outside repository feeds.",
+        "year": "Check the year in the document itself.",
+        "citation": "The citation will leave out: {fields}"
+      },
+      "fields": {
+        "title": "Title",
+        "author": "Author",
+        "language": "Language",
+        "year": "Publication year",
+        "description": "Description",
+        "license": "Rights and license",
+        "cover": "Cover image",
+        "source": "Source",
+        "category": "Category",
+        "isbn": "ISBN",
+        "pages": "Page count",
+        "keywords": "Keywords",
+        "institution": "Department",
+        "advisor": "Advisor",
+        "file": "File (PDF)",
+        "file_size": "File size",
+        "doi": "DOI or identifier",
+        "citation": "Citation"
+      }
+    },
+    "languages": {
+      "km": "Khmer",
+      "en": "English",
+      "km_en": "Khmer and English"
+    },
+    "licenses": {
+      "public_domain": "Public domain",
+      "cc_by": "CC BY",
+      "cc_by_nc": "CC BY-NC",
+      "cc_by_nc_nd": "CC BY-NC-ND",
+      "moeys_open": "MoEYS Open",
+      "all_rights_reserved": "All rights reserved"
     }
   },
   "adminPaths": {
@@ -11733,6 +11836,211 @@
       "invalid": "Something about that request was not valid. Reload and try again.",
       "disabled": "PTEC memberships are switched off on this site.",
       "failed": "That couldn't be saved. Nothing was changed — try again."
+    }
+  },
+  "adminInbox": {
+    "title": "Library <em>Inbox</em>",
+    "note": "Messages from the public contact form",
+    "tab": {
+      "label": "Message status",
+      "needs_attention": "Needs attention",
+      "replied": "Replied",
+      "closed": "Closed",
+      "spam": "Spam",
+      "all": "All"
+    },
+    "status": {
+      "new": "New",
+      "read": "Read",
+      "pending_reply": "Pending reply",
+      "replied": "Replied",
+      "email_failed": "Email failed",
+      "closed": "Closed",
+      "spam": "Spam"
+    },
+    "priority": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High"
+    },
+    "category": {
+      "general": "General Question",
+      "book_request": "Book Request",
+      "thesis_research": "Thesis / Research",
+      "account_problem": "Account Problem",
+      "technical_problem": "Technical Problem",
+      "other": "Other"
+    },
+    "field": {
+      "status": "Status",
+      "priority": "Priority",
+      "category": "Category",
+      "subject": "Subject",
+      "cc": "Cc",
+      "bcc": "Bcc",
+      "template": "Template",
+      "reply": "Reply",
+      "note": "Internal note"
+    },
+    "select": {
+      "search": "Search...",
+      "searchIn": "Search {name}",
+      "none": "No results found."
+    },
+    "filter": {
+      "open": "Filters",
+      "openActive": "Filters, {count} on",
+      "anyStatus": "Any status",
+      "anyCategory": "All categories"
+    },
+    "list": {
+      "label": "Messages",
+      "search": "Search name, email or subject",
+      "unread": "Unread",
+      "highPriority": "High priority",
+      "count": "{count, plural, one {# message} other {# messages}}",
+      "range": "{from}–{to} of {total}",
+      "position": "{at} of {total}",
+      "previousPage": "Previous page",
+      "nextPage": "Next page"
+    },
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "empty": {
+      "title": "No messages here",
+      "body": "Choose another status or category.",
+      "searchTitle": "No messages match your search",
+      "searchBody": "Try a name, email, phone number or subject.",
+      "noneTitle": "No message selected",
+      "noneBody": "Choose a message from the list to read and reply."
+    },
+    "action": {
+      "back": "Inbox",
+      "previous": "Previous message",
+      "next": "Next message",
+      "closeConversation": "Close conversation",
+      "reopen": "Reopen",
+      "markUnread": "Mark as unread",
+      "markRead": "Mark as read",
+      "more": "More",
+      "copyEmail": "Copy email",
+      "spam": "Mark as spam",
+      "delete": "Delete message",
+      "close": "Close"
+    },
+    "thread": {
+      "region": "Open message",
+      "label": "Conversation",
+      "loading": "Opening the message...",
+      "reader": "Reader",
+      "note": "Internal note, admins only",
+      "reply": "Library reply"
+    },
+    "delivery": {
+      "title": "Email delivery",
+      "admin_notification": "Admin notification",
+      "user_confirmation": "Confirmation to reader",
+      "last_reply": "Last reply",
+      "state": {
+        "sent": "Sent",
+        "pending": "Sending",
+        "failed": "Not delivered",
+        "not_sent": "Not sent yet"
+      },
+      "retry": "Try again",
+      "retrying": "Sending...",
+      "retryOne": "Try again: {name}",
+      "retryAll": "Try all failed emails again",
+      "lastError": "Last error: {error}"
+    },
+    "event": {
+      "admin_notification": {
+        "failed": "The email to the library team was not delivered.",
+        "pending": "The email to the library team is being sent."
+      },
+      "user_confirmation": {
+        "failed": "The confirmation email was not delivered.",
+        "pending": "The confirmation email is being sent."
+      },
+      "reply": {
+        "failed": "This reply was not delivered."
+      }
+    },
+    "composer": {
+      "writeTo": "Write a reply to {name}",
+      "continueDraft": "Continue draft",
+      "addNote": "Add note",
+      "replyTo": "Reply to {name}",
+      "replyToRich": "Reply to <b>{name}</b>",
+      "chooseTemplate": "Choose a template",
+      "placeholder": "Write your reply",
+      "details": "Subject, Cc and Bcc",
+      "send": "Send reply",
+      "sendAndClose": "Send and close",
+      "saveDraft": "Save draft",
+      "sending": "Sending...",
+      "saving": "Saving...",
+      "noteHint": "<b>Internal note</b> Only admins can see it. It is not emailed.",
+      "notePlaceholder": "Add context for the team"
+    },
+    "template": {
+      "general": "General reply",
+      "book_request": "Book request reply",
+      "thesis_support": "Thesis support reply",
+      "account_problem": "Account problem reply",
+      "technical_problem": "Technical problem reply",
+      "follow_up": "Follow-up request",
+      "closing": "Closing message"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Delete this message?",
+        "body": "<b>{subject}</b> and its replies will be deleted for good. This cannot be undone.",
+        "yes": "Delete message"
+      },
+      "spam": {
+        "title": "Mark as spam?",
+        "body": "<b>{subject}</b> moves out of the active list. You can change its status back later.",
+        "yes": "Mark as spam"
+      }
+    },
+    "toast": {
+      "sent": "Reply sent.",
+      "sentAndClosed": "Reply sent and conversation closed.",
+      "replyNotDelivered": "Reply saved, but the email was not delivered.",
+      "draft": "Draft saved.",
+      "draftCleared": "Draft cleared.",
+      "note": "Note added.",
+      "retried": "Email sent.",
+      "status": "Status updated.",
+      "spam": "Moved to spam.",
+      "priority": "Priority updated.",
+      "deleted": "Message deleted.",
+      "copied": "Email copied."
+    },
+    "error": {
+      "loadList": "The messages could not be loaded.",
+      "loadMessage": "The message could not be opened.",
+      "notFound": "This message no longer exists.",
+      "badRecipient": "The reader's email address is not valid.",
+      "noSubject": "Add a subject before sending.",
+      "noBody": "Write a reply before sending.",
+      "badCc": "Check the Cc addresses.",
+      "badBcc": "Check the Bcc addresses.",
+      "replyTooLong": "The reply is too long.",
+      "noteTooLong": "The note is too long.",
+      "notRepliedYet": "Send a reply first. Then the message can be marked as replied.",
+      "send": "The reply could not be sent.",
+      "draft": "The draft could not be saved.",
+      "note": "The note could not be added.",
+      "retry": "The email was not delivered.",
+      "status": "The status could not be changed.",
+      "priority": "The priority could not be changed.",
+      "delete": "The message could not be deleted.",
+      "copy": "The email could not be copied."
     }
   }
 }

@@ -121,7 +121,7 @@ describe("no second rejection model", () => {
 
   it("the UI offers exactly the vocabulary, translated, in both languages", () => {
     const client = readFileSync(
-      join(process.cwd(), "app/(admin)/admin/(protected)/review/_components/ReviewQueueClient.tsx"),
+      join(process.cwd(), "app/(admin)/admin/(protected)/review/_components/RequestChangesDialog.tsx"),
       "utf8",
     );
     expect(client).toContain("CHANGE_REASONS.map");
