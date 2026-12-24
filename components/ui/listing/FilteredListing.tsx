@@ -1,30 +1,47 @@
 "use client";
 
-// The Articles tab's frame: the filters on the left, the count, the order and
-// the list. From `lg` the filters are always there; below it a button opens
-// the same form above the list.
+// The frame of a filtered list (/journals, /theses): the filters on the left,
+// the count, the order and the list. From `lg` the filters are always there;
+// below it a button opens the same form above the list.
 //
 // The filters are native checkboxes in a GET form, so they work without
 // JavaScript (a <noscript> button submits them). With it, a change navigates
 // at once, and the box shows its new state before the answer arrives. The
 // address is the only lasting state.
+//
+// The frame knows no collection: it is given the address's parameters and
+// their order, and the filters that may change them.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import SearchableSelect from "@/components/ui/search/SearchableSelect";
 import { useClientNav } from "@/components/ui/books/ClientNavWrapper";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, TEXT_LINK_BUTTON } from "@/components/ui/record/styles";
-import { listingHref, listingParams, type FacetKey, type ListingQuery } from "@/lib/journals/listing";
+
+/** One parameter of the address; a filter with several values repeats its name. */
+export type Param = readonly [name: string, value: string];
 
 export type FilterGroup = {
-  key: FacetKey | "ptec";
+  /** The parameter it sets. */
+  key: string;
   heading: string;
   options: { value: string; label: string; lang?: string; count: number }[];
   /** "Show all 14", for a long list of values. */
   showAll: string;
 };
 
-/** Written on the server: the `journals` messages are not sent to the browser. */
+/** A filter with too many values for a column: a searchable dropdown, one value at a time. */
+export type FilterPicker = {
+  key: string;
+  /** Names the dropdown, e.g. "Author". */
+  label: string;
+  /** Shown while nothing is chosen, e.g. "Any author". */
+  any: string;
+  searchLabel: string;
+  options: { value: string; label: string }[];
+};
+
+/** Written on the server: a page's own messages are not all sent to the browser. */
 export type ListingLabels = {
   filters: string;
   filterHeading: string;
@@ -33,30 +50,42 @@ export type ListingLabels = {
   apply: string;
   showFewer: string;
   /** "Show 12 articles", the phone panel's closing button. */
-  showArticles: string;
+  showResults: string;
+  /** Heading of the dropdowns; needed when there are any. */
+  pickers?: string;
   results: string;
   sortBy: string;
-  sortSearch: string;
   sortSearchLabel: string;
-  sortNone: string;
+  /** Inside every dropdown: "Search…" and "No results found". */
+  selectSearch: string;
+  selectNone: string;
 };
 
 /** Values shown before "Show all N". */
 const PREVIEW = 8;
 
-const isOn = (query: ListingQuery, key: FilterGroup["key"], value: string) =>
-  key === "ptec" ? query.ptec : query[key].includes(value);
+const isOn = (params: readonly Param[], key: string, value: string) => params.some(([k, v]) => k === key && v === value);
 
-function toggled(query: ListingQuery, key: FilterGroup["key"], value: string): ListingQuery {
-  if (key === "ptec") return { ...query, ptec: !query.ptec };
-  const values = query[key];
-  return { ...query, [key]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] };
-}
+const toggled = (params: readonly Param[], key: string, value: string): Param[] =>
+  isOn(params, key, value) ? params.filter(([k, v]) => k !== key || v !== value) : [...params, [key, value]];
 
-export default function ArticleListing({
+/** One value for a parameter; none when it is empty. */
+const chosen = (params: readonly Param[], key: string, value: string): Param[] => [
+  ...params.filter(([k]) => k !== key),
+  ...(value ? [[key, value] as const] : []),
+];
+
+const hrefOf = (basePath: string, params: readonly Param[]) => {
+  const qs = new URLSearchParams(params.map(([k, v]) => [k, v])).toString();
+  return `${basePath}${qs ? `?${qs}` : ""}`;
+};
+
+export default function FilteredListing({
   basePath,
-  query: served,
+  params: served,
+  order,
   groups,
+  pickers = [],
   total,
   countLabel,
   appliedCount,
@@ -67,12 +96,16 @@ export default function ArticleListing({
 }: {
   /** Locale-prefixed listing path. */
   basePath: string;
-  query: ListingQuery;
-  /** Only the filters that can narrow the list. Empty: no filter column. */
+  /** The address's parameters, without the page number. */
+  params: readonly Param[];
+  /** Every parameter name, in the order an address writes them. */
+  order: readonly string[];
+  /** Only the filters that can narrow the list. No group and no picker: no filter column. */
   groups: FilterGroup[];
+  pickers?: FilterPicker[];
   total: number;
   countLabel: string;
-  /** Values ticked in the filter column. */
+  /** Values chosen in the filter column. */
   appliedCount: number;
   labels: ListingLabels;
   sort: string;
@@ -86,14 +119,16 @@ export default function ArticleListing({
   const [open, setOpen] = useState(false);
 
   // The choice in progress, until the server's answer for the address replaces it.
-  const address = listingHref(basePath, served);
-  const [state, setState] = useState({ address, query: served });
-  if (state.address !== address) setState({ address, query: served });
-  const query = state.address === address ? state.query : served;
+  const address = hrefOf(basePath, served);
+  const [state, setState] = useState({ address, params: served });
+  if (state.address !== address) setState({ address, params: served });
+  const params = state.address === address ? state.params : served;
 
-  const go = (next: ListingQuery) => {
-    setState({ address, query: next });
-    navigate(listingHref(basePath, next));
+  const go = (changed: readonly Param[]) => {
+    // A stable sort: the values of one filter stay in the order they were ticked.
+    const next = [...changed].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+    setState({ address, params: next });
+    navigate(hrefOf(basePath, next));
   };
 
   // On a slow connection a box can be ticked before this script runs. The tick
@@ -102,8 +137,7 @@ export default function ArticleListing({
   useEffect(() => {
     let next = served;
     for (const box of formRef.current?.querySelectorAll<HTMLInputElement>("input[type=checkbox]") ?? []) {
-      const key = box.name as FilterGroup["key"];
-      if (box.checked !== isOn(served, key, box.value)) next = toggled(next, key, box.value);
+      if (box.checked !== isOn(served, box.name, box.value)) next = toggled(next, box.name, box.value);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one correction, from what the DOM holds
     if (next !== served) go(next);
@@ -112,8 +146,8 @@ export default function ArticleListing({
   }, []);
 
   const drawn = new Set<string>(groups.map((g) => g.key));
-  const kept = listingParams(query).filter(([key]) => !drawn.has(key));
-  const hasFilters = groups.length > 0;
+  const kept = params.filter(([key]) => !drawn.has(key));
+  const hasFilters = groups.length + pickers.length > 0;
 
   return (
     <div
@@ -154,12 +188,38 @@ export default function ArticleListing({
                 <input key={`${name}-${value}`} type="hidden" name={name} value={value} />
               ))}
               {groups.map((group) => (
-                <Group key={group.key} group={group} query={query} showFewer={labels.showFewer} onToggle={(value) => go(toggled(query, group.key, value))} />
+                <Group key={group.key} group={group} params={params} showFewer={labels.showFewer} onToggle={(value) => go(toggled(params, group.key, value))} />
               ))}
               <noscript>
                 <button type="submit" className={`${BUTTON_SECONDARY} mt-2 w-full`}>{labels.apply}</button>
               </noscript>
             </form>
+            {/* Outside the form, which already sends their values with the rest.
+                Without JavaScript the search box finds the same names and words. */}
+            {pickers.length > 0 && (
+              <div role="group" aria-labelledby={`${panelId}-pickers`} className="jl-script border-t border-divider py-4 lg:py-[18px]">
+                <p id={`${panelId}-pickers`} className="pb-2.5 text-[15px] font-semibold text-text-heading">
+                  {labels.pickers}
+                </p>
+                <div className="grid gap-2.5 max-lg:[&_button]:h-12">
+                  {pickers.map((picker) => (
+                    <SearchableSelect
+                      key={picker.key}
+                      name={picker.key}
+                      value={params.find(([k]) => k === picker.key)?.[1] ?? ""}
+                      onChange={(value) => go(chosen(params, picker.key, value))}
+                      options={[{ value: "", label: picker.any }, ...picker.options]}
+                      ariaLabel={picker.label}
+                      chevron="down"
+                      menuClassName="jr-menu"
+                      searchPlaceholder={labels.selectSearch}
+                      searchLabel={picker.searchLabel}
+                      noResultsText={labels.selectNone}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -168,7 +228,7 @@ export default function ArticleListing({
               }}
               className={`jl-script ${BUTTON_PRIMARY} mb-3 mt-2 w-full lg:hidden`}
             >
-              {labels.showArticles}
+              {labels.showResults}
             </button>
           </aside>
         </>
@@ -185,15 +245,15 @@ export default function ArticleListing({
             <SearchableSelect
               name="sort"
               value={sort}
-              onChange={(value) => go({ ...query, sort: value === "newest" ? "" : value })}
+              onChange={(value) => go(chosen(params, "sort", value === "newest" ? "" : value))}
               options={sortOptions}
               ariaLabel={labels.sortBy}
               chevron="down"
               menuClassName="jr-menu"
               placement="bottom"
-              searchPlaceholder={labels.sortSearch}
+              searchPlaceholder={labels.selectSearch}
               searchLabel={labels.sortSearchLabel}
-              noResultsText={labels.sortNone}
+              noResultsText={labels.selectNone}
             />
           </div>
         </div>
@@ -225,19 +285,19 @@ export default function ArticleListing({
 
 function Group({
   group,
-  query,
+  params,
   showFewer,
   onToggle,
 }: {
   group: FilterGroup;
-  query: ListingQuery;
+  params: readonly Param[];
   showFewer: string;
   onToggle: (value: string) => void;
 }) {
   const [all, setAll] = useState(false);
   const shown = all
     ? group.options
-    : group.options.filter((o, i) => i < PREVIEW || isOn(query, group.key, o.value));
+    : group.options.filter((o, i) => i < PREVIEW || isOn(params, group.key, o.value));
   return (
     <fieldset className="min-w-0 border-t border-divider py-4 lg:py-[18px]">
       <legend className="float-left w-full pb-1.5 text-[15px] font-semibold text-text-heading">{group.heading}</legend>
@@ -249,7 +309,7 @@ function Group({
                 type="checkbox"
                 name={group.key}
                 value={o.value}
-                checked={isOn(query, group.key, o.value)}
+                checked={isOn(params, group.key, o.value)}
                 onChange={() => onToggle(o.value)}
                 className="mt-0.5 size-[17px] shrink-0 cursor-pointer accent-[var(--ptec-brand)] [&:lang(km)]:mt-1"
               />

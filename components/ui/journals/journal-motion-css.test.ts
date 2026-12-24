@@ -109,7 +109,7 @@ describe("the /journals heading", () => {
 describe("where the motion file is loaded", () => {
   it("comes with the site's stylesheet, never as one more request before a journal page's first paint", () => {
     expect(read("app/globals.css")).toMatch(/@import "\.\.\/components\/ui\/journals\/journal-motion\.css";/);
-    const files = ["components/ui/journals/JournalsHero.tsx", "components/ui/journals/JournalLayout.tsx", "app/[locale]/(public)/journals/articles/[slug]/page.tsx"];
+    const files = ["components/ui/journals/JournalsHero.tsx", "components/ui/listing/ListingHero.tsx", "components/ui/journals/JournalLayout.tsx", "app/[locale]/(public)/journals/articles/[slug]/page.tsx"];
     for (const file of files) expect(readFileSync(path.join(ROOT, file), "utf8"), file).not.toContain('journal-motion.css";');
   });
 });

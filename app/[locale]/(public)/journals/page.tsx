@@ -8,11 +8,11 @@ import HubIntro from "@/components/seo/HubIntro";
 import { ClientNavWrapper } from "@/components/ui/books/ClientNavWrapper";
 import SubscribeButton from "@/components/ui/books/SubscribeButton";
 import Pagination from "@/components/ui/core/Pagination";
-import ArticleListing, { type FilterGroup } from "@/components/ui/journals/ArticleListing";
 import JournalIndex from "@/components/ui/journals/JournalIndex";
 import { JOURNAL_LINK } from "@/components/ui/journals/JournalLayout";
 import JournalsHero from "@/components/ui/journals/JournalsHero";
 import AppliedFilters, { type AppliedFilter } from "@/components/ui/listing/AppliedFilters";
+import FilteredListing, { type FilterGroup } from "@/components/ui/listing/FilteredListing";
 import PublicationListItem from "@/components/ui/publications/PublicationListItem";
 import { Link } from "@/i18n/navigation";
 import { authorList, citationYear } from "@/lib/citations";
@@ -28,6 +28,7 @@ import {
   listingHref,
   listingParams,
   OFFERED_SORTS,
+  PARAM_ORDER,
   parseListingQuery,
   resolveJournalNames,
   resolveSort,
@@ -194,7 +195,7 @@ export default async function JournalsPage({
   };
 
   // One article leaves nothing to filter.
-  const groups: FilterGroup[] =
+  const groups: (FilterGroup & { key: FacetKey | "ptec" })[] =
     all.length < 2
       ? []
       : [
@@ -307,9 +308,10 @@ export default async function JournalsPage({
           ) : (
             <>
               <HubIntro hub="journals" locale={locale} show={!narrowed && page === 1} className="mt-6" />
-              <ArticleListing
+              <FilteredListing
                 basePath={basePath}
-                query={query}
+                params={listingParams(query)}
+                order={PARAM_ORDER}
                 groups={groups}
                 total={total}
                 countLabel={countLabel}
@@ -320,12 +322,12 @@ export default async function JournalsPage({
                   applied: tHub("activeFilters", { count: appliedCount }),
                   apply: tHub("apply"),
                   showFewer: tHub("showFewer"),
-                  showArticles: tHub("showArticles", { count: total }),
+                  showResults: tHub("showArticles", { count: total }),
                   results: tHub("results"),
                   sortBy: tHub("sortBy"),
-                  sortSearch: tHub("sortSearch"),
+                  selectSearch: tHub("sortSearch"),
                   sortSearchLabel: tHub("sortSearchLabel"),
-                  sortNone: tHub("sortNone"),
+                  selectNone: tHub("sortNone"),
                 }}
                 sort={sort}
                 sortOptions={total > 1 ? sortValues.map((value) => ({ value, label: sortLabels[value] })) : []}
@@ -379,7 +381,7 @@ export default async function JournalsPage({
                     {tHub("submitLink")}
                   </Link>
                 </p>
-              </ArticleListing>
+              </FilteredListing>
             </>
           )}
         </div>

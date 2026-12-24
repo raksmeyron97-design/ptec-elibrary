@@ -8,6 +8,7 @@
 // values under a bare "Faculty" label. The public thesis listing did exactly
 // that — with a hardcoded English string, on a bilingual page.
 
+import { FACETS } from "@/lib/theses/listing";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -75,7 +76,10 @@ describe("public labelling of research_faculties", () => {
     for (const literal of ['label: "Faculty"', 'label: "Program"', 'label: "Search"']) {
       expect(src).not.toContain(literal);
     }
-    expect(src).toContain('tFilters("faculty")');
+    // Every filter, "faculty" among them, is named by its translated label.
+    expect(FACETS).toContain("faculty");
+    expect(src).toContain("heading: tFilters(key)");
+    expect(src).toContain("label: tFilters(key)");
   });
 
   it("no Khmer applied-filter label is left in English", () => {

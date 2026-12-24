@@ -38,7 +38,7 @@ import { resolveThesisAccess, TOP_N_PROTECTED, type ThesisAccess } from "@/lib/t
 import { buildCitation, citationFile, type CiteFormat } from "@/lib/theses/citation";
 import type { ThesisDownloadDecision } from "@/lib/theses/download-permission";
 import { scriptOf } from "@/lib/theses/script";
-import { localizeDigits } from "@/components/ui/theses/record/display";
+import { cohortLabel } from "@/components/ui/theses/record/display";
 
 export { scriptOf };
 
@@ -251,15 +251,7 @@ export function buildThesisRecord(input: ThesisRecordInput): ThesisRecord {
   const access = resolveThesisAccess({ decision: input.decision, hasFile, authenticated: false });
   const rank = access.rank != null && access.rank <= TOP_N_PROTECTED ? access.rank : null;
 
-  // The admin form stores a cohort as its number ("12"); older rows carry a
-  // label that already says so ("Cohort 2023"), which must not become
-  // "Cohort Cohort 2023".
-  const cohortRaw = row.cohort == null ? "" : String(row.cohort).trim();
-  const cohort = !cohortRaw
-    ? null
-    : /^[0-9\u17E0-\u17E9]+$/.test(cohortRaw)
-      ? t("cohortNumber", { number: localizeDigits(cohortRaw, locale) })
-      : cohortRaw;
+  const cohort = cohortLabel(row.cohort, locale, (number) => t("cohortNumber", { number }));
 
   const academicYear = trimmed(row.academic_year);
 

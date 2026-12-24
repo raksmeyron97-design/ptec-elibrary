@@ -25,7 +25,7 @@ in October (0166) are unchanged.
 
 | Page | What it holds | Where |
 |---|---|---|
-| `/journals` | Photo header with one search box; the Articles tab: filters (PTEC authors, access, journal, year, type) beside one list; a line inviting staff to send in published work | `components/ui/journals/{JournalsHero,ArticleListing}.tsx`, `lib/journals/listing.ts` |
+| `/journals` | Photo header with one search box; the Articles tab: filters (PTEC authors, access, journal, year, type) beside one list; a line inviting staff to send in published work | `components/ui/journals/JournalsHero.tsx`, `components/ui/listing/{ListingHero,FilteredListing}.tsx` (shared with `/theses`), `lib/journals/listing.ts` |
 | `/journals?view=journals` | The Journals tab: a plain A to Z list | `components/ui/journals/JournalIndex.tsx` |
 | `/journals/<journal>` | Cover or navy plate and the website link on the left; title, current issue with its contents, all issues by year, about, PTEC authors, one Details table on the right | `JournalLayout.tsx`, `IssueToc.tsx` |
 | `/journals/<journal>/issues`, and one issue | The same two columns; an issue shows its contents grouped by article type, with older and newer links | the same |

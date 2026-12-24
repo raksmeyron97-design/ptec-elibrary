@@ -65,7 +65,6 @@ export const PUBLIC_NAMESPACES = [
   "share",
   "thesisDetail",
   "thesisDownload",
-  "thesisSearch",
   "thesisSummary",
 ] as const;
 
