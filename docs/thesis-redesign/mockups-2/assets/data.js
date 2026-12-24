@@ -75,7 +75,7 @@
         ["Sample, O. (2020). A year of teaching practice. Sample Press.", null],
       ],
       published: "2025-10-15", defended: "2025-08-20", submitted: "2025-07-30", license: "all_rights_reserved", doi: "10.0000/sample.thesis.01",
-      views: 412, downloads: 96, rank: null, file: { size: 8.4, pages: 184 }, cover: true, status: "published", override: "inherit", open: false,
+      views: 412, downloads: 96, rank: null, file: { size: 8.4, pages: 184 }, cover: true, status: "published", override: "inherit", 
       verified: "2025-11-03", updated: "2026-12-18",
     },
     {
@@ -93,7 +93,7 @@
       ],
       references: [["Sample, P. (2017). Questions that open a lesson. Sample Mathematics Teacher, 11(1), 3–16.", "10.0000/sample.ref.21"], ["Sample, Q. (2022). First-year teachers and their plans. Sample Press.", null]],
       published: "2026-11-02", defended: "2026-09-10", submitted: "2026-08-22", license: "cc_by_nc", doi: "10.0000/sample.thesis.02",
-      views: 188, downloads: 41, rank: null, file: { size: 3.1, pages: 92 }, cover: false, status: "published", override: "inherit", open: true, verified: "2026-11-20", updated: "2026-12-20",
+      views: 188, downloads: 41, rank: null, file: { size: 3.1, pages: 92 }, cover: false, status: "published", override: "inherit", verified: "2026-11-20", updated: "2026-12-20",
     },
     {
       id: "t03", slug: "sample-khmer-reading-grade-one",
@@ -109,7 +109,7 @@
       ],
       references: [["គំរូ វិបុល (២០២០)។ ការបង្រៀនភាសាខ្មែរនៅបឋមសិក្សា។ គ្រឹះស្ថានបោះពុម្ពគំរូ។", null]],
       published: "2025-10-20", defended: "2025-08-25", submitted: null, license: "all_rights_reserved", doi: null,
-      views: 356, downloads: 88, rank: null, file: { size: 5.7, pages: 61 }, cover: true, status: "published", override: "inherit", open: false, verified: "2025-11-10", updated: "2026-12-11",
+      views: 356, downloads: 88, rank: null, file: { size: 5.7, pages: 61 }, cover: true, status: "published", override: "inherit", verified: "2025-11-10", updated: "2026-12-11",
     },
     {
       id: "t04", slug: "formative-assessment-in-upper-primary",
@@ -122,7 +122,7 @@
       contents: [{ level: 1, number: "I", title: "Introduction", page: "1" }, { level: 1, number: "II", title: "Two-minute checks", page: "12" }, { level: 1, number: "III", title: "Results", page: "31" }],
       references: [["Sample, K. (2023). Short tests that help teachers plan. Sample Journal of Educational Technology, 3(2), 60–74.", "10.0000/sample.ref.09"]],
       published: "2024-10-08", defended: "2024-08-15", submitted: null, license: "all_rights_reserved", doi: "10.0000/sample.thesis.04",
-      views: 1240, downloads: 318, rank: 1, file: { size: 2.6, pages: 74 }, cover: true, status: "published", override: "inherit", open: false, verified: "2024-11-01", updated: "2026-10-02",
+      views: 1240, downloads: 318, rank: 1, file: { size: 2.6, pages: 74 }, cover: true, status: "published", override: "inherit", verified: "2024-11-01", updated: "2026-10-02",
     },
     {
       id: "t05", slug: "low-cost-science-experiments",
@@ -132,7 +132,7 @@
       abstract: ["Eighteen experiments for lower secondary science were rebuilt with materials that can be bought in a village market. Each was tested with two classes. Fourteen gave the same result as the textbook version, and the cost of a full set for forty pupils stayed under the price of one laboratory kit."],
       abstractKm: null, keywords: ["science teaching", "experiments", "low-cost materials"], contents: [], references: [],
       published: "2024-10-12", defended: null, submitted: null, license: "cc_by", doi: null,
-      views: 297, downloads: 74, rank: null, file: { size: 6.2, pages: 58 }, cover: false, status: "published", override: "inherit", open: true, verified: null, updated: "2026-11-28",
+      views: 297, downloads: 74, rank: null, file: { size: 6.2, pages: 58 }, cover: false, status: "published", override: "inherit", verified: null, updated: "2026-11-28",
     },
     {
       id: "t06", slug: "english-songs-and-listening",
@@ -143,7 +143,7 @@
       abstractKm: ["ថ្នាក់រៀនបីបានស្ដាប់ចម្រៀងភាសាអង់គ្លេសមួយបទក្នុងមួយសប្ដាហ៍ ហើយឆ្លើយសំណួរងាយៗ។ ក្រោយមួយឆមាស សិស្សភាគច្រើននិយាយថា ពួកគេលែងសូវខ្លាចលំហាត់ស្ដាប់។"],
       keywords: ["listening", "songs", "English teaching"], contents: [], references: [["Sample, R. (2016). Singing in a second language. Sample Press.", null]],
       published: "2023-10-05", defended: "2023-08-18", submitted: null, license: "all_rights_reserved", doi: null,
-      views: 143, downloads: 0, rank: null, file: null, cover: false, status: "published", override: "inherit", open: false, verified: "2023-11-12", updated: "2026-09-14",
+      views: 143, downloads: 0, rank: null, file: null, cover: false, status: "published", override: "inherit", verified: "2023-11-12", updated: "2026-09-14",
     },
     {
       id: "t07", slug: "school-leadership-interviews",
@@ -154,7 +154,7 @@
       abstractKm: ["នាយកសាលាប្រាំបួននាក់បានរៀបរាប់អំពីអ្វីដែលពួកគេធ្វើក្នុងរយៈពេលបីខែដំបូងរបស់គ្រូថ្មី។ ការគាំទ្របួនប្រភេទត្រូវបានលើកឡើងក្នុងការសម្ភាសទាំងអស់។"],
       keywords: ["school leadership", "first-year teachers", "mentoring"], contents: [{ level: 1, number: "I", title: "Introduction", page: "1" }, { level: 1, number: "II", title: "The interviews", page: "9" }], references: [["Sample, S. (2018). Mentors for new teachers. Sample Journal of Education, 4(1), 2–10.", "10.0000/sample.ref.31"]],
       published: "2024-11-01", defended: null, submitted: null, license: "all_rights_reserved", doi: null,
-      views: 204, downloads: 37, rank: null, file: { size: 1.9, pages: 49 }, cover: false, status: "published", override: "block", open: false, verified: "2024-12-02", updated: "2026-08-30",
+      views: 204, downloads: 37, rank: null, file: { size: 1.9, pages: 49 }, cover: false, status: "published", override: "block", verified: "2024-12-02", updated: "2026-08-30",
     },
     {
       id: "t08", slug: "sample-khmer-group-work-math",
@@ -164,7 +164,7 @@
       abstract: ["ការស្រាវជ្រាវសកម្មភាពនេះបានសាកល្បងការងារជាក្រុមបួននាក់ ក្នុងម៉ោងគណិតវិទ្យាថ្នាក់ទី៨ រយៈពេលប្រាំមួយសប្ដាហ៍។ សិស្សម្នាក់ៗមានតួនាទីច្បាស់លាស់។ សិស្សបានពន្យល់វិធីដោះស្រាយរបស់ខ្លួនច្រើនជាងមុន ហើយលំហាត់ដែលធ្វើមិនរួចបានថយចុះពាក់កណ្ដាល។"],
       abstractKm: null, keywords: ["ការងារជាក្រុម", "គណិតវិទ្យា", "ការដោះស្រាយបញ្ហា"], contents: [], references: [["គំរូ ដារ៉ា (២០២១)។ គណិតវិទ្យាក្នុងថ្នាក់រៀន។ គ្រឹះស្ថានបោះពុម្ពគំរូ។", null]],
       published: "2025-10-28", defended: "2025-08-27", submitted: null, license: "all_rights_reserved", doi: null,
-      views: 231, downloads: 59, rank: null, file: { size: 4.0, pages: 55 }, cover: false, status: "published", override: "inherit", open: false, verified: null, updated: "2026-12-05",
+      views: 231, downloads: 59, rank: null, file: { size: 4.0, pages: 55 }, cover: false, status: "published", override: "inherit", verified: null, updated: "2026-12-05",
     },
     {
       id: "t09", slug: "tablets-in-lower-secondary",
@@ -175,7 +175,7 @@
       abstractKm: ["គ្រូម្នាក់ដែលមានថេប្លេតបួន បានរៀបចំម៉ោងវិទ្យាសាស្ត្រមួយឆមាសតាមស្ថានីយ។ របាយការណ៍នេះបង្ហាញកាលវិភាគ កិច្ចការ និងបញ្ហាដែលបានជួប។"],
       keywords: ["educational technology", "science teaching", "group work"], contents: [{ level: 1, number: "I", title: "The project", page: "1" }, { level: 1, number: "II", title: "Twelve weeks", page: "10" }], references: [["Sample, T. (2024). One device, many pupils. Sample Journal of Educational Technology, 4(1), 9–21.", "10.0000/sample.ref.41"]],
       published: "2026-11-18", defended: null, submitted: "2026-09-01", license: "cc_by_nc_nd", doi: null,
-      views: 97, downloads: 22, rank: null, file: { size: 2.2, pages: 40 }, cover: true, status: "published", override: "inherit", open: false, verified: "2026-12-01", updated: "2026-12-15",
+      views: 97, downloads: 22, rank: null, file: { size: 2.2, pages: 40 }, cover: true, status: "published", override: "inherit", verified: "2026-12-01", updated: "2026-12-15",
     },
     {
       id: "t10", slug: "classroom-libraries",
@@ -185,17 +185,17 @@
       abstract: ["One hundred and twenty families answered a short survey about books at home. Children whose classroom lent books for the weekend read at home twice as often. The most common reason for not borrowing was the fear of losing the book."],
       abstractKm: null, keywords: ["early reading", "families", "classroom library"], contents: [], references: [],
       published: "2026-10-30", defended: "2026-09-04", submitted: null, license: "all_rights_reserved", doi: null,
-      views: 121, downloads: 30, rank: null, file: { size: 1.4, pages: 47 }, cover: false, status: "published", override: "allow", open: false, verified: null, updated: "2026-12-02",
+      views: 121, downloads: 30, rank: null, file: { size: 1.4, pages: 47 }, cover: false, status: "published", override: "allow", verified: null, updated: "2026-12-02",
     },
     {
       id: "t11", slug: "sample-khmer-folk-tales",
       title: "រឿងព្រេងខ្មែរក្នុងការអប់រំសីលធម៌៖ បទពិសោធន៍ពីថ្នាក់ទី៥", titleKm: null,
       type: "thesis", language: "km", program: "b_ed_12_4", faculty: "khmer", cohort: 2, year: "2022-2023",
       authors: ["គំរូ ធារី"], advisor: "បណ្ឌិត គំរូ វិបុល", coAdvisor: "គំរូ លក្ខិណា",
-      abstract: ["សារណានេះបង្ហាញរបៀបប្រើរឿងព្រេងខ្មែរចំនួនប្រាំមួយ ក្នុងម៉ោងសីលធម៌ថ្នាក់ទី៥។ សិស្សបានសម្ដែងរឿង ពិភាក្សាអំពីជម្រើសរបស់តួអង្គ ហើយសរសេរការឆ្លុះបញ្ចាំងខ្លីៗ។"],
+      abstract: ["និក្ខេបបទនេះបង្ហាញរបៀបប្រើរឿងព្រេងខ្មែរចំនួនប្រាំមួយ ក្នុងម៉ោងសីលធម៌ថ្នាក់ទី៥។ សិស្សបានសម្ដែងរឿង ពិភាក្សាអំពីជម្រើសរបស់តួអង្គ ហើយសរសេរការឆ្លុះបញ្ចាំងខ្លីៗ។"],
       abstractKm: null, keywords: ["រឿងព្រេង", "សីលធម៌", "ភាសាខ្មែរ"], contents: [], references: [["គំរូ ធារ៉ា (២០១៧)។ រឿងព្រេងគំរូ។ គ្រឹះស្ថានបោះពុម្ពគំរូ។", null]],
       published: "2023-10-22", defended: "2023-08-30", submitted: null, license: "all_rights_reserved", doi: null,
-      views: 268, downloads: 71, rank: null, file: { size: 3.6, pages: 66 }, cover: true, status: "published", override: "inherit", open: false, verified: "2023-12-01", updated: "2026-07-19",
+      views: 268, downloads: 71, rank: null, file: { size: 3.6, pages: 66 }, cover: true, status: "published", override: "inherit", verified: "2023-12-01", updated: "2026-07-19",
     },
     {
       id: "t12", slug: "mental-arithmetic-warm-ups",
@@ -206,7 +206,7 @@
       abstractKm: ["ថ្នាក់រៀនពីរបានចាប់ផ្ដើមម៉ោងគណិតវិទ្យានីមួយៗដោយការគិតលេខក្នុងចិត្តរយៈពេលប្រាំនាទី។ ល្បឿនបានកើនឡើងក្នុងថ្នាក់ទាំងពីរ។"],
       keywords: ["mathematics", "mental arithmetic", "primary education"], contents: [{ level: 1, number: "I", title: "Introduction", page: "1" }, { level: 1, number: "II", title: "Eight weeks of warm-ups", page: "8" }], references: [["Sample, U. (2015). Thinking in numbers. Sample Press.", null]],
       published: "2023-11-02", defended: null, submitted: null, license: "all_rights_reserved", doi: null,
-      views: 174, downloads: 45, rank: null, file: { size: 1.7, pages: 38 }, cover: false, status: "published", override: "inherit", open: false, verified: "2024-01-15", updated: "2026-06-25",
+      views: 174, downloads: 45, rank: null, file: { size: 1.7, pages: 38 }, cover: false, status: "published", override: "inherit", verified: "2024-01-15", updated: "2026-06-25",
     },
     {
       id: "t13", slug: "first-lesson-plans",
@@ -217,7 +217,7 @@
       abstractKm: ["កិច្ចតែងការទីមួយ និងទីដប់របស់គរុនិស្សិតសាមសិបនាក់ ត្រូវបានប្រៀបធៀបមួយបន្ទាត់ម្ដងៗ។"],
       keywords: ["lesson planning", "student teachers"], contents: [{ level: 1, number: "I", title: "Introduction", page: "1" }], references: [["Sample, V. (2021). Planning less, teaching more. Sample Press.", null]],
       published: "2025-11-06", defended: null, submitted: null, license: "cc_by", doi: null,
-      views: 159, downloads: 48, rank: null, file: { size: 1.1, pages: 36 }, cover: false, status: "published", override: "inherit", open: true, verified: "2025-12-01", updated: "2026-05-11",
+      views: 159, downloads: 48, rank: null, file: { size: 1.1, pages: 36 }, cover: false, status: "published", override: "inherit", verified: "2025-12-01", updated: "2026-05-11",
     },
     /* Not public yet: only the admin screens show the five below. */
     {
@@ -228,7 +228,7 @@
       abstract: ["A four-line rubric was tried with three Grade 9 classes. Pupils used it to improve their own drafts before the teacher read them."], abstractKm: ["តារាងវាយតម្លៃបួនបន្ទាត់ត្រូវបានសាកល្បងជាមួយថ្នាក់ទី៩ ចំនួនបី។"],
       keywords: ["writing", "assessment"], contents: [{ level: 1, number: "I", title: "Introduction", page: "1" }], references: [["Sample, W. (2020). Reading a draft. Sample Press.", null]],
       published: null, defended: "2026-11-25", submitted: "2026-12-10", license: "all_rights_reserved", doi: null, views: 0, downloads: 0, rank: null,
-      file: { size: 2.0, pages: 51 }, cover: true, status: "pending_review", override: "inherit", open: false, verified: null, updated: "2026-12-22",
+      file: { size: 2.0, pages: 51 }, cover: true, status: "pending_review", override: "inherit", verified: null, updated: "2026-12-22",
     },
     {
       id: "t15", slug: "inclusive-seating",
@@ -238,7 +238,7 @@
       abstract: ["One teacher changed the seating plan of a class of fifty-two pupils every two weeks and noted who spoke, who helped and who was left out."], abstractKm: null,
       keywords: ["inclusion", "classroom routines"], contents: [], references: [],
       published: null, defended: null, submitted: "2026-12-12", license: "all_rights_reserved", doi: null, views: 0, downloads: 0, rank: null,
-      file: { size: 1.3, pages: 33 }, cover: false, status: "pending_review", override: "inherit", open: false, verified: null, updated: "2026-12-21",
+      file: { size: 1.3, pages: 33 }, cover: false, status: "pending_review", override: "inherit", verified: null, updated: "2026-12-21",
     },
     {
       id: "t16", slug: "water-in-the-school-day",
@@ -247,16 +247,16 @@
       authors: ["Vichea Sample", "Sopheap Sample"], advisor: null, coAdvisor: null,
       abstract: null, abstractKm: null, keywords: ["health", "science teaching"], contents: [], references: [],
       published: null, defended: null, submitted: null, license: null, doi: null, views: 0, downloads: 0, rank: null,
-      file: null, cover: false, status: "draft", override: "inherit", open: false, verified: null, updated: "2026-12-23",
+      file: null, cover: false, status: "draft", override: "inherit", verified: null, updated: "2026-12-23",
     },
     {
       id: "t17", slug: "sample-khmer-handwriting",
       title: "ការសរសេរអក្សរផ្ចង់ក្នុងថ្នាក់ទី២", titleKm: null,
       type: "thesis", language: "km", program: "b_ed_12_4", faculty: "primary", cohort: 5, year: "2025-2026",
       authors: ["គំរូ រស្មី"], advisor: "គំរូ លក្ខិណា", coAdvisor: null,
-      abstract: ["សារណានេះសិក្សាអំពីការហាត់សរសេរអក្សរផ្ចង់រយៈពេលដប់នាទីក្នុងមួយថ្ងៃ។"], abstractKm: null, keywords: [], contents: [], references: [],
+      abstract: ["និក្ខេបបទនេះសិក្សាអំពីការហាត់សរសេរអក្សរផ្ចង់រយៈពេលដប់នាទីក្នុងមួយថ្ងៃ។"], abstractKm: null, keywords: [], contents: [], references: [],
       published: null, defended: null, submitted: null, license: "all_rights_reserved", doi: null, views: 0, downloads: 0, rank: null,
-      file: null, cover: false, status: "draft", override: "inherit", open: false, verified: null, updated: "2026-12-19",
+      file: null, cover: false, status: "draft", override: "inherit", verified: null, updated: "2026-12-19",
     },
     {
       id: "t18", slug: "drama-in-english-class",
@@ -266,7 +266,7 @@
       abstract: ["Pupils in two classes prepared a three-minute play each month. They spoke longer and paused less by the fourth play."], abstractKm: ["សិស្សក្នុងថ្នាក់ពីរបានរៀបចំល្ខោនរយៈពេលបីនាទីក្នុងមួយខែ។"],
       keywords: ["speaking", "drama", "English teaching"], contents: [{ level: 1, number: "I", title: "Introduction", page: "1" }], references: [["Sample, X. (2019). Drama for beginners. Sample Press.", null]],
       published: null, scheduled: "2027-01-05T08:00", defended: "2026-11-20", submitted: null, license: "cc_by_nc", doi: null, views: 0, downloads: 0, rank: null,
-      file: { size: 2.8, pages: 64 }, cover: true, status: "scheduled", override: "inherit", open: false, verified: "2026-12-16", updated: "2026-12-16",
+      file: { size: 2.8, pages: 64 }, cover: true, status: "scheduled", override: "inherit", verified: "2026-12-16", updated: "2026-12-16",
     },
   ];
 
