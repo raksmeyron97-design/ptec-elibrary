@@ -8,6 +8,13 @@ on:
     branches: [ "main" ]
   # Lets docker-publish.yml gate the image build on the full suite.
   workflow_call:
+    inputs:
+      # True when the same bytes already passed on the pull request (see
+      # scripts/ci-already-tested.sh). The slow jobs are then skipped; the
+      # secret scan still runs, because it is what pages on main.
+      already-tested:
+        type: boolean
+        default: false
 
 # A newer push to the same branch/PR supersedes the running CI — cancel it
 # instead of letting both bill Actions minutes (Playwright runs are the
@@ -72,6 +79,7 @@ jobs:
           fail-on-severity: high
 
   test:
+    if: ${{ !inputs.already-tested }}
     runs-on: ubuntu-latest
 
     steps:
@@ -141,14 +149,23 @@ jobs:
   # squashed baseline (which doubles as a fresh-apply test of every new
   # migration), and supabase/seed.sql provides the published content the
   # public pages need. No hosted credentials are involved.
-  e2e:
+  #
+  # Split across four runners. On one runner the suite took 50 minutes by
+  # 2026-12-24 (one worker, one test at a time). Each shard boots its own
+  # database, so shards cannot see each other's writes. When a shard passes 20
+  # minutes, add one: change the list and both "/4".
+  e2e-shard:
+    name: e2e (${{ matrix.shard }}/4)
+    if: ${{ !inputs.already-tested }}
     runs-on: ubuntu-latest
-    # A backstop for a HUNG run, not a budget for a slow one. 45 was set in
-    # July for a suite a fraction of today's 690 tests; by 2026-09-28 the ten
-    # most recent green runs took 36:51–44:04 of it, and #270 (four new tests)
-    # was cut off ~20 s from the end of a run that had not failed anything.
-    # This job also gates docker-publish.yml, so a timeout here blocks a deploy.
-    timeout-minutes: 60
+    strategy:
+      # Let the other shards finish, so one run names every failing test.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # A backstop for a HUNG run, not a budget for a slow one. This job also
+    # gates docker-publish.yml, so a timeout here blocks a deploy.
+    timeout-minutes: 40
     steps:
     - uses: actions/checkout@v4
 
@@ -194,18 +211,34 @@ jobs:
         } >> "$GITHUB_ENV"
 
     - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
+      run: npx playwright install --with-deps chromium
 
     - name: Run E2E Tests
-      run: npx playwright test
+      run: npx playwright test --shard=${{ matrix.shard }}/4
 
     - name: Upload Playwright report on failure
       if: failure()
       uses: actions/upload-artifact@v4
       with:
-        name: playwright-report
+        name: playwright-report-${{ matrix.shard }}
         path: playwright-report/
         retention-days: 7
+
+  # One result for the four shards. Branch protection requires a check called
+  # `e2e`, and scripts/ci-already-tested.sh looks for it by that name.
+  # `always()` matters: without it a failed shard would leave this job skipped,
+  # and GitHub counts a skipped required check as passed.
+  e2e:
+    if: ${{ always() && !inputs.already-tested }}
+    needs: e2e-shard
+    runs-on: ubuntu-latest
+    steps:
+    - name: Every shard passed
+      env:
+        RESULT: ${{ needs.e2e-shard.result }}
+      run: |
+        echo "e2e shards: $RESULT"
+        test "$RESULT" = "success"
 
   # The SEO invariants (scripts/seo-check.ts, docs/seo/) on a PRODUCTION build
   # of this commit, against the seeded local Supabase — the exact shape every
@@ -220,6 +253,7 @@ jobs:
   # (scripts/seo-urls.local.json) names only records supabase/seed.sql
   # creates. Required by branch protection on main.
   seo-check:
+    if: ${{ !inputs.already-tested }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
