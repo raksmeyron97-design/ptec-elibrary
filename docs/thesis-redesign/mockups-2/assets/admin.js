@@ -107,7 +107,8 @@ function adminList() {
 function adminForm() {
   const isNew = Q.get("new") === "1", src = isNew ? null : byId(Q.get("id")) || byId("t01");
   const d = src ? JSON.parse(JSON.stringify(src)) : { id: null, slug: "", title: "", titleKm: "", type: "thesis", language: "km", program: "", faculty: "", cohort: null, year: "", authors: [""], advisor: "", coAdvisor: "", abstract: null, abstractKm: null, keywords: [], contents: [], references: [], license: "all_rights_reserved", doi: "", file: null, cover: false, status: "draft", override: "inherit", open: false, verified: null, downloads: 0 };
-  let tab = Math.max(0, Math.min(3, (+Q.get("tab") || 1) - 1)), tried = Q.get("tried") === "1", dirty = false, note = src?.id === "t16" && !tried, slugOpen = false, extra = [];
+  let tab = Math.max(0, Math.min(3, (+Q.get("tab") || 1) - 1)), tried = Q.get("tried") === "1", dirty = false, note = src?.id === "t16" && !tried, slugOpen = false, extra = [], busy = "";
+  const atOpen = new Set(missing(d).map((r) => r.key));
   const kw = () => d.keywords.join(", ");
   const own = { verified: d.verified, override: d.override, open: d.open, consent: d.open };
   const TABS = [L("Details and people", "ព័ត៌មាន និងបុគ្គល"), L("Abstract, contents and references", "សង្ខេប មាតិកា និងឯកសារយោង"), L("Files", "ឯកសារ"), L("Access and checks", "ការចូលអាន និងការពិនិត្យ")];
@@ -153,18 +154,29 @@ function adminForm() {
       ${fs(L("Open access", "ការបើកចំហ"), L("Anyone can read the PDF without signing in, and Google Scholar is told where it is.", "អ្នកណាក៏អាចអាន PDF ដោយមិនចូលគណនី ហើយ Google Scholar ដឹងទីតាំងវា។"), `<p>${d.open ? L("Now: open to everyone.", "ឥឡូវ៖ បើកចំហសម្រាប់ទាំងអស់គ្នា។") : L("Now: only for signed-in readers.", "ឥឡូវ៖ សម្រាប់តែអ្នកអានដែលបានចូលគណនី។")}</p><div><label class="radio"><input type="checkbox" id="o-con"${own.consent ? " checked" : ""}><span><b>${L("The authors agree that their full text is public", "អ្នកនិពន្ធយល់ព្រមឱ្យអត្ថបទពេញជាសាធារណៈ")}</b></span></label><label class="radio"><input type="checkbox" id="o-open"${own.open ? " checked" : ""}><span><b>${L("Open the full text to everyone", "បើកអត្ថបទពេញសម្រាប់ទាំងអស់គ្នា")}</b>${own.open && !can ? `<span>${!lic ? L("Choose a licence in the first tab first.", "សូមជ្រើសរើសអាជ្ញាបណ្ណក្នុងផ្ទាំងទីមួយជាមុន។") : L("Tick the authors' agreement first.", "សូមធីកការយល់ព្រមរបស់អ្នកនិពន្ធជាមុន។")}</span>` : ""}</span></label></div><div><button type="button" class="btn btn-2 ff" id="o-save"${own.open === d.open || !can ? " disabled" : ""}>${L("Save open access", "រក្សាទុកការបើកចំហ")}</button></div>`)}</div></section>`;
   }
   function aside() {
-    const m = missing(d), need = m.filter((r) => r.need), help = m.filter((r) => !r.need), pub = d.status === "published";
-    const list = (items, cls) => `<ul class="miss ${cls}">${items.map((r) => `<li><button type="button" class="ff" data-goto="${r.key}">${r.label}</button></li>`).join("")}</ul>`;
+    const m = missing(d), shown = RULES.filter((r) => atOpen.has(r.key) || !r.has(d)), need = shown.filter((r) => r.need), help = shown.filter((r) => !r.need), left = need.filter((r) => !r.has(d)).length, pub = d.status === "published";
+    const list = (items, cls) => `<ul class="miss ${cls}">${items.map((r) => { const ok = r.has(d); return `<li class="${ok ? "ok" : ""}${ok && fresh.has(r.key) ? " tick" : ""}"><button type="button" class="ff" data-goto="${r.key}">${ok ? ic("check") : ""}${r.label}${ok ? `<span class="sr"> ${L("(filled in)", "(បានបំពេញ)")}</span>` : ""}</button></li>`; }).join("")}</ul>`;
     const saved = dirty ? L("Changes not saved", "មានការកែប្រែមិនទាន់រក្សាទុក") : isNew ? L("Not saved yet", "មិនទាន់រក្សាទុក") : L(`Saved ${date(d.updated)}`, `បានរក្សាទុក ${date(d.updated)}`);
     return `<div><h2>${L("Status", "ស្ថានភាព")}</h2><p style="margin-top:8px">${stSpan(d.status)}</p><p class="hint" style="margin-top:4px" role="status">${saved}</p><div class="bb">${btns(pub)}</div></div>
-    ${need.length ? `<div><h2>${tried ? L(`${need.length} needed before publishing`, `ត្រូវការ ${need.length} មុនពេលផ្សាយ`) : L("Needed to publish", "ត្រូវការដើម្បីផ្សាយ")}</h2>${list(need, tried ? "red" : "")}</div>` : ""}
+    ${need.length ? `<div><h2>${tried && left ? L(`${left} needed before publishing`, `ត្រូវការ ${left} មុនពេលផ្សាយ`) : L("Needed to publish", "ត្រូវការដើម្បីផ្សាយ")}</h2>${list(need, tried ? "red" : "")}</div>` : ""}
     ${help.length ? `<div><h2>${L("Helps readers", "ជួយអ្នកអាន")}</h2><p class="hint" style="margin-top:4px">${L("You can publish without these.", "អាចផ្សាយបានដោយគ្មានចំណុចទាំងនេះ។")}</p>${list(help, "")}</div>` : ""}
-    ${m.length ? "" : `<div><ul class="donel"><li>${ic("check")}${L("Nothing is missing", "មិនខ្វះអ្វីទេ")}</li></ul></div>`}`;
+    ${shown.length ? "" : `<div><ul class="donel"><li>${ic("check")}${L("Nothing is missing", "មិនខ្វះអ្វីទេ")}</li></ul></div>`}`;
   }
-  const btns = (pub) => `<button type="button" class="btn btn-1 ff" data-save-form>${pub ? L("Save changes", "រក្សាទុក") : L("Save draft", "រក្សាទុកសេចក្ដីព្រាង")}</button>${pub ? `<button type="button" class="btn btn-2 ff" data-unpub>${L("Unpublish", "ដកការផ្សាយ")}</button>` : `<button type="button" class="btn btn-2 ff" data-pub>${d.scheduled ? L("Schedule", "កំណត់ពេលផ្សាយ") : L("Publish", "ផ្សាយ")}</button>`}`;
+  const btns = (pub) => {
+    const main = busy === "sav" ? `<span class="spin" aria-hidden="true"></span>${L("Saving…", "កំពុងរក្សាទុក…")}` : busy === "saved" ? `<span class="tick" style="display:flex">${ic("check")}</span>${L("Saved", "បានរក្សាទុក")}` : pub ? L("Save changes", "រក្សាទុក") : L("Save draft", "រក្សាទុកសេចក្ដីព្រាង");
+    const two = busy === "publish" ? `<span class="spin" aria-hidden="true"></span>${L("Publishing…", "កំពុងផ្សាយ…")}` : busy === "published" ? `<span class="tick" style="display:flex">${ic("check")}</span>${L("Published", "បានផ្សាយ")}` : pub ? L("Unpublish", "ដកការផ្សាយ") : d.scheduled ? L("Schedule", "កំណត់ពេលផ្សាយ") : L("Publish", "ផ្សាយ");
+    return `<button type="button" class="btn btn-1 ff" data-save-form>${main}</button><button type="button" class="btn btn-2 ff" ${pub && !busy.startsWith("publish") ? "data-unpub" : "data-pub"}>${two}</button>`;
+  };
   function change() { dirty = true; note = false; }
-  function side() { draw($("#aside"), aside()); }
+  /* A filled item becomes a tick and stays in the list, so nothing jumps while the librarian works. */
+  const done0 = () => RULES.filter((r) => r.has(d)).map((r) => r.key); let known = new Set(done0()), fresh = new Set();
+  const look = () => { const now = done0(); fresh = new Set(now.filter((k) => !known.has(k))); known = new Set(now); };
+  function side() { look(); draw($("#aside"), aside()); }
+  /* Saving, then a tick. In the app the tick waits for the server's answer; here a timer plays the server. */
+  function send(kind, then) { if (busy) return; busy = kind; bars(); setTimeout(() => { busy = kind + "ed"; dirty = false; d.updated = TODAY; then?.(); paint(); setTimeout(() => { busy = ""; bars(); }, 2000); }, 700); }
+  const bars = () => { fresh = new Set(); draw($("#aside"), aside()); const s = $(".savebar"); s && draw(s, btns(d.status === "published")); };
   function paint() {
+    look();
     const pub = d.status === "published", title = d.title || (isNew ? L("New thesis", "សារណាថ្មី") : L("Untitled", "គ្មានចំណងជើង"));
     draw($("#form"), `<nav class="crumb" style="padding-top:0"><a class="alink ff" href="${link("admin-list")}">${ic("arrow-left")} ${L("Theses", "សារណា")}</a></nav><div class="ah" style="margin-top:8px"><div style="min-width:0"><h1 class="long" lang="${lang(title)}">${esc(title)}</h1></div>${pub ? `<div class="acts"><a class="alink b ff" href="${link("thesis", { id: d.id })}">${L("View public page", "មើលទំព័រសាធារណៈ")}${ic("external-link")}</a></div>` : ""}</div>
     ${note ? `<div class="note"><span>${L("You have changes from 23 Dec 2026 that were not saved.", "អ្នកមានការកែប្រែពី 23 ធ្នូ 2026 ដែលមិនទាន់រក្សាទុក។")}</span><span><button type="button" class="ff" data-note>${L("Restore them", "យកមកវិញ")}</button> &nbsp; <button type="button" class="ff" data-note>${L("Discard", "បោះបង់")}</button></span></div>` : ""}
@@ -198,8 +210,8 @@ function adminForm() {
     if ("sample" in x) toast(L("Opens your files in the app.", "ក្នុងកម្មវិធីពិត នេះបើកឯកសាររបស់អ្នក។"));
     if ("rmcover" in x) { d.cover = false; change(); paint(); }
     if ("note" in x) { note = false; paint(); }
-    if ("saveForm" in x) { dirty = false; d.updated = TODAY; paint(); toast(L("Saved (sample)", "បានរក្សាទុក (គំរូ)")); }
-    if ("pub" in x) { const need = missing(d).filter((r) => r.need); if (need.length) { tried = true; goTo(need[0].key); } else { d.status = d.scheduled ? "scheduled" : "published"; d.published = TODAY; dirty = false; d.updated = TODAY; paint(); toast(L("Published (sample)", "បានផ្សាយ (គំរូ)")); } }
+    if ("saveForm" in x) send("sav");
+    if ("pub" in x) { const need = missing(d).filter((r) => r.need); if (need.length) { tried = true; goTo(need[0].key); } else send("publish", () => { d.status = d.scheduled ? "scheduled" : "published"; d.published = TODAY; }); }
     if ("unpub" in x) dialog({ title: L("Unpublish this thesis?", "ដកការផ្សាយសារណានេះ?"), body: `<p lang="${lang(d.title)}">${esc(d.title)}</p><p>${L("Readers will no longer find it. You can publish it again at any time.", "អ្នកអាននឹងរកវាមិនឃើញទៀតទេ។ អ្នកអាចផ្សាយវាឡើងវិញបានគ្រប់ពេល។")}</p>`, ok: L("Unpublish", "ដកការផ្សាយ"), onOk: () => { d.status = "draft"; paint(); } });
     if (b.id === "o-ver") { d.verified = d.verified ? null : TODAY; paint(); toast(L("Saved (sample)", "បានរក្សាទុក (គំរូ)")); }
     if (b.id === "o-dl") { d.override = own.override; paint(); toast(L("Download access saved (sample)", "បានរក្សាទុកការទាញយក (គំរូ)")); }
