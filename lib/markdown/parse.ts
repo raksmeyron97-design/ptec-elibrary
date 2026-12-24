@@ -636,7 +636,7 @@ export function extractToc(content: string): TocEntry[] {
   return toc;
 }
 
-function blockText(blocks: BlockNode[]): string {
+export function blockText(blocks: BlockNode[]): string {
   return blocks
     .map((b) => {
       switch (b.type) {

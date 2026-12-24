@@ -16,6 +16,7 @@
 
 import React from "react";
 import {
+  blockText,
   isExternalHref,
   parseDocument,
   type BlockNode,
@@ -65,7 +66,7 @@ function renderInline(nodes: InlineNode[], keyPrefix: string): React.ReactNode[]
 
       case "strong":
         return (
-          <strong key={key} className="font-bold text-brand">
+          <strong key={key} className="font-semibold text-text-heading">
             {renderInline(node.children, key)}
           </strong>
         );
@@ -90,7 +91,7 @@ function renderInline(nodes: InlineNode[], keyPrefix: string): React.ReactNode[]
             key={key}
             href={node.href}
             {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            className="font-semibold text-brand underline underline-offset-2 decoration-brand/40 transition-colors hover:text-accent hover:decoration-accent"
+            className="font-semibold text-brand underline decoration-brand/40 underline-offset-[3px] transition-colors hover:decoration-brand"
           >
             {renderInline(node.children, key)}
           </a>
@@ -105,13 +106,18 @@ function renderInline(nodes: InlineNode[], keyPrefix: string): React.ReactNode[]
 
 // ── Block nodes ───────────────────────────────────────────────────
 
-/** H3–H6. H1 and H2 carry their own ornament and are built inline below. */
 const HEADING_CLASS: Record<number, string> = {
-  3: "mt-6 mb-2 font-title text-xl text-brand scroll-mt-24",
-  4: "mt-5 mb-2 font-title text-lg text-brand/80",
-  5: "mt-4 mb-2 font-title text-base text-text-body",
-  6: "mt-4 mb-2 font-title text-sm uppercase tracking-widest text-text-muted",
+  1: "mt-10 mb-4 font-record text-[30px] font-bold text-brand",
+  2: "mt-9 mb-4 font-record text-[26px] font-bold text-brand scroll-mt-24",
+  3: "mt-7 mb-2.5 font-record text-[21px] font-bold text-brand scroll-mt-24",
+  4: "mt-6 mb-2 font-semibold text-text-heading",
+  5: "mt-5 mb-2 font-semibold text-text-heading",
+  6: "mt-5 mb-2 font-semibold text-text-muted",
 };
+
+/** A quote up to this long is a theme or a motto and is set large; a longer
+ *  one stays at reading size. */
+const MOTTO_LENGTH = 180;
 
 function renderBlocks(blocks: BlockNode[], keyPrefix: string, depth = 0): React.ReactNode[] {
   return blocks.map((block, idx) => {
@@ -119,37 +125,10 @@ function renderBlocks(blocks: BlockNode[], keyPrefix: string, depth = 0): React.
 
     switch (block.type) {
       case "heading": {
-        const inline = renderInline(block.children, key);
-
-        // H1 — large PTEC navy with a gold accent underline.
-        if (block.level === 1) {
-          return (
-            <h1 key={key} className="mt-8 mb-4 font-title text-3xl text-brand pb-2 border-b-2 border-accent/40">
-              {inline}
-            </h1>
-          );
-        }
-
-        // H2 — the gold pill bar the design spec asks for. The bar is
-        // decorative, so it is hidden from assistive tech and the heading
-        // reads as its text alone.
-        if (block.level === 2) {
-          return (
-            <h2
-              key={key}
-              id={block.id ?? undefined}
-              className="mt-8 mb-4 flex items-center gap-3 font-title text-2xl text-brand scroll-mt-24"
-            >
-              <span className="w-1.5 h-7 rounded-full bg-accent shrink-0" aria-hidden="true" />
-              <span>{inline}</span>
-            </h2>
-          );
-        }
-
-        const Tag = `h${block.level}` as "h3" | "h4" | "h5" | "h6";
+        const Tag = `h${block.level}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
         return (
           <Tag key={key} id={block.id ?? undefined} className={HEADING_CLASS[block.level]}>
-            {inline}
+            {renderInline(block.children, key)}
           </Tag>
         );
       }
@@ -181,8 +160,14 @@ function renderBlocks(blocks: BlockNode[], keyPrefix: string, depth = 0): React.
         return (
           <blockquote
             key={key}
-            className="my-5 rounded-r-lg border-l-4 border-accent bg-accent/[0.07] py-3 pl-5 pr-3 italic text-text-body [&>:last-child]:mb-0"
+            data-rise
+            className={`mb-10 mt-9 [&>:last-child]:mb-0 ${
+              blockText(block.children).length <= MOTTO_LENGTH
+                ? "font-record text-[clamp(22px,2.3vw,31px)] font-bold leading-[1.4] [&:lang(km)]:leading-[1.65] [&_*]:text-brand"
+                : "[&>p]:text-text-heading"
+            }`}
           >
+            <span data-line aria-hidden="true" className="mb-4 block h-[3px] w-16 origin-left bg-accent" />
             {renderBlocks(block.children, key, depth + 1)}
           </blockquote>
         );
@@ -300,7 +285,7 @@ function renderBlocks(blocks: BlockNode[], keyPrefix: string, depth = 0): React.
         return (
           <hr
             key={key}
-            className="my-8 h-px border-0 bg-gradient-to-r from-brand/30 via-accent/50 to-brand/30"
+            className="my-9 h-px border-0 bg-divider"
           />
         );
     }

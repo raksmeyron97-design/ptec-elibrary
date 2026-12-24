@@ -78,8 +78,8 @@ export default function PostsSearch({
       {/* `focus-shell` (app/globals.css) owns the whole focus response: a quiet
           border shift on click, brand border + soft halo on Tab, and no second
           indicator on the input inside it. */}
-      <div className="focus-shell flex items-center gap-2 rounded-xl border border-divider bg-bg-surface px-3.5 py-2.5 shadow-sm hover:border-border-strong">
-        <SearchIcon className="shrink-0 text-text-muted" />
+      <div className="focus-shell flex min-h-12 items-center gap-2.5 border-b border-reader-control-border text-text-muted hover:border-brand">
+        <SearchIcon className="size-[19px] shrink-0" />
         <input
           id={inputId}
           // type="text" (not "search") deliberately — matches SearchBar.tsx's
@@ -95,14 +95,14 @@ export default function PostsSearch({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full border-none bg-transparent text-[16px] text-text-heading outline-none placeholder:text-text-muted sm:text-sm"
+          className="w-full border-none bg-transparent text-[16px] text-text-heading outline-none placeholder:text-text-muted"
         />
         {value && (
           <button
             type="button"
             onClick={clear}
             aria-label={clearLabel}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-paper hover:text-text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-paper hover:text-text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
             <CloseIcon className="h-3.5 w-3.5" />
           </button>

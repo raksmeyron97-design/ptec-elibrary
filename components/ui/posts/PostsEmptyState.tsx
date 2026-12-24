@@ -2,12 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { FilterLink } from "@/components/ui/books/ClientNavWrapper";
-import { SearchIcon } from "./icons";
 
 /**
  * Empty state for the results grid. Two shapes:
  *  - `filtered` (a search/filter is active) → explains nothing matched, echoes
- *    the query, and offers "Clear all filters".
+ *    the query, and offers to clear it.
  *  - otherwise (a genuinely empty system) → a reassuring "check back soon".
  */
 export default function PostsEmptyState({
@@ -22,14 +21,11 @@ export default function PostsEmptyState({
   const t = useTranslations("posts");
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-divider bg-bg-surface px-6 py-16 text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-paper text-text-muted">
-        <SearchIcon className="h-6 w-6" />
-      </div>
-      <h2 className="m-0 font-khmer-serif text-lg font-bold text-text-heading">
+    <div className="py-12">
+      <h2 className="font-record text-[22px] font-bold text-text-heading [&:lang(km)]:leading-[1.6]">
         {filtered ? t("noResults") : t("noPostsFound")}
       </h2>
-      <p className="mt-1.5 max-w-sm text-sm text-text-muted">
+      <p className="mt-1.5 text-[16px] text-text-body">
         {filtered
           ? query
             ? t("noResultsForQuery", { query })
@@ -39,9 +35,9 @@ export default function PostsEmptyState({
       {filtered && (
         <FilterLink
           href={basePath}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-contrast transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
+          className="focus-field mt-2 inline-flex min-h-11 items-center rounded-sm font-semibold text-brand hover:underline"
         >
-          {t("clearAll")}
+          {t("clearFilters")}
         </FilterLink>
       )}
     </div>

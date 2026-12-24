@@ -5,10 +5,8 @@
 //   Inter        → Latin sans body (variable file: one .woff2 covers 400–700)
 //   Hanuman      → Khmer body + headings (static: Khmer fonts aren't variable)
 //   Crimson Pro  → Latin serif display (variable file)
-//   Angkor       → Khmer display face (font-title — only used on post pages,
-//                  so it is NOT preloaded on every route)
 //   Koulen       → Khmer DISPLAY face for the homepage hero headline only
-//                  (font-khmer-display — likewise not preloaded)
+//                  (font-khmer-display — so it is NOT preloaded on every route)
 //   Plus Jakarta → Latin UI face of the E-Books listing (/books) only, as
 //                  `font-ui`. Its variable is applied by that page, not by
 //                  RootShell, so no other route declares or preloads it.
@@ -17,20 +15,12 @@
 // font-display: swap, per-subset unicode-range, size-adjusted fallback
 // metrics (CLS-safe), and immutable /_next/static caching.
 // ──────────────────────────────────────────────────────────────────
-import { Angkor, Inter, Hanuman, Crimson_Pro, Koulen, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, Hanuman, Crimson_Pro, Koulen, Plus_Jakarta_Sans } from "next/font/google";
 
 export const crimsonPro = Crimson_Pro({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-var-serif",
-});
-
-export const angkor = Angkor({
-  weight: "400",
-  subsets: ["khmer", "latin"],
-  display: "swap",
-  variable: "--font-var-angkor",
-  preload: false,
 });
 
 export const inter = Inter({
