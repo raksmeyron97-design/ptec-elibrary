@@ -7,7 +7,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { deleteJournal, updateJournal, type JournalErrorCode, type JournalInput } from "@/app/actions/journals";
 import { ConfirmDialog, useToast } from "@/components/admin/kit";
 import {
-  ButtonBusy,
   Field,
   HINT_CLASS,
   LABEL_CLASS,
@@ -38,7 +37,8 @@ import CoverPicker, { uploadJournalCover, type CoverValue } from "./CoverPicker"
 import IssnLookup from "./IssnLookup";
 import { Fold, PAIR, SaveBar, Section } from "./FormParts";
 import PublicPagePanel from "./PublicPagePanel";
-import { DANGER, MUTED, PANEL, PRIMARY, SECONDARY, SECTION_TITLE } from "./styles";
+import { SaveButton, useSavedTick } from "./motion";
+import { DANGER, MUTED, PANEL, SECONDARY, SECTION_TITLE } from "./styles";
 
 type FormState = Omit<JournalInput, "aliases" | "subjects" | "start_year" | "indexed_in"> & {
   aliases: string;
@@ -88,6 +88,30 @@ function toState(j: Journal, shareNational: boolean | null): FormState {
     is_indexable: j.is_indexable,
     share_national: shareNational ?? undefined,
   };
+}
+
+function readinessOf(form: FormState, coverUrl: string | null, articleCount: number) {
+  return journalReadiness({
+    title: form.title,
+    title_km: form.title_km || null,
+    title_km_source: form.title_km_source === "official" || form.title_km_source === "library_translation" ? form.title_km_source : null,
+    issn: form.issn || null,
+    e_issn: form.e_issn || null,
+    print_issn: form.print_issn || null,
+    publisher_name: form.publisher_name || null,
+    description: form.description || null,
+    access_model: (form.access_model || null) as Journal["access_model"],
+    peer_review: (form.peer_review || null) as Journal["peer_review"],
+    indexed_in: form.indexed_in,
+    language: form.language || null,
+    country: form.country || null,
+    frequency: form.frequency || null,
+    website_url: form.website_url || null,
+    cover_url: coverUrl,
+    is_published: !!form.is_published,
+    is_indexable: !!form.is_indexable,
+    articleCount,
+  });
 }
 
 const lines = (v: string) => v.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -140,6 +164,7 @@ export default function JournalForm({
   const [phase, setPhase] = useState<"idle" | "uploading" | "saving">("idle");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [savedTick, showSavedTick] = useSavedTick();
 
   const dirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(snapshot) || !!cover.file || cover.url !== coverSnapshot,
@@ -149,29 +174,12 @@ export default function JournalForm({
   useDirtyGuard(dirty);
 
   const readiness = useMemo(
-    () =>
-      journalReadiness({
-        title: form.title,
-        title_km: form.title_km || null,
-        title_km_source: form.title_km_source === "official" || form.title_km_source === "library_translation" ? form.title_km_source : null,
-        issn: form.issn || null,
-        e_issn: form.e_issn || null,
-        print_issn: form.print_issn || null,
-        publisher_name: form.publisher_name || null,
-        description: form.description || null,
-        access_model: (form.access_model || null) as Journal["access_model"],
-        peer_review: (form.peer_review || null) as Journal["peer_review"],
-        indexed_in: form.indexed_in,
-        language: form.language || null,
-        country: form.country || null,
-        frequency: form.frequency || null,
-        website_url: form.website_url || null,
-        cover_url: cover.file ? "pending" : cover.url,
-        is_published: !!form.is_published,
-        is_indexable: !!form.is_indexable,
-        articleCount: publishedArticleCount,
-      }),
+    () => readinessOf(form, cover.file ? "pending" : cover.url, publishedArticleCount),
     [form, cover, publishedArticleCount],
+  );
+  const savedReadiness = useMemo(
+    () => readinessOf(snapshot, coverSnapshot, publishedArticleCount),
+    [snapshot, coverSnapshot, publishedArticleCount],
   );
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -260,6 +268,7 @@ export default function JournalForm({
       return;
     }
     toast.success(t("saved"));
+    showSavedTick();
     setSnapshot(form);
     setCover({ url: coverUrl, file: null });
     setCoverSnapshot(coverUrl);
@@ -352,6 +361,7 @@ export default function JournalForm({
     return (
       <Field label={label} htmlFor={fieldId(key)} error={errors[key]}>
         <SearchableSelect
+          menuClassName="adm-menu"
           id={fieldId(key)}
           name={key}
           options={all}
@@ -585,7 +595,7 @@ export default function JournalForm({
               )}
             </div>
           </section>
-          <PublicPagePanel readiness={readiness} onAdd={goTo} />
+          <PublicPagePanel readiness={readiness} saved={savedReadiness} onAdd={goTo} />
         </aside>
       </div>
 
@@ -597,15 +607,7 @@ export default function JournalForm({
                 {t("discard")}
               </button>
             )}
-            <button type="submit" className={PRIMARY} disabled={phase !== "idle" || !dirty}>
-              {phase === "uploading" ? (
-                <ButtonBusy label={t("uploadingCover")} />
-              ) : phase === "saving" ? (
-                <ButtonBusy label={t("saving")} />
-              ) : (
-                t("saveChanges")
-              )}
-            </button>
+            <SaveButton label={t("saveChanges")} uploading={t("uploadingCover")} phase={phase} saved={savedTick && !dirty} disabled={!dirty} />
           </SaveBar>
         </div>
       )}

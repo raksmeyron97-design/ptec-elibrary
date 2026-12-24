@@ -18,7 +18,6 @@ import {
 } from "@/app/actions/publication-workspace";
 import { togglePublicationPublishStatus, type PublicationData, type PublicationFileInput } from "@/app/actions/publications";
 import { ConfirmDialog, useToast } from "@/components/admin/kit";
-import { ButtonBusy } from "@/components/admin/kit/form";
 import { makeUid, publicationFolder, slugify } from "@/lib/book-utils";
 import { articlePath } from "@/lib/journals/urls";
 import type { Publication, PublicationFile, PublicationReference } from "@/lib/publications";
@@ -26,8 +25,9 @@ import { normalizePublicationReferences, upgradeLegacyCitationTokens, validatePu
 import { buildPublicationReview, type PublicationReviewItem, type PublicationReviewResult } from "@/lib/publications/review";
 import { isFreelyAccessible } from "@/lib/seo/publication-seo";
 import { SaveBar } from "../../journals/_components/FormParts";
+import { SaveButton, useSavedTick } from "../../journals/_components/motion";
 import { JournalPageHeader, StatusDot } from "../../journals/_components/PageParts";
-import { PANEL, PRIMARY, SECONDARY } from "../../journals/_components/styles";
+import { PANEL, SECONDARY } from "../../journals/_components/styles";
 import type { AuthorshipRow } from "./AuthorshipEditor";
 import ArticleStart, { DOI_FIELD_ID, type DoiApplyPayload } from "./workspace/ArticleStart";
 import { ArticleTabs, TabPanel, tabOf, type ArticleTab } from "./workspace/ArticleTabs";
@@ -159,7 +159,10 @@ export default function PublicationForm({
   const [tab, setTab] = useState<ArticleTab>("details");
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState<"uploading" | "saving" | null>(null);
+  const [savedTick, showSavedTick] = useSavedTick();
   const [publishing, setPublishing] = useState(false);
+  /** Where the switch was just moved to, until the server has answered. */
+  const [wanted, setWanted] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -587,8 +590,10 @@ export default function PublicationForm({
       const mediaProblem = await media.save(result.id).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
       if (copyTimer.current) clearTimeout(copyTimer.current);
       void dropDraft(oldTarget);
-      if (mediaProblem === null) toast.success(t("saved"));
-      else {
+      if (mediaProblem === null) {
+        toast.success(t("saved"));
+        showSavedTick();
+      } else {
         setError(t("error.media", { reason: mediaProblem }));
         setTab("media");
       }
@@ -618,6 +623,7 @@ export default function PublicationForm({
   async function setPublished(on: boolean) {
     if (!publicationId || publishing) return;
     setPublishing(true);
+    setWanted(on);
     setPublishError(null);
     try {
       const res = on ? await publishPublicationValidated(publicationId) : await togglePublicationPublishStatus(publicationId, false);
@@ -636,6 +642,7 @@ export default function PublicationForm({
       setPublishError(t("publishFailed", { reason: e instanceof Error ? e.message : String(e) }));
     } finally {
       setPublishing(false);
+      setWanted(null);
     }
   }
 
@@ -804,6 +811,7 @@ export default function PublicationForm({
               // An article nobody has started has nothing wrong with it yet.
               quiet={!publicationId && !dirty && !showIssues}
               isPublished={isPublished}
+              wanted={wanted}
               isSaved={!!publicationId}
               dirty={dirty}
               busy={publishing || saving !== null}
@@ -821,9 +829,12 @@ export default function PublicationForm({
                   {tj("discard")}
                 </button>
               )}
-              <button type="submit" className={PRIMARY} disabled={saving !== null || (!!publicationId && !dirty)}>
-                {saving ? <ButtonBusy label={tj("saving")} /> : publicationId ? tj("saveChanges") : t("saveDraft")}
-              </button>
+              <SaveButton
+                label={publicationId ? tj("saveChanges") : t("saveDraft")}
+                phase={saving ? "saving" : "idle"}
+                saved={savedTick && !dirty}
+                disabled={!!publicationId && !dirty}
+              />
             </SaveBar>
           </div>
         </form>

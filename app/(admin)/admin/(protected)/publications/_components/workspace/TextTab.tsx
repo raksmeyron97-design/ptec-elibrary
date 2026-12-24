@@ -166,6 +166,7 @@ export default function TextTab({
               {history("redo", Redo2)}
               <div className="min-w-0 basis-60">
                 <SearchableSelect
+                  menuClassName="adm-menu"
                   id={INSERT_ID}
                   name="insert_citation"
                   options={references.map((r, i) => ({ value: r.id, label: `${i + 1}. ${r.text.trim() || t("noText")}` }))}

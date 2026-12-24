@@ -13,12 +13,15 @@
 // picks the wrong section after a jump, because the tall section above the
 // target still intersects the viewport.
 //
-// Smooth scrolling is CSS (`scroll-behavior` on the page, `scroll-mt` on the
-// targets), so it honours prefers-reduced-motion with no code here.
+// The links are plain in-page links. With `motion` (the journal pages) the jump
+// is smooth and one marker glides; without it both are immediate.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { TEXT_TAB_CURRENT, TEXT_TAB_MARKER } from "@/components/ui/record/styles";
 import { useLocale, useTranslations } from "next-intl";
 import { localizeDigits } from "@/components/ui/theses/record/display";
+import { motionAllowed } from "@/lib/motion/motion";
+import { MARKER, useGlidingMarker } from "@/lib/motion/use-gliding-marker";
 
 export type SectionNavItem = {
   id: string;
@@ -28,7 +31,24 @@ export type SectionNavItem = {
   count?: number;
 };
 
-function useActiveSection(ids: string[]): string {
+/** How long the page must stand still after a jump before scrolling counts again. */
+const JUMP_SETTLED = 200;
+
+function smoothPage(on: boolean) {
+  document.documentElement.style.scrollBehavior = on ? "smooth" : "";
+}
+
+function release(hold: RefObject<boolean>) {
+  hold.current = false;
+  smoothPage(false);
+}
+
+/**
+ * `hold` is set by a click on a link when the marker glides: it goes straight
+ * to the section that was chosen instead of stopping at each one the page
+ * scrolls past, and follows the reader again once the page has come to rest.
+ */
+function useActiveSection(ids: string[], hold: RefObject<boolean>): [string, (id: string) => void] {
   const [active, setActive] = useState(ids[0] ?? "");
   const key = ids.join(",");
 
@@ -52,7 +72,13 @@ function useActiveSection(ids: string[]): string {
     };
 
     let ticking = false;
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
+      if (hold.current) {
+        clearTimeout(settle);
+        settle = setTimeout(() => release(hold), JUMP_SETTLED);
+        return;
+      }
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
@@ -65,19 +91,46 @@ function useActiveSection(ids: string[]): string {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
+      clearTimeout(settle);
+      release(hold);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [key]);
+  }, [key, hold]);
 
-  return active;
+  return [active, setActive];
 }
 
-export default function SectionNav({ items, variant }: { items: SectionNavItem[]; variant: "rail" | "tabs" }) {
+export default function SectionNav({
+  items,
+  variant,
+  motion = false,
+}: {
+  items: SectionNavItem[];
+  variant: "rail" | "tabs";
+  /** The journal pages' motion: one marker glides to the current section. */
+  motion?: boolean;
+}) {
   const t = useTranslations("thesisDetail");
   const locale = useLocale();
-  const active = useActiveSection(items.map((s) => s.id));
+  const hold = useRef(false);
+  const [active, setActive] = useActiveSection(items.map((s) => s.id), hold);
   const listRef = useRef<HTMLUListElement>(null);
+  useGlidingMarker(listRef, active, motion);
+
+  const jump = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (!motion || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const from = window.scrollY;
+    hold.current = true;
+    setActive(id);
+    // The link itself still does the jump, so the address and the keyboard's
+    // place move as they always did; this only makes the way there visible.
+    if (motionAllowed()) smoothPage(true);
+    // Already there: no scrolling follows to end the hold.
+    setTimeout(() => {
+      if (window.scrollY === from) release(hold);
+    }, JUMP_SETTLED);
+  };
 
   // Keep the active tab in view on a phone, where the row scrolls sideways.
   // The row is scrolled directly: scrollIntoView() would also scroll the
@@ -100,20 +153,25 @@ export default function SectionNav({ items, variant }: { items: SectionNavItem[]
     return (
       <nav aria-label={t("onThisPage")} className="flex flex-col border-t border-divider pt-4 text-[14px] print:hidden">
         <p className="mb-2 text-[12px] font-semibold text-text-muted">{t("onThisPage")}</p>
-        <ul className="flex flex-col">
+        <ul ref={listRef} className="flex flex-col">
           {items.map((item) => {
             const current = item.id === active;
             return (
               <li key={item.id}>
                 <a
                   href={`#${item.id}`}
+                  data-item={item.id}
+                  onClick={(event) => jump(event, item.id)}
                   aria-current={current ? "location" : undefined}
-                  className={`focus-field flex items-baseline justify-between gap-3 py-[7px] pl-3 leading-snug transition-colors hover:text-brand ${
-                    current
-                      ? "font-semibold text-brand shadow-[inset_2px_0_0_var(--ptec-brand)]"
-                      : "text-text-body shadow-[inset_1px_0_0_var(--ptec-divider)]"
+                  className={`focus-field flex items-baseline justify-between gap-3 py-[7px] pl-3 leading-snug transition-colors hover:text-brand ${motion ? "relative" : ""} ${
+                    !current
+                      ? "text-text-body shadow-[inset_1px_0_0_var(--ptec-divider)]"
+                      : motion
+                        ? "font-semibold text-brand shadow-[inset_1px_0_0_var(--ptec-divider)]"
+                        : "font-semibold text-brand shadow-[inset_2px_0_0_var(--ptec-brand)]"
                   }`}
                 >
+                  {motion && current && <span {...MARKER} className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-brand" />}
                   <span className="min-w-0">{item.label}</span>
                   {item.count != null && (
                     <span className="shrink-0 font-normal tabular-nums text-text-muted">{count(item.count)}</span>
@@ -143,11 +201,18 @@ export default function SectionNav({ items, variant }: { items: SectionNavItem[]
               <a
                 href={`#${item.id}`}
                 data-section={item.id}
+                data-item={item.id}
+                onClick={(event) => jump(event, item.id)}
                 aria-current={current ? "location" : undefined}
-                className={`focus-field flex min-h-11 items-center whitespace-nowrap transition-colors ${
-                  current ? "font-semibold text-brand shadow-[inset_0_-2px_0_var(--ptec-brand)]" : "text-text-body hover:text-text-heading"
+                className={`focus-field flex min-h-11 items-center whitespace-nowrap transition-colors ${motion ? "relative" : ""} ${
+                  !current
+                    ? "text-text-body hover:text-text-heading"
+                    : motion
+                      ? TEXT_TAB_CURRENT
+                      : "font-semibold text-brand shadow-[inset_0_-2px_0_var(--ptec-brand)]"
                 }`}
               >
+                {motion && current && <span {...MARKER} className={TEXT_TAB_MARKER} />}
                 {item.short ?? item.label}
                 {item.count != null && (
                   <span className={`ml-1.5 tabular-nums ${current ? "" : "text-text-muted"}`}>{count(item.count)}</span>

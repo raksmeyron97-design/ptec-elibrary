@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import type { PublicationReviewItem } from "@/lib/publications/review";
+import { PANEL_IN, useHasMoved } from "../../../journals/_components/motion";
 
 export const ARTICLE_TABS = ["details", "text", "media", "files"] as const;
 export type ArticleTab = (typeof ARTICLE_TABS)[number];
@@ -56,6 +57,7 @@ export function ArticleTabs({ active, onChange }: { active: ArticleTab; onChange
 }
 
 export function TabPanel({ tab, active, children }: { tab: ArticleTab; active: ArticleTab; children: React.ReactNode }) {
+  const moved = useHasMoved(active);
   return (
     <div
       id={`pub-panel-${tab}`}
@@ -63,7 +65,7 @@ export function TabPanel({ tab, active, children }: { tab: ArticleTab; active: A
       aria-labelledby={`pub-tab-${tab}`}
       tabIndex={-1}
       hidden={tab !== active}
-      className="divide-y divide-divider outline-none"
+      className={`divide-y divide-divider outline-none ${moved && tab === active ? PANEL_IN : ""}`}
     >
       {children}
     </div>

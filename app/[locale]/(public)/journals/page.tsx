@@ -287,7 +287,7 @@ export default async function JournalsPage({
   for (const [key, value] of listingParams(query)) pageParams[key] = [pageParams[key] ?? [], value].flat();
 
   return (
-    <ClientNavWrapper>
+    <ClientNavWrapper dim={false}>
       <PageJsonLd nodes={[collectionSchema]} />
       <div className="journal-page min-h-screen bg-bg-body pb-20 lg:pb-[72px]">
         <JournalsHero action={basePath} query={showJournals ? "" : query.q} kept={kept} />

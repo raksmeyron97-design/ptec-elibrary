@@ -18,6 +18,9 @@ import { scholarSearchUrl } from "@/lib/publications/reference-links";
 
 const COLLAPSE_THRESHOLD = 10;
 
+/** How long the entry a reader was taken to stays lit (`jr-lit` in journal-motion.css). */
+const LIT_MS = 1600;
+
 const LINK = "focus-field inline-flex min-h-7 items-center rounded-sm text-brand hover:underline";
 
 function prefersReducedMotion(): boolean {
@@ -53,11 +56,13 @@ function ReferenceRow({
   reference,
   number,
   hidden,
+  lit,
   backlinks,
 }: {
   reference: PublicationReference;
   number: number;
   hidden: boolean;
+  lit: boolean;
   backlinks: CitationOccurrence[];
 }) {
   const t = useTranslations("publicationDetail");
@@ -81,7 +86,9 @@ function ReferenceRow({
       // A bibliography, not a stack of cards: a hanging number, the entry,
       // and its links on one quiet line under it. The :target tint is what a
       // reader lands on from an inline citation.
-      className="group flex scroll-mt-[calc(var(--ptec-sticky-top)+4rem)] items-start gap-2.5 py-3 text-[15px] leading-[1.65] text-text-body target:bg-brand/5 focus:outline-none [&:lang(km)]:leading-[1.9]"
+      className={`group flex scroll-mt-[calc(var(--ptec-sticky-top)+4rem)] items-start gap-2.5 py-3 text-[15px] leading-[1.65] text-text-body focus:outline-none [&:lang(km)]:leading-[1.9] ${
+        lit ? "jr-lit" : "target:bg-brand/5"
+      }`}
     >
       <span aria-hidden="true" className="w-7 shrink-0 text-right tabular-nums text-text-muted">
         {number}.
@@ -145,17 +152,22 @@ export default function ReferencesSection({
   const t = useTranslations("publicationDetail");
   const listRef = useRef<HTMLOListElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const [litId, setLitId] = useState<string | null>(null);
   const shouldCollapse = references.length > COLLAPSE_THRESHOLD;
 
   // Citation links (#reference-…) must reveal a target hidden in the
   // collapsed tail before the browser can scroll to and focus it.
   useEffect(() => {
+    let fade: ReturnType<typeof setTimeout> | undefined;
     const revealHashTarget = () => {
       const hash = window.location.hash.slice(1);
       if (!hash.startsWith("reference-")) return;
       const target = document.getElementById(hash);
       if (!target || !listRef.current?.contains(target)) return;
       if (target.hidden) setExpanded(true);
+      setLitId(hash);
+      clearTimeout(fade);
+      fade = setTimeout(() => setLitId(null), LIT_MS);
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           target.scrollIntoView({
@@ -168,7 +180,10 @@ export default function ReferencesSection({
     };
     revealHashTarget();
     window.addEventListener("hashchange", revealHashTarget);
-    return () => window.removeEventListener("hashchange", revealHashTarget);
+    return () => {
+      clearTimeout(fade);
+      window.removeEventListener("hashchange", revealHashTarget);
+    };
   }, []);
 
   if (references.length === 0) {
@@ -187,6 +202,7 @@ export default function ReferencesSection({
             key={reference.id}
             reference={reference}
             number={index + 1}
+            lit={litId === getReferenceTargetId(reference.id)}
             hidden={shouldCollapse && !expanded && index >= COLLAPSE_THRESHOLD}
             backlinks={occurrences.filter((o) => o.reference.id === reference.id)}
           />

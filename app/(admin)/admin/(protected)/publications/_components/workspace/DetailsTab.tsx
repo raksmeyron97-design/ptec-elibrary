@@ -271,6 +271,7 @@ function PlainSelect({
   return (
     <Field label={label} htmlFor={`pf-field-${name}`}>
       <SearchableSelect
+        menuClassName="adm-menu"
         id={`pf-field-${name}`}
         name={name}
         options={options}

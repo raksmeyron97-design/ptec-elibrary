@@ -398,6 +398,7 @@ function Institutions({
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="min-w-0 flex-1 basis-56">
           <SearchableSelect
+            menuClassName="adm-menu"
             name="add_institution"
             options={all.filter((a) => !ids.includes(a.id)).map((a) => ({ value: a.id, label: a.name }))}
             value=""

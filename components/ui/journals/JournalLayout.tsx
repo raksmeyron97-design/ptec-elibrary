@@ -10,6 +10,8 @@ import { BUTTON_PRIMARY } from "@/components/ui/record/styles";
 import JournalBreadcrumb, { type JournalCrumb } from "@/components/ui/journals/JournalBreadcrumb";
 
 export const JOURNAL_LINK = "focus-field rounded-sm text-brand underline-offset-[3px] hover:underline";
+/** A title in a list: its underline draws itself (journal-motion.css). */
+export const LIST_TITLE_LINK = "jr-title focus-field rounded-sm text-brand";
 export const JOURNAL_H1 =
   "break-words font-record text-[28px] font-bold leading-[1.18] text-brand lg:text-[40px] [&:lang(km)]:leading-[1.6]";
 

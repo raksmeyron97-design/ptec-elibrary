@@ -1886,3 +1886,54 @@ a.dash-stat:focus-visible .dash-stat-go { opacity: 1; transform: none; color: va
   .dash-rhythm-bar, .dash-rhythm-value { transition: none; }
 }
 
+
+/* ── Motion in the journal and article forms ─────────────────────────────
+   docs/journals-redesign/MOTION-PROMPT.md. A start state sits only inside the
+   motion query, so with reduced motion everything is simply there. Pinned by
+   components/ui/journals/journal-motion-css.test.ts. */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .adm-menu {
+      transform-origin: 50% 0;
+      animation: adm-menu 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .adm-menu[data-side="top"] {
+      transform-origin: 50% 100%;
+    }
+    details[open] > .adm-fold {
+      animation: adm-rise 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .adm-tick path {
+      stroke-dasharray: 24;
+      animation: adm-draw 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    /* What a look-up found arrives one fact after another; the tenth and all after it together. */
+    .adm-facts > * {
+      animation: adm-rise 200ms cubic-bezier(0.22, 1, 0.36, 1) 360ms backwards;
+    }
+    .adm-facts > :nth-child(1) { animation-delay: 0ms; }
+    .adm-facts > :nth-child(2) { animation-delay: 40ms; }
+    .adm-facts > :nth-child(3) { animation-delay: 80ms; }
+    .adm-facts > :nth-child(4) { animation-delay: 120ms; }
+    .adm-facts > :nth-child(5) { animation-delay: 160ms; }
+    .adm-facts > :nth-child(6) { animation-delay: 200ms; }
+    .adm-facts > :nth-child(7) { animation-delay: 240ms; }
+    .adm-facts > :nth-child(8) { animation-delay: 280ms; }
+    .adm-facts > :nth-child(9) { animation-delay: 320ms; }
+  }
+}
+@keyframes adm-menu {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+@keyframes adm-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes adm-draw {
+  from { stroke-dashoffset: 24; }
+}
+/* .tab-panel-in (globals.css) is unlayered, so these are too. It must not keep
+   its last frame: that would trap a panel's open menu under the save bar. */
+.tab-panel-in.adm-panel { animation-fill-mode: backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-panel-in.adm-panel { animation: none; }
+}

@@ -45,4 +45,7 @@ export const SECTION_HEADING_LATIN_FIRST =
 export const TEXT_TAB =
   "focus-field inline-flex min-h-10 shrink-0 cursor-pointer items-center whitespace-nowrap text-[14px] transition-colors duration-150";
 export const TEXT_TAB_ON = "font-semibold text-brand shadow-[inset_0_-2px_0_var(--ptec-brand)]";
+/** The same tab where the underline is a moving part of its own (lib/motion/use-gliding-marker). */
+export const TEXT_TAB_CURRENT = "font-semibold text-brand";
+export const TEXT_TAB_MARKER = "pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-brand";
 export const TEXT_TAB_OFF = "text-text-muted hover:text-text-heading";

@@ -77,7 +77,7 @@ describe("publication detail: section nav integrity", () => {
     expect(SRC, "the nav must be derived from `has` via articleSections()").toContain("articleSections(has, {");
     // Every "On this page" instance is handed that derived list, never a literal.
     // The left column's list adds only the page's own title block ("Overview").
-    const navProps = [...SRC.matchAll(/<SectionNav\s+variant="\w+"\s+items=\{(.+?)\}\s*\/>/g)].map((m) => m[1]);
+    const navProps = [...SRC.matchAll(/<SectionNav\s+(?:motion\s+)?variant="\w+"\s+items=\{(.+?)\}\s*\/>/g)].map((m) => m[1]);
     expect(navProps).toEqual(['[{ id: "publication-masthead", label: t("overview") }, ...navItems]', "navItems"]);
     expect(SRC).toContain("const navItems: SectionNavItem[] = sections.map(");
     expect(SRC).toMatch(/const sections = articleSections\(has, \{/);

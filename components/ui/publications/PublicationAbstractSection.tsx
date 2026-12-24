@@ -396,7 +396,8 @@ export default function PublicationAbstractSection({
                   hidden={hidden}
                   // On paper there is no control to switch with, so both
                   // languages print — the record is bilingual either way.
-                  className={hidden ? "print:!block" : undefined}
+                  // Fades in only as the answer to a choice, never when the page opens.
+                  className={hidden ? "print:!block" : announceLang ? "jr-fade" : undefined}
                 >
                   <h3 className="sr-only">
                     {lang === "km" ? t("abstractKhmer") : t("abstractEnglish")}

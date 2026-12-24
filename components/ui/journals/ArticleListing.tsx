@@ -80,7 +80,7 @@ export default function ArticleListing({
   sortOptions: { value: string; label: string }[];
   children: ReactNode;
 }) {
-  const { navigate } = useClientNav();
+  const { navigate, isPending } = useClientNav();
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -189,6 +189,7 @@ export default function ArticleListing({
               options={sortOptions}
               ariaLabel={labels.sortBy}
               chevron="down"
+              menuClassName="jr-menu"
               placement="bottom"
               searchPlaceholder={labels.sortSearch}
               searchLabel={labels.sortSearchLabel}
@@ -210,7 +211,10 @@ export default function ArticleListing({
 
       <section
         aria-labelledby={`${panelId}-results`}
-        className={`col-span-2 min-w-0 border-t border-border-strong ${hasFilters ? "lg:col-start-2" : "lg:col-start-1"}`}
+        // The present list stays, dimmed, until the next one is here.
+        data-pending={isPending ? "" : undefined}
+        aria-busy={isPending}
+        className={`jr-list col-span-2 min-w-0 border-t border-border-strong ${hasFilters ? "lg:col-start-2" : "lg:col-start-1"}`}
       >
         <h2 id={`${panelId}-results`} className="sr-only">{labels.results}</h2>
         {children}

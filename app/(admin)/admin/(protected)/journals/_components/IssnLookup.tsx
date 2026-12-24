@@ -10,10 +10,10 @@ import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
 
 import { lookupJournal } from "@/app/actions/journals";
-import { ButtonBusy } from "@/components/admin/kit/form";
 import { changedSuggestionFields, type JournalLookupResult, type JournalSuggestion } from "@/lib/journals/lookup";
 import { isValidIssn } from "@/lib/seo/identifiers";
 import { LOOKUP_FIELD_LABEL } from "./lookup-fields";
+import { SPINNER, SteadyLabel } from "./motion";
 import { MUTED, SECONDARY } from "./styles";
 
 type Key = keyof JournalSuggestion;
@@ -86,14 +86,13 @@ export default function IssnLookup({
     <div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" className={SECONDARY} onClick={run} disabled={disabled || busy}>
-          {busy ? (
-            <ButtonBusy label={t("lookupBusy")} />
-          ) : (
-            <>
-              <Search className="h-4 w-4" aria-hidden="true" />
-              {t("lookupButton")}
-            </>
-          )}
+          <SteadyLabel
+            show={busy ? "busy" : "idle"}
+            faces={{
+              idle: { icon: <Search className="h-4 w-4" aria-hidden="true" />, text: t("lookupButton") },
+              busy: { icon: SPINNER, text: t("lookupBusy") },
+            }}
+          />
         </button>
         <p className={`min-w-0 flex-1 basis-52 ${MUTED}`} aria-live="polite">
           {message ?? t("lookupSafe")}
@@ -118,7 +117,7 @@ export default function IssnLookup({
                       <th scope="col" className="py-1.5 font-semibold">{t("lookupSuggested")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-divider">
+                  <tbody className="adm-facts divide-y divide-divider">
                     {changed.map((k) => {
                       const id = `lookup-${k}`;
                       return (

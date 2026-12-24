@@ -92,9 +92,9 @@ export default function ArticleAccessPanel({
   return (
     <div id={ARTICLE_ACTIONS_ID} role="group" aria-label={t("actionsLabel")}>
       <div className="grid gap-2.5">
-        <ArticleMainAction access={access} askHref={askHref} className={BUTTON_PRIMARY} />
+        <ArticleMainAction access={access} askHref={askHref} className={`${BUTTON_PRIMARY} jr-press`} />
         {access.canDownload && (
-          <a href={`${fileHref}?download=1`} className={BUTTON_SECONDARY}>
+          <a href={`${fileHref}?download=1`} className={`${BUTTON_SECONDARY} jr-press`}>
             <Download aria-hidden="true" />
             {t("downloadPdf")}
           </a>
@@ -109,6 +109,7 @@ export default function ArticleAccessPanel({
           id={id}
           contentType="publication"
           plain
+          motion
           label={{ saved: t("bookmarkSaved"), unsaved: t("save") }}
           className={BUTTON_QUIET}
         />

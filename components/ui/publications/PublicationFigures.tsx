@@ -21,7 +21,7 @@ export default function PublicationFigures() {
     <ol className="mt-5 space-y-10">
       {figures.map((item) => (
         <li key={item.id}>
-          <figure>
+          <figure data-media={item.id}>
             <figcaption className="text-[15px] leading-[1.6] text-text-heading [&:lang(km)]:leading-[1.75]">
               <MediaCaption item={item} locale={locale} />
             </figcaption>

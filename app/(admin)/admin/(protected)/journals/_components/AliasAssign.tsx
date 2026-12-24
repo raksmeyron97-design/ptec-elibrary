@@ -42,6 +42,7 @@ export default function AliasAssign({ name, journals }: { name: string; journals
       <div className="flex gap-2.5">
         <div className="min-w-0 flex-1 [&_button>span]:truncate">
           <SearchableSelect
+            menuClassName="adm-menu"
             id={selectId}
             name={selectId}
             options={journals.map((j) => ({ value: j.id, label: j.title }))}

@@ -8,7 +8,7 @@ import { journalIssns } from "@/lib/journals/issn";
 import { journalTitle } from "@/lib/journals/types";
 import { journalPath, PTEC_PUBLICATIONS_URL } from "@/lib/journals/urls";
 import { frequencyCode } from "@/lib/journals/vocab";
-import { JOURNAL_LINK } from "@/components/ui/journals/JournalLayout";
+import { JOURNAL_LINK, LIST_TITLE_LINK } from "@/components/ui/journals/JournalLayout";
 
 export default async function JournalIndex({
   journals,
@@ -53,7 +53,7 @@ export default async function JournalIndex({
                     lang={langFor(title, locale) ?? undefined}
                     className="break-words font-record text-[21px] font-semibold leading-[1.3] lg:text-[23px] [&:lang(km)]:leading-[1.6]"
                   >
-                    <Link href={journalPath(journal.slug)} className={JOURNAL_LINK}>{title}</Link>
+                    <Link href={journalPath(journal.slug)} className={LIST_TITLE_LINK}>{title}</Link>
                   </h3>
                   {publisher && (
                     <p lang={langFor(publisher, locale) ?? undefined} className="mt-1 text-[15px] text-text-heading">{publisher}</p>

@@ -14,6 +14,7 @@ import type { JournalLookupResult, JournalSuggestion, LookupSource } from "@/lib
 import { journalSlugFromTitle } from "@/lib/journals/slug";
 import { isValidIssn } from "@/lib/seo/identifiers";
 import { LOOKUP_FIELD_LABEL } from "./lookup-fields";
+import { SPINNER, SteadyLabel } from "./motion";
 import { LINK, MUTED, PANEL, PRIMARY, SECONDARY, SECTION_TITLE } from "./styles";
 
 type Key = keyof JournalSuggestion;
@@ -177,14 +178,13 @@ export default function NewJournal({ articleName }: { articleName?: string }) {
           </Field>
           {/* One main button at a time: once there is a draft to create, that is it. */}
           <button type="submit" className={`${open ? SECONDARY : PRIMARY} sm:mt-[26px]`} disabled={!allowed || busy !== null}>
-            {busy === "lookup" ? (
-              <ButtonBusy label={t("lookupBusy")} />
-            ) : (
-              <>
-                <Search className="h-4 w-4" aria-hidden="true" />
-                {t("newLookup")}
-              </>
-            )}
+            <SteadyLabel
+              show={busy === "lookup" ? "busy" : "idle"}
+              faces={{
+                idle: { icon: <Search className="h-4 w-4" aria-hidden="true" />, text: t("newLookup") },
+                busy: { icon: SPINNER, text: t("lookupBusy") },
+              }}
+            />
           </button>
         </div>
         <p className={`mt-3 ${MUTED}`}>
@@ -208,7 +208,7 @@ export default function NewJournal({ articleName }: { articleName?: string }) {
           </div>
 
           {found && (
-            <ul className="divide-y divide-divider border-t border-divider">
+            <ul className="adm-facts divide-y divide-divider border-t border-divider">
               {suggested.map((k) => (
                 <li key={k}>
                   <label className={`${row} cursor-pointer`}>
