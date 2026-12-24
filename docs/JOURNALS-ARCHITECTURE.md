@@ -175,10 +175,11 @@ because `/journals` accepts a journal name as well as a slug. An unknown slug
 
 ## 8. Admin
 
-`/admin/journals` (Journals / Unmatched article names tabs), `/admin/journals/new`
-(`?title=` prefills from an unmatched name), `/admin/journals/[id]` (Details
-with ISSN prefill and a Readiness panel; `?tab=issues` for volumes, issue
-details and table-of-contents order — `docs/JOURNALS-REDESIGN.md`). Access
+`/admin/journals` (Journals / Names to match tabs), `/admin/journals/new`
+(starts from the ISSN; `?title=` prefills from an unmatched name),
+`/admin/journals/[id]` (details, with publishing and missing facts beside them;
+`?tab=issues` for issue details and table-of-contents order —
+`docs/JOURNALS-REDESIGN.md`). Access
 is the `publications` resource via the registry (`journals.manage/create/edit`
 routes, `journals.create/edit/delete` actions). Issue *numbers* are not
 editable in the admin — they come from the articles, and renumbering would move

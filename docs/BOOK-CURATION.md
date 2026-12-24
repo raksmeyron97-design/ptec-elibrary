@@ -61,8 +61,8 @@ deferred), so the function parks every live row in the negative space in one
 statement and then places them.
 
 The same function is the concurrency authority. The caller must name **exactly**
-the set it saw; a mismatch raises SQLSTATE `40001` and the whole renumber rolls
-back. There is no half-applied order, and a librarian working from a page
+the set it saw; a mismatch raises SQLSTATE `P0001` (since 0192; PostgREST
+retries `40001` without a limit) and the whole renumber rolls back. There is no half-applied order, and a librarian working from a page
 rendered before a colleague featured something is told the shelf changed rather
 than silently moving their colleague's book. `reorderFeaturedBooks()` checks the
 same thing in TypeScript first (`isReorderOf`) so a stale page is refused before
