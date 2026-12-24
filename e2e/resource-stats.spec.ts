@@ -215,9 +215,11 @@ test.describe("listing totals match the homepage categories", () => {
     const homepageTheses = await homepageStat(page, "theses");
 
     await visit(page, "/theses");
-    const eyebrow = page.getByText(/PTEC Digital Repository/);
-    await expect(eyebrow).toBeVisible();
-    const m = (await eyebrow.innerText()).match(/([\d,]+)/);
+    const count = page.locator("[data-results-total]");
+    await expect(count).toBeVisible();
+    await expect(count).toHaveAttribute("data-results-total", String(homepageTheses));
+    // Unfiltered: one figure, the canonical total.
+    const m = (await count.innerText()).match(/^([\d,]+) thes[ei]s$/);
     expect(m).not.toBeNull();
     expect(toInt(m![1])).toBe(homepageTheses);
   });

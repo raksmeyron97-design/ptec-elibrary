@@ -1,62 +1,59 @@
 import type { Metadata } from "next";
-import { Link } from "@/i18n/navigation";
-import {
-  getTheses,
-  getThesisCohorts,
-  getThesisAcademicYears,
-  getThesisPrograms,
-  getThesisFaculties,
-} from "@/app/actions/theses";
-import ThesisCard from "@/components/ui/theses/ThesisCard";
-import ThesisListItem from "@/components/ui/theses/ThesisListItem";
-import ThesisSidebar from "@/components/ui/theses/ThesisSidebar";
-import HeroSearch from "@/components/ui/theses/HeroSearch";
-import ResultToolbar from "@/components/ui/listing/ResultToolbar";
-import EmptyState from "@/components/ui/theses/EmptyState";
-import AppliedFilters, { type AppliedFilter } from "@/components/ui/listing/AppliedFilters";
-import ErrorState from "@/components/ui/theses/ErrorState";
-import { ClientNavWrapper } from "@/components/ui/books/ClientNavWrapper";
-import { PAGE_SIZE_OPTIONS, resolvePageSize } from "@/lib/pagination";
-import Pagination from "@/components/ui/core/Pagination";
 import { getTranslations } from "next-intl/server";
-import { getKeywords } from "@/lib/theses/report-fields";
+import { getThesisFaculties, getThesisPrograms, getTheses } from "@/app/actions/theses";
+import HubIntro from "@/components/seo/HubIntro";
+import PageJsonLd from "@/components/seo/PageJsonLd";
+import { ClientNavWrapper } from "@/components/ui/books/ClientNavWrapper";
+import Pagination from "@/components/ui/core/Pagination";
+import AppliedFilters, { type AppliedFilter } from "@/components/ui/listing/AppliedFilters";
+import FilteredListing, { type FilterGroup, type FilterPicker } from "@/components/ui/listing/FilteredListing";
+import ListingHero from "@/components/ui/listing/ListingHero";
+import { BUTTON_SECONDARY } from "@/components/ui/record/styles";
+import ListingFoot from "@/components/ui/theses/listing/ListingFoot";
+import ThesisRow from "@/components/ui/theses/listing/ThesisRow";
+import { cohortLabel } from "@/components/ui/theses/record/display";
+import { Link } from "@/i18n/navigation";
+import { getCollectionStats } from "@/lib/collection-stats";
+import { chooseCountLabel } from "@/lib/listing-count";
+import { resolvePageSize } from "@/lib/pagination";
 import {
   buildListingMetadata,
   isPageOutOfRange,
   parsePageParam,
 } from "@/lib/seo/listing-metadata";
-import PageJsonLd from "@/components/seo/PageJsonLd";
 import { thesesCollectionJsonLd } from "@/lib/seo/thesis-seo";
-import { getYear } from "@/lib/theses/report-fields";
 import { getOrgIdentity } from "@/lib/system-settings/config";
-import { getCollectionStats } from "@/lib/collection-stats";
-import { chooseCountLabel } from "@/lib/listing-count";
-import { citationNames } from "@/lib/resources/contributor-identity";
-import HubIntro from "@/components/seo/HubIntro";
-import ThesisBrowseLinks from "@/components/ui/theses/ThesisBrowseLinks";
+import {
+  clearFilters,
+  FACETS,
+  filterListing,
+  firstParam,
+  isNarrowed,
+  listingHref,
+  listingParams,
+  PARAM_ORDER,
+  parseListingQuery,
+  PICKERS,
+  resolveSort,
+  SORTERS,
+  toListingRow,
+  type FacetKey,
+  type ListingRow,
+  type RawParams,
+  type SortKey,
+} from "@/lib/theses/listing";
+import { getYear } from "@/lib/theses/report-fields";
 
 export const dynamic = "force-dynamic";
 
-type SP = {
-  cohort?: string;
-  year?: string;
-  q?: string;
-  program?: string;
-  faculty?: string;
-  author?: string;
-  advisor?: string;
-  keyword?: string;
-  sort?: string;
-  view?: string;
-  page?: string;
-  size?: string;
-};
+/** Anything that makes the address something other than the plain list. `view` is from before the redesign. */
+const isVariant = (params: RawParams) => [...PARAM_ORDER, "view"].some((key) => !!firstParam(params[key]));
 
 export async function generateMetadata({
   searchParams,
   params: routeParams,
 }: {
-  searchParams: Promise<SP>;
+  searchParams: Promise<RawParams>;
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   // Everything that does not need `locale` starts at once; only the
@@ -75,7 +72,7 @@ export async function generateMetadata({
     getOrgIdentity(),
   ]);
   const t = await getTranslations({ locale, namespace: "theses" });
-  const page = parsePageParam(params.page);
+  const page = parsePageParam(firstParam(params.page));
   return buildListingMetadata({
     org,
     path: "/theses",
@@ -88,443 +85,295 @@ export async function generateMetadata({
     // An empty collection is a soft-404, like /journals (SEO Phase 3.8). A
     // NULL stats read is "unknown", never empty.
     isEmpty: stats?.theses === 0,
-    hasFilters: !!(
-      params.q ||
-      params.cohort ||
-      params.year ||
-      params.program ||
-      params.faculty ||
-      params.author ||
-      params.advisor ||
-      params.keyword ||
-      params.sort ||
-      params.view ||
-      params.size
-    ),
+    hasFilters: isVariant(params),
   });
 }
-
-// ── Facet helpers ──────────────────────────────────────────────────────────────
-
-type Report = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-
-function countBy(items: Report[], keyFn: (item: Report) => string | null | undefined): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const item of items) {
-    const key = keyFn(item);
-    if (!key) continue;
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-  return counts;
-}
-
-function toFacetOptions(counts: Record<string, number>): { value: string; label: string; count: number }[] {
-  return Object.entries(counts)
-    .map(([value, count]) => ({ value, label: value, count }))
-    // Never offer a filter that is guaranteed to return nothing.
-    .filter((opt) => opt.count > 0)
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-}
-
-const SORTERS: Record<string, (a: Report, b: Report) => number> = {
-  oldest: (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-  views: (a, b) => (b.view_count || 0) - (a.view_count || 0),
-  downloads: (a, b) => (b.download_count || 0) - (a.download_count || 0),
-  newest: (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-};
 
 export default async function ThesesPage({
   searchParams,
   params: routeParams,
 }: {
-  searchParams: Promise<SP>;
+  searchParams: Promise<RawParams>;
   params: Promise<{ locale: string }>;
 }) {
-  const t = await getTranslations("nav");
-  const tTheses = await getTranslations("theses");
-  const params = await searchParams;
-  const { locale } = await routeParams;
-  const tSearch = await getTranslations({ locale, namespace: "thesisSearch" });
+  const [t, tList, tFilters, tDetail, tNav, params, { locale }] = await Promise.all([
+    getTranslations("theses"),
+    getTranslations("theses.list"),
+    getTranslations("theses.appliedFilters"),
+    getTranslations("thesisDetail"),
+    getTranslations("nav"),
+    searchParams,
+    routeParams,
+  ]);
   const basePath = locale === "km" ? "/km/theses" : "/theses";
 
-  const [reportsRes, cohortRes, yearRes, programsRes, facultiesRes, stats] = await Promise.all([
-    getTheses({
-      program: params.program,
-      faculty: params.faculty,
-      cohort: params.cohort,
-      academicYear: params.year,
-      q: params.q,
-      publishedOnly: true,
-    }),
-    getThesisCohorts(),
-    getThesisAcademicYears(),
+  // Every published thesis once, then filtered in the page, so each filter's
+  // count uses the same test as the results. Right for hundreds of theses,
+  // not for thousands.
+  const [reports, programsRes, facultiesRes, stats] = await Promise.all([
+    getTheses({ publishedOnly: true }),
     getThesisPrograms(),
     getThesisFaculties(),
     getCollectionStats(),
   ]);
-
-  // One code → localized-name lookup for every card (the cards used to fetch
-  // programs each, an N+1 on the grid view). Faculty labels likewise — the
-  // cards' getDepartment() otherwise falls back to the raw code ("primary").
-  const programNames = new Map(
-    (programsRes.data ?? []).map((p) => [
-      p.code,
-      (locale === "km" && p.name_km) || p.name_en,
-    ]),
-  );
-  const facultyNames = new Map(
-    (facultiesRes.data ?? []).map((f) => [
-      f.code,
-      (locale === "km" && f.name_km) || f.name_en,
-    ]),
-  );
-
-  // A real fetch failure (e.g. the database is unreachable) is distinct from a
-  // successful query that simply returned zero rows — show it separately so
-  // an outage doesn't masquerade as "no theses found".
-  if (reportsRes.error) {
-    return (
-      <div className="min-h-screen bg-bg-body">
-        <div className="page-container py-6 md:py-8">
-          <ErrorState />
-        </div>
+  const query = parseListingQuery(params);
+  const shell = (children: React.ReactNode) => (
+    <ClientNavWrapper dim={false}>
+      <div className="thesis-page min-h-screen bg-bg-body pb-20 lg:pb-[72px]">
+        <ListingHero
+          id="theses-title"
+          photo="/home/graduation-reports.webp"
+          photoClassName="object-[50%_72%]"
+          labels={{
+            home: tNav("home"),
+            section: tNav("digitalLibraryTitle"),
+            title: tList("crumb"),
+            titleLead: tList("titleLead"),
+            titleKey: tList("titleKey"),
+            intro: tList("intro"),
+            search: tList("searchLabel"),
+            searchPlaceholder: tList("searchPlaceholder"),
+            submit: tList("searchSubmit"),
+          }}
+          action={basePath}
+          query={query.q}
+          kept={listingParams(query).filter(([key]) => key !== "q")}
+        />
+        <div className="page-container">{children}</div>
       </div>
+    </ClientNavWrapper>
+  );
+
+  // A failed read is not "no theses": say so, and keep the reader's search.
+  if (reports.error) {
+    return shell(
+      <Notice title={tList("errorTitle")} body={tList("errorBody")}>
+        {/* A plain link, so the browser asks again for the whole page. */}
+        <a href={listingHref(basePath, query)} className={BUTTON_SECONDARY}>
+          {tList("tryAgain")}
+        </a>
+      </Notice>,
     );
   }
 
-  // Full set matching the server-side filters (program/faculty/cohort/year/q).
-  // Facet counts and quick chips are derived from this before the finer-grained
-  // author/advisor/keyword/sort narrowing below — see the sidebar's per-facet counts.
-  const baseReports = reportsRes.data || [];
+  // ── Names ─────────────────────────────────────────────────────────────────
+  const localName = (n: { name_en: string; name_km?: string | null }) => (locale === "km" && n.name_km) || n.name_en;
+  const programNames = new Map((programsRes.data ?? []).map((p) => [p.code, localName(p)]));
+  const faculties = facultiesRes.data ?? [];
+  const facultyOf = (row: ListingRow) => {
+    const known = faculties.find((f) => f.program_code === row.program && f.code === row.faculty);
+    return known ? localName(known) : null;
+  };
+  // Two programmes may use one faculty code; the filter then covers both names.
+  const facultyNames = (code: string) =>
+    [...new Set(faculties.filter((f) => f.code === code).map(localName))].join(" / ") || code;
+  const valueLabel: Record<FacetKey, (value: string) => string> = {
+    program: (v) => programNames.get(v) ?? v,
+    faculty: facultyNames,
+    cohort: (v) => cohortLabel(v, locale, (number) => tDetail("cohortNumber", { number })) ?? v,
+    year: (v) => v,
+  };
 
-  const allDbCohorts = cohortRes.data ?? [];
-  const allDbYears = yearRes.data ?? [];
+  // ── The list ──────────────────────────────────────────────────────────────
+  const rows = (reports.data ?? []).map(toListingRow);
+  const { matched, facets } = filterListing(rows, query);
+  const sort = resolveSort(query.sort);
+  const sorted = [...matched].sort((a, b) => SORTERS[sort](a.report, b.report));
+  const total = sorted.length;
+  const pageSize = resolvePageSize(query.size);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(parsePageParam(firstParam(params.page)), totalPages);
+  const paged = sorted.slice((page - 1) * pageSize, page * pageSize);
+  const narrowed = isNarrowed(query);
 
-  // Cohorts scoped to selected program
-  const visibleCohorts = params.program
-    ? allDbCohorts
-        .filter((c) => c.program_code === params.program)
-        .sort((a, b) => a.sort_order - b.sort_order)
-    : allDbCohorts.sort((a, b) => a.sort_order - b.sort_order);
+  // ── The filters. One thesis leaves nothing to filter. ─────────────────────
+  // "Faculty / Major" is worded on purpose: docs/PTEC-ENTITY-MAPPING.md §3.
+  const groups: FilterGroup[] =
+    rows.length < 2
+      ? []
+      : [
+          ...FACETS.map((key) => ({
+            key: key as string,
+            heading: tFilters(key),
+            options: facets[key].map((o) => ({ ...o, label: valueLabel[key](o.value) })),
+          })),
+          {
+            key: "pdf",
+            heading: tFilters("pdf"),
+            options: facets.pdf.map((o) => ({ ...o, label: tList("pdfOption") })),
+          },
+        ]
+          .filter((g) => g.options.length > 0)
+          .map((g) => ({ ...g, showAll: tList("showAll", { count: g.options.length }) }));
+  const pickers: FilterPicker[] =
+    rows.length < 2
+      ? []
+      : PICKERS.filter((key) => facets[key].length > 0).map((key) => ({
+          key,
+          label: tFilters(key),
+          any: tList(`any.${key}`),
+          searchLabel: tList("selectSearchLabel", { label: tFilters(key) }),
+          options: facets[key].map((o) => ({ value: o.value, label: `${o.value} (${o.count})` })),
+        }));
+  const inColumn = new Set([...groups, ...pickers].map((f) => f.key));
+  const appliedCount = listingParams(query).filter(([key]) => inColumn.has(key)).length;
 
-  // Academic years scoped to visible cohorts
-  const visibleCohortIds = new Set(visibleCohorts.map((c) => c.id));
-  const uniqueYears = [
-    ...new Set(
-      allDbYears
-        .filter((y) => !params.program || visibleCohortIds.has(y.cohort_id))
-        .map((y) => y.label)
-        .sort(),
+  // Everything the list has been narrowed to, each with its way back.
+  const without = (patch: Partial<typeof query>) => listingHref(basePath, { ...query, ...patch });
+  const narrowings: (AppliedFilter | false | "")[] = [
+    query.q && { key: "q", label: tFilters("search"), value: query.q, href: without({ q: "" }) },
+    ...FACETS.flatMap((key) =>
+      query[key].map((value) => ({
+        key,
+        label: tFilters(key),
+        value: valueLabel[key](value),
+        href: without({ [key]: query[key].filter((v) => v !== value) }),
+      })),
+    ),
+    query.pdf && { key: "pdf", label: tFilters("pdf"), value: tList("pdfOption"), href: without({ pdf: false }) },
+    query.author && { key: "author", label: tFilters("author"), value: query.author, href: without({ author: "" }) },
+    ...PICKERS.map(
+      (key) => query[key] && { key, label: tFilters(key), value: query[key], href: without({ [key]: "" }) },
     ),
   ];
+  const applied = narrowings.filter((f) => !!f);
 
-  // ── Facets (computed from the currently server-filtered set) ────────────────
-  const programCounts = countBy(baseReports, (r) => r.program);
-  const facultyCounts = countBy(baseReports, (r) => r.faculty);
-  const cohortCounts = countBy(baseReports, (r) => (r.cohort ? String(r.cohort) : null));
-  const yearCounts = countBy(baseReports, (r) => r.academic_year);
-  const authors = toFacetOptions(countBy(baseReports, (r) => r.author_names));
-  const advisors = toFacetOptions(countBy(baseReports, (r) => r.advisor_name));
-  const keywordCounts: Record<string, number> = {};
-  for (const r of baseReports) {
-    for (const kw of getKeywords(r)) {
-      keywordCounts[kw] = (keywordCounts[kw] ?? 0) + 1;
-    }
-  }
-  const keywords = toFacetOptions(keywordCounts);
-  const cohortFacetOptions = toFacetOptions(cohortCounts).map((o) => ({
-    ...o,
-    label: tSearch("cohortNumber", { number: o.value }),
-  }));
-  const quickChips = keywords.slice(0, 5).map((k) => ({ label: k.label, value: k.value }));
-
-  // ── Narrow further by author / advisor / keyword (in-memory — the full set
-  // is already loaded for pagination, so no extra query is needed) ────────────
-  let narrowed = baseReports;
-  if (params.author) narrowed = narrowed.filter((r) => r.author_names === params.author);
-  if (params.advisor) narrowed = narrowed.filter((r) => r.advisor_name === params.advisor);
-  if (params.keyword) narrowed = narrowed.filter((r) => getKeywords(r).includes(params.keyword!));
-
-  // ── Sort ──────────────────────────────────────────────────────────────────
-  const sort = params.sort && SORTERS[params.sort] ? params.sort : "newest";
-  const sorted = [...narrowed].sort(SORTERS[sort]);
-
-  const total = sorted.length;
-  const isGrid = params.view === "grid";
-
-  // Reports are fetched in full, so paginate the slice in-page.
-  const pageSize = resolvePageSize(params.size);
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.min(Math.max(1, Number(params.page) || 1), totalPages);
-  const pagedReports = sorted.slice((page - 1) * pageSize, page * pageSize);
-
-  const hasFilters = !!(
-    params.cohort ||
-    params.year ||
-    params.q ||
-    params.program ||
-    params.faculty ||
-    params.author ||
-    params.advisor ||
-    params.keyword
-  );
-
-  // `total` is the count AFTER the active filters. The denominator is the
-  // canonical published-thesis total from lib/collection-stats.ts — the same
-  // figure the homepage shows for "Theses" — so a filtered view still tells
-  // the reader how big the collection is. Never `pagedReports.length`.
-  // Repository size for the hero eyebrow: always the canonical published
-  // total, never the filtered set.
-  const collectionLabel = tTheses("resultCount", { count: stats?.theses ?? baseReports.length });
-
-  const countChoice = chooseCountLabel(total, stats?.theses ?? null, hasFilters);
+  // The denominator is the canonical published total, so "3 of 41" agrees
+  // with the figure every other page states.
+  const countChoice = chooseCountLabel(total, stats?.theses ?? null, narrowed);
   const countLabel =
     countChoice.kind === "none"
-      ? tTheses("noResults")
+      ? t("noResults")
       : countChoice.kind === "filtered"
-        ? tTheses("resultCountFiltered", { count: countChoice.count, total: countChoice.total })
-        : tTheses("resultCount", { count: countChoice.count });
+        ? t("resultCountFiltered", { count: countChoice.count, total: countChoice.total })
+        : t("resultCount", { count: countChoice.count });
 
-  // ── Applied-filter chips ──────────────────────────────────────────────
-  // Resolved server-side so a chip never shows a raw code: "Bachelor of
-  // Education (12+4)", not "bed12_4". `q` is included because a search term
-  // narrows the list exactly as a facet does, and a reader who wants to widen
-  // it should not have to find and clear the search box separately.
-  //
-  // Labels are translated: these were hardcoded English on a bilingual public
-  // page, so a Khmer reader saw Khmer facets with English chips above them.
-  // "Faculty" specifically is hedged to "Faculty / Major" (KM: "មហាវិទ្យាល័យ /
-  // ជំនាញ") because `research_faculties` holds programme TRACKS, while PTEC's
-  // own site uses "Faculty" for its three academic units — labelling these
-  // "Faculty" states something about the institution that its own site
-  // contradicts. See docs/PTEC-ENTITY-MAPPING.md §3.
-  const tFilters = await getTranslations({ locale, namespace: "theses.appliedFilters" });
-  const appliedFilters: AppliedFilter[] = [
-    params.q ? { key: "q", label: tFilters("search"), value: params.q } : null,
-    params.program
-      ? {
-          key: "program",
-          label: tFilters("program"),
-          value: programNames.get(params.program) ?? params.program,
-        }
-      : null,
-    params.faculty
-      ? {
-          key: "faculty",
-          label: tFilters("faculty"),
-          value: facultyNames.get(params.faculty) ?? params.faculty,
-        }
-      : null,
-    params.cohort
-      ? {
-          key: "cohort",
-          label: tFilters("cohort"),
-          // The cohorts table carries a display label (often Khmer, e.g.
-          // "ជំនាន់ទី៣ បឋម"); the chip shows the same string the facet rail
-          // does, so the two never name the same filter differently.
-          value:
-            visibleCohorts.find((c) => String(c.number) === params.cohort)?.label ??
-            params.cohort,
-        }
-      : null,
-    params.year ? { key: "year", label: tFilters("year"), value: params.year } : null,
-    params.author ? { key: "author", label: tFilters("author"), value: params.author } : null,
-    params.advisor ? { key: "advisor", label: tFilters("advisor"), value: params.advisor } : null,
-    params.keyword ? { key: "keyword", label: tFilters("keyword"), value: params.keyword } : null,
-  ].filter((f): f is AppliedFilter => f != null);
-
-  // Locale-aware CollectionPage + ItemList — schema URL matches the page's
-  // canonical URL for this locale, item URLs are locale-correct, and positions
-  // are absolute across pagination. Only for the clean (indexable) listing.
-  const isCleanListing = !hasFilters && !params.sort && !params.view && !params.size;
-  const collectionSchema = isCleanListing
-    ? thesesCollectionJsonLd({
+  // Locale-aware CollectionPage + ItemList, only for the clean (indexable) listing.
+  const collectionSchema = isVariant(params)
+    ? null
+    : thesesCollectionJsonLd({
         org: await getOrgIdentity(),
         locale,
         page,
         pageSize,
         total,
-        name: tTheses("collectionName"),
-        description: tTheses("collectionDescription"),
-        theses: pagedReports.map((r) => ({
-          slug: r.slug ?? r.id,
-          title: r.title,
-          authors: r.author_names
-            ? citationNames(String(r.author_names))
-            : [],
-          year: getYear(r),
-          program: programNames.get(r.program) ?? r.program ?? null,
+        name: t("collectionName"),
+        description: t("collectionDescription"),
+        theses: paged.map(({ report, authors, program }) => ({
+          slug: report.slug ?? report.id,
+          title: report.title,
+          authors,
+          year: getYear(report),
+          program: program && (programNames.get(program) ?? program),
         })),
-      })
-    : null;
+      });
 
-  return (
-    <ClientNavWrapper>
-      <PageJsonLd nodes={[collectionSchema ? collectionSchema : null]} />
-      <div className="min-h-screen bg-bg-app pb-16">
-        {/* Same container as the record page: a reader moving from a result to
-            the record should not see the page's measure change under them. */}
-        <div className="page-container">
-          <HeroSearch
-            institution={(await getOrgIdentity()).institutionName}
-            collectionLabel={collectionLabel}
-            quickChips={quickChips}
-            currentQ={params.q ?? ""}
-            currentProgram={params.program ?? ""}
-            currentFaculty={params.faculty ?? ""}
-            currentCohort={params.cohort ?? ""}
-            currentYear={params.year ?? ""}
-            currentAuthor={params.author ?? ""}
-            currentAdvisor={params.advisor ?? ""}
-            currentKeyword={params.keyword ?? ""}
-            cohorts={cohortFacetOptions}
-            years={uniqueYears}
-            authors={authors}
-            advisors={advisors}
-            keywords={keywords}
-          />
-          <HubIntro hub="theses" locale={locale} show={!hasFilters && page === 1} className="mb-6" />
-          <ThesisBrowseLinks locale={locale} show={!hasFilters && page === 1} />
+  const pageParams: RawParams = {};
+  for (const [key, value] of listingParams(query)) pageParams[key] = [pageParams[key] ?? [], value].flat();
 
-          {/* Facet rail | results. The rail is a fixed 264px column so the
-              results measure stays constant as facet labels change length. */}
-          <div className="grid items-start gap-6 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8">
-            <ThesisSidebar
-              currentProgram={params.program ?? ""}
-              currentFaculty={params.faculty ?? ""}
-              currentCohort={params.cohort ?? ""}
-              currentYear={params.year ?? ""}
-              currentQ={params.q ?? ""}
-              currentView={params.view ?? ""}
-              currentAuthor={params.author ?? ""}
-              currentAdvisor={params.advisor ?? ""}
-              currentKeyword={params.keyword ?? ""}
-              visibleCohorts={visibleCohorts}
-              availableYears={uniqueYears}
-              programCounts={programCounts}
-              facultyCounts={facultyCounts}
-              cohortCounts={cohortCounts}
-              yearCounts={yearCounts}
-              authors={authors}
-              advisors={advisors}
-              keywords={keywords}
+  return shell(
+    <>
+      <PageJsonLd nodes={[collectionSchema]} />
+      <HubIntro hub="theses" locale={locale} show={!narrowed && page === 1} className="mt-6 !max-w-none" />
+      <FilteredListing
+        basePath={basePath}
+        params={listingParams(query)}
+        order={PARAM_ORDER}
+        groups={groups}
+        pickers={pickers}
+        total={total}
+        countLabel={countLabel}
+        appliedCount={appliedCount}
+        labels={{
+          filters: tList("filtersLabel"),
+          filterHeading: tList("filterHeading"),
+          applied: tList("activeFilters", { count: appliedCount }),
+          apply: tList("apply"),
+          showFewer: tList("showFewer"),
+          showResults: tList("showTheses", { count: total }),
+          pickers: tList("pickersHeading"),
+          results: t("resultsHeading"),
+          sortBy: tList("sortBy"),
+          sortSearchLabel: tList("selectSearchLabel", { label: tList("sortBy") }),
+          selectSearch: tList("selectSearch"),
+          selectNone: tList("selectNone"),
+        }}
+        sort={sort}
+        sortOptions={
+          total > 1 ? (Object.keys(SORTERS) as SortKey[]).map((value) => ({ value, label: tList(`sort.${value}`) })) : []
+        }
+      >
+        {applied.length > 0 && (
+          <div className="border-b border-divider py-1.5">
+            <AppliedFilters
+              plain
+              filters={applied}
+              params={{}}
+              basePath={basePath}
+              heading={tList("filteredBy")}
+              clearAllLabel={tList("clearAll")}
+              clearHref={listingHref(basePath, clearFilters(query))}
+              removeLabel={(f) => tList("removeFilter", { label: f.label, value: f.value })}
             />
-
-            <div className="min-w-0">
-              {/* Chips first: what the list has been narrowed to, and how to
-                  widen it, before the list itself. */}
-              {appliedFilters.length > 0 && (
-                <div className="mb-4">
-                  <AppliedFilters
-                    filters={appliedFilters}
-                    params={params as Record<string, string | undefined>}
-                    basePath={basePath}
-                  />
-                </div>
-              )}
-
-              <ResultToolbar
-                countLabel={countLabel}
-                query={params.q}
-                params={params as Record<string, string | undefined>}
-                isGrid={isGrid}
-                sort={sort}
-                pageSize={pageSize}
-                pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
-                summaryLabel={t("summaryIndex")}
-                basePath={basePath}
-              />
-
-              <div className="mt-5">
-                {total === 0 ? (
-                  <EmptyState
-                    message={
-                      params.q
-                        ? tSearch("emptyQuery", { query: params.q })
-                        : hasFilters
-                          ? tSearch("emptyFilters")
-                          : tSearch("emptyAll")
-                    }
-                    showReset={hasFilters}
-                  />
-                ) : isGrid ? (
-                  <>
-                    {/* Card titles are h3s; keep the outline h1 → h2 → h3 */}
-                    <h2 className="sr-only">{tTheses("resultsHeading")}</h2>
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
-                      {pagedReports.map((report) => (
-                        <ThesisCard
-                          key={report.id}
-                          report={report}
-                          programLabel={programNames.get(report.program) ?? null}
-                          facultyLabel={facultyNames.get(report.faculty) ?? null}
-                        />
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <h2 className="sr-only">{tTheses("resultsHeading")}</h2>
-                    <div className="flex flex-col gap-4">
-                      {pagedReports.map((report) => (
-                        <ThesisListItem
-                          key={report.id}
-                          report={report}
-                          programLabel={programNames.get(report.program) ?? null}
-                          facultyLabel={facultyNames.get(report.faculty) ?? null}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {total > 0 && (
-                <div className="mt-6">
-                  <Pagination
-                    currentPage={page}
-                    totalPages={totalPages}
-                    totalItems={total}
-                    pageSize={pageSize}
-                    searchParams={params as Record<string, string | undefined>}
-                    basePath={basePath}
-                  />
-                </div>
-              )}
-
-              {/* A young collection says so, once, at the foot of an unfiltered
-                  list — and offers the one thing a reader can do about it. Not
-                  an empty state: there ARE results above it. */}
-              {total > 0 && total < 5 && !hasFilters && !params.q && (
-                <div className="mt-6 flex flex-col items-start gap-3 rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-text-heading">
-                      {tTheses("growingTitle")}
-                    </p>
-                    <p className="mt-1 max-w-[62ch] text-[13.5px] leading-[1.6] text-text-muted">
-                      {tTheses("growingNote")}
-                    </p>
-                    {/* Where the rest of the library is (SEO Phase 3.8). */}
-                    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
-                      {([["/books", "eBooks"], ["/journals", "journals"], ["/paths", "learningPaths"]] as const).map(([href, key]) => (
-                        <Link key={href} href={href} className="focus-field rounded-sm text-brand hover:underline">
-                          {t(key)}
-                        </Link>
-                      ))}
-                    </p>
-                  </div>
-                  <Link
-                    href="/contact"
-                    className="inline-flex h-[38px] shrink-0 items-center rounded-xl border border-divider px-4 text-[13px] font-semibold text-text-body transition-colors duration-150 hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
-                  >
-                    {tTheses("growingCta")}
-                  </Link>
-                </div>
-              )}
-            </div>
           </div>
-        </div>
-      </div>
-    </ClientNavWrapper>
+        )}
+        {total === 0 ? (
+          // The count line above already says that nothing was found.
+          <Notice
+            body={query.q ? tList("emptyQuery", { query: query.q }) : narrowed ? tList("emptyFilters") : tList("emptyAll")}
+          >
+            {narrowed && (
+              <Link href="/theses" className={BUTTON_SECONDARY}>
+                {tList("showEvery")}
+              </Link>
+            )}
+            <Link
+              href="/contact"
+              className="focus-field inline-flex min-h-11 items-center rounded-sm font-semibold text-brand hover:underline"
+            >
+              {tList("askLibrarian")}
+            </Link>
+          </Notice>
+        ) : (
+          <ol>
+            {paged.map((row) => (
+              <ThesisRow
+                key={row.report.id}
+                row={row}
+                programLabel={row.program && (programNames.get(row.program) ?? null)}
+                facultyLabel={facultyOf(row)}
+              />
+            ))}
+          </ol>
+        )}
+        {total > 0 && (
+          <Pagination
+            largeTargets
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={total}
+            pageSize={pageSize}
+            searchParams={pageParams}
+            basePath={basePath}
+          />
+        )}
+        <ListingFoot />
+      </FilteredListing>
+    </>,
+  );
+}
+
+/** Nothing to list: what happened, and the way on. */
+function Notice({ title, body, children }: { title?: string; body: string; children: React.ReactNode }) {
+  return (
+    <div className="py-10 text-[16px] leading-[1.6] text-text-body lg:py-12 [&:lang(km)]:leading-[1.75]">
+      {title && (
+        <h2 className="mb-1.5 font-record text-[21px] font-semibold leading-[1.35] text-text-heading [&:lang(km)]:leading-[1.7]">
+          {title}
+        </h2>
+      )}
+      <p className="break-words">{body}</p>
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">{children}</div>
+    </div>
   );
 }

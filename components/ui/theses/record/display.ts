@@ -24,6 +24,17 @@ export function localizeCount(value: number, locale: string): number | string {
 }
 
 /**
+ * "Cohort 12". The admin form stores a cohort as its number; older rows carry
+ * a label that already says so ("Cohort 2023"), which must not become
+ * "Cohort Cohort 2023".
+ */
+export function cohortLabel(stored: unknown, locale: string, numbered: (number: string) => string): string | null {
+  const raw = stored == null ? "" : String(stored).trim();
+  if (!raw) return null;
+  return /^[0-9\u17E0-\u17E9]+$/.test(raw) ? numbered(localizeDigits(raw, locale)) : raw;
+}
+
+/**
  * A contents entry of a collected volume reads "Report title — FAMILY Given,
  * FAMILY Given". Split there so the title and its authors can be set apart.
  * Only a tail that looks like PTEC's own name style (an upper-case family name

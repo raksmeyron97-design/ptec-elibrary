@@ -59,7 +59,10 @@ export function parseListingQuery(params: RawParams): ListingQuery {
   };
 }
 
-/** The query as URL parameters, in one fixed order. The page number is never kept: a changed list starts at page 1. */
+/** Every parameter of the listing, in the order an address writes them. */
+export const PARAM_ORDER: readonly string[] = ["q", "keyword", "subject", "language", "ptec", ...FACETS, "sort", "size"];
+
+/** The query as URL parameters, in that order. The page number is never kept: a changed list starts at page 1. */
 export function listingParams(query: ListingQuery): [string, string][] {
   const out: [string, string][] = [];
   const add = (key: string, value: string) => value && out.push([key, value]);

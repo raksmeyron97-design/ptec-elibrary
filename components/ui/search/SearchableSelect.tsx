@@ -173,15 +173,6 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
     option.label.toLowerCase().includes(search.toLowerCase())
   );
 
-  // Typing narrows the list, so an index into the previous list now points at
-  // a different option — or at nothing. Reset rather than carry it over.
-  // Deliberately NOT keyed on `isOpen` too: opening with ArrowDown sets the
-  // cursor to the first option, and an open-keyed reset would run afterwards
-  // and clear it, which is the whole behaviour that key exists to provide.
-  useEffect(() => {
-    setActiveIndex(-1);
-  }, [search]);
-
   // Keep the keyboard-focused option in view. Native <select> does this for
   // free; a scrollable <ul> does not, so arrowing past the fold would move an
   // invisible cursor. Indexed off `children` rather than by id: `useId`
@@ -323,7 +314,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
             : "flex h-11 w-full items-center justify-between rounded-lg border border-divider bg-bg-surface px-4 text-sm text-text-heading outline-none transition focus:border-brand focus:ring-2 focus:ring-focus-ring/30 disabled:bg-paper disabled:opacity-60"
         }
       >
-        <span className={selectedLabel ? (appearance === "text" ? undefined : "text-text-heading") : "text-text-muted"}>
+        <span className={selectedLabel ? (appearance === "text" ? undefined : "truncate leading-8 text-text-heading") : "text-text-muted"}>
           {selectedLabel || placeholder}
         </span>
         <Icon
@@ -370,7 +361,13 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                // The list changed, so the old index points at another option or
+                // at nothing. Reset here, not in an effect: an effect can run
+                // after a quick ArrowDown and take the cursor away again.
+                setActiveIndex(-1);
+              }}
               onKeyDown={handleSearchKeyDown}
               role="combobox"
               aria-expanded
