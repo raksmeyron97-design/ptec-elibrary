@@ -117,11 +117,11 @@ in October (0166) are unchanged.
 
 ## Planned, not built
 
-- **The national website API**, except the share switch (step B): A, fixing
-  `/api/oai` (it names PTEC as every article's publisher and leaves out volume,
-  issue, pages and ISSN) and allowing it in `robots.txt`; C, the JSON API at
-  `/api/v1`; D, reporting removed articles; E, the trial with the Ministry.
-  See `docs/journals-redesign/API-PLAN.md`.
+- **The rest of the national website API.** Built: A, the corrected `/api/oai`
+  feed (`docs/METADATA-EXPORTS.md`), and B, the share switch. Not built, and
+  waiting for the Ministry's answers: C, the JSON API at `/api/v1`; D,
+  reporting removed articles; E, the trial with the Ministry. See
+  `docs/journals-redesign/API-PLAN.md`.
 - **An issue section name of its own**, such as "Policy paper". Contents are
   grouped by the four article types in the database.
 - **Filtering `/journals` in the database.** The page reads every published

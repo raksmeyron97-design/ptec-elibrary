@@ -45,6 +45,15 @@ describe("app/robots.ts — one source of truth for the private-path policy", ()
     },
   );
 
+  it("opens the two public metadata feeds, to general crawlers only, and no other part of /api", () => {
+    const list = src.match(/publicApiPaths = \[([^\]]*)\]/)?.[1] ?? "";
+    expect([...list.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual(["/api/oai", "/api/export/"]);
+    expect(src.match(/publicApiPaths/g)).toHaveLength(2);
+    expect(src).toMatch(/userAgent: '\*',\s*allow: \['\/', \.\.\.publicApiPaths\],\s*disallow: privatePaths/);
+    // Reading a feed is not indexing it: every API answer still says noindex.
+    expect(PRIVATE_PATH_PREFIXES).toContain("/api");
+  });
+
   it("advertises no public library path that is also private", () => {
     // The allow-list for AI/search crawlers is hand-written on purpose (it is a
     // curation choice, not a policy), so it is the one place a private prefix

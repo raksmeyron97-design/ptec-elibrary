@@ -53,11 +53,33 @@ modified timestamp.
   anything unpublished. A record that is published but unverified is served
   on its landing page (with an “unverified” notice) but returns **404** from
   `/api/export/...` and never appears in feeds.
-- **OAI-PMH additionally** requires a public license
-  (`OAI_ALLOWED_LICENSES` / free-text check for publications) because
+- **OAI-PMH additionally** requires a public license for books and theses
+  (`OAI_ALLOWED_LICENSES`), and for journal articles the same answer as the
+  Download button (`isHarvestable()` → `resolveDownloadAccess()`), because
   harvesting implies redistribution; the `/api/export` feeds carry metadata
   only — the same facts the public landing pages serve — with the license
   exported as `dc:rights` for the consumer to evaluate.
+
+## Journal articles in the OAI feed
+
+`lib/oai/article.ts` (pure, tested) decides what is said; the shape follows OJS.
+
+| Element | Holds |
+|---|---|
+| `dc:title`, `dc:description` | The main text, then the Khmer one with `xml:lang="km"` |
+| `dc:publisher` | The article's publisher, else its journal's. Left out when a journal article names neither; the college only for work outside a journal |
+| `dc:source` | `Journal; Vol. 7 No. 2 (2025); 114-139`, then each valid ISSN on its own |
+| `dc:identifier` | The article page, then the DOI as a full link |
+| `dc:date` | The article's own date, never the day the library added it |
+| `dc:rights` | Licence name and address, the copyright line, and `info:eu-repo/semantics/openAccess` only for a recognised open licence |
+
+- A record's datestamp moves with its journal's, because it repeats the
+  journal's publisher and ISSNs. Facts of an unpublished journal are not used.
+- No author email and no PDF address is sent.
+- The feed does not report removed articles (`deletedRecord` is `no`); a
+  harvester drops them at its next full harvest.
+- `robots.txt` lets general crawlers read `/api/oai` and `/api/export/`. The
+  rest of `/api` stays closed, and every `/api` answer still says `noindex`.
 
 ## Operational properties
 
