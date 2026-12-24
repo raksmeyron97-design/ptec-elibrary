@@ -126,6 +126,8 @@
   --dash-chart-baseline:  #D3DAE5;
   --dash-chart-axis:      var(--dash-ink-3);
   --dash-chart-crosshair: #A8B6CE;
+  --dash-chart-previous:  #7F8DAF;
+  --dash-chart-bar:       #B4C4EE;   /* every bar but the best one */
 
   /* ── Radius scale ── */
   /* ── Type scale — six text steps, three numeral steps ────────────────
@@ -193,241 +195,7 @@
   --dash-z-overlay: 100;
 }
 
-/* ── Dashboard navigation bar (sticky) ────────────────────────────────────
-   One slim row: view tabs on the left, period / compare / filters / utilities
-   on the right.
-
-   `top` is NEGATIVE on purpose. Sticky offsets resolve against the scroll
-   container's CONTENT box, and <main> (`.adm-main`, app/admin-shell.css)
-   pads its content by 24px. With `top: 0` the bar pinned 24px below the top of
-   the scroll area and every card scrolled visibly through the gap above it.
-   Change one and you must change the other.
-
-   At rest the bar is part of the page (page ground, a hairline under it). Only
-   once it is pinned — `data-stuck`, set from an IntersectionObserver sentinel
-   — does it take the card surface and a soft shadow, so it reads as a layer
-   exactly when it is one. */
-.dash-navbar {
-  --dash-main-pad-y: 24px;
-  position: sticky;
-  top: calc(-1 * var(--dash-main-pad-y));
-  z-index: var(--dash-z-sticky);
-  background: var(--dash-bg);
-  border-bottom: 1px solid var(--dash-line);
-  transition: box-shadow .2s ease;
-}
-/* Same ground as the page, pinned or not: the bar spans the content column
-   only (the shell's `overflow-x: clip` trims any bleed), so a white "pinned"
-   surface would end in a visible edge beside the tabs. A soft shadow under
-   the hairline is what says "content passes beneath". */
-.dash-navbar[data-stuck] {
-  box-shadow: 0 10px 14px -14px rgba(11, 21, 48, .45);
-}
-.dash-navbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 16px;
-}
-@media (min-width: 768px) { .dash-navbar-row { flex-wrap: nowrap; } }
-
-/* The tab rail scrolls sideways when the column is too narrow — with a fade at
-   each edge, so a tab cut off by the edge LOOKS cut off rather than absent. */
-.dash-navtabs {
-  --fade-start: 0px;
-  --fade-end: 0px;
-  flex: 1 1 100%;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
-          mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
-}
-/* A fade only on an edge that actually has tabs beyond it, so the first tab
-   is never faded while the rail is scrolled to its start. */
-.dash-navtabs[data-more-start] { --fade-start: 24px; }
-.dash-navtabs[data-more-end]   { --fade-end: 32px; }
-.dash-navtabs::-webkit-scrollbar { display: none; }
-@media (min-width: 768px) { .dash-navtabs { flex-basis: auto; } }
-
-.dash-navtab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 48px;
-  padding-inline: 12px;
-  font-size: var(--dash-t-lg);
-  line-height: var(--dash-lh-lg);
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--dash-ink-3);
-  border-radius: var(--dash-r-sm) var(--dash-r-sm) 0 0;
-  transition: color .15s ease;
-}
-.dash-navtab:hover { color: var(--dash-ink); }
-.dash-navtab[aria-current="page"] { color: var(--dash-ink); }
-.dash-navtab:focus-visible { outline: 2px solid var(--dash-blue); outline-offset: -4px; }
-/* The first tab's TEXT lines up with the cards' left edge below it; the
-   underline measures the label, not the hit area, so this costs nothing. */
-li:first-child > .dash-navtab { padding-inline-start: 0; }
-
-/* The single moving underline. It sits ON the bar's hairline (bottom: -1px)
-   so the active tab and the rule beneath it are one line. No transition until
-   the first measurement has landed, so it never sweeps in from the left edge
-   on page load. */
-.dash-navtab-ink {
-  position: absolute;
-  inset-inline-start: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--dash-blue);
-  pointer-events: none;
-}
-.dash-navtab-ink[data-ready] {
-  transition: transform .32s cubic-bezier(.2, .8, .2, 1), width .32s cubic-bezier(.2, .8, .2, 1);
-}
-
-.dash-navbar-tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  padding-block: 6px;
-  margin-inline-start: auto;
-}
-
-/* Bar controls: quiet until hovered, one height (32px), one radius. */
-.dash-navbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding-inline: 10px;
-  border-radius: var(--dash-r-sm);
-  font-size: var(--dash-t-sm);
-  line-height: var(--dash-lh-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--dash-ink-2);
-  cursor: pointer;
-  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
-}
-.dash-navbtn:hover { background: color-mix(in srgb, var(--dash-ink) 5%, transparent); color: var(--dash-ink); }
-.dash-navbtn[data-active] { color: var(--dash-blue); }
-.dash-navbtn[aria-expanded="true"] { background: color-mix(in srgb, var(--dash-blue) 8%, transparent); color: var(--dash-blue); }
-/* The period button is a FIELD — it holds a value — so it is outlined. */
-.dash-navbtn--field {
-  background: var(--dash-surface);
-  box-shadow: inset 0 0 0 1px var(--dash-line);
-  color: var(--dash-ink);
-}
-.dash-navbtn--field:hover { background: var(--dash-surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dash-blue) 35%, var(--dash-line)); }
-.dash-navbtn--icon { width: 32px; padding: 0; justify-content: center; }
-/* A pressed toggle (chart table, compare metrics). The compare SWITCH says
-   its state with the switch itself, so it stays untinted. */
-.dash-navbtn[aria-pressed="true"]:not(.dash-navbtn--toggle) {
-  background: color-mix(in srgb, var(--dash-blue) 8%, transparent);
-  color: var(--dash-blue);
-}
-
-/* Compare: a small switch, because it is an on/off state, not an action. */
-.dash-switch {
-  position: relative;
-  flex: none;
-  width: 26px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--dash-ink-decorative);
-  transition: background-color .18s ease;
-}
-.dash-switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  inset-inline-start: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(11, 21, 48, .3);
-  transition: transform .18s cubic-bezier(.2, .8, .2, 1);
-}
-[aria-pressed="true"] > .dash-switch { background: var(--dash-blue); }
-[aria-pressed="true"] > .dash-switch::after { transform: translateX(10px); }
-[dir="rtl"] [aria-pressed="true"] > .dash-switch::after { transform: translateX(-10px); }
-
 /* Popover under the bar's right edge (period, filters). */
-.dash-navpop {
-  position: absolute;
-  top: calc(100% + 6px);
-  inset-inline-end: 12px;
-  z-index: var(--dash-z-popover);
-  max-width: calc(100vw - 2rem);
-  padding: 14px;
-  border-radius: var(--dash-r-md);
-  border: 1px solid var(--dash-line);
-  background: var(--dash-surface);
-  box-shadow: 0 16px 40px -16px rgba(11, 21, 48, .35), 0 2px 6px rgba(11, 21, 48, .06);
-  animation: dash-pop-in .14s cubic-bezier(.2, .8, .2, 1) backwards;
-}
-@keyframes dash-pop-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: none; }
-}
-@media (max-width: 639px) {
-  /* Bottom sheet on phones: reachable with a thumb, never a cramped popover. */
-  .dash-navpop {
-    position: fixed;
-    inset: auto 0 0 0;
-    z-index: var(--dash-z-overlay);
-    width: auto !important;
-    max-width: none;
-    border-radius: var(--dash-r-lg) var(--dash-r-lg) 0 0;
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-    max-height: 75vh;
-    overflow-y: auto;
-  }
-}
-
-/* A choice in a short list (period presets). */
-.dash-choice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  height: 36px;
-  padding-inline: 12px;
-  border-radius: var(--dash-r-sm);
-  border: 1px solid var(--dash-line);
-  background: var(--dash-surface);
-  font-size: var(--dash-t-md);
-  font-weight: 600;
-  color: var(--dash-ink-2);
-  cursor: pointer;
-  transition: border-color .15s ease, background-color .15s ease, color .15s ease;
-}
-.dash-choice:hover { border-color: color-mix(in srgb, var(--dash-blue) 35%, var(--dash-line)); color: var(--dash-ink); }
-.dash-choice[aria-pressed="true"] {
-  border-color: var(--dash-blue);
-  background: color-mix(in srgb, var(--dash-blue) 6%, #fff);
-  color: var(--dash-blue);
-}
-
-/* Keyboard focus must never land underneath the bar. Scoped with :has() so
-   only the dashboard's scroll container gets the offset. */
-main:has(.dash-navbar) { scroll-padding-top: 72px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .dash-navbar,
-  .dash-navtab,
-  .dash-navbtn,
-  .dash-switch,
-  .dash-switch::after,
-  .dash-choice,
-  .dash-navtab-ink[data-ready] { transition: none; }
-  .dash-navpop { animation-duration: .01ms; }
-}
 
 /* ── Level 1: the page surface ────────────────────────────────────────────
    Flat, and the same ground every other admin page renders on.
@@ -459,10 +227,6 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
   border-radius: var(--dash-r-md);
   border: 1px solid var(--dash-line);
   box-shadow: none;
-}
-.dash-card--emphasis {
-  border-color: color-mix(in srgb, var(--dash-blue) 22%, transparent);
-  box-shadow: var(--dash-elev-2);
 }
 /* Interactive / drill-down cards lift on hover (Level 3). */
 .dash-card--interactive {
@@ -505,38 +269,13 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
    One geometry, two inks: `.dash-label` is the neutral form, `.dash-eyebrow`
    the gold-ink form that names a section. Both sit at the 11px floor and win
    attention on weight, case and colour rather than on being small. */
-.dash-label,
 .dash-eyebrow {
   font-size: var(--dash-t-xs);
   line-height: var(--dash-lh-xs);
   letter-spacing: .07em;
   text-transform: uppercase;
 }
-.dash-label   { font-weight: 600; color: var(--dash-ink-3); }
 .dash-eyebrow { font-weight: 700; color: var(--dash-gold-ink); }
-
-/* ── Wrapping translated prose ────────────────────────────────────────────
-   Anything that can wrap AND can be Khmer needs the 1.7 leading the
-   truncation rules below document; a hand-set `leading-4` on 10.5px text is
-   1.52 and shaves the diacritics. Use this instead of a fixed leading for
-   hints, notes, disclaimers and methodology lines. */
-.dash-prose {
-  font-size: var(--dash-t-sm);
-  line-height: 1.7;
-  color: var(--dash-ink-3);
-}
-
-/* …and the same prose one step darker, for a tinted row rather than a card.
-
-   The text ramp above is AA-checked against `--dash-surface` (white). On
-   `--ptec-paper` the tertiary step no longer clears it: #64748B on #F3F4F6
-   measures 4.32:1, under the 4.5:1 floor for 12px text, which is what axe
-   caught on the System tab's backup hint. #475569 measures ~7:1 there.
-
-   This has to be a class here rather than a Tailwind `text-[...]` utility:
-   `.dash-prose` is unlayered, so it beats anything in `@layer utilities`
-   whatever its specificity. */
-.dash-prose--on-paper { color: var(--dash-ink-2); }
 
 /* ── Numerals: the choice is named, not remembered ────────────────────────
    MetricCard documented the rule ("equal-width digits are for columns that
@@ -544,7 +283,6 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
    components did the opposite. Display figures are proportional, columns and
    comparison lines are tabular. */
 .dash-num-display { font-variant-numeric: proportional-nums; letter-spacing: -.01em; }
-.dash-num         { font-variant-numeric: tabular-nums; }
 
 /* ── Khmer-safe single-line truncation ────────────────────────────────────
    Use instead of Tailwind's `truncate` anywhere the text can be Khmer.
@@ -562,14 +300,12 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
 
    1.7 body / 1.4 heading mirrors the `.khmer` pair in globals.css and clears
    the brief's 1.6 floor for running text. */
-.dash-truncate,
-.dash-truncate-head {
+.dash-truncate {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .dash-truncate { line-height: 1.7; }
-.dash-truncate-head { line-height: 1.4; }
 
 /* ── Segmented control (toolbar range + chart metric + query views) ── */
 .dash-seg {
@@ -668,13 +404,11 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
   transition: color .15s ease, background .15s ease;
 }
 .dash-tab:hover { color: var(--dash-ink); background: color-mix(in srgb, var(--dash-blue) 5%, transparent); }
-.dash-tab .dash-tab-ico { opacity: .7; transition: opacity .15s ease; }
 /* No font-weight change on the active tab: bolding one item in a horizontal
    row widens it and re-flows every tab to its right, so the target a user is
    about to click moves under the cursor. Ink, the indicator and aria-current
    carry the state. */
 .dash-tab[aria-current="page"] { color: var(--dash-blue); }
-.dash-tab[aria-current="page"] .dash-tab-ico { opacity: 1; }
 .dash-tab[aria-current="page"]::after {   /* gold indicator */
   content: "";
   position: absolute;
@@ -830,38 +564,6 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
 @keyframes dash-fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes dash-slide-in { from { transform: translateX(4%); opacity: .6 } to { transform: none; opacity: 1 } }
 
-/* ── Needs-attention row + pathway step ─────────────────────────────────── */
-/* A row of the attention TABLE: the list's dividers separate rows, so the
-   row itself carries no border — only a hover wash. */
-.dash-attention-row { background: #fff; transition: background .15s ease; }
-.dash-attention-row:hover { background: color-mix(in srgb, var(--dash-blue) 3%, #fff); }
-/* A pathway group: one hairline box, no tinted fill, no coloured rail — the
-   rates inside are the content, the box only groups them. */
-.dash-pathway {
-  border-radius: var(--dash-r-md);
-  border: 1px solid var(--dash-line);
-  background: var(--dash-surface);
-}
-.dash-pathway-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--dash-t-sm);
-  line-height: var(--dash-lh-sm);
-  font-weight: 600;
-  color: var(--dash-ink-2);
-}
-.dash-pathway-title svg { color: var(--dash-ink-3); }
-.dash-pathway-step {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-radius: var(--dash-r-md);
-  border: 1px solid color-mix(in srgb, var(--ptec-divider) 60%, transparent);
-  background: color-mix(in srgb, var(--ptec-paper) 55%, #fff);
-  padding: 8px 10px;
-}
-
 /* ══ Status layer — ONE vocabulary for "what state is this in?" ══════════
    The dashboard ran three unreconciled status families at once: raw Tailwind
    palette weights (`bg-emerald-50 text-emerald-800 ring-emerald-200` in
@@ -931,32 +633,7 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
   color: var(--dash-status-fg, var(--dash-ink-2));
   box-shadow: inset 0 0 0 1px var(--dash-status-line, var(--dash-line));
 }
-.dash-dot {
-  display: inline-block;
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--dash-status-mark, var(--dash-ink-3));
-}
 .dash-mark { color: var(--dash-status-mark, var(--dash-ink-3)); }
-
-/* ── Severity rails (Action Center) ──────────────────────────────────── */
-.dash-sev { position: relative; border-radius: var(--dash-r-md); }
-.dash-sev::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block: 8px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--dash-sev-color, transparent);
-}
-.dash-sev--ok       { --dash-sev-color: var(--ptec-success); }
-.dash-sev--critical { --dash-sev-color: var(--ptec-danger); }
-.dash-sev--warning  { --dash-sev-color: var(--ptec-warning); }
-.dash-sev--pending  { --dash-sev-color: var(--ptec-info); }
-.dash-sev--info     { --dash-sev-color: var(--dash-ink-decorative); }
 
 /* ── Insight surface: warm gold / ivory — distinct from red/amber alerts ─ */
 /* A plain card, like every other panel on the Overview.
@@ -971,58 +648,11 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
 
    Gold survives where it is a mark rather than a field: the icon tile and the
    eyebrow. The severity edge below still carries meaning. */
-.dash-insight-panel {
-  border-radius: var(--dash-r-lg);
-  border: 1px solid var(--dash-hairline);
-  background: var(--dash-surface);
-  box-shadow: var(--dash-elev-1);
-}
 .dash-insight {
   border-radius: var(--dash-r-md);
   background: var(--dash-well);
   border: 1px solid var(--dash-line);
 }
-
-/* ── Activity timeline ────────────────────────────────────────────────────
-   One rail + one dot per entry, drawn entirely from the <li> so the markup
-   stays a plain <ol> (no wrapper divs, no per-item card). The rail is a
-   segment on each row rather than one line on the list, which is what lets
-   the first and last rows clip it to the dot instead of letting it dangle
-   past the ends of the list. */
-.dash-timeline > li {
-  position: relative;
-  padding-inline-start: 22px;
-}
-.dash-timeline > li::before {          /* rail segment */
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 4px;
-  width: 2px;
-  background: var(--dash-line);
-}
-.dash-timeline > li:first-child::before { inset-block-start: 10px; }
-.dash-timeline > li:last-child::before  { inset-block-end: calc(100% - 12px); }
-.dash-timeline > li::after {           /* dot, centred on the rail */
-  content: "";
-  position: absolute;
-  inset-block-start: 8px;
-  inset-inline-start: 1px;
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: var(--dash-timeline-dot, var(--dash-blue));
-  /* Ring in the card colour so the dot reads as sitting on top of the rail. */
-  box-shadow: 0 0 0 2px var(--dash-surface);
-}
-/* A full-width activity panel flows its entries into two columns rather than
-   leaving a single narrow list against an empty right half. */
-@container (min-width: 760px) {
-  .dash-timeline--flow { columns: 2; column-gap: 40px; }
-  .dash-timeline--flow > li { break-inside: avoid; }
-}
-/* Entries touching personal data are marked on the rail as well as inline. */
-.dash-timeline > li[data-sensitive="true"] { --dash-timeline-dot: var(--ptec-warning); }
 
 /* ── Data tables: faint navy header, quiet zebra, clear hover ────────── */
 .dash-thead th {
@@ -1030,53 +660,12 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
   color: color-mix(in srgb, var(--dash-ink) 62%, transparent);
   border-block: 1px solid color-mix(in srgb, var(--dash-blue) 10%, var(--ptec-divider));
 }
-.dash-row { transition: background .13s ease; }
-.dash-row:hover { background: color-mix(in srgb, var(--dash-blue) 4%, transparent); }
-
-/* ── Zone reveal ──────────────────────────────────────────────────────────
-   ONE short fade for the whole zone, not a per-child staircase.
-
-   It used to stage each child by index up to 350ms. That reads well the first
-   time and badly the two-hundredth: the page is `force-dynamic` and every
-   range toggle, filter change and tab switch remounts these zones, so a tool
-   used all day spent up to 450ms per interaction re-introducing content the
-   reader was already looking at. A single 180ms fade still covers the streamed
-   hand-off from the skeleton without dramatising it.
-
-   Two properties here are load-bearing, not stylistic — both record fixed
-   regressions:
-
-   OPACITY ONLY, never transform. A transformed element becomes the containing
-   block for any `position: fixed` descendant. ExecutivePulse is a direct child
-   and mounts MetricDetailsDrawer, whose scrim is `position: fixed; inset: 0` —
-   a rise animation anchored that full-screen overlay to the card instead of
-   the viewport for anyone who opened it inside the animation window.
-
-   `backwards`, never `both`. `both` = backwards + FORWARDS, and a
-   forwards-filling animation stays "in effect" permanently once it has run. An
-   element with an opacity animation in effect gets a STACKING CONTEXT, so each
-   zone kept one forever, which confined `position: fixed` descendants to the
-   zone: the metric details drawer painted underneath the sticky control bar no
-   matter how large its z-index grew. `backwards` fills only during the delay,
-   so the effect ends with the animation. Visually identical either way — the
-   `to` value is the resting value. */
-@keyframes dash-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-.dash-stagger {
-  animation: dash-fade-in .18s cubic-bezier(.4, 0, .2, 1) backwards;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .dash-card--interactive,
   .dash-tab,
   .dash-seg-btn { transition: none; }
   .dash-card--interactive:hover { transform: none; }
-  /* Collapse the animation rather than removing it: `animation: none` would
-     also drop the `backwards` fill, and with it the guarantee that the element
-     is never painted mid-fade. Duration ~0 reaches opacity 1 immediately. */
-  .dash-stagger { animation-duration: .01ms; }
 }
 
 /* ── Manage E-books: table + command bar ───────────────────────────────────
@@ -1346,44 +935,6 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
   .upl-done-mark::after { animation: none; opacity: 0; }
 }
 
-/* ══ Overview · library layer (2026-09 redesign) ══════════════════════════
-   The Overview now opens the way a library reads its own ledger: what it
-   holds (the collection strip — stock, not traffic, so it ignores the date
-   range), then what readers did in the period (KPI cards), then the panels a
-   librarian acts on. Everything below reads the same --dash-* ramps and the
-   validated --ptec-series-* palette; no new hue is introduced. */
-
-/* One panel header for every Overview panel: title block, optional action,
-   and a hairline that separates the header from the data. */
-.dash-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--dash-line-subtle);
-}
-.dash-panel-body { padding: 16px 20px 20px; }
-
-/* Action in a panel header ("Add book", "Open requests"): a quiet text
-   button that only shows its surface on hover — the panel already has an
-   edge, and a second outlined box inside its header was one shape too many. */
-.dash-head-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: var(--dash-r-sm);
-  color: var(--dash-blue);
-  font-size: var(--dash-t-md);
-  line-height: var(--dash-lh-md);
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color .15s ease;
-}
-.dash-head-action:hover { background: color-mix(in srgb, var(--dash-blue) 6%, transparent); }
-
 /* Status chips (record state: Published, Waiting, …). A soft tinted label —
    no outline ring and no full pill — so a list of rows does not become a
    column of bordered capsules. */
@@ -1396,103 +947,6 @@ main:has(.dash-navbar) { scroll-padding-top: 72px; }
 }
 a.dash-chip:hover { text-decoration: underline; }
 button.dash-chip:not(:disabled):hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dash-status-fg, var(--dash-blue)) 35%, transparent); }
-/* The pressed filter chip: brand fill, whatever its severity colour. */
-.dash-chip--active {
-  background: var(--dash-blue);
-  color: #fff;
-  box-shadow: none;
-}
-
-/* ── Header meta line: date · status · attention · updated ───────────────
-   Inline facts separated by a hairline dot drawn in CSS, so the separator is
-   never read aloud and never wraps onto a line of its own. */
-.dash-metaitem {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.dash-metaline > * + * { position: relative; }
-.dash-metaline > * + *::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  inset-inline-start: -8.5px;
-  width: 3px;
-  height: 3px;
-  margin-top: -1.5px;
-  border-radius: 99px;
-  background: var(--dash-ink-decorative);
-}
-
-/* ── Section heading (Collection, the period) ──────────────────────────────
-   A heading and a muted hint on one baseline. Replaces the gold uppercase
-   eyebrow, which put a third type treatment (tracked caps, in gold) between
-   the page heading and the panel headings for no gain in hierarchy. */
-.dash-section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 10px;
-  row-gap: 2px;
-}
-.dash-section-head > h2 {
-  font-size: var(--dash-t-lg);
-  line-height: var(--dash-lh-lg);
-  font-weight: 700;
-  color: var(--dash-ink);
-}
-.dash-section-head > p {
-  font-size: var(--dash-t-sm);
-  line-height: var(--dash-lh-sm);
-  color: var(--dash-ink-3);
-}
-
-/* ── Collection strip ──────────────────────────────────────────────────────
-   One card; cells divided by 1px hairlines. The dividers are the GRID GAP
-   showing the list's line-coloured background, so they stay correct however
-   the cells wrap (2, 3 or 6 per row) — a per-cell border cannot know which
-   cell ends a row. */
-.dash-stats {
-  gap: 1px;
-  overflow: hidden;
-  border-radius: var(--dash-r-md);
-  border: 1px solid var(--dash-line);
-  background: var(--dash-line);
-}
-.dash-stats > li { background: var(--dash-surface); }
-.dash-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  height: 100%;
-  padding: 14px 16px;
-  min-width: 0;
-  transition: background-color .15s ease;
-}
-a.dash-stat:hover { background: color-mix(in srgb, var(--dash-blue) 3%, #fff); }
-a.dash-stat:focus-visible { outline-offset: -3px; }
-.dash-stat-label {
-  font-size: var(--dash-t-sm);
-  font-weight: 600;
-  color: var(--dash-ink-3);
-}
-.dash-stat-value {
-  font-size: var(--dash-t-num-sm);
-  line-height: 28px;
-  font-weight: 700;
-  letter-spacing: -.01em;
-  font-variant-numeric: tabular-nums;
-  color: var(--dash-ink);
-}
-.dash-stat-go {
-  color: var(--dash-ink-decorative);
-  opacity: 0;
-  transform: translateX(-2px);
-  transition: opacity .15s ease, transform .15s ease, color .15s ease;
-}
-a.dash-stat:hover .dash-stat-go,
-a.dash-stat:focus-visible .dash-stat-go { opacity: 1; transform: none; color: var(--dash-blue); }
-@media (hover: none) { .dash-stat-go { opacity: 1; transform: none; } }
 
 /* ── KPI card (selectable): name, figure, comparison, sparkline ─────────
    The metric's identity is ONE mark — a dot in its series colour — plus the
@@ -1519,231 +973,6 @@ a.dash-stat:focus-visible .dash-stat-go { opacity: 1; transform: none; color: va
   border-color: var(--dash-kpi-accent, var(--dash-blue));
   box-shadow: 0 0 0 1px var(--dash-kpi-accent, var(--dash-blue));
 }
-
-/* ── Book covers (recently added, shelf) ───────────────────────────────── */
-.dash-cover {
-  position: relative;
-  overflow: hidden;
-  flex-shrink: 0;
-  border-radius: 3px 6px 6px 3px;
-  background: var(--dash-well);
-  box-shadow: inset 3px 0 0 rgb(0 0 0 / .14), 0 6px 12px -8px rgba(11, 21, 48, .55);
-}
-.dash-cover > img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dash-cover--thumb { width: 34px; height: 48px; }
-.dash-cover--shelf { width: 100%; aspect-ratio: 2 / 3; border-radius: 4px 8px 8px 4px; }
-.dash-shelf-rank {
-  position: absolute;
-  top: 8px;
-  inset-inline-end: 8px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  background: var(--dash-gold);
-  color: var(--dash-ink);            /* 8.9:1 on the gold */
-  font-size: var(--dash-t-sm);
-  font-weight: 800;
-  box-shadow: 0 2px 6px rgba(11, 21, 48, .35);
-}
-.dash-shelf-item:hover .dash-cover--shelf { box-shadow: inset 3px 0 0 rgb(0 0 0 / .14), 0 14px 22px -12px rgba(11, 21, 48, .6); }
-
-/* ── Publishing calendar (a real <table>: cells stay table-cells) ───────── */
-.dash-cal-dow {
-  padding-bottom: 6px;
-  font-size: var(--dash-t-xs);
-  line-height: var(--dash-lh-xs);
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--dash-ink-3);
-}
-.dash-cal-day {
-  padding: 3px 0;
-  text-align: center;
-  vertical-align: top;
-}
-.dash-cal-num {
-  display: grid;
-  place-items: center;
-  margin-inline: auto;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  font-size: var(--dash-t-md);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--dash-ink);
-}
-.dash-cal-day[data-out] .dash-cal-num { color: var(--dash-ink-3); font-weight: 400; }
-.dash-cal-day[data-scheduled] .dash-cal-num { box-shadow: inset 0 0 0 2px var(--ptec-series-views); }
-.dash-cal-day[data-today] .dash-cal-num { background: var(--dash-blue); color: #fff; font-weight: 800; box-shadow: none; }
-/* Gold-INK, not gold: the dot is a non-text mark and needs 3:1 on white —
-   the brand gold is 1.9:1. */
-.dash-cal-dot { display: block; width: 6px; height: 6px; margin: 3px auto 0; border-radius: 99px; }
-.dash-cal-day[data-published] .dash-cal-dot { background: var(--dash-gold-ink); }
-.dash-cal-legend-dot { width: 8px; height: 8px; border-radius: 99px; flex-shrink: 0; }
-.dash-cal-date {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 42px;
-  height: 44px;
-  border-radius: 10px;
-  line-height: 1;
-  background: color-mix(in srgb, var(--dash-blue) 7%, #fff);
-  color: var(--dash-blue);
-}
-
-/* ── Search activity (stacked daily bars) ─────────────────────────────────
-   Each bucket's bar grows from the baseline on load, left to right; the
-   selected bucket gets a column wash and a tooltip, the others step back. */
-.dash-strend-bar {
-  transform-box: fill-box;
-  transform-origin: bottom;
-  transition: opacity .15s ease;
-  animation: dash-bar-grow .6s cubic-bezier(.2, .8, .2, 1) backwards;
-}
-.dash-strend-key {
-  display: inline-block;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-.dash-strend-tip {
-  position: absolute;
-  z-index: 2;
-  min-width: 168px;
-  padding: 8px 10px;
-  border-radius: var(--dash-r-sm);
-  border: 1px solid var(--dash-line);
-  background: var(--dash-surface);
-  box-shadow: 0 8px 24px -12px rgba(11, 21, 48, .35);
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dash-ink-2);
-  pointer-events: none;
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dash-strend-bar { animation-duration: .01ms; animation-delay: 0ms !important; transition: none; }
-}
-
-/* ── Reading rhythm (weekday bars) ─────────────────────────────────────
-   A plot area with a baseline and ONE reference line (the weekday average),
-   seven bars that grow up from the baseline on load, one after another, and
-   the day names on their own row under the baseline. The busiest day is the
-   only bar in full navy; hovering a column lifts its bar and its figure.
-
-   `--dash-rhythm-label` is the room reserved above the tallest bar for its
-   figure, so a bar's height and the average line's position are both read
-   against the same span: (plot height − label room) × share of the maximum. */
-.dash-rhythm {
-  --dash-rhythm-label: 22px;
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 184px;
-  box-shadow: inset 0 -1px 0 var(--dash-line);
-}
-.dash-rhythm-plot {
-  display: grid;
-  height: 100%;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
-}
-.dash-rhythm-col {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-}
-.dash-rhythm-value {
-  margin-bottom: 4px;
-  padding-inline: 4px;
-  border-radius: 4px;
-  background: var(--dash-surface);
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--dash-ink-3);
-  font-variant-numeric: tabular-nums;
-  transition: color .15s ease;
-  animation: dash-fade-in .3s ease-out backwards;
-  animation-delay: calc(var(--i, 0) * 55ms + 320ms);
-}
-.dash-rhythm-bar {
-  display: block;
-  width: 100%;
-  max-width: 40px;
-  height: calc((100% - var(--dash-rhythm-label)) * var(--h, 0));
-  min-height: 3px;
-  border-radius: 6px 6px 2px 2px;
-  background: color-mix(in srgb, var(--dash-blue) 20%, #fff);
-  transform-origin: bottom;
-  transition: background-color .15s ease;
-  animation: dash-bar-grow .7s cubic-bezier(.2, .8, .2, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 55ms);
-}
-@keyframes dash-bar-grow { from { transform: scaleY(0); } }
-.dash-rhythm-col:hover .dash-rhythm-bar { background: color-mix(in srgb, var(--dash-blue) 38%, #fff); }
-.dash-rhythm-col:hover .dash-rhythm-value { color: var(--dash-ink); }
-.dash-rhythm-col[data-top] .dash-rhythm-bar {
-  background: linear-gradient(to top, var(--dash-blue), color-mix(in srgb, var(--dash-blue) 78%, #fff));
-}
-.dash-rhythm-col[data-top] .dash-rhythm-value { color: var(--dash-blue); font-weight: 700; }
-/* The average: a hairline across the plot with its figure at the end. */
-.dash-rhythm-avg {
-  position: absolute;
-  inset-inline: 0;
-  z-index: 0;
-  bottom: calc((100% - var(--dash-rhythm-label)) * var(--h, 0));
-  border-top: 1px dashed color-mix(in srgb, var(--dash-ink-3) 55%, transparent);
-  pointer-events: none;
-  animation: dash-fade-in .3s ease-out backwards;
-  animation-delay: 700ms;
-}
-.dash-rhythm-key {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-bottom: 8px;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--dash-ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.dash-rhythm-key::before {
-  content: "";
-  width: 14px;
-  border-top: 1px dashed color-mix(in srgb, var(--dash-ink-3) 55%, transparent);
-}
-.dash-rhythm-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
-  margin: 8px 0 16px;
-  text-align: center;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--dash-ink-3);
-}
-.dash-rhythm-days > [data-top] { color: var(--dash-blue); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) {
-  .dash-rhythm-bar,
-  .dash-rhythm-value,
-  .dash-rhythm-avg { animation-duration: .01ms; animation-delay: 0ms; }
-  .dash-rhythm-bar, .dash-rhythm-value { transition: none; }
-}
-
 
 /* ── Motion in the journal and article forms ─────────────────────────────
    docs/journals-redesign/MOTION-PROMPT.md. A start state sits only inside the

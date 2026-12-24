@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "@/messages/en.json";
-import { DEFAULT_FILTERS } from "@/lib/admin/dashboard-shared";
+import { DEFAULT_FILTERS, type DashboardMetric } from "@/lib/admin/dashboard-shared";
 import { MetricSelectionProvider } from "../MetricSelection";
 import EngagementAnalytics from "./EngagementAnalytics";
 import { clearEngagementBreakdownCache } from "./useEngagementBreakdown";
@@ -28,10 +28,13 @@ const series = {
   downloads: points.map((point) => ({ ...point, value: point.value * 2 })),
 };
 
-function renderGraph(over: Partial<React.ComponentProps<typeof EngagementAnalytics>> = {}) {
+function renderGraph(
+  over: Partial<React.ComponentProps<typeof EngagementAnalytics>> = {},
+  metric: DashboardMetric = "views",
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
-      <MetricSelectionProvider initialMetric="views">
+      <MetricSelectionProvider initialMetric={metric}>
         <EngagementAnalytics
           series={series}
           prevSeries={series}
@@ -62,21 +65,12 @@ beforeEach(() => {
 });
 
 describe("EngagementAnalytics V2 integration", () => {
-  it("uses one graph system for all four engagement metrics", () => {
-    renderGraph();
-    const group = screen.getByRole("group", { name: "Chart metric" });
-    for (const label of ["Detail views", "Unique visitors", "Reader opens", "Downloads"]) {
-      expect(group).toHaveTextContent(label);
+  it("draws the measure the page has selected, for all four", () => {
+    for (const metric of ["views", "visitors", "readerOpens", "downloads"] as const) {
+      const { unmount } = renderGraph({}, metric);
+      expect(screen.getByTestId(`series-path-${metric}-current`)).toBeInTheDocument();
+      unmount();
     }
-    expect(screen.getByTestId("series-path-views-current")).toBeInTheDocument();
-  });
-
-  it("keeps metric ownership shallow in the existing URL contract", () => {
-    renderGraph();
-    fireEvent.click(screen.getByRole("button", { name: "Downloads" }));
-    expect(new URLSearchParams(window.location.search).get("metric")).toBe("downloads");
-    expect(screen.getByTestId("series-path-downloads-current")).toBeInTheDocument();
-    expect(new URLSearchParams(window.location.search).get("range")).toBe("30d");
   });
 
   it("owns grain and advanced series without duplicating global range/export controls", () => {

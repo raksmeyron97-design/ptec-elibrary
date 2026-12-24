@@ -6,10 +6,10 @@ import enMessages from "@/messages/en.json";
 import kmMessages from "@/messages/km.json";
 import type { RecentRecord, TopContentRow } from "@/lib/admin/intelligence";
 import { weekdayRhythm } from "@/lib/admin/overview-library";
-import CollectionTiles from "./CollectionTiles";
+import CollectionStrip from "./CollectionStrip";
 import ReaderRequestsPanel from "./ReaderRequestsPanel";
 import RecentlyAddedPanel, { recentStatus } from "./RecentlyAddedPanel";
-import MostReadShelf from "./MostReadShelf";
+import MostReadTable from "./MostReadTable";
 import PublishingCalendar from "./PublishingCalendar";
 import ReadingRhythmPanel from "./ReadingRhythmPanel";
 
@@ -35,7 +35,7 @@ function Wrapper({ children, locale = "en" }: { children: React.ReactNode; local
 
 const GENERATED_AT = "2026-09-30T02:29:00Z";
 
-describe("CollectionTiles", () => {
+describe("CollectionStrip", () => {
   const counts = {
     books: 1956,
     theses: 1,
@@ -48,13 +48,13 @@ describe("CollectionTiles", () => {
   it("shows every shelf, and links only the ones the viewer may open", () => {
     render(
       <Wrapper>
-        <CollectionTiles counts={counts} hrefs={{ books: "/admin/books", printTitles: "/admin/catalogs" }} />
+        <CollectionStrip counts={counts} hrefs={{ books: "/admin/books", printTitles: "/admin/catalogs" }} />
       </Wrapper>,
     );
     expect(screen.getByText("1,956")).toBeInTheDocument();
     expect(screen.getByText("13,429")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /E-books/ })).toHaveAttribute("href", "/admin/books");
-    // Learning paths was not granted — a tile, not a link to a 403.
+    // Learning paths was not granted: a figure, not a link to a 403.
     expect(screen.queryByRole("link", { name: /Learning paths/ })).not.toBeInTheDocument();
     expect(screen.getByText("Learning paths")).toBeInTheDocument();
   });
@@ -62,7 +62,7 @@ describe("CollectionTiles", () => {
   it("says a count is unavailable rather than printing zero", () => {
     render(
       <Wrapper>
-        <CollectionTiles counts={{ ...counts, printCopies: null }} hrefs={{}} />
+        <CollectionStrip counts={{ ...counts, printCopies: null }} hrefs={{}} />
       </Wrapper>,
     );
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe("CollectionTiles", () => {
   it("says the whole collection is unavailable when the counts failed", () => {
     render(
       <Wrapper>
-        <CollectionTiles counts={null} hrefs={{}} />
+        <CollectionStrip counts={null} hrefs={{}} />
       </Wrapper>,
     );
     expect(screen.getByText(/could not be loaded/)).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe("RecentlyAddedPanel", () => {
   });
 });
 
-describe("MostReadShelf", () => {
+describe("MostReadTable", () => {
   const top = (over: Partial<TopContentRow> & { id: string; title: string }): TopContentRow => ({
     type: "book",
     coverUrl: null,
@@ -190,10 +190,10 @@ describe("MostReadShelf", () => {
     ...over,
   });
 
-  it("ranks the collection by views and leaves news posts off the shelf", () => {
+  it("ranks the collection by views and leaves news posts out", () => {
     render(
       <Wrapper>
-        <MostReadShelf
+        <MostReadTable
           rows={[
             top({ id: "a", title: "Chemistry 12", views: 241 }),
             top({ id: "p", title: "Holiday hours", type: "post", views: 500 }),
@@ -205,12 +205,11 @@ describe("MostReadShelf", () => {
         />
       </Wrapper>,
     );
-    const shelf = screen.getByRole("list");
-    expect(within(shelf).getAllByRole("listitem")).toHaveLength(1);
-    // The generated cover prints the title too, inside aria-hidden artwork —
-    // so ask for what assistive tech sees: one link, named by its title.
-    expect(within(shelf).getByRole("link", { name: /Chemistry 12/ })).toHaveAttribute("href", "/admin/edit/a");
-    expect(within(shelf).getByText("241 views")).toBeInTheDocument();
+    // The header row and the one record that was opened.
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[1]).getByRole("link", { name: "Chemistry 12" })).toHaveAttribute("href", "/admin/edit/a");
+    expect(within(rows[1]).getByText("241")).toBeInTheDocument();
     expect(screen.queryByText("Holiday hours")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Most read · Last 30 days" })).toBeInTheDocument();
   });

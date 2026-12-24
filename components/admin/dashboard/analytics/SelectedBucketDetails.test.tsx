@@ -78,7 +78,7 @@ describe("SelectedBucketDetails adaptive pattern", () => {
     const opener = screen.getByRole("button", { name: "View details" });
     fireEvent.click(opener);
     const dialog = screen.getByRole("dialog", { name: "Details for Jul 20" });
-    expect(dialog.className).toContain("end-0");
+    expect(dialog).toHaveAttribute("data-placement", "side");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(opener).toHaveFocus());
@@ -87,6 +87,6 @@ describe("SelectedBucketDetails adaptive pattern", () => {
   it("uses a bottom sheet on mobile", () => {
     render(<Controlled mode="mobile" />);
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
-    expect(screen.getByRole("dialog").className).toContain("bottom-0");
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-placement", "sheet");
   });
 });

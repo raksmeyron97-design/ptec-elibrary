@@ -82,11 +82,9 @@ function number(value: number): string {
   return Object.is(rounded, -0) ? "0" : String(rounded);
 }
 
-export function monotonePath(points: readonly ChartCoordinate[]): string {
-  finitePoints(points);
-  if (points.length === 0) return "";
-  const start = points[0];
-  const segments = monotoneSegments(points);
+/** SVG path through segments that follow each other from `start`. */
+export function segmentsPath(segments: readonly CubicSegment[], start: ChartCoordinate | undefined): string {
+  if (!start) return "";
   return [
     `M${number(start.x)},${number(start.y)}`,
     ...segments.map(
@@ -96,6 +94,10 @@ export function monotonePath(points: readonly ChartCoordinate[]): string {
         `${number(segment.end.x)},${number(segment.end.y)}`,
     ),
   ].join(" ");
+}
+
+export function monotonePath(points: readonly ChartCoordinate[]): string {
+  return segmentsPath(monotoneSegments(points), points[0]);
 }
 
 export function monotoneAreaPath(points: readonly ChartCoordinate[], baselineY: number): string {

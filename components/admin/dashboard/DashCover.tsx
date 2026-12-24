@@ -10,19 +10,16 @@ import GeneratedBookCover from "@/components/ui/books/GeneratedBookCover";
  * Only an absolute http(s) URL is tried. `cover_url` on older rows can hold a
  * bare storage key, which is not an address a browser can load — trying it
  * would render a broken-image glyph on the most visible panel in the admin.
- * Decorative: every caller prints the title as real text beside the cover.
+ * Decorative: every caller prints the title as real text beside the cover, and
+ * at this size a title printed on the cover could not be read.
  */
 export default function DashCover({
   coverUrl,
-  title,
   seed,
-  variant,
   category,
 }: {
   coverUrl: string | null;
-  title: string;
   seed: string;
-  variant: "thumb" | "shelf";
   /** Picks the generated cover's subject palette, as on the public site. */
   category?: string | null;
 }) {
@@ -43,7 +40,7 @@ export default function DashCover({
   const usable = !!coverUrl && /^https?:\/\//i.test(coverUrl) && !broken;
 
   return (
-    <div className={`dash-cover dash-cover--${variant}`} aria-hidden="true">
+    <div className="dash-cover" aria-hidden="true">
       {usable ? (
         // eslint-disable-next-line @next/next/no-img-element -- remote covers on the storage CDN; the admin never optimises them
         <img
@@ -56,10 +53,10 @@ export default function DashCover({
         />
       ) : (
         <GeneratedBookCover
-          title={title}
+          title=""
           seed={seed}
           category={category}
-          variant={variant === "thumb" ? "thumbnail" : "card"}
+          variant="thumbnail"
         />
       )}
     </div>

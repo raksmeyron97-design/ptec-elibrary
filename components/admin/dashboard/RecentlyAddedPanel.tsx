@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { Plus } from "lucide-react";
 import type { RecentRecord } from "@/lib/admin/intelligence";
 import DashPanel from "./DashPanel";
 import DashCover from "./DashCover";
@@ -30,15 +29,12 @@ const STATUS_CLASS: Record<StatusKey, string> = {
 };
 
 /**
- * "Recently added" — the reference design's Books list, for this library:
- * the newest records across the digital collection in ANY workflow state, so
- * the librarian sees the draft and the review item they just created next to
- * what went live. Derived from the catalog the Overview already loaded; it
- * costs no query.
+ * "Recently added": the newest records across the digital collection in any
+ * workflow state, so a librarian sees the draft they just created next to what
+ * went live. It comes from the catalog the Overview already loaded.
  *
  * A row links to its edit page only when the viewer may edit that type
- * (`editable`, from the route registry) — otherwise it is plain text rather
- * than a link to a 403.
+ * (`editable`, from the route registry).
  */
 export default function RecentlyAddedPanel({
   rows,
@@ -46,7 +42,6 @@ export default function RecentlyAddedPanel({
   addHref,
   allHref,
   generatedAt,
-  className,
 }: {
   rows: RecentRecord[];
   editable: Partial<Record<RecentRecord["type"], boolean>>;
@@ -54,10 +49,9 @@ export default function RecentlyAddedPanel({
   addHref: string | null;
   allHref: string | null;
   generatedAt: string;
-  className?: string;
 }) {
   const t = useTranslations("adminDashboard.library.recent");
-  const tType = useTranslations("adminDashboard.toolbar.type");
+  const tType = useTranslations("adminDashboard.content.types");
   const locale = useLocale();
   const now = new Date(generatedAt).getTime();
 
@@ -65,43 +59,43 @@ export default function RecentlyAddedPanel({
     <DashPanel
       id="recent"
       title={t("title")}
-      subtitle={t("subtitle")}
-      bodyClassName="flex flex-col"
-      className={className}
+      note={t("subtitle")}
+      inTab
       action={
-        addHref ? (
-          <Link href={addHref} className="dash-head-action">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t("add")}
-          </Link>
-        ) : null
+        <span className="flex gap-5">
+          {allHref && (
+            <Link href={allHref} className="dash-link">
+              {t("all")}
+            </Link>
+          )}
+          {addHref && (
+            <Link href={addHref} className="dash-link">
+              {t("add")}
+            </Link>
+          )}
+        </span>
       }
     >
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-text-muted">{t("empty")}</p>
+        <p className="dash-none">{t("empty")}</p>
       ) : (
-        <ul className="divide-y divide-[var(--dash-line-subtle)]">
+        <ul className="dash-list">
           {rows.map((r) => {
             const status = recentStatus(r);
             const content = (
               <>
-                <DashCover coverUrl={r.coverUrl} title={r.title} seed={r.id} category={r.department} variant="thumb" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="dash-truncate text-[13px] font-bold leading-5 text-text-heading" dir="auto">
+                <DashCover coverUrl={r.coverUrl} seed={r.id} category={r.department} />
+                <span className="dash-item-main">
+                  <span className="dash-item-title dash-clamp" dir="auto">
                     {r.title}
                   </span>
-                  <span className="dash-truncate text-xs leading-[18px] text-text-muted" dir="auto">
-                    {tType(r.type)}
-                    {r.department ? ` · ${r.department}` : ""}
+                  <span className="dash-small" dir="auto">
+                    {[tType(r.type), r.department].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span
-                    className={`${STATUS_CLASS[status]} inline-flex items-center rounded-full bg-[var(--dash-status-bg)] px-2 py-px text-[11px] font-bold text-[var(--dash-status-fg)] ring-1 ring-inset ring-[var(--dash-status-line)]`}
-                  >
-                    {t(`status.${status}`)}
-                  </span>
-                  <time dateTime={r.createdAt} className="text-xs tabular-nums text-text-muted">
+                <span className={`dash-item-side ${STATUS_CLASS[status]}`}>
+                  <span className="dash-state block">{t(`status.${status}`)}</span>
+                  <time dateTime={r.createdAt} className="dash-small">
                     {relativeFromNow(locale, r.createdAt, now)}
                   </time>
                 </span>
@@ -110,26 +104,16 @@ export default function RecentlyAddedPanel({
             return (
               <li key={`${r.type}:${r.id}`}>
                 {editable[r.type] ? (
-                  <Link
-                    href={r.editHref}
-                    className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-[var(--dash-well)] [--focus-ring-offset:-2px]"
-                  >
+                  <Link href={r.editHref} className="dash-item">
                     {content}
                   </Link>
                 ) : (
-                  <div className="flex items-center gap-3 px-5 py-2.5">{content}</div>
+                  <div className="dash-item">{content}</div>
                 )}
               </li>
             );
           })}
         </ul>
-      )}
-      {allHref && (
-        <div className="mt-auto border-t border-[var(--dash-line-subtle)] px-5 py-3">
-          <Link href={allHref} className="text-[13px] font-bold text-brand hover:underline">
-            {t("all")} <span aria-hidden="true">→</span>
-          </Link>
-        </div>
       )}
     </DashPanel>
   );

@@ -6,8 +6,7 @@ import { ANALYTICS_CHART_TOKENS, METRIC_CHART_STYLE } from "./chart-tokens";
  * with that series' actual dash pattern.
  *
  * A legend has to mirror the mark it stands for — a filled dot next to a
- * dashed line tells the reader the wrong thing, and a solid swatch beside the
- * previous-period overlay is how a comparison gets mistaken for a measure.
+ * dashed line tells the reader the wrong thing.
  * Every key on the dashboard comes from here so the two can never drift.
  */
 export default function SeriesKey({
@@ -16,7 +15,7 @@ export default function SeriesKey({
   dashed = true,
 }: {
   metric: DashboardMetric;
-  /** The previous-period overlay: subdued, always dashed. */
+  /** The previous period: solid grey, on every metric. */
   comparison?: boolean;
   /** False where the plot draws this series solid (a lone metric line). */
   dashed?: boolean;
@@ -29,12 +28,9 @@ export default function SeriesKey({
         y1="4"
         x2="16"
         y2="4"
-        stroke={style.stroke}
+        stroke={comparison ? ANALYTICS_CHART_TOKENS.previous : style.stroke}
         strokeWidth="2.5"
-        strokeOpacity={comparison ? ANALYTICS_CHART_TOKENS.comparisonOpacity : 1}
-        strokeDasharray={comparison
-          ? ANALYTICS_CHART_TOKENS.comparisonDash
-          : dashed ? style.dash : undefined}
+        strokeDasharray={dashed && !comparison ? style.dash : undefined}
         strokeLinecap="round"
       />
     </svg>

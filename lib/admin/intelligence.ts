@@ -1738,6 +1738,8 @@ export type ContentIntelligenceData = {
   /** Total previous-period detail views (post-filter) — the table hides its
    *  per-row trend column until this baseline is meaningful. */
   prevPeriodViews: number;
+  /** The period's totals over the same filtered events as the table. */
+  activity: { views: KpiDatum; readerOpens: KpiDatum; downloads: KpiDatum };
   generatedAt: string;
 };
 
@@ -1787,7 +1789,10 @@ export async function getContentIntelligence(
     return a;
   };
   let prevPeriodViews = 0;
-  for (const r of excludeInternal(viewRowsAll.filter(passes), internalIds)) {
+  const viewRows = excludeInternal(viewRowsAll.filter(passes), internalIds);
+  const readerRows = excludeInternal((readerRowsAll ?? []).filter(passes), internalIds);
+  const downloadRows = excludeInternal(downloadRowsAll.filter(passes), internalIds);
+  for (const r of viewRows) {
     if (!r.contentId) continue;
     const a = aggOf(`${r.contentType}:${r.contentId}`);
     if (r.current) {
@@ -1799,12 +1804,21 @@ export async function getContentIntelligence(
       prevPeriodViews++;
     }
   }
-  for (const r of excludeInternal((readerRowsAll ?? []).filter(passes), internalIds)) {
+  for (const r of readerRows) {
     if (r.contentId && r.current) aggOf(`${r.contentType}:${r.contentId}`).opens++;
   }
-  for (const r of excludeInternal(downloadRowsAll.filter(passes), internalIds)) {
+  for (const r of downloadRows) {
     if (r.contentId && r.current) aggOf(`${r.contentType}:${r.contentId}`).downloads++;
   }
+
+  const totalOf = (events: EventRow[]): KpiDatum => {
+    const value = events.filter((r) => r.current).length;
+    return {
+      value,
+      trend: filters.compare ? compareTrend(value, events.length - value, win.vsLabel) : null,
+      spark: trendSeries(asCountEvents(events), win),
+    };
+  };
 
   const brokenSet = new Set(
     ((brokenRes.data ?? []) as { record_type: string; record_id: string }[]).map(
@@ -1970,6 +1984,7 @@ export async function getContentIntelligence(
     departments,
     health,
     prevPeriodViews,
+    activity: { views: totalOf(viewRows), readerOpens: totalOf(readerRows), downloads: totalOf(downloadRows) },
     generatedAt: now.toISOString(),
   };
 }
