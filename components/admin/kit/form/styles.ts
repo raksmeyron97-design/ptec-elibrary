@@ -28,10 +28,10 @@
  * border was 1.3:1 against white, so an empty field had no visible edge.
  */
 export const INPUT_CLASS =
-  "focus-field h-11 w-full rounded-lg border border-divider bg-bg-surface px-3.5 text-sm shadow-sm transition-all duration-200 placeholder:text-text-muted/60 hover:border-border-strong disabled:cursor-not-allowed disabled:bg-paper disabled:opacity-60";
+  "focus-field h-11 w-full rounded-lg border border-divider bg-bg-surface px-3.5 text-[15px] transition-colors duration-200 placeholder:text-text-muted/60 hover:border-border-strong disabled:cursor-not-allowed disabled:bg-paper disabled:opacity-60";
 
 /** Field label styling. */
-export const LABEL_CLASS = "block text-sm font-medium text-text-body mb-1.5";
+export const LABEL_CLASS = "block text-[15px] font-semibold text-text-heading mb-1.5";
 
 /** Multi-line variant: the base is a fixed-height control. */
 export const TEXTAREA_CLASS = `${INPUT_CLASS} h-auto py-3 leading-relaxed`;
@@ -50,15 +50,15 @@ export const MONO_INPUT_CLASS = `${INPUT_CLASS} font-mono text-xs`;
 export const INPUT_INVALID_CLASS = "border-danger hover:border-danger";
 
 /** Hint and error share one slot, so correcting an error never shifts layout. */
-export const HINT_CLASS = "mt-1.5 text-xs text-text-muted";
-export const ERROR_CLASS = "mt-1.5 text-xs font-medium text-danger";
+export const HINT_CLASS = "mt-1.5 text-sm text-text-muted";
+export const ERROR_CLASS = "mt-1.5 text-sm font-medium text-danger";
 
 /**
  * Section heading inside a tab panel. Related fields are grouped by space and
  * a heading rather than by a nested box — a card inside a card inside a tab
  * gives three borders to look past before reaching a label.
  */
-export const SECTION_TITLE_CLASS = "text-base font-semibold text-text-heading";
+export const SECTION_TITLE_CLASS = "text-lg font-bold text-text-heading";
 
 /** Two-column field grid. Collapses to one below `sm`. */
 export const FIELD_GRID_CLASS = "grid grid-cols-1 gap-6 sm:grid-cols-2";
@@ -79,10 +79,14 @@ export const DROPZONE_CLASS =
    from a hand-written ring utility. */
 
 export const BTN_PRIMARY =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-admin-accent px-5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-admin-accent-hover disabled:cursor-not-allowed disabled:opacity-60";
+  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-admin-accent px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-admin-accent-hover disabled:cursor-not-allowed disabled:opacity-60";
 
 export const BTN_SECONDARY =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-divider bg-bg-surface px-5 text-sm font-semibold text-text-body shadow-sm transition-all duration-200 hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60";
+  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-divider bg-bg-surface px-5 text-[15px] font-semibold text-text-body transition-colors duration-200 hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60";
 
 export const BTN_DANGER =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold text-danger transition-all duration-200 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60";
+  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-[15px] font-semibold text-danger transition-colors duration-200 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60";
+
+/** The confirming button of a destructive dialog: the one place red is filled. */
+export const BTN_DANGER_SOLID =
+  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-60";

@@ -69,7 +69,7 @@ export default async function SecurityEventsPage({
 
   if (!result.available) {
     return (
-      <div className="p-6">
+      <div>
         <PageHeader title="Security events" />
         <div className="rounded-xl border border-divider bg-bg-surface p-6">
           <p className="text-sm text-text-heading">The security_events table is not present.</p>
@@ -96,7 +96,7 @@ export default async function SecurityEventsPage({
   };
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader
         breadcrumb={
           <Link href="/admin/security" className="focus-field text-xs text-text-muted hover:underline">

@@ -108,7 +108,6 @@ export default async function BooksPage({
         breadcrumb={<BooksBreadcrumb />}
         title={t("title")}
         description={t("description")}
-        className="mb-4"
       />
 
       {/* Zone 2 — the three workspaces, always in the same place on all three

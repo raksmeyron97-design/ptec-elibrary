@@ -56,7 +56,7 @@ export default async function IncidentDetailPage({
   };
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader
         breadcrumb={
           <Link

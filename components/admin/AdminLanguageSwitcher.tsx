@@ -27,7 +27,7 @@ export default function AdminLanguageSwitcher() {
     <div
       role="group"
       aria-label={t("label")}
-      className="inline-flex items-center rounded-xl border border-divider bg-paper p-0.5"
+      className="adm-lang"
     >
       {(["en", "km"] as const).map((l) => (
         <button
@@ -36,11 +36,8 @@ export default function AdminLanguageSwitcher() {
           onClick={() => switchTo(l)}
           aria-pressed={locale === l}
           disabled={pending}
-          className={`cursor-pointer rounded-[10px] px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60 ${
-            locale === l
-              ? "bg-bg-surface text-brand shadow-sm"
-              : "text-text-muted hover:text-text-heading"
-          }`}
+          lang={l}
+          className="focus-field"
         >
           {t(l)}
         </button>

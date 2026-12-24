@@ -163,9 +163,9 @@ export default function FormTabs<K extends string>({
               tabIndex={tabbableKey === tab.key ? 0 : -1}
               onClick={() => activate(tab.key)}
               onKeyDown={(e) => handleKeyDown(e, tab.key)}
-              className={`focus-field -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 pt-1 text-sm transition-all duration-200 ${
+              className={`focus-field -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 pt-1 text-[15px] transition-all duration-200 ${
                 isActive
-                  ? "border-admin-accent font-semibold text-admin-accent-text"
+                  ? "border-accent font-semibold text-admin-accent-text"
                   : "border-transparent font-medium text-text-muted hover:text-text-body"
               }`}
             >

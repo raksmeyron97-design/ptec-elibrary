@@ -280,7 +280,6 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
         title={t("title")}
         description={t("description")}
         actions={<RefreshButton />}
-        className="mb-4"
       />
 
       {/* Same strip, same position, as the collection and upload pages. It

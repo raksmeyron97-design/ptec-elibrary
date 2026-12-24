@@ -3,7 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { EBOOKS_BASE_PATH } from "@/lib/admin/ebooks-url";
 
 /**
- * The trail shared by all three Book Management pages.
+ * The trail shared by the Book Management pages. Shown on phones only: on
+ * a wide screen the top bar carries the trail (`.adm-head-trail`).
  *
  * Plain `next/link`, not `i18n/navigation` — /admin is outside the locale
  * scheme and the localized Link would prefix /km onto an admin URL.

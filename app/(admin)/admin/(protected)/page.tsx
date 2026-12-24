@@ -176,7 +176,7 @@ export default async function AdminDashboardPage({
   const suspenseKey = `${filterQs}|${presetParam ?? ""}|${pageParam ?? ""}|${qParam ?? ""}|${queryViewParam ?? ""}`;
 
   return (
-    <div className="dash-shell -mx-7 -my-6 min-h-full px-7 pb-8 pt-6">
+    <div className="dash-shell adm-bleed min-h-full pb-8 pt-6">
       <div className="w-full space-y-5 overflow-x-clip">
         <DashboardHeader
           view={view}

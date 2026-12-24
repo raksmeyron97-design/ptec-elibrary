@@ -56,7 +56,7 @@ export default async function SecurityConsolePage() {
 
   if (!overview) {
     return (
-      <div className="p-6">
+      <div>
         <PageHeader title="Security" description="Incident console" />
         <div className="rounded-xl border border-divider bg-bg-surface p-6">
           <p className="text-sm text-text-heading">The security console could not load.</p>
@@ -71,7 +71,7 @@ export default async function SecurityConsolePage() {
   const peak = Math.max(...overview.timeline.map((t) => t.total), 1);
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader
         title="Security"
         description={`Detection, incidents and response. Figures cover the last ${WINDOW_HOURS} hours, in Phnom Penh time.`}

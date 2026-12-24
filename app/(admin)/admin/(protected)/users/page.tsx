@@ -55,7 +55,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
 
   return (
     <div className="w-full space-y-6">
-      <PageHeader title={t("title")} description={t("description")} className="mb-0" />
+      <PageHeader title={t("title")} description={t("description")} />
 
       <UserStats summary={summary} />
 

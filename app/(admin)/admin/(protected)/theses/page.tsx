@@ -62,7 +62,7 @@ export default async function AdminThesesPage({
 
   return (
     <div className="w-full space-y-6">
-      <PageHeader title={t("title")} description={t("description")} className="mb-0" />
+      <PageHeader title={t("title")} description={t("description")} />
 
       <ThesisStats summary={summary} />
 

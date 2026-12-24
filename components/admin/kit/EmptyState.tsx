@@ -1,5 +1,5 @@
 /**
- * Shared empty/no-results surface (dashed frame, icon well, optional action)
+ * Shared empty/no-results surface (icon, a line or two, optional action)
  * — the pattern previously copy-pasted per section (e-books, users, posts,
  * theses). Server-component safe; pass any lucide icon element and, when
  * useful, a Link/button as `action`.
@@ -19,11 +19,11 @@ export default function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-divider bg-bg-surface px-6 py-16 text-center ${className}`}
+      className={`flex flex-col items-center justify-center px-6 py-16 text-center ${className}`}
     >
       {icon && (
         <span
-          className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-divider bg-paper text-text-muted"
+          className="mb-3 flex items-center justify-center text-brand [&>svg]:h-8 [&>svg]:w-8 [&>svg]:stroke-[1.5]"
           aria-hidden="true"
         >
           {icon}
@@ -33,8 +33,8 @@ export default function EmptyState({
           auto-closes around any block element a caller passes — the parser
           re-parents the rest and hydration fails against the server render.
           Pinned by components/admin/dashboard/markup-nesting.test.ts. */}
-      <div className="text-base font-bold text-text-heading">{title}</div>
-      {description && <div className="mt-1.5 max-w-sm text-sm text-text-muted">{description}</div>}
+      <div className="text-lg font-bold text-text-heading">{title}</div>
+      {description && <div className="mt-1.5 max-w-md text-base text-text-muted">{description}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );

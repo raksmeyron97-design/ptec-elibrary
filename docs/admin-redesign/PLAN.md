@@ -19,7 +19,7 @@ Each step is its own branch from `main` and its own pull request.
 | Step | Scope | Routes |
 |---|---|---|
 | B1 | Metrics data | none: migration 0193, view logging, nightly job |
-| A1 | Shell and shared parts | `components/admin/AdminSidebar.tsx`, `components/admin/kit`, `app/admin.css` |
+| A1 | Shell and shared parts | `components/admin/AdminSidebar.tsx`, `components/admin/shell`, `components/admin/kit`, `app/admin-shell.css` |
 | A2 | Dashboard | `/admin` (Overview, Content, Search & Discovery, Audience, System & Operations) |
 | A3 | Daily work | `/admin/inbox`, `/admin/book-requests`, `/admin/review` |
 | B2 | Admin book analytics | new page, opened from `/admin/books` |

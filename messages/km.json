@@ -4290,12 +4290,11 @@
   },
   "adminShell": {
     "brand": {
-      "library": "បណ្ណាល័យ PTEC",
-      "panel": "ផ្ទាំងគ្រប់គ្រង",
-      "mobileTitle": "រដ្ឋបាល PTEC"
+      "home": "បណ្ណាល័យ វ.គ.ភ ទៅផ្ទាំងគ្រប់គ្រង",
+      "nameKm": "បណ្ណាល័យ វ.គ.ភ",
+      "nameEn": "PTEC Library"
     },
     "nav": {
-      "menu": "ម៉ឺនុយ",
       "dashboard": "ផ្ទាំងគ្រប់គ្រង",
       "inbox": "ប្រអប់សារ",
       "groupBooks": "សៀវភៅ",
@@ -4327,7 +4326,6 @@
       "closeMenu": "បិទម៉ឺនុយរុករក",
       "expandSidebar": "ពង្រីករបារចំហៀង",
       "collapseSidebar": "បង្រួមរបារចំហៀង",
-      "collapse": "បង្រួម",
       "viewPublicSite": "មើលគេហទំព័រសាធារណៈ",
       "signOut": "ចាកចេញ",
       "badgeAttention": "{count} កំពុងរង់ចាំសកម្មភាព",
@@ -4336,7 +4334,9 @@
       "journals": "ទស្សនាវដ្ដី",
       "featuredBooks": "សៀវភៅពិសេស",
       "retiredUrls": "URL ដែលបានដកចេញ",
-      "memberships": "សមាជិកភាព វ.គ.ភ"
+      "memberships": "សមាជិកភាព វ.គ.ភ",
+      "sectionLibrary": "បណ្ណាល័យ",
+      "sectionSystem": "ប្រព័ន្ធ"
     },
     "roles": {
       "superAdmin": "អ្នកគ្រប់គ្រងកំពូល",
@@ -4345,10 +4345,13 @@
       "staff": "បុគ្គលិក"
     },
     "topbar": {
-      "searchLabel": "ស្វែងរកសកម្មភាព ទំព័រ និងសៀវភៅ…",
-      "openProfileSettings": "បើកការកំណត់គណនីរបស់ខ្ញុំ",
       "openProfileMenu": "បើកម៉ឺនុយគណនី",
-      "myProfile": "គណនីរបស់ខ្ញុំ"
+      "myProfile": "គណនីរបស់ខ្ញុំ",
+      "search": "ស្វែងរក ឬទៅកាន់",
+      "create": "បង្កើត",
+      "breadcrumb": "ផ្លូវរុករក",
+      "crumbNew": "បន្ថែមថ្មី",
+      "crumbEdit": "កែសម្រួល"
     },
     "palette": {
       "dialogLabel": "ម៉ឺនុយពាក្យបញ្ជា",
@@ -4374,10 +4377,8 @@
       "label": "ការជូនដំណឹង",
       "unreadLabel": "ការជូនដំណឹង ({count} មិនទាន់អាន)",
       "markAllRead": "សម្គាល់ទាំងអស់ថាបានអាន",
-      "close": "បិទ",
       "caughtUp": "អ្នកបានអានទាំងអស់ហើយ!",
       "empty": "មិនទាន់មានការជូនដំណឹង",
-      "view": "មើល",
       "viewLogs": "មើលកំណត់ហេតុសុវត្ថិភាព",
       "justNow": "អម្បាញ់មិញ",
       "minutesAgo": "{count} នាទីមុន",
@@ -4395,6 +4396,14 @@
     "confirm": {
       "cancel": "បោះបង់",
       "working": "កំពុងដំណើរការ…"
+    },
+    "create": {
+      "bookCopy": "សៀវភៅរូបវន្ត",
+      "ebook": "សៀវភៅឌីជីថល",
+      "thesis": "សារណា",
+      "article": "អត្ថបទទស្សនាវដ្ដី",
+      "post": "ព័ត៌មាន",
+      "announcement": "សេចក្ដីប្រកាស"
     }
   },
   "adminStorage": {

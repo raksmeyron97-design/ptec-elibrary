@@ -3,11 +3,14 @@
 import { useEffect, useId, useRef } from "react";
 import { AlertTriangle, HelpCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { usePresence } from "@/components/admin/shell/usePresence";
+import { BTN_DANGER_SOLID, BTN_PRIMARY, BTN_SECONDARY } from "./form/styles";
 
 /**
  * Confirmation modal for destructive or consequential actions — the shared
  * replacement for `window.confirm()`. Generalized from the e-books delete
- * dialog: scroll lock, focus trap, Escape/backdrop cancel, busy state.
+ * dialog: scroll lock, focus trap, Escape/backdrop cancel, busy state. It
+ * animates in and out (`.adm-dialog`, app/admin-shell.css).
  */
 export default function ConfirmDialog({
   open,
@@ -41,6 +44,7 @@ export default function ConfirmDialog({
   const descriptionId = `${baseId}-description`;
   const confirmRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const { mounted, state } = usePresence(open);
 
   useEffect(() => {
     if (!open) return;
@@ -75,36 +79,39 @@ export default function ConfirmDialog({
     };
   }, [open, busy, onCancel]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const danger = tone === "danger";
   const ToneIcon = danger ? AlertTriangle : HelpCircle;
 
   return (
     <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-      onClick={() => !busy && onCancel()}
-      role="dialog"
-      aria-modal="true"
+      className="adm-dialog"
+      data-state={state}
+      inert={!open}
+      onClick={() => open && !busy && onCancel()}
+      // Only a picture once closed: it is still fading, but it is not a dialog.
+      role={open ? "dialog" : undefined}
+      aria-modal={open || undefined}
       aria-labelledby={headingId}
       aria-describedby={description ? descriptionId : undefined}
     >
       <div
         ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-bg-surface p-6 shadow-2xl"
+        className="adm-dialog-box p-6"
       >
-        <div className="mb-4 flex items-start gap-3">
+        <div className="mb-6 flex items-start gap-3.5">
           <span
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-              danger ? "bg-danger/10 text-danger" : "bg-brand/10 text-brand"
+            className={`mt-0.5 shrink-0 ${
+              danger ? "text-danger" : "text-brand"
             }`}
             aria-hidden="true"
           >
-            <ToneIcon className="h-5 w-5" />
+            <ToneIcon className="h-6 w-6" />
           </span>
           <div className="min-w-0">
-            <h2 id={headingId} className="text-lg font-bold text-text-heading">
+            <h2 id={headingId} className="text-xl font-bold leading-snug text-text-heading">
               {title}
             </h2>
             {/* `div`, not `p`. Both slots are typed React.ReactNode, and a
@@ -117,11 +124,11 @@ export default function ConfirmDialog({
                 caused on the dashboard (see
                 components/admin/dashboard/markup-nesting.test.ts). */}
             {description && (
-              <div id={descriptionId} className="mt-1.5 text-sm text-text-body">
+              <div id={descriptionId} className="mt-2 text-base text-text-body">
                 {description}
               </div>
             )}
-            {hint && <div className="mt-2 text-xs text-text-muted">{hint}</div>}
+            {hint && <div className="mt-2 text-sm text-text-muted">{hint}</div>}
           </div>
         </div>
 
@@ -130,7 +137,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded-lg border border-divider px-4 py-2 text-sm font-semibold text-text-body transition hover:bg-paper disabled:opacity-50"
+            className={BTN_SECONDARY}
           >
             {cancelLabel ?? t("cancel")}
           </button>
@@ -139,9 +146,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className={`rounded-lg px-4 py-2 text-sm font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
-              danger ? "bg-danger hover:bg-danger/90" : "bg-brand hover:bg-brand-hover"
-            }`}
+            className={danger ? BTN_DANGER_SOLID : BTN_PRIMARY}
           >
             {busy ? (busyLabel ?? t("working")) : confirmLabel}
           </button>

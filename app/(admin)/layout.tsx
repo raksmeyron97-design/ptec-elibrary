@@ -3,7 +3,9 @@ import RootShell from "@/components/layout/RootShell";
 import { getLocaleFromCookie } from "@/lib/locale";
 import { identityMetadata, rootViewport } from "@/app/root-metadata";
 import { NOINDEX_ROBOTS } from "@/lib/seo/indexing";
+import { kohSantepheap, tinos } from "./fonts";
 import "@/app/admin.css";
+import "@/app/admin-shell.css";
 
 // The admin panel is a private surface: never indexable, in any environment
 // (the /admin/login page is publicly reachable and would otherwise inherit
@@ -23,7 +25,7 @@ export default async function AdminRootLayout({
   const locale = await getLocaleFromCookie();
 
   return (
-    <RootShell locale={locale}>
+    <RootShell locale={locale} className={`admin-ui ${tinos.variable} ${kohSantepheap.variable}`}>
       <AdminThemeEnforcer />
       <div className="theme-light min-h-screen bg-bg-app text-text-body">
         {children}
