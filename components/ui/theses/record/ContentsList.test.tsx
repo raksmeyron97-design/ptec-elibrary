@@ -30,12 +30,7 @@ function renderContents(entries: ContentsEntry[] = ENTRIES, locale: "en" | "km" 
   );
 }
 
-/** Each row's visible text, with the phone-only copy of the page number removed. */
-function rowText(li: HTMLElement): string {
-  const clone = li.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll(".lg\\:hidden").forEach((el) => el.remove());
-  return clone.textContent ?? "";
-}
+const rowText = (li: HTMLElement): string => li.textContent ?? "";
 
 describe("ContentsList", () => {
   it("lists every entry in order, with its printed page", () => {
@@ -49,8 +44,8 @@ describe("ContentsList", () => {
   it("indents sections under their chapter", () => {
     renderContents();
     const rows = screen.getAllByRole("listitem");
-    expect(rows[2].className).toContain("pl-6");
-    expect(rows[1].className).not.toContain("pl-6");
+    expect(rows[2].className).toContain("lg:pl-[52px]");
+    expect(rows[1].className).not.toContain("lg:pl-[52px]");
   });
 
   it("marks Khmer labels as Khmer and prints no page it does not have", () => {

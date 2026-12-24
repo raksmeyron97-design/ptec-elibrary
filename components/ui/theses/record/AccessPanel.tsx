@@ -11,6 +11,7 @@ import { TOP_N_PROTECTED, type ThesisAccess } from "@/lib/theses/access";
 import ReadOnlineButton from "./ReadOnlineButton";
 import { useThesisAccess } from "./useThesisAccess";
 import { BUTTON_PRIMARY, BUTTON_QUIET, BUTTON_SECONDARY } from "@/components/ui/record/styles";
+import { localizeDigits } from "./display";
 import { ACCESS_PANEL_ID } from "./styles";
 
 /**
@@ -91,7 +92,10 @@ export default function AccessPanel({
   } else if (access.state === "protected") {
     body =
       access.blockedBy === "top_ten" && access.rank != null
-        ? t("accessProtectedTopTen", { count: TOP_N_PROTECTED, rank: access.rank })
+        ? t("accessProtectedTopTen", {
+            count: localizeDigits(String(TOP_N_PROTECTED), locale),
+            rank: localizeDigits(String(access.rank), locale),
+          })
         : t("accessProtectedAdmin");
     actions = (
       <a href={contactHref} className={BUTTON_SECONDARY}>
@@ -120,7 +124,7 @@ export default function AccessPanel({
     actions = (
       <>
         {access.canRead && <ReadOnlineButton className={BUTTON_PRIMARY} />}
-        <a href={downloadProfileSettingsPath(path, locale)} className={BUTTON_SECONDARY}>
+        <a href={downloadProfileSettingsPath(path, locale)} className={`${BUTTON_SECONDARY} px-2!`}>
           <UserRoundPen aria-hidden="true" />
           {tDownload("state.completeProfile")}
         </a>
@@ -155,11 +159,11 @@ export default function AccessPanel({
 
       <div className="grid gap-2.5">{actions}</div>
       {downloadError && (
-        <p role="alert" className="mt-2 text-[13px] leading-5 text-danger-text">
+        <p role="alert" className="mt-2 text-[13.5px] leading-[1.55] text-danger-text [&:lang(km)]:leading-[1.75]">
           {downloadError}
         </p>
       )}
-      <p role="status" className="mt-2.5 text-center text-[13px] leading-[1.55] text-text-muted lg:text-left">
+      <p role="status" className="mt-2.5 text-[13.5px] leading-[1.55] text-text-muted max-lg:text-center [&:lang(km)]:leading-[1.75]">
         {body}
       </p>
 

@@ -3,6 +3,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Fact, ThesisRecord } from "@/lib/theses/record";
 import RecordDetails, { type DetailsRow } from "@/components/ui/record/DetailsTable";
+import { SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
+import { localizeCount } from "./display";
+
+const LINK = "focus-field rounded-sm text-brand hover:underline";
 
 /**
  * The thesis record's Details (components/ui/record/DetailsTable). It merges what used to be four surfaces (the facts
@@ -36,9 +40,14 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
         ? t("noPdf")
         : t("fullTextSignedIn");
 
-  const cohortYear = [institution.cohort, institution.academicYear ? t("academicYear", { year: institution.academicYear }) : null]
-    .filter(Boolean)
-    .join(" · ");
+  const listLink = (text: string, href: string | null): ReactNode =>
+    href ? (
+      <Link href={href} className={LINK}>
+        {text}
+      </Link>
+    ) : (
+      text
+    );
 
   const factValue = (f: Fact | null): ReactNode =>
     !f ? null : f.href ? (
@@ -46,9 +55,9 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
         href={f.href}
         target="_blank"
         rel={f.id === "licence" ? "license noopener noreferrer" : "noopener noreferrer"}
-        className="focus-field rounded-sm text-brand hover:underline"
+        className={LINK}
       >
-        {f.value}
+        {f.id === "doi" ? f.href : f.value}
       </a>
     ) : (
       f.value
@@ -56,22 +65,25 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
 
   const rows: Array<DetailsRow | null> = [
     { key: "type", label: t("factType"), value: record.typeLabel },
-    record.degree ? { key: "degree", label: t("factDegree"), value: record.degree } : null,
+    record.degree
+      ? { key: "degree", label: t("factDegree"), value: listLink(record.degree, institution.programHref) }
+      : null,
     institution.faculty
       ? {
           key: "faculty",
           label: t("factFaculty"),
-          value: institution.facultyHref ? (
-            <Link href={institution.facultyHref} className="focus-field rounded-sm text-brand hover:underline">
-              {institution.faculty}
-            </Link>
-          ) : (
-            institution.faculty
-          ),
+          value: listLink(institution.faculty, institution.facultyHref),
         }
       : null,
     fact("department") ? { key: "department", label: fact("department")!.label, value: factValue(fact("department")) } : null,
-    cohortYear ? { key: "cohort", label: t("factCohort"), value: cohortYear } : null,
+    institution.cohort ? { key: "cohort", label: t("factCohort"), value: institution.cohort } : null,
+    institution.academicYear
+      ? {
+          key: "academic-year",
+          label: t("factAcademicYear"),
+          value: listLink(institution.academicYear, institution.academicYearHref),
+        }
+      : null,
     { key: "institution", label: t("factInstitution"), value: institution.name },
     ...(["published", "defended", "submitted", "language"] as const).map((id) =>
       fact(id) ? { key: id, label: fact(id)!.label, value: factValue(fact(id)) } : null,
@@ -84,7 +96,10 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
       label: t("factUsage"),
       value: (
         <span className="tabular-nums">
-          {t("usageLine", { views: record.metrics.views, downloads: record.metrics.downloads })}
+          {t("usageLine", {
+            views: localizeCount(record.metrics.views, locale),
+            downloads: localizeCount(record.metrics.downloads, locale),
+          })}
         </span>
       ),
     },
@@ -94,7 +109,8 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
       value: (
         <>
           {verifiedOn ? t("statusVerifiedOn", { date: verifiedOn }) : t("statusUnverifiedLine")}{" "}
-          <a href={record.reportHref} className="focus-field rounded-sm font-semibold text-brand hover:underline">
+          {/* Inside a sentence, so colour alone may not mark it as a link. */}
+          <a href={record.reportHref} className={`${LINK} underline underline-offset-2`}>
             {t("statusReport")}
           </a>
         </>
@@ -103,10 +119,14 @@ export default function DetailsTable({ record }: { record: ThesisRecord }) {
     {
       key: "permalink",
       label: t("permalink"),
-      value: <span className="select-all font-mono text-[13px] text-text-body">{record.permalink}</span>,
+      value: (
+        <a href={record.permalink} className={LINK}>
+          {record.permalink}
+        </a>
+      ),
       mono: true,
     },
   ];
 
-  return <RecordDetails heading={t("details")} rows={rows} />;
+  return <RecordDetails heading={t("details")} rows={rows} headingClassName={SECTION_HEADING_LATIN_FIRST} />;
 }

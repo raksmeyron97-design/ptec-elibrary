@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ContentsEntry } from "@/lib/theses/contents";
-import { contentsKind, localizeDigits, splitContentsLabel } from "./display";
-import { BUTTON_SECONDARY, SECTION_HEADING } from "@/components/ui/record/styles";
+import { contentsKind, localizeCount, localizeDigits, splitContentsLabel } from "./display";
+import { BUTTON_SECONDARY, SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
 
 const KHMER_RE = /[ក-៿]/u;
 /** Entries a phone shows before "Show all". */
@@ -29,17 +29,17 @@ export default function ContentsList({ entries }: { entries: ContentsEntry[] }) 
   const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
   const reports = contentsKind(entries) === "reports";
-  const count = entries.length;
+  const count = localizeCount(entries.length, locale);
   const summary = t(reports ? "contentsCountReports" : "contentsCountEntries", { count });
   const digits = (s: string) => localizeDigits(s, locale);
 
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="contents-heading" className={SECTION_HEADING}>
+        <h2 id="contents-heading" className={SECTION_HEADING_LATIN_FIRST}>
           {t("sectionContents")}
         </h2>
-        <p className="text-[13px] leading-5 text-text-muted">
+        <p className="text-[14px] leading-[1.6] text-text-muted">
           {summary} · {t("contentsPrinted")}
         </p>
       </div>
@@ -52,44 +52,27 @@ export default function ContentsList({ entries }: { entries: ContentsEntry[] }) 
           return (
             <li
               key={i}
-              className={`grid grid-cols-[30px_minmax(0,1fr)] gap-x-2.5 border-b border-divider py-3.5 last:border-b-0 lg:grid-cols-[40px_minmax(0,1fr)_56px] lg:gap-x-3 lg:py-4 ${
-                chapter ? "" : "pl-6"
+              className={`grid grid-cols-[26px_minmax(0,1fr)_auto] gap-x-2 border-b border-divider py-[13px] last:border-b-0 lg:grid-cols-[40px_minmax(0,1fr)_auto] lg:gap-x-3 ${
+                chapter ? "" : "pl-[34px] lg:pl-[52px]"
               } ${!expanded && i >= SHOWN_PHONE ? "max-lg:hidden" : ""}`}
             >
-              <span
-                className={
-                  chapter
-                    ? "font-record text-[24px] font-semibold leading-[1.1] tabular-nums text-accent-text"
-                    : "pt-0.5 text-[14px] font-semibold leading-[1.5] tabular-nums text-text-muted"
-                }
-              >
+              <span className="text-[15px] font-semibold leading-[1.6] tabular-nums text-text-muted">
                 {entry.number ? digits(entry.number) : ""}
               </span>
               <div className="min-w-0">
                 <p
                   lang={KHMER_RE.test(title) ? "km" : undefined}
-                  className={`break-words [&:lang(km)]:font-kh [&:lang(km)]:leading-[1.75] ${
+                  className={`break-words leading-[1.5] [&:lang(km)]:leading-[1.75] ${
                     chapter
-                      ? "text-[15px] font-semibold leading-[1.5] text-brand lg:text-[15.5px]"
-                      : "text-[14.5px] leading-[1.6] text-text-body"
+                      ? "text-[16px] font-semibold text-text-heading"
+                      : "text-[15px] text-text-body"
                   }`}
                 >
                   {title}
                 </p>
-                {(authors || page) && (
-                  <p className="mt-1 text-[13.5px] leading-[1.5] text-text-muted lg:text-[14px]">
-                    {authors}
-                    {/* On a phone the page joins the authors line. */}
-                    {page && (
-                      <span className="lg:hidden">
-                        {authors ? " · " : ""}
-                        {page}
-                      </span>
-                    )}
-                  </p>
-                )}
+                {authors && <p className="mt-0.5 text-[14.5px] leading-[1.6] text-text-muted">{authors}</p>}
               </div>
-              <span className="hidden text-right text-[14px] leading-[1.5] tabular-nums text-text-muted lg:block">{page}</span>
+              <span className="whitespace-nowrap text-right text-[14.5px] leading-[1.65] tabular-nums text-text-muted">{page}</span>
             </li>
           );
         })}
@@ -105,7 +88,7 @@ export default function ContentsList({ entries }: { entries: ContentsEntry[] }) 
         >
           {expanded
             ? t("showFewer")
-            : t(reports ? "contentsShowAllReports" : "contentsShowAllEntries", { count: entries.length })}
+            : t(reports ? "contentsShowAllReports" : "contentsShowAllEntries", { count })}
         </button>
       )}
     </>

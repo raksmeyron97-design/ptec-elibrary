@@ -38,6 +38,7 @@ import { resolveThesisAccess, TOP_N_PROTECTED, type ThesisAccess } from "@/lib/t
 import { buildCitation, citationFile, type CiteFormat } from "@/lib/theses/citation";
 import type { ThesisDownloadDecision } from "@/lib/theses/download-permission";
 import { scriptOf } from "@/lib/theses/script";
+import { localizeDigits } from "@/components/ui/theses/record/display";
 
 export { scriptOf };
 
@@ -123,6 +124,9 @@ export interface ThesisRecord {
     /** The theses listing filtered to this program and faculty — a path
      *  without the locale, for the locale-aware Link. */
     facultyHref: string | null;
+    /** The same listing filtered to this program, and to this academic year. */
+    programHref: string | null;
+    academicYearHref: string | null;
     cohort: string | null;
     academicYear: string | null;
   };
@@ -254,8 +258,10 @@ export function buildThesisRecord(input: ThesisRecordInput): ThesisRecord {
   const cohort = !cohortRaw
     ? null
     : /^[0-9\u17E0-\u17E9]+$/.test(cohortRaw)
-      ? t("cohortNumber", { number: cohortRaw })
+      ? t("cohortNumber", { number: localizeDigits(cohortRaw, locale) })
       : cohortRaw;
+
+  const academicYear = trimmed(row.academic_year);
 
   // ── Facts grid: what the title page does not already say ────────────────
   const languageKey = getLanguageKey(row);
@@ -355,8 +361,10 @@ export function buildThesisRecord(input: ThesisRecordInput): ThesisRecord {
         faculty && trimmed(row.program) && trimmed(row.faculty)
           ? `/theses?${new URLSearchParams({ program: String(row.program).trim(), faculty: String(row.faculty).trim() }).toString()}`
           : null,
+      programHref: trimmed(row.program) ? `/theses?${new URLSearchParams({ program: String(row.program).trim() })}` : null,
+      academicYearHref: academicYear ? `/theses?${new URLSearchParams({ year: academicYear })}` : null,
       cohort,
-      academicYear: trimmed(row.academic_year),
+      academicYear,
     },
     facts,
     contents,

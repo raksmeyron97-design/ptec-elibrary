@@ -18,7 +18,7 @@ import CitePanel from "@/components/ui/record/CitePanel";
 import RelatedTheses from "./RelatedTheses";
 import ActionDock from "./ActionDock";
 import ThesisEditLink from "./ThesisEditLink";
-import { SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
+import { SECTION, SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
 
 /**
  * The thesis record page, composed from its record (lib/theses/record.ts).
@@ -62,7 +62,7 @@ export default function ThesisRecordView({
   const has = (id: string) => record.sections.some((s) => s.id === id);
   const count = (id: string) => record.sections.find((s) => s.id === id)?.count;
 
-  // The sections this record has, in page order. The Preview is not listed:
+  // The sections this record has, in page order. The full text is not listed:
   // it exists only for a reader who can open the file, which the cached
   // markup cannot know.
   const sections: SectionNavItem[] = [
@@ -74,10 +74,14 @@ export default function ThesisRecordView({
     ...(related.length > 0 ? [{ id: "related", label: t("relatedTitle"), short: t("relatedShort") }] : []),
   ];
 
+  // On a phone the tabs' own line opens the first section.
+  const first = sections[0].id;
+  const sectionClass = (id: string) => (id === first ? `${SECTION} max-lg:mt-0 max-lg:border-t-0` : SECTION);
+
   return (
     // One <article> holding one <h1>. `scroll-smooth` is set here rather than
     // globally so the section anchors glide; it defers to reduced motion.
-    <article className="scroll-smooth bg-bg-body pb-28 lg:pb-24">
+    <article className="thesis-page scroll-smooth bg-bg-body pb-28 lg:pb-24">
       {seo}
       <ThesisViewPing id={record.id} />
 
@@ -91,7 +95,7 @@ export default function ThesisRecordView({
             <ArrowLeft className="size-4" aria-hidden="true" />
             {tNav("theses")}
           </Link>
-          <BreadcrumbNav className="hidden min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-text-muted lg:flex">
+          <BreadcrumbNav className="hidden min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-text-muted lg:flex">
             <Link href="/" className="focus-field rounded-sm hover:text-brand hover:underline">
               {tNav("home")}
             </Link>
@@ -134,7 +138,7 @@ export default function ThesisRecordView({
             <SectionNav variant="tabs" items={sections} />
 
             {has("abstract") && (
-              <section id="abstract" aria-labelledby="abstract-heading" className={`${SECTION} max-lg:mt-0 max-lg:border-t-0`}>
+              <section id="abstract" aria-labelledby="abstract-heading" className={sectionClass("abstract")}>
                 <AbstractBlock
                   abstract={record.abstract}
                   abstractKm={record.abstractKm}
@@ -144,7 +148,7 @@ export default function ThesisRecordView({
               </section>
             )}
             {has("contents") && (
-              <section id="contents" aria-labelledby="contents-heading" className={`${SECTION} ${has("abstract") ? "" : "max-lg:mt-0 max-lg:border-t-0"}`}>
+              <section id="contents" aria-labelledby="contents-heading" className={sectionClass("contents")}>
                 <ContentsList entries={record.contents} />
               </section>
             )}
@@ -157,8 +161,8 @@ export default function ThesisRecordView({
               />
             )}
             {has("references") && (
-              <section id="references" aria-labelledby="references-heading" className={SECTION}>
-                <h2 id="references-heading" className={SECTION_HEADING}>
+              <section id="references" aria-labelledby="references-heading" className={sectionClass("references")}>
+                <h2 id="references-heading" className={SECTION_HEADING_LATIN_FIRST}>
                   {t("sectionReferences")}
                 </h2>
                 <ReferenceList references={record.references} />
@@ -166,7 +170,12 @@ export default function ThesisRecordView({
             )}
 
             <DetailsTable record={record} />
-            <CitePanel citations={record.citations} heading={tCite("citeThesis")} />
+            <CitePanel
+              citations={record.citations}
+              heading={tCite("citeThesis")}
+              headingClassName={SECTION_HEADING_LATIN_FIRST}
+              fullWidth
+            />
             <RelatedTheses items={related} />
             {connections}
           </div>
@@ -179,19 +188,19 @@ export default function ThesisRecordView({
 }
 
 /**
- * The cover, as the book page draws one: 3:4, a 6px radius and a soft shadow.
+ * The cover: 3:4, a 6px radius and a hairline, no shadow.
  * Most theses have none; then a quiet plate with the college's seal and the
  * type, so the rail keeps its shape without pretending to be a cover.
  */
 function Cover({ record }: { record: ThesisRecord }) {
   return (
-    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-bg-surface shadow-[0_1px_2px_rgba(11,21,48,0.06),0_12px_32px_rgba(11,21,48,0.12)]">
+    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md border border-divider bg-bg-surface">
       {record.coverUrl ? (
         <Image src={record.coverUrl} alt="" fill sizes="260px" className="object-cover" />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
           <Image src="/logo.png" alt="" width={64} height={64} className="size-16 opacity-80" />
-          <span className="text-[13px] font-medium text-text-muted">{record.typeLabel}</span>
+          <span className="text-[14px] font-medium text-text-muted">{record.typeLabel}</span>
         </div>
       )}
     </div>

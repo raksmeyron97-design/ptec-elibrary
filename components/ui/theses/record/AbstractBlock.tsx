@@ -17,7 +17,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { SECTION_HEADING, TEXT_LINK_BUTTON, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
+import { SECTION_HEADING_LATIN_FIRST, TEXT_LINK_BUTTON, TEXT_TAB, TEXT_TAB_OFF, TEXT_TAB_ON } from "@/components/ui/record/styles";
+import { localizeCount } from "./display";
 
 /** Keywords shown before "+N more". */
 const KEYWORDS_SHOWN = 8;
@@ -32,7 +33,7 @@ function toParagraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Latin theses use the sans stack; Khmer-dominant abstracts use the Khmer face. */
+/** Decides the text's `lang` and line height; the page's font stack sets each script in its own face. */
 function isKhmerDominant(text: string): boolean {
   const khmer = (text.match(/[ក-៿]/g) ?? []).length;
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;
@@ -90,12 +91,12 @@ export default function AbstractBlock({
 
   return (
     <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <h2 id="abstract-heading" className={SECTION_HEADING}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <h2 id="abstract-heading" className={SECTION_HEADING_LATIN_FIRST}>
           {t("heading")}
         </h2>
         {bilingual && (
-          <div role="group" aria-label={t("languageAria")} className="flex gap-[18px]">
+          <div role="group" aria-label={t("languageAria")} className="flex gap-5">
             {([
               [false, t("languageEn"), "en"],
               [true, t("languageKm"), "km"],
@@ -109,7 +110,7 @@ export default function AbstractBlock({
                   setShowKm(isKm);
                   setExpanded(false);
                 }}
-                className={`${TEXT_TAB} [&:lang(km)]:font-kh ${showKm === isKm ? TEXT_TAB_ON : TEXT_TAB_OFF}`}
+                className={`${TEXT_TAB} min-h-11 text-[15px] lg:min-h-10 ${showKm === isKm ? TEXT_TAB_ON : TEXT_TAB_OFF}`}
               >
                 {label}
               </button>
@@ -122,7 +123,7 @@ export default function AbstractBlock({
         ref={bodyRef}
         id="abstract-body"
         lang={khmer ? "km" : "en"}
-        className={`mt-3.5 max-w-[68ch] text-[16px] text-text-body ${khmer ? "font-kh leading-[1.85]" : "font-sans leading-[1.75]"} ${
+        className={`mt-3.5 break-words text-[16px] text-text-body ${khmer ? "leading-[1.85]" : "leading-[1.75]"} ${
           expanded ? "" : "max-lg:line-clamp-6"
         }`}
       >
@@ -149,7 +150,7 @@ export default function AbstractBlock({
       )}
 
       {keywords.length > 0 && (
-        <p className="mt-5 max-w-[68ch] text-[14px] leading-[1.8] text-text-body">
+        <p className="mt-5 text-[15px] leading-[1.75] text-text-body">
           <span className="font-semibold text-text-heading">{t("keywordsHeading")} </span>
           {shownKeywords.map((kw, i) => (
             <span key={kw}>
@@ -157,7 +158,7 @@ export default function AbstractBlock({
               <Link
                 href={`/theses?keyword=${encodeURIComponent(kw)}`}
                 lang={isKhmerDominant(kw) ? "km" : undefined}
-                className="focus-field rounded-sm text-brand hover:underline [&:lang(km)]:font-kh"
+                className="focus-field rounded-sm text-brand hover:underline"
               >
                 {kw}
               </Link>
@@ -172,7 +173,7 @@ export default function AbstractBlock({
                 onClick={() => setAllKeywords((v) => !v)}
                 className={TEXT_LINK_BUTTON}
               >
-                {allKeywords ? tDetail("showFewer") : tDetail("moreCount", { count: moreKeywords })}
+                {allKeywords ? tDetail("showFewer") : tDetail("moreCount", { count: localizeCount(moreKeywords, locale) })}
               </button>
             </>
           )}
