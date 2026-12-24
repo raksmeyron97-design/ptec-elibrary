@@ -6,6 +6,7 @@ import { requirePermission, isAdminAuthError, type AdminAuthError } from "@/lib/
 import { rateLimit } from "@/lib/rate-limit";
 import { ratePolicy, type PolicyName } from "@/lib/rate-limit-policy";
 import { logAdminAction } from "@/app/actions/audit";
+import { isProtectedKey } from "@/lib/storage/protected-key";
 import {
   checkStorageHealth,
   getStorageSummary,
@@ -167,6 +168,22 @@ export async function listStorageTrashAction(opts: { cursor?: number; limit?: nu
 
 // ---- writes ----
 
+/**
+ * The file manager never carries a file across the protected boundary: moving
+ * or copying a members-only book's PDF out would publish it, and the book row
+ * would still name the old place. updateBook() does both halves together.
+ */
+function crossesProtected(storageKey: string, destinationFolder: string): StorageActionResult<StorageFile> | null {
+  if (!isProtectedKey(storageKey) && !isProtectedKey(destinationFolder)) return null;
+  return {
+    ok: false,
+    error: {
+      code: "FORBIDDEN",
+      message: "Members-only files are moved by changing the book's audience on its edit page.",
+    },
+  };
+}
+
 export async function createStorageFolderAction(folder: string, name: string): Promise<StorageActionResult<{ folder: string }>> {
   try {
     const { admin, actor } = await guard("storage", "write", "storageMutate");
@@ -211,7 +228,9 @@ export async function renameStorageFileAction(storageKey: string, name: string):
 export async function moveStorageFileAction(storageKey: string, destinationFolder: string): Promise<StorageActionResult<StorageFile>> {
   try {
     const { admin, actor } = await guard("storage", "write", "storageMutate");
-    const result = await moveStorageFile(actor, storageKey, destinationFolder);
+    const result =
+      crossesProtected(storageKey, destinationFolder) ??
+      (await moveStorageFile(actor, storageKey, destinationFolder));
     await audit(admin, "moved", result.ok ? result.data.id ?? undefined : undefined, result, { fromKey: storageKey, destinationFolder });
     return result;
   } catch (e) {
@@ -222,7 +241,9 @@ export async function moveStorageFileAction(storageKey: string, destinationFolde
 export async function copyStorageFileAction(storageKey: string, destinationFolder: string): Promise<StorageActionResult<StorageFile>> {
   try {
     const { admin, actor } = await guard("storage", "write", "storageMutate");
-    const result = await copyStorageFile(actor, storageKey, destinationFolder);
+    const result =
+      crossesProtected(storageKey, destinationFolder) ??
+      (await copyStorageFile(actor, storageKey, destinationFolder));
     await audit(admin, "copied", result.ok ? result.data.id ?? undefined : undefined, result, { fromKey: storageKey, destinationFolder });
     return result;
   } catch (e) {

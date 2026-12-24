@@ -7371,7 +7371,7 @@
         "audNoDownload": "No download and no offline save — for members too",
         "audNoAi": "The text is not quoted by search or used to answer AI questions, for anyone",
         "audRecordPublic": "The catalogue record stays public and searchable by title",
-        "audWarn": "Confirm with the system administrator that protected storage is in place before restricting a book. Copies readers already saved to their own devices cannot be revoked.",
+        "audWarn": "The PDF is moved to protected storage when you save. If it cannot be moved, the audience is not changed. A link someone already had to the old file can work for up to a day. Copies readers already saved to their own devices cannot be revoked.",
         "audSwitchOff": "Institutional access is switched off, so this book is closed to everyone until it is set back to Everyone.",
         "message": "Message to readers",
         "messageHint": "Shown to readers in place of the download action. Leave blank for the standard wording.",

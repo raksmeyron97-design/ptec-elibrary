@@ -20,7 +20,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
-import { toAllowedStorageUrl } from "@/lib/zima";
+import { toAllowedStorageUrl, zimaFetch } from "@/lib/zima";
 import { installDomMatrixPolyfill } from "./polyfills/dom-matrix";
 // Log scrubbing lives in lib/log-safe.ts — one place decides what is safe to
 // put in a log line. Re-exported so this module's existing callers (and its
@@ -285,7 +285,8 @@ export async function indexPdfPages(opts: {
   const url = toAllowedStorageUrl(resolved);
   if (!url) return { indexed: false, reason: "unresolvable-url" };
 
-  const res = await fetch(url);
+  // zimaFetch, not fetch: a members-only book's file needs the storage key.
+  const res = await zimaFetch(url.href);
   if (!res.ok) return { indexed: false, reason: "fetch-failed", detail: `HTTP ${res.status}` };
 
   const pages = await extractPdfPages(await res.arrayBuffer());

@@ -19,6 +19,7 @@
 // See docs/LARGE-PDF-PERFORMANCE-AUDIT.md for the measurements behind this.
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
+import { BOOK_ACCESS_TAG } from "@/lib/books/access-tag";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -101,7 +102,7 @@ const getBookFileRecord = unstable_cache(
   // v2 with audience_scope (0187): an entry cached before it carries no
   // audience, which reads as public — it must never be served for this shape.
   ["book-file-record-v2"],
-  { revalidate: 3600, tags: ["books"] },
+  { revalidate: 3600, tags: ["books", BOOK_ACCESS_TAG] },
 );
 
 export async function GET(

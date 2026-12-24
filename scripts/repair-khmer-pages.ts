@@ -34,7 +34,7 @@ import {
 import { embedRecordChunks } from "../lib/chunk-embed";
 import { sourceDigest, writeIndexState } from "../lib/indexing/state";
 import { analyzeTextHealth } from "../lib/semantic/text-quality";
-import { toAllowedStorageUrl } from "../lib/zima";
+import { toAllowedStorageUrl, zimaFetch } from "../lib/zima";
 
 installDomMatrixPolyfill();
 
@@ -277,7 +277,7 @@ async function repairBookBySlug(slug: string): Promise<"repaired" | "skipped" | 
   console.log("   📥 Downloading PDF file...");
   let arrayBuffer: ArrayBuffer;
   try {
-    const res = await fetch(url);
+    const res = await zimaFetch(url.href);
     if (!res.ok) {
       console.error(`✖ Failed to fetch PDF (${res.status} ${res.statusText})`);
       return "failed";

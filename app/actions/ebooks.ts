@@ -8,11 +8,15 @@
 
 import { revalidateLocalizedPath as revalidatePath, revalidateBook } from "@/lib/cache/revalidate";
 import { headers } from "next/headers";
+import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { requirePermission } from "@/lib/auth/requireAdmin";
 import { deleteBook } from "@/app/(admin)/admin/(protected)/books/actions";
 import { logAdminAction } from "@/app/actions/audit";
 import { rateLimit } from "@/lib/rate-limit";
+import { readBookAudience } from "@/lib/books/audience";
+import { BOOK_ACCESS_TAG } from "@/lib/books/access-tag";
+import { placeFile } from "@/lib/books/protected-file";
 import { zimaDelete } from "@/lib/zima";
 import { indexPdfPagesSafe } from "@/lib/pdf-page-index";
 import { normalizeEbookStatus, type EbookStatus } from "@/lib/admin/ebooks-shared";
@@ -340,6 +344,28 @@ export async function replaceBookFile(
   const { data: book } = await supabase.from("books").select("title, slug").eq("id", bookId).single();
   if (!book) return { success: false, error: "Book not found" };
 
+  // A members-only book's new PDF was uploaded to a public folder like any
+  // other, so it goes to protected storage BEFORE a row names it. An audience
+  // that cannot be read is not "public"; only a missing column (pre-0187,
+  // where no book can be restricted) is.
+  const { data: audienceRow, error: audienceError } = await supabase
+    .from("books")
+    .select("audience_scope")
+    .eq("id", bookId)
+    .maybeSingle();
+  const noAudienceColumn = audienceError?.code === "42703" || audienceError?.code === "PGRST204";
+  if ((audienceError && !noAudienceColumn) || (!audienceError && !audienceRow)) {
+    return { success: false, error: "The book's audience could not be read. The PDF was not replaced." };
+  }
+  let fileUrl = file.fileUrl;
+  if (audienceRow && readBookAudience((audienceRow as { audience_scope?: string | null }).audience_scope) !== "public") {
+    const placed = await placeFile(fileUrl, "protected", { actorId: user.id, actorRole: admin.role });
+    if (!placed.ok) {
+      return { success: false, error: "The new PDF could not be moved to protected storage, so it was not replaced. Try again." };
+    }
+    fileUrl = placed.url;
+  }
+
   // Never order this by created_at: the hosted DB has no such column on
   // book_files (baseline/drift mismatch, see migration 0106). PostgREST
   // answered the ordered query with an error, `existing` read as null, and
@@ -359,7 +385,7 @@ export async function replaceBookFile(
   const [existing, ...redundant] = pdfRows;
 
   const payload = {
-    file_url: file.fileUrl,
+    file_url: fileUrl,
     file_size_kb: Math.max(0, Math.round(file.fileSizeKb)),
     content_hash: file.contentHash?.trim() || null,
   };
@@ -393,6 +419,7 @@ export async function replaceBookFile(
     ...meta,
   });
 
+  updateTag(BOOK_ACCESS_TAG);
   revalidateAll(book.slug);
 
   // Storage cleanup for the file we replaced plus anything the removed rows
@@ -401,7 +428,7 @@ export async function replaceBookFile(
   const staleUrls = Array.from(
     new Set(
       [existing?.file_url, ...redundant.map((row) => row.file_url)].filter(
-        (url): url is string => typeof url === "string" && url.length > 0 && url !== file.fileUrl,
+        (url): url is string => typeof url === "string" && url.length > 0 && url !== fileUrl,
       ),
     ),
   );
@@ -418,7 +445,7 @@ export async function replaceBookFile(
     }
   }
 
-  after(() => indexPdfPagesSafe("book", bookId, file.fileUrl));
+  after(() => indexPdfPagesSafe("book", bookId, fileUrl));
 
   return { success: true };
 }

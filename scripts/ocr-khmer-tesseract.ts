@@ -57,7 +57,7 @@ import {
   insertBatch,
   resolvePdfUrl,
 } from "../lib/pdf-page-index";
-import { toAllowedStorageUrl } from "../lib/zima";
+import { toAllowedStorageUrl, zimaFetch } from "../lib/zima";
 import { describeTarget, judgeEnvironment } from "../lib/indexing/environment";
 import { sourceDigest, writeIndexState } from "../lib/indexing/state";
 import { OcrError, isOcrError, type OcrErrorCode } from "../lib/ocr/errors";
@@ -314,7 +314,7 @@ async function downloadPdf(fileUrl: string, destPath: string): Promise<number> {
 
   let res: Response;
   try {
-    res = await fetch(url);
+    res = await zimaFetch(url.href);
   } catch (err) {
     throw new OcrError("PDF_FETCH_FAILED", `storage fetch failed: ${err instanceof Error ? err.message : err}`, err);
   }
