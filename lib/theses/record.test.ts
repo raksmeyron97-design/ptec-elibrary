@@ -65,6 +65,8 @@ describe("buildThesisRecord — one fact, one place", () => {
       faculty: "Primary Education",
       // The theses listing filtered to this program and faculty.
       facultyHref: "/theses?program=b_ed_12_4&faculty=primary",
+      programHref: "/theses?program=b_ed_12_4",
+      academicYearHref: "/theses?year=2023%E2%80%932024",
       cohort: "cohortNumber(number=12)",
       academicYear: "2023–2024",
     });
@@ -80,7 +82,7 @@ describe("buildThesisRecord — one fact, one place", () => {
 
   it("formats a cohort number, and never doubles a cohort that is already a label", () => {
     expect(buildThesisRecord(input({}, { cohort: "12" })).institution.cohort).toBe("cohortNumber(number=12)");
-    expect(buildThesisRecord(input({}, { cohort: "១២" })).institution.cohort).toBe("cohortNumber(number=១២)");
+    expect(buildThesisRecord(input({}, { cohort: "១២" })).institution.cohort).toBe("cohortNumber(number=12)");
     expect(buildThesisRecord(input({}, { cohort: "Cohort 2023" })).institution.cohort).toBe("Cohort 2023");
     expect(buildThesisRecord(input({}, { cohort: null })).institution.cohort).toBeNull();
   });

@@ -1,10 +1,11 @@
 import { ArrowRight } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { RelatedThesis } from "@/lib/theses/record";
 import { citationNames } from "@/lib/resources/contributor-identity";
 import { scriptOf } from "@/lib/theses/script";
-import { SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
+import { SECTION, SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
+import { localizeCount } from "./display";
 
 /**
  * Related theses — the same advisor, the same program and cohort, the same
@@ -14,6 +15,7 @@ import { SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
  */
 export default function RelatedTheses({ items }: { items: RelatedThesis[] }) {
   const t = useTranslations("thesisDetail");
+  const locale = useLocale();
   if (items.length === 0) return null;
 
   const browseAll = (
@@ -26,7 +28,7 @@ export default function RelatedTheses({ items }: { items: RelatedThesis[] }) {
   return (
     <section id="related" aria-labelledby="related-theses-heading" className={SECTION}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="related-theses-heading" className={SECTION_HEADING}>
+        <h2 id="related-theses-heading" className={SECTION_HEADING_LATIN_FIRST}>
           {t("relatedTitle")}
         </h2>
         <span className="max-sm:hidden">{browseAll}</span>
@@ -42,20 +44,18 @@ export default function RelatedTheses({ items }: { items: RelatedThesis[] }) {
               <Link
                 href={`/theses/${item.slug}`}
                 lang={titleLang}
-                className={`focus-field rounded-sm text-[15px] font-semibold text-brand hover:underline lg:text-[15.5px] ${
-                  titleLang === "km" ? "font-kh leading-[1.75]" : "leading-[1.5]"
-                }`}
+                className="focus-field break-words rounded-sm font-record text-[17px] font-semibold leading-[1.35] text-brand hover:underline lg:text-[18px] [&:lang(km)]:leading-[1.7] [&:lang(km)]:lg:text-[17px]"
               >
                 {item.title}
               </Link>
               {(first || item.academicYear) && (
-                <p className="mt-1 text-[13.5px] leading-[1.6] text-text-muted lg:text-[14px]">
+                <p className="mt-1 text-[14.5px] leading-[1.6] text-text-muted [&:lang(km)]:leading-[1.75]">
                   {first && (
                     <>
-                      <span lang={scriptOf(first)} className="[&:lang(km)]:font-kh">
+                      <span lang={scriptOf(first)}>
                         {first}
                       </span>
-                      {names.length > 1 && ` ${t("andMore", { count: names.length - 1 })}`}
+                      {names.length > 1 && ` ${t("andMore", { count: localizeCount(names.length - 1, locale) })}`}
                     </>
                   )}
                   {first && item.academicYear && " · "}

@@ -23,6 +23,7 @@ import {
   type ContentsDraft,
   type ContentsEntry,
 } from "@/lib/theses/contents";
+import { THESIS_FULLTEXT_PUBLIC } from "@/lib/theses/open-access";
 import { capSlug } from "@/lib/slug";
 import {
   getThesisLocation,
@@ -1633,6 +1634,9 @@ export async function setThesisOpenAccess(
     admin = await requirePermission("research", "write");
   } catch (error) {
     return { success: false, error: errorMessage(error) };
+  }
+  if (open && !THESIS_FULLTEXT_PUBLIC) {
+    return { success: false, error: "Thesis PDFs are not published openly: readers sign in to read them." };
   }
   const { supabase } = admin;
 

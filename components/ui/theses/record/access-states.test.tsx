@@ -137,17 +137,17 @@ describe("AccessPanel — one sentence and one verb per state", () => {
     as(ACCESS.protected);
     panel("km");
     expect(screen.getByRole("status").textContent).toBe(
-      kmMessages.thesisDetail.accessProtectedTopTen.replace("{count}", "10").replace("{rank}", "3"),
+      kmMessages.thesisDetail.accessProtectedTopTen.replace("{count}", "១០").replace("{rank}", "៣"),
     );
     expect(screen.getByRole("link", { name: kmMessages.thesisDetail.accessContact })).toBeTruthy();
   });
 });
 
 describe("FullTextPreview — the reader mounts only when the file route will serve it", () => {
-  it("open: a Preview section whose Open reader mounts the viewer, as does Read online elsewhere", () => {
+  it("open: a Full text section whose Open reader mounts the viewer, as does Read online elsewhere", () => {
     as(ACCESS.open);
     fullText();
-    expect(screen.getByRole("heading", { level: 2, name: "Preview" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Full text" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open reader" }));
     expect(screen.getByTestId("pdf-viewer")).toBeTruthy();
   });

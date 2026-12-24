@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { thesisFulltextPath, thesisIsOpenAccess, type ThesisOpenAccessRow } from "./open-access";
+import { librarianOpened, thesisFulltextPath, thesisIsOpenAccess, type ThesisOpenAccessRow } from "./open-access";
 
 const open: ThesisOpenAccessRow = {
   access: "open",
@@ -10,26 +10,33 @@ const open: ThesisOpenAccessRow = {
   download_override: "inherit",
 };
 
-describe("thesisIsOpenAccess", () => {
+describe("librarianOpened", () => {
   it("is public when a librarian recorded access, licence and consent", () => {
-    expect(thesisIsOpenAccess(open)).toBe(true);
+    expect(librarianOpened(open)).toBe(true);
   });
   it("is restricted by default and whenever any condition is missing", () => {
-    expect(thesisIsOpenAccess({ ...open, access: "restricted" })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, access: undefined })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, license: "unknown" })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, license: null })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, access_consent_at: null })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, is_published: false })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, has_file: false })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, has_file: null })).toBe(false);
-    expect(thesisIsOpenAccess({ ...open, has_file: undefined })).toBe(false);
+    expect(librarianOpened({ ...open, access: "restricted" })).toBe(false);
+    expect(librarianOpened({ ...open, access: undefined })).toBe(false);
+    expect(librarianOpened({ ...open, license: "unknown" })).toBe(false);
+    expect(librarianOpened({ ...open, license: null })).toBe(false);
+    expect(librarianOpened({ ...open, access_consent_at: null })).toBe(false);
+    expect(librarianOpened({ ...open, is_published: false })).toBe(false);
+    expect(librarianOpened({ ...open, has_file: false })).toBe(false);
+    expect(librarianOpened({ ...open, has_file: null })).toBe(false);
+    expect(librarianOpened({ ...open, has_file: undefined })).toBe(false);
   });
   it("an admin block closes the public door too", () => {
-    expect(thesisIsOpenAccess({ ...open, download_override: "block" })).toBe(false);
+    expect(librarianOpened({ ...open, download_override: "block" })).toBe(false);
   });
   it("all-rights-reserved with consent is still a recorded licence", () => {
-    expect(thesisIsOpenAccess({ ...open, license: "all_rights_reserved" })).toBe(true);
+    expect(librarianOpened({ ...open, license: "all_rights_reserved" })).toBe(true);
+  });
+});
+
+describe("thesisIsOpenAccess", () => {
+  it("is false for every thesis: a reader signs in to read a PDF", () => {
+    expect(librarianOpened(open)).toBe(true);
+    expect(thesisIsOpenAccess(open)).toBe(false);
   });
 });
 

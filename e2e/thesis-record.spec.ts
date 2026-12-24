@@ -89,12 +89,12 @@ async function axe(page: Page) {
 test.describe("thesis record: every drawn action is one the server honours", () => {
   test("anonymous, readable: sign in to read — and the file route agrees it must", async ({ page }) => {
     await open(page, READABLE.path);
-    await expect(panelStatus(page)).toContainText("Reading and downloading are free — sign in first.");
+    await expect(panelStatus(page)).toContainText("Reading and downloading are free. Sign in first.");
     const signIn = panel(page).getByRole("link", { name: "Sign in to read" });
     await expect(signIn).toHaveAttribute("href", `/auth/login?callbackUrl=${encodeURIComponent(READABLE.path)}`);
     await expect(page.getByRole("button", { name: "Read online" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
-    // No second sign-in prompt further down: the Preview section is drawn
+    // No second sign-in prompt further down: the Full text section is drawn
     // only for a reader the file route will serve.
     await expect(page.locator("#full-text")).toHaveCount(0);
     expect(await routeStatus(page, READABLE.id, "file")).toBe(401);
@@ -105,7 +105,7 @@ test.describe("thesis record: every drawn action is one the server honours", () 
     await open(page, READABLE.path);
     await expect(panelStatus(page)).toContainText("Downloading needs your Download Access Profile", { timeout: 20_000 });
     await expect(panel(page).getByRole("button", { name: "Read online" })).toBeVisible();
-    // A reader who may read gets the Preview section and its Open reader.
+    // A reader who may read gets the Full text section and its Open reader.
     await expect(page.locator("#full-text").getByRole("button", { name: "Open reader" })).toBeAttached();
     await expect(panel(page).getByRole("link", { name: "Complete profile to download" })).toHaveAttribute(
       "href",

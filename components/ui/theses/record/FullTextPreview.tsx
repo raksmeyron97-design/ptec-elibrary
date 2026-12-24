@@ -1,6 +1,6 @@
 "use client";
 
-// The "Preview" section of the record page: the in-page reader, closed until
+// The "Full text" section of the record page: the in-page reader, closed until
 // somebody asks for it.
 //
 // A thesis PDF is tens of megabytes, so the viewer mounts only on an explicit
@@ -26,7 +26,7 @@ import { landingEntryClass } from "@/lib/analytics/entry-class";
 import { onThesisReaderOpen } from "@/lib/theses/reader-bus";
 import type { ThesisAccess } from "@/lib/theses/access";
 import { useThesisAccess } from "./useThesisAccess";
-import { BUTTON_SECONDARY, SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
+import { BUTTON_SECONDARY, SECTION, SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
 
 export default function FullTextPreview({
   reportId,
@@ -66,8 +66,8 @@ export default function FullTextPreview({
 
   return (
     <section id="full-text" aria-labelledby="full-text-heading" className={SECTION}>
-      <h2 id="full-text-heading" className={SECTION_HEADING}>
-        {t("preview")}
+      <h2 id="full-text-heading" className={SECTION_HEADING_LATIN_FIRST}>
+        {t("sectionFullText")}
       </h2>
       {open ? (
         <div className="mt-4 overflow-hidden rounded-lg border border-divider">
@@ -87,7 +87,7 @@ export default function FullTextPreview({
         </div>
       ) : (
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-          <p className="max-w-[56ch] text-[14px] leading-[1.6] text-text-muted">{t("readerLoadHint")}</p>
+          <p className="text-[15px] leading-[1.7] text-text-body">{t("readerLoadHint")}</p>
           <button type="button" onClick={openReader} className={`${BUTTON_SECONDARY} shrink-0`}>
             <BookOpen aria-hidden="true" />
             {tReader("openReader")}

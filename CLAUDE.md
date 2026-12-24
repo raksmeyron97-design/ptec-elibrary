@@ -460,8 +460,9 @@ repo). The rules that must keep holding:
   access.
 - **Scholar tags appear once**, on the page in the work's own language
   (`citationLocale`). `citation_pdf_url` points only at a full text anyone may
-  fetch: an open-access thesis or openly licensed article at
-  `…/fulltext.pdf`, outside `/api/` (D12). Books never get one.
+  fetch: an openly licensed article at `…/fulltext.pdf`, outside `/api/` (D12).
+  Books never get one, and since 2026-12-24 neither do theses: a reader signs
+  in to read one (`THESIS_FULLTEXT_PUBLIC`, `lib/theses/open-access.ts`).
 - **Never guess metadata.** A placeholder date publishes nothing
   (`trustedPublicationDate`, D11); English subject names, subject and hub
   introductions, and book descriptions are drafts until a librarian approves

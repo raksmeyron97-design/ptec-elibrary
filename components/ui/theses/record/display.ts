@@ -18,6 +18,11 @@ export function localizeDigits(value: string, locale: string): string {
     : value.replace(/[០-៩]/g, (d) => String(KHMER_DIGITS.indexOf(d)));
 }
 
+/** A count for a message, in the page's numerals. English keeps the number: its messages choose a plural by it. */
+export function localizeCount(value: number, locale: string): number | string {
+  return locale === "km" ? localizeDigits(String(value), locale) : value;
+}
+
 /**
  * A contents entry of a collected volume reads "Report title — FAMILY Given,
  * FAMILY Given". Split there so the title and its authors can be set apart.

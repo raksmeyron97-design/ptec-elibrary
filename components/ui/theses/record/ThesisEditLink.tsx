@@ -5,6 +5,7 @@
 import NextLink from "next/link";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { BUTTON_QUIET } from "@/components/ui/record/styles";
 import type { ThesisAccess } from "@/lib/theses/access";
 import { useThesisAccess } from "./useThesisAccess";
 
@@ -23,9 +24,9 @@ export default function ThesisEditLink({ id, recordAccess }: { id: string; recor
   return (
     <NextLink
       href={`/admin/theses/edit/${id}`}
-      className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-bg-surface px-3 py-1.5 text-[12.5px] font-medium text-text-muted transition-colors duration-150 hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/50"
+      className={`${BUTTON_QUIET} ml-auto shrink-0`}
     >
-      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+      <Pencil aria-hidden="true" />
       {t("editThesis")}
     </NextLink>
   );

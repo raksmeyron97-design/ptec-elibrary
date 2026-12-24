@@ -1,0 +1,64 @@
+/* Motion. The same rules, times and curve as the built journal pages
+   (components/ui/journals/journal-motion.css): motion answers an action or shows
+   where something went. Text never fades in while someone reads, the page's
+   largest text is never transparent, and every start state sits inside the motion
+   query, so with "reduce motion" everything is simply there. */
+.trow .t a, .srow .t a, a.at { text-underline-offset: 3px; }
+.lit { background-color: color-mix(in srgb, var(--accent) 20%, var(--under, transparent)); }
+.erow.lit, .toce.lit { --under: var(--bg-surface); position: relative; z-index: 1; }
+.miss li.ok button { color: var(--success-text); }
+.miss li.ok button::before { display: none; }
+.miss li.ok svg.i { width: 14px; height: 14px; margin: 0 -2px; flex: none; color: var(--success); }
+.btn-q[aria-pressed="true"] svg.i path, .dock [aria-pressed="true"] svg.i path { fill: var(--accent); stroke: var(--accent-text); }
+.spin { display: inline-flex; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .btn-q, .iconbtn, .sq, .alink, .tlink { transition: background-color .15s, border-color .15s, color .15s, transform .12s; }
+  main button:not(:disabled):active, .btn:active { transform: scale(.98); }
+
+  /* The list's header arrives once. The heading only moves. */
+  .hero h1 { animation: m-move 420ms cubic-bezier(.22, 1, .36, 1) backwards; }
+  .hero .intro { animation: m-rise 420ms cubic-bezier(.22, 1, .36, 1) 70ms backwards; }
+  .hero .sframe { animation: m-rise 420ms cubic-bezier(.22, 1, .36, 1) 140ms backwards; }
+  .hero .ph { animation: m-settle 1400ms cubic-bezier(.22, 1, .36, 1) backwards; }
+
+  /* A title's line draws from the left, through every line of a long title. */
+  .trow .t a, .srow .t a { background: linear-gradient(currentColor, currentColor) 0 96% / 0 1px no-repeat; transition: background-size 220ms cubic-bezier(.22, 1, .36, 1); }
+  .trow .t a:lang(km), .srow .t a:lang(km) { padding-bottom: .22em; background-position: 0 100%; }
+  .trow .t a:is(:hover, :focus-visible), .srow .t a:is(:hover, :focus-visible) { background-size: 100% 1px; text-decoration: none; }
+
+  .sel > button svg.i { transition: transform 180ms cubic-bezier(.22, 1, .36, 1); }
+  .menu, .pop { transform-origin: 50% 0; animation: m-menu 140ms cubic-bezier(.22, 1, .36, 1) backwards; }
+  .pop { transform-origin: 100% 0; }
+  .menu.up { transform-origin: 50% 100%; }
+  .pop.up { transform-origin: 100% 100%; }
+  .dlg-bg { animation: m-fade 150ms ease-out backwards; }
+  .dlg { animation: m-dialog 180ms cubic-bezier(.22, 1, .36, 1) backwards; }
+  .toast { animation: m-toast 180ms cubic-bezier(.22, 1, .36, 1) backwards; }
+  .side.open { animation: m-drawer 220ms cubic-bezier(.22, 1, .36, 1) backwards; }
+
+  .lit { animation: m-lit 1600ms ease both; }
+  .swell svg.i { animation: m-swell 240ms cubic-bezier(.22, 1, .36, 1); }
+  .tick svg.i path { stroke-dasharray: 24; animation: m-draw 240ms cubic-bezier(.22, 1, .36, 1) backwards; }
+  .spin { animation: m-spin 700ms linear infinite; }
+
+  /* While the marker glides, the resting lines step aside. */
+  .gliding > * { box-shadow: none !important; }
+  .toc.gliding > a { box-shadow: inset 1px 0 0 var(--divider) !important; }
+}
+.marker { position: absolute; left: 0; top: 0; z-index: 1; background: var(--brand); transform-origin: 0 0; pointer-events: none; }
+.tabs > .marker { background: var(--admin-accent); }
+.toc, .ttabs, .scrollx, .sectabs > div, .tabs { position: relative; }
+
+@keyframes m-move { from { transform: translateY(8px); } }
+@keyframes m-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes m-settle { from { transform: scale(1.05); } }
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-menu { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes m-dialog { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+@keyframes m-toast { from { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes m-drawer { from { transform: translateX(-100%); } }
+@keyframes m-lit { 0%, 40% { background-color: color-mix(in srgb, var(--accent) 20%, var(--under, transparent)); } 100% { background-color: var(--under, transparent); } }
+@keyframes m-swell { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: none; } }
+@keyframes m-draw { from { stroke-dashoffset: 24; } }
+@keyframes m-spin { to { transform: rotate(1turn); } }

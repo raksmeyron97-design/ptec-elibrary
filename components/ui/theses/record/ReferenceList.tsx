@@ -2,34 +2,22 @@
 
 import { Fragment, useState } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { referenceDoiHref, referenceParts, referenceScholarHref } from "@/lib/theses/reference-links";
+import { scriptOf } from "@/lib/theses/script";
+import { localizeCount, localizeDigits } from "./display";
 
 /** How many references show before "Show all". A long list is the tail of
- *  the reading card; ten tells a reader what kind of sources it drew on. */
+ *  the page; ten tells a reader what kind of sources it drew on. */
 const INITIAL = 10;
 
-/** Turn bare URLs and doi.org links inside a reference string into anchors. */
-function linkify(text: string) {
-  const parts = text.split(/(https?:\/\/[^\s)]+)/g);
-  return parts.map((part, i) =>
-    /^https?:\/\//.test(part) ? (
-      <a
-        key={i}
-        href={part}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="focus-field rounded-sm text-brand underline decoration-brand/30 underline-offset-2 transition-colors hover:decoration-brand"
-      >
-        {part}
-      </a>
-    ) : (
-      <Fragment key={i}>{part}</Fragment>
-    ),
-  );
-}
+const LINK = "focus-field rounded-sm py-0.5 text-brand hover:underline";
 
 function ReferenceRow({ index, reference }: { index: number; reference: string }) {
   const t = useTranslations("thesisDetail");
+  const locale = useLocale();
+  const doiHref = referenceDoiHref(reference);
+  const scholarHref = referenceScholarHref(reference);
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -43,11 +31,43 @@ function ReferenceRow({ index, reference }: { index: number; reference: string }
   };
 
   return (
-    <li className="group grid grid-cols-[30px_minmax(0,1fr)_auto] items-start gap-x-2.5 border-b border-divider py-3 last:border-b-0 lg:grid-cols-[40px_minmax(0,1fr)_auto] lg:gap-x-3">
-      <span aria-hidden="true" className="text-[14px] font-semibold leading-[1.6] tabular-nums text-text-muted">
-        {index + 1}
+    <li className="group grid grid-cols-[26px_minmax(0,1fr)_auto] items-start gap-x-2 border-b border-divider py-3 text-[15px] leading-[1.65] last:border-b-0 lg:grid-cols-[40px_minmax(0,1fr)_auto] lg:gap-x-3">
+      <span aria-hidden="true" className="font-semibold tabular-nums text-text-muted">
+        {localizeDigits(String(index + 1), locale)}
       </span>
-      <span className="min-w-0 break-words text-[14.5px] leading-[1.6] text-text-body [&:lang(km)]:font-kh">{linkify(reference)}</span>
+      <div className="min-w-0">
+        <p lang={scriptOf(reference)} className="text-text-body [overflow-wrap:anywhere] [&:lang(km)]:leading-[1.8]">
+          {referenceParts(reference).map((part, i) =>
+            part.href ? (
+              <a
+                key={i}
+                href={part.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="focus-field rounded-sm text-brand underline decoration-brand/30 underline-offset-2 transition-colors hover:decoration-brand"
+              >
+                {part.text}
+              </a>
+            ) : (
+              <Fragment key={i}>{part.text}</Fragment>
+            ),
+          )}
+        </p>
+        {(doiHref || scholarHref) && (
+          <p className="mt-0.5 flex flex-wrap gap-x-5 text-[14px]">
+            {doiHref && (
+              <a href={doiHref} target="_blank" rel="noopener noreferrer" className={`${LINK} [overflow-wrap:anywhere]`}>
+                {doiHref}
+              </a>
+            )}
+            {scholarHref && (
+              <a href={scholarHref} target="_blank" rel="noopener noreferrer" className={LINK}>
+                Google Scholar
+              </a>
+            )}
+          </p>
+        )}
+      </div>
       <button
         type="button"
         onClick={copy}
@@ -71,12 +91,13 @@ function ReferenceRow({ index, reference }: { index: number; reference: string }
  */
 export default function ReferenceList({ references }: { references: string[] }) {
   const t = useTranslations("thesisDetail");
+  const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
   const collapsible = references.length > INITIAL;
 
   return (
     <>
-      <ol className="mt-4">
+      <ol className="mt-2">
         {references.map((ref, i) => (
           <Fragment key={i}>
             {collapsible && !expanded && i >= INITIAL ? (
@@ -98,7 +119,7 @@ export default function ReferenceList({ references }: { references: string[] }) 
             className={`h-4 w-4 transition-transform duration-150 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
             aria-hidden="true"
           />
-          {expanded ? t("referencesShowFewer") : t("referencesShowAll", { count: references.length })}
+          {expanded ? t("referencesShowFewer") : t("referencesShowAll", { count: localizeCount(references.length, locale) })}
         </button>
       )}
     </>

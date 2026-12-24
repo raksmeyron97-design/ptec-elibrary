@@ -55,7 +55,7 @@ describe("AbstractBlock", () => {
       </NextIntlClientProvider>,
     );
     expect(body()).toHaveAttribute("lang", "km");
-    expect(body()).toHaveClass("font-kh");
+    expect(body()).toHaveClass("leading-[1.85]");
   });
 
   it("clamps only on a phone, and the clamp is undone by its own button", () => {

@@ -40,7 +40,7 @@ import PageJsonLd from "@/components/seo/PageJsonLd";
 import ResourceConnections from "@/components/seo/ResourceConnections";
 import { resolveAuthorLinks } from "@/lib/resources/connections";
 import ThesisRecordView from "@/components/ui/theses/record/ThesisRecordView";
-import { SECTION, SECTION_HEADING } from "@/components/ui/record/styles";
+import { SECTION, SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
 
 /**
  * The LEGACY-byline fallback, used only when the canonical graph has no
@@ -267,7 +267,7 @@ export default async function ThesisDetailPage({ params }: PageProps) {
           authorNames={splitAuthors(displayAuthorNames)}
           variant="links"
           className={SECTION}
-          headingClassName={SECTION_HEADING}
+          headingClassName={SECTION_HEADING_LATIN_FIRST}
         />
       }
     />
