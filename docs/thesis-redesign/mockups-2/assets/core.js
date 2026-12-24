@@ -58,6 +58,23 @@ function toast(text) {
   toastTimer = setTimeout(() => $(".toast")?.remove(), 2600);
 }
 
+/* Opens a menu where there is room: below its button, or above it near the bottom of the
+   window. The list gets shorter when neither side has room for all of it. */
+function fit(menu, btn) {
+  const list = $("ul", menu), bar = innerWidth < 1024 ? $(".tabbar, .savebar") : null;
+  const place = (bottom) => {
+    menu.classList.remove("up"); if (list) list.style.maxHeight = list.style.minHeight = "";
+    const b = btn.getBoundingClientRect(), h = menu.offsetHeight, below = bottom - b.bottom - 14, above = b.top - 14;
+    const up = below < h && above > below; menu.classList.toggle("up", up);
+    if (list) { const room = Math.max(120, (up ? above : below) - (h - list.offsetHeight)); if (list.offsetHeight > room) list.style.maxHeight = room + "px"; if (up) list.style.minHeight = list.offsetHeight + "px"; }
+  };
+  place(innerHeight - (bar?.offsetHeight || 0));
+  /* Inside a frame that is itself cut off, only the browser knows what is really in view. */
+  if (menu.classList.contains("up")) return;
+  const seen = new IntersectionObserver(([e]) => { seen.disconnect(); if (menu.isConnected && e.intersectionRatio < 0.98) place(e.intersectionRatio ? e.intersectionRect.bottom : btn.getBoundingClientRect().bottom); }, { threshold: 0 });
+  seen.observe(menu);
+}
+
 /* ── Searchable dropdown: the look and keys of components/ui/search/SearchableSelect.tsx ── */
 const SEL = {};
 function select(id, label, options, value, { onChange, placeholder, end, invalid } = {}) {
@@ -95,7 +112,7 @@ function openMenu(box, first) {
   const m = $(".menu", box), r = m.getBoundingClientRect();
   if (r.right > innerWidth - 8) m.classList.add("end");
   if (m.getBoundingClientRect().left < 8) { m.classList.remove("end"); m.style.width = "100%"; }
-  if (r.bottom > innerHeight - (innerWidth < 1024 ? 70 : 8)) m.scrollIntoView({ block: "nearest" });
+  fit(m, btn);
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".sel > button");
@@ -117,7 +134,7 @@ function openPop(btn) {
   btn.setAttribute("aria-expanded", "true");
   btn.insertAdjacentHTML("afterend", `<div class="pop" role="menu">${POPS[btn.dataset.pop](btn.dataset.arg)}</div>`);
   const pop = btn.nextElementSibling;
-  if (pop.getBoundingClientRect().bottom > innerHeight - 8) pop.classList.add("up");
+  fit(pop, btn);
   const items = $$("a, button", pop); items.forEach((i) => i.setAttribute("role", "menuitem")); items[0]?.focus({ preventScroll: true });
   pop.addEventListener("keydown", (e) => {
     const i = items.indexOf(document.activeElement);

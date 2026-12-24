@@ -30,6 +30,7 @@
   .sel > button svg.i { transition: transform 180ms cubic-bezier(.22, 1, .36, 1); }
   .menu, .pop { transform-origin: 50% 0; animation: m-menu 140ms cubic-bezier(.22, 1, .36, 1) backwards; }
   .pop { transform-origin: 100% 0; }
+  .menu.up { transform-origin: 50% 100%; }
   .pop.up { transform-origin: 100% 100%; }
   .dlg-bg { animation: m-fade 150ms ease-out backwards; }
   .dlg { animation: m-dialog 180ms cubic-bezier(.22, 1, .36, 1) backwards; }
