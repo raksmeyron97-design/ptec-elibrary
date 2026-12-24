@@ -33,6 +33,17 @@ export interface OaiRecord {
   identifierUrl: string;
   languages: string[];
   type: string;
+
+  // Journal articles only (lib/oai/article.ts). Books and theses leave these out.
+  titleKm?: string | null;
+  descriptionKm?: string | null;
+  /** Absent: the library's own institution. Null: unknown, and not stated. */
+  publisher?: string | null;
+  /** Further identifiers, such as the DOI. */
+  identifiers?: string[];
+  /** The issue and pages, and the journal's ISSNs. */
+  sources?: string[];
+  rights?: string[];
 }
 
 export const OAI_ERROR_CODES = [
@@ -73,6 +84,11 @@ export function escapeXml(value: string): string {
 
 function tag(name: string, value: string): string {
   return `<${name}>${escapeXml(value)}</${name}>`;
+}
+
+/** The Khmer version of an element, marked so a reader can tell the two apart. */
+function khmerTag(name: string, value: string): string {
+  return `<${name} xml:lang="km">${escapeXml(value)}</${name}>`;
 }
 
 // ── Date helpers ─────────────────────────────────────────────────────────
@@ -205,10 +221,11 @@ export function decodeResumptionToken(token: string): ResumptionState | null {
 
 // ── Dublin Core (oai_dc) metadata ────────────────────────────────────────
 
-/** `publisherName` MUST come from the published system settings — resolve it
- *  with `(await getOrgIdentity()).institutionName` in the route. It is a
- *  required argument on purpose: a default here would be a second source of
- *  truth that publishing could never reach. */
+/** `publisherName` is the default for a record that names no publisher of its
+ *  own (books, theses). It MUST come from the published system settings —
+ *  resolve it with `(await getOrgIdentity()).institutionName` in the route. It
+ *  is a required argument on purpose: a default here would be a second source
+ *  of truth that publishing could never reach. */
 export function buildDcMetadata(record: OaiRecord, publisherName: string): string {
   const parts: string[] = [];
   parts.push(
@@ -218,14 +235,20 @@ export function buildDcMetadata(record: OaiRecord, publisherName: string): strin
       'xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/oai_dc/ http://www.openarchives.org/OAI/2.0/oai_dc.xsd">',
   );
   parts.push(tag("dc:title", record.title));
+  if (record.titleKm) parts.push(khmerTag("dc:title", record.titleKm));
   for (const creator of record.creators) parts.push(tag("dc:creator", creator));
-  parts.push(tag("dc:publisher", publisherName));
+  const publisher = record.publisher === undefined ? publisherName : record.publisher;
+  if (publisher) parts.push(tag("dc:publisher", publisher));
   for (const subject of record.subjects) parts.push(tag("dc:subject", subject));
   if (record.description) parts.push(tag("dc:description", record.description));
+  if (record.descriptionKm) parts.push(khmerTag("dc:description", record.descriptionKm));
   if (record.date) parts.push(tag("dc:date", record.date));
   parts.push(tag("dc:type", record.type));
   parts.push(tag("dc:identifier", record.identifierUrl));
+  for (const identifier of record.identifiers ?? []) parts.push(tag("dc:identifier", identifier));
+  for (const source of record.sources ?? []) parts.push(tag("dc:source", source));
   for (const language of record.languages) parts.push(tag("dc:language", language));
+  for (const right of record.rights ?? []) parts.push(tag("dc:rights", right));
   parts.push("</oai_dc:dc>");
   return parts.join("");
 }

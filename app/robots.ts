@@ -20,6 +20,14 @@ export const revalidate = 3600;
 // private. Add a path to PRIVATE_PATH_PREFIXES and all three layers follow.
 const privatePaths = getLocalizedPrivateSeoPaths();
 
+/**
+ * The public metadata feeds, open to harvesters that obey robots.txt. The rest
+ * of /api stays closed: a longer path wins over `Disallow: /api/`. This lets a
+ * program read the feeds; it does not put them in search results, because
+ * middleware sends X-Robots-Tag: noindex for all of /api.
+ */
+const publicApiPaths = ['/api/oai', '/api/export/'];
+
 const publicLibraryPaths = [
   '/',
   '/llms.txt',
@@ -66,7 +74,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', ...publicApiPaths],
         disallow: privatePaths,
       },
       {

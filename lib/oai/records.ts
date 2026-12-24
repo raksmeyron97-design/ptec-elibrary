@@ -12,10 +12,6 @@ import { SITE_URL } from "@/lib/seo/site";
 import { splitAuthorNames } from "@/lib/seo/citation";
 import { getKeywords } from "@/lib/theses/report-fields";
 import {
-  academicTextToPlainText,
-  normalizePublicationReferences,
-} from "@/lib/publications/citations";
-import {
   toOaiDatestamp,
   toDcDate,
   nowOaiDatestamp,
@@ -23,7 +19,7 @@ import {
   type OaiRecord,
   type OaiSetSpec,
 } from "@/lib/oai/xml";
-import { articlePath } from "@/lib/journals/urls";
+import { isHarvestable, mapArticleRow, type OaiArticleRow } from "@/lib/oai/article";
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
 
@@ -33,14 +29,6 @@ type ServiceClient = ReturnType<typeof createServiceClient>;
  * 'unknown' and the explicit 'all_rights_reserved' are deliberately excluded.
  */
 const OAI_ALLOWED_LICENSES = ["public_domain", "cc_by", "cc_by_nc", "cc_by_nc_nd", "moeys_open"] as const;
-
-/** Publications store license as free text (e.g. "CC BY 4.0"), not the enum — best-effort check instead. */
-function isPubliclyLicensedFreeText(license: string | null | undefined): boolean {
-  if (!license) return false;
-  const trimmed = license.trim();
-  if (!trimmed) return false;
-  return !/all\s+rights\s+reserved/i.test(trimmed);
-}
 
 function dedupe(values: (string | null | undefined)[]): string[] {
   const clean = values.map((v) => v?.trim()).filter((v): v is string => !!v);
@@ -250,81 +238,43 @@ async function getThesisRecord(supabase: ServiceClient, slug: string): Promise<O
   return data ? mapThesisRow(data) : null;
 }
 
-// ── Publications ─────────────────────────────────────────────────────────
+// ── Publications (journal articles) ─────────────────────────────────────────
 
 // Deliberately NOT the publications_with_stats view: its `p.*` column list
 // was frozen when the view was created, before migration 0056 added
-// `subjects` — selecting subjects through it 42703s. The base table plus an
-// embedded authorships select (ordered client-side) gets everything we need.
-const PUBLICATION_SELECT = `id, slug, title, abstract, references, language, publication_date,
-  published_at, created_at, updated_at, license, keywords, subjects, article_type, journal_name,
+// `subjects` — selecting subjects through it 42703s. The base table plus
+// embedded selects gets everything; lib/oai/article.ts decides what is said.
+const PUBLICATION_SELECT = `slug, title, title_km, abstract, abstract_km, references, language,
+  publication_date, created_at, updated_at, license, copyright, publisher, keywords, subjects,
+  article_type, journal_name, volume, issue_no, page_start, page_end, article_no, doi, issn,
+  source_url, has_pdf, allow_download, fulltext_redistributable,
+  journals!publications_journal_fk(is_published, publisher_name, issn, e_issn, print_issn, updated_at),
   publication_authorships(author_order, publication_authors(full_name))`;
 
-function publicationCreators(row: any): string[] {
-  const authorships = Array.isArray(row.publication_authorships) ? row.publication_authorships : [];
-  return authorships
-    .slice()
-    .sort((a: any, b: any) => (a.author_order ?? 1) - (b.author_order ?? 1))
-    .map((a: any) => (Array.isArray(a.publication_authors) ? a.publication_authors[0] : a.publication_authors))
-    .map((author: any) => author?.full_name?.trim())
-    .filter(Boolean);
-}
-
-const ARTICLE_TYPE_LABELS: Record<string, string> = {
-  article: "Journal Article",
-  review: "Review Article",
-  account: "Article",
-  editorial: "Editorial",
-};
-
-function mapPublicationRow(row: any): OaiRecord {
-  return {
-    setSpec: "publication",
-    localId: row.slug,
-    datestamp: toOaiDatestamp(new Date(row.updated_at ?? row.created_at)),
-    title: row.title,
-    creators: publicationCreators(row),
-    date: toDcDate(row.publication_date ?? row.published_at ?? row.created_at),
-    subjects: dedupe([row.journal_name, ...((row.keywords as string[]) ?? []), ...((row.subjects as string[]) ?? [])]),
-    description: academicTextToPlainText(
-      row.abstract,
-      normalizePublicationReferences(row.references),
-    ) || null,
-    identifierUrl: `${SITE_URL}${articlePath(row.slug)}`,
-    languages: normalizeDcLanguages(row.language),
-    type: ARTICLE_TYPE_LABELS[row.article_type as string] ?? "Journal Article",
-  };
-}
-
 async function fetchPublicationRecords(supabase: ServiceClient, range: OaiDateRange): Promise<OaiRecord[]> {
-  const rows: any[] = [];
+  const rows: OaiArticleRow[] = [];
   let from = 0;
   for (;;) {
-    let query = supabase
+    const { data, error } = await supabase
       .from("publications")
       .select(PUBLICATION_SELECT)
       .eq("is_published", true)
       .order("id", { ascending: true })
       .range(from, from + FETCH_PAGE_SIZE - 1);
-    if (range.from) {
-      const iso = range.from.toISOString();
-      query = query.or(`updated_at.gte.${iso},and(updated_at.is.null,created_at.gte.${iso})`);
-    }
-    if (range.until) {
-      const iso = range.until.toISOString();
-      query = query.or(`updated_at.lte.${iso},and(updated_at.is.null,created_at.lte.${iso})`);
-    }
-
-    const { data, error } = await query;
     if (error) throw new Error(`[oai] publications query failed: ${error.message}`);
     if (!data || data.length === 0) break;
-    rows.push(...data);
+    rows.push(...(data as unknown as OaiArticleRow[]));
     if (data.length < FETCH_PAGE_SIZE) break;
     from += data.length;
   }
-  // License is free text here (no DB enum), so the "publicly licensed" check
-  // happens client-side rather than via .in(...).
-  return rows.filter((r) => isPubliclyLicensedFreeText(r.license)).map(mapPublicationRow);
+  // Both filters run here, not in SQL: the rights rule is a function of several
+  // columns, and a record's datestamp also moves with its journal.
+  const min = range.from && toOaiDatestamp(range.from);
+  const max = range.until && toOaiDatestamp(range.until);
+  return rows
+    .filter(isHarvestable)
+    .map(mapArticleRow)
+    .filter((r) => (!min || r.datestamp >= min) && (!max || r.datestamp <= max));
 }
 
 async function getPublicationRecord(supabase: ServiceClient, slug: string): Promise<OaiRecord | null> {
@@ -335,8 +285,8 @@ async function getPublicationRecord(supabase: ServiceClient, slug: string): Prom
     .eq("is_published", true)
     .maybeSingle();
   if (error) throw new Error(`[oai] publication lookup failed: ${error.message}`);
-  if (!data || !isPubliclyLicensedFreeText(data.license)) return null;
-  return mapPublicationRow(data);
+  const row = data as unknown as OaiArticleRow | null;
+  return row && isHarvestable(row) ? mapArticleRow(row) : null;
 }
 
 // ── Cross-table fan-out ──────────────────────────────────────────────────
