@@ -83,7 +83,7 @@ template.
 | Theses | self / `?page=N` | noindex on filters / out of range; no empty gate | `components/ui/theses/HeroSearch.tsx:68` (hidden) | `CollectionPage` + `ItemList` (2) | website | yes |
 | Theses index | self / `?page=N` | noindex on filters / out of range | inline `:392`, localized (hidden) | `BreadcrumbList` + `CollectionPage` + `ItemList`, English URLs on `/km` (3) | website | yes |
 | Thesis | self | index | `components/ui/theses/record/ThesisTitleBlock.tsx:50` (hidden) | `ScholarlyArticle` + `BreadcrumbList` (3); `inLanguage: "en"` for a Khmer work; 8 `citation_author` incl. cohort label and advisors | article | yes |
-| Journals | self / `?page=N` | noindex on filters / out of range / empty | `components/ui/publications/PublicationsHero.tsx:106` (hidden) | `CollectionPage` + `ItemList` (2) | website | yes |
+| Journals | self / `?page=N` | noindex on filters / out of range / empty | `components/ui/journals/JournalsHero.tsx` | `CollectionPage` + `ItemList` (2) | website | yes |
 | Journal | self | noindex if not indexable or no articles | inline `:159` (hidden) | `Periodical` + `BreadcrumbList` (3) | website | if indexable with ≥ 1 article |
 | Issue list | self | noindex if not indexable or no issues | inline `:119` (hidden) | `CollectionPage` + `ItemList` + `BreadcrumbList` (3) | website | yes |
 | Issue | self | noindex if not indexable | inline `:132` (hidden) | `PublicationIssue` → `PublicationVolume` → `Periodical` + `BreadcrumbList` (3) | website | yes |

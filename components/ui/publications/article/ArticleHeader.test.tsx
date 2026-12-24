@@ -6,8 +6,8 @@ import enMessages from "@/messages/en.json";
 import type { Publication, PublicationAffiliation, PublicationAuthorship } from "@/lib/publications";
 import { articleAccess, articleAccessNote } from "@/lib/publications/article-access";
 import { affiliationMarkers } from "@/lib/publications/article-layout";
+import SectionNav from "@/components/ui/record/SectionNav";
 import ArticleHeader from "./ArticleHeader";
-import ArticleSectionNav from "./ArticleSectionNav";
 import ArticleAccessPanel from "./ArticleAccessPanel";
 import ArticleScholarship from "./ArticleScholarship";
 import ArticlePrevNext from "./ArticlePrevNext";
@@ -302,31 +302,21 @@ describe("ArticlePrevNext — at the end of the article", () => {
   });
 });
 
-describe("ArticleSectionNav", () => {
-  const sections = [
-    { id: "abstract" as const, label: "Abstract" },
-    { id: "references" as const, label: "References" },
+describe("SectionNav", () => {
+  const items = [
+    { id: "abstract", label: "Abstract" },
+    { id: "references", label: "References" },
   ];
-  const wrap = (ui: ReactNode) => render(<NextIntlClientProvider locale="en" messages={enMessages}>{ui}</NextIntlClientProvider>);
 
-  it("lists only the sections it is given, as in-page anchors", () => {
-    wrap(<ArticleSectionNav sections={sections} variant="rail" />);
+  it("lists only the sections it is given, as in-page anchors, and nothing else", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <SectionNav items={items} variant="rail" />
+      </NextIntlClientProvider>,
+    );
     const nav = screen.getByRole("navigation", { name: "On this page" });
-    expect(within(nav).getByRole("link", { name: "Abstract" })).toHaveAttribute("href", "#abstract");
-    expect(within(nav).getByRole("link", { name: "References" })).toHaveAttribute("href", "#references");
-    expect(within(nav).queryByRole("link", { name: "Figures" })).toBeNull();
-  });
-
-  it("keeps only the control that belongs to navigation — the tools moved above it", () => {
-    wrap(<ArticleSectionNav sections={sections} variant="rail" />);
-    expect(screen.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#publication-masthead");
-    expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cite this article" })).toBeNull();
-  });
-
-  it("renders nothing when there is no section", () => {
-    const { container } = wrap(<ArticleSectionNav sections={[]} variant="inline" />);
-    expect(container.querySelector("nav")).toBeNull();
+    expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#abstract", "#references"]);
+    expect(within(nav).queryByRole("button")).toBeNull();
   });
 });
 

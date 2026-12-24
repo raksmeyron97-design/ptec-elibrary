@@ -1,12 +1,12 @@
 // components/ui/core/ResourceMetrics.tsx
 //
 // The single renderer for reader-activity counts (views, downloads) on every
-// public surface: book cards, thesis cards and list rows, publication cards,
-// and the homepage trending list.
+// public surface: book cards, thesis cards and list rows, and the homepage
+// trending list.
 //
 // No "use client": `useTranslations` is isomorphic in next-intl v4, so this
-// renders inside Server Components (ThesisCard, PublicationCard) and gets
-// bundled along with Client Component parents (BookCard) without a second
+// renders inside Server Components (ThesisCard) and gets bundled
+// along with Client Component parents (BookCard) without a second
 // variant. Any new call site must add "metrics" to PUBLIC_NAMESPACES.
 //
 // Two rules this component exists to enforce:

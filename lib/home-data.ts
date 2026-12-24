@@ -10,11 +10,6 @@
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { mapRowToBook, BOOK_SELECT, type Book } from "@/lib/books";
-import {
-  academicTextToPlainText,
-  normalizePublicationReferences,
-} from "@/lib/publications/citations";
-import type { PublicationReference } from "@/lib/publications";
 
 const REVALIDATE = 300; // seconds
 
@@ -134,70 +129,6 @@ export const getTrendingThesesCached = unstable_cache(
 );
 
 // ── Featured publications rail ──────────────────────────────────────────────
-
-// The homepage card clamps the abstract to 3 lines *visually* (line-clamp),
-// but CSS clamping still ships the full text in the HTML — a real abstract
-// measured 7.6 KB on the homepage. Truncate server-side so the homepage only
-// ever promotes the publication; the full abstract lives on the detail page.
-// 240 chars ≈ 3 lines at the card's measure. Latin text cuts at a word
-// boundary; Khmer has no spaces, so a plain slice is correct there.
-const EXCERPT_CHARS = 240;
-
-function toExcerpt(text: string | null): string | null {
-  if (!text) return text;
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= EXCERPT_CHARS) return clean;
-  const slice = clean.slice(0, EXCERPT_CHARS);
-  const lastSpace = slice.lastIndexOf(" ");
-  return `${lastSpace > EXCERPT_CHARS - 40 ? slice.slice(0, lastSpace) : slice}…`;
-}
-
-export type FeaturedPubRow = {
-  id: string;
-  slug: string | null;
-  title: string;
-  title_km: string | null;
-  article_type: string;
-  journal_name: string | null;
-  doi: string | null;
-  publication_date: string | null;
-  abstract: string | null;
-  abstract_km: string | null;
-  references: PublicationReference[];
-  author_names: string | null;
-};
-
-export const getFeaturedPublicationsCached = unstable_cache(
-  async (): Promise<FeaturedPubRow[]> => {
-    const db = createServiceClient();
-    const { data, error } = await db
-      .from("publications_with_stats")
-      .select(
-        "id, slug, title, title_km, article_type, journal_name, doi, publication_date, abstract, abstract_km, references, author_names"
-      )
-      .eq("is_published", true)
-      .order("publication_date", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .limit(4);
-    if (error) {
-      // Publications table may not exist yet on older deployments — hide the
-      // section rather than break the homepage.
-      console.error("[home-data] featured publications:", error.message);
-      return [];
-    }
-    return ((data ?? []) as FeaturedPubRow[]).map((pub) => {
-      const references = normalizePublicationReferences(pub.references);
-      return {
-        ...pub,
-        references,
-        abstract: toExcerpt(academicTextToPlainText(pub.abstract, references) || null),
-        abstract_km: toExcerpt(academicTextToPlainText(pub.abstract_km, references) || null),
-      };
-    });
-  },
-  ["home-featured-publications"],
-  { revalidate: REVALIDATE, tags: ["home-publications"] }
-);
 
 // ── Editor's-pick candidates (This Week) ───────────────────────────────────
 // Ranked by view_count so the pick differs from the hero stack (which ranks by
