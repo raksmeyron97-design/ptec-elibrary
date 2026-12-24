@@ -42,9 +42,8 @@ export function niceMax4(max: number): number {
  * numbers, so they get tabular figures.
  */
 export const AXIS_TEXT = {
-  fontSize: 10,
+  fontSize: 13,
   fill: "var(--dash-chart-axis)",
-  fontFamily: "system-ui,-apple-system,sans-serif",
   style: { fontVariantNumeric: "tabular-nums" },
 } as const;
 

@@ -6,10 +6,12 @@ import { ANALYTICS_LIMITS } from "@/lib/admin/engagement-breakdown";
 import {
   createChartGeometry,
   monotoneAreaPath,
-  monotonePath,
+  monotoneSegments,
+  segmentsPath,
   visiblePointIndexes,
   type ChartCoordinate,
 } from "./chart-math";
+import SeriesKey from "./SeriesKey";
 import {
   ANALYTICS_CHART_TOKENS,
   METRIC_CHART_STYLE,
@@ -68,15 +70,6 @@ function Marker({
   return <circle cx={x} cy={y} r={ANALYTICS_CHART_TOKENS.markerRadius * scale} {...common} />;
 }
 
-/** A short stroke of the series colour — the tooltip/legend key for a line. */
-function LineKey({ color, dash }: { color: string; dash?: string }) {
-  return (
-    <svg width="14" height="8" viewBox="0 0 14 8" aria-hidden="true" className="shrink-0">
-      <line x1="0" y1="4" x2="14" y2="4" stroke={color} strokeWidth="2.5" strokeDasharray={dash} strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /**
  * The engagement plot.
  *
@@ -87,7 +80,7 @@ function LineKey({ color, dash }: { color: string; dash?: string }) {
  * technically interactive and practically unusable.
  *
  * Markers are therefore drawn only where they carry meaning — the bucket being
- * read, the selected bucket, and each series' final point — instead of a comb
+ * read, the selected bucket, the best one — instead of a comb
  * of dots across every sampled position. The invisible per-point hit targets
  * stay, because they are what makes the plot keyboard-navigable (arrow keys,
  * Home/End, Enter to drill in), and keyboard focus produces exactly the same
@@ -99,6 +92,8 @@ export function AnalyticsChartPlot({
   series,
   annotations = [],
   selectedBucket,
+  partialBucket = null,
+  changeLabel,
   label,
   description,
   formatBucket,
@@ -111,6 +106,10 @@ export function AnalyticsChartPlot({
   series: AnalyticsPlotSeries[];
   annotations?: AnalyticsPlotAnnotation[];
   selectedBucket: string | null;
+  /** The bucket still being counted (today): the line into it is dotted. */
+  partialBucket?: string | null;
+  /** Names the change against the previous period in the readout. */
+  changeLabel?: string;
   label: string;
   description: string;
   formatBucket: (bucket: string) => string;
@@ -125,7 +124,7 @@ export function AnalyticsChartPlot({
   const buckets = Array.from(new Set(series.flatMap((item) => item.points.map((point) => point.date)))).sort();
   const bucketIndex = new Map(buckets.map((bucket, index) => [bucket, index]));
   const maximum = Math.max(0, ...series.flatMap((item) => item.points.map((point) => point.value)));
-  const geometry = createChartGeometry({ width, height, maximum });
+  const geometry = createChartGeometry({ width, height, maximum, top: 30, right: 24, left: 46 });
   const plotBottom = height - geometry.bottom;
   const metricSeries = series.filter((item) => !item.comparison);
   /** A lone line has nothing to be distinguished from, so it is never dashed. */
@@ -138,7 +137,7 @@ export function AnalyticsChartPlot({
       }))
       .sort((a, b) => a.x - b.x);
   const selectedIndex = selectedBucket ? bucketIndex.get(selectedBucket) : undefined;
-  const labelEvery = Math.max(1, Math.ceil(buckets.length / Math.max(2, Math.floor(geometry.innerWidth / 82))));
+  const labelEvery = Math.max(1, Math.ceil(buckets.length / Math.max(2, Math.floor(geometry.innerWidth / 92))));
   const interactiveIndexes = new Map(
     metricSeries.map((item) => [item.id, visiblePointIndexes(item.points.length, ANALYTICS_LIMITS.maxVisibleChartPoints)]),
   );
@@ -170,12 +169,24 @@ export function AnalyticsChartPlot({
   const readoutTopY = readoutRows.length > 0
     ? Math.min(...readoutRows.map((row) => geometry.y(row.value)))
     : geometry.top;
+  // While nothing is read, a lone measure names its best bucket.
+  const lone = multiSeries ? undefined : metricSeries[0];
+  const peak = lone?.points.reduce<AnalyticsPlotPoint | null>(
+    (best, point) => (point.value > (best?.value ?? 0) ? point : best),
+    null,
+  );
+  const showPeak = Boolean(peak) && readoutIndex === null;
+  const compared = readoutRows.length === 2 && readoutRows[1].comparison && readoutRows[1].value > 0;
+  const change = compared ? Math.round((readoutRows[0].value / readoutRows[1].value - 1) * 100) : null;
   const tooltipId = `${id}-tooltip`;
   // Flip the readout at the edges instead of clamping it inward — a clamped
   // tooltip detaches from the crosshair it belongs to.
   const edge = Math.min(160, geometry.innerWidth / 2);
   const anchor = readoutX < geometry.left + edge ? "start" : readoutX > width - geometry.right - edge ? "end" : "center";
-  const anchorTransform = anchor === "center" ? "-50%" : anchor === "start" ? "-8px" : "calc(-100% + 8px)";
+  // On a phone the readout is wider than either edge allows, so it slides
+  // across with the pointer instead: at the left edge it opens to the right,
+  // at the right edge to the left, and it never leaves the page.
+  const anchorTransform = width < 560 ? `${(-100 * readoutX) / width}%` : anchor === "center" ? "-50%" : anchor === "start" ? "-8px" : "calc(-100% + 8px)";
   const below = readoutTopY < 108;
 
   /** Pointer position → nearest bucket, in viewBox units (the SVG is scaled). */
@@ -276,7 +287,7 @@ export function AnalyticsChartPlot({
               textAnchor="end"
               dominantBaseline="middle"
               fill={ANALYTICS_CHART_TOKENS.axis}
-              fontSize="10"
+              fontSize="13"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {formatValue(tick.value)}
@@ -340,46 +351,87 @@ export function AnalyticsChartPlot({
           />
         )}
 
-        {series.map((item, seriesIndex) => {
-          const points = coordinates(item);
-          const style = METRIC_CHART_STYLE[item.metric];
-          const mainCurrent = !item.comparison && seriesIndex === 0;
-          return (
-            <g key={item.id} data-series={item.id}>
-              {mainCurrent && points.length > 0 && (
+        {/* Keyed by what is drawn, so choosing another measure or grain sweeps
+            the lines in again and a hover does not. */}
+        <g key={`${series.map((item) => item.id).join()}:${buckets.length}`} className="dash-draw">
+          {series.map((item, seriesIndex) => {
+            const points = coordinates(item);
+            const style = METRIC_CHART_STYLE[item.metric];
+            const mainCurrent = !item.comparison && seriesIndex === 0;
+            const stroke = item.comparison ? ANALYTICS_CHART_TOKENS.previous : style.stroke;
+            const partial =
+              !item.comparison && points.length > 1 && partialBucket !== null && item.points.at(-1)?.date === partialBucket;
+            const tail = partial ? monotoneSegments(points).at(-1) : undefined;
+            return (
+              <g key={item.id} data-series={item.id}>
+                {mainCurrent && points.length > 0 && (
+                  <path
+                    d={monotoneAreaPath(points, geometry.y(0))}
+                    fill={`url(#${id}-${item.id}-area)`}
+                    pointerEvents="none"
+                  />
+                )}
                 <path
-                  d={monotoneAreaPath(points, geometry.y(0))}
-                  fill={`url(#${id}-${item.id}-area)`}
+                  d={segmentsPath(partial ? monotoneSegments(points).slice(0, -1) : monotoneSegments(points), points[0])}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={item.comparison
+                    ? ANALYTICS_CHART_TOKENS.comparisonLineWidth
+                    : ANALYTICS_CHART_TOKENS.lineWidth}
+                  strokeDasharray={!item.comparison && multiSeries ? style.dash : undefined}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
                   pointerEvents="none"
+                  data-testid={`series-path-${item.id}`}
                 />
-              )}
-              <path
-                d={monotonePath(points)}
-                fill="none"
-                stroke={style.stroke}
-                strokeWidth={item.comparison
-                  ? ANALYTICS_CHART_TOKENS.comparisonLineWidth
-                  : ANALYTICS_CHART_TOKENS.lineWidth}
-                strokeOpacity={item.comparison ? ANALYTICS_CHART_TOKENS.comparisonOpacity : 1}
-                strokeDasharray={item.comparison
-                  ? ANALYTICS_CHART_TOKENS.comparisonDash
-                  : multiSeries ? style.dash : undefined}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-                pointerEvents="none"
-                data-testid={`series-path-${item.id}`}
-              />
-            </g>
-          );
-        })}
+                {tail && (
+                  <path
+                    d={segmentsPath([tail], tail.start)}
+                    fill="none"
+                    stroke={stroke}
+                    strokeWidth={ANALYTICS_CHART_TOKENS.lineWidth}
+                    strokeDasharray={ANALYTICS_CHART_TOKENS.partialDash}
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="none"
+                    data-testid={`series-partial-${item.id}`}
+                  />
+                )}
+              </g>
+            );
+          })}
+        </g>
 
-        {/* Marks worth drawing: each series' last value (where the line ends),
-            the pinned bucket, and the bucket under the crosshair. */}
+        {lone && peak && showPeak && (
+          <g className="dash-land" pointerEvents="none" aria-hidden="true">
+            <circle
+              cx={geometry.x(bucketIndex.get(peak.date) ?? 0, buckets.length)}
+              cy={geometry.y(peak.value)}
+              r="4.5"
+              fill={ANALYTICS_CHART_TOKENS.surface}
+              stroke={METRIC_CHART_STYLE[lone.metric].stroke}
+              strokeWidth="2"
+            />
+            <text
+              x={geometry.x(bucketIndex.get(peak.date) ?? 0, buckets.length)}
+              y={geometry.y(peak.value) - 13}
+              textAnchor="middle"
+              fill="var(--dash-ink)"
+              fontSize="14"
+              fontWeight="700"
+            >
+              {formatValue(peak.value)}
+            </text>
+          </g>
+        )}
+
+        {/* Marks worth drawing: the pinned bucket and the one under the
+            crosshair; with several measures, also where each line ends. */}
         {metricSeries.map((item) => {
           const last = item.points.at(-1);
           const shown = new Map<string, AnalyticsPlotPoint>();
-          if (last) shown.set(last.date, last);
+          if (last && multiSeries) shown.set(last.date, last);
           for (const bucket of [selectedBucket, readoutBucket]) {
             if (!bucket) continue;
             const point = item.points.find((candidate) => candidate.date === bucket);
@@ -469,7 +521,7 @@ export function AnalyticsChartPlot({
               y={height - 8}
               textAnchor="middle"
               fill={ANALYTICS_CHART_TOKENS.axis}
-              fontSize="10"
+              fontSize="13"
               fontWeight={index === readoutIndex ? 700 : 400}
               aria-hidden="true"
             >
@@ -486,34 +538,36 @@ export function AnalyticsChartPlot({
         <div
           id={tooltipId}
           role="tooltip"
-          className="pointer-events-none absolute z-[var(--dash-z-popover)] w-max max-w-64 rounded-xl bg-[var(--dash-ink)] px-3 py-2 shadow-xl ring-1 ring-white/10"
+          className="dash-tip"
           style={{
             left: readoutX,
             top: below ? readoutTopY + 16 : Math.max(4, readoutTopY - 14),
             transform: `translate(${anchorTransform}, ${below ? "0" : "-100%"})`,
           }}
         >
-          <p className="text-xs font-semibold uppercase tracking-wide text-white/55">
-            {formatBucket(readoutBucket)}
-          </p>
-          <ul className="mt-1 space-y-1">
+          <b>{formatBucket(readoutBucket)}</b>
+          <ul>
             {readoutRows.map((row) => (
-              <li key={row.id} className="flex items-center gap-2 text-xs leading-4">
-                <LineKey
-                  color={METRIC_CHART_STYLE[row.metric].stroke}
-                  dash={row.comparison
-                    ? ANALYTICS_CHART_TOKENS.comparisonDash
-                    : multiSeries ? METRIC_CHART_STYLE[row.metric].dash : undefined}
-                />
-                <span className="min-w-0 flex-1 dash-truncate text-white/70">{row.label}</span>
-                <span className="shrink-0 font-bold tabular-nums text-white">{formatValue(row.value)}</span>
+              <li key={row.id} className="dash-tip-row">
+                <span className="dash-key">
+                  <SeriesKey metric={row.metric} comparison={row.comparison} dashed={multiSeries} />
+                  {row.label}
+                </span>
+                <span>{formatValue(row.value)}</span>
               </li>
             ))}
           </ul>
-          {annotationByBucket.has(readoutBucket) && (
-            <p className="mt-1.5 border-t border-white/15 pt-1.5 text-xs leading-4 text-[var(--ptec-accent)]">
-              {annotationByBucket.get(readoutBucket)?.label}
+          {change !== null && changeLabel && (
+            <p className="dash-tip-row">
+              <span>{changeLabel}</span>
+              <span className={change > 0 ? "dash-up" : change < 0 ? "dash-down" : undefined}>
+                {change > 0 ? "+" : change < 0 ? "−" : ""}
+                {Math.abs(change)}%
+              </span>
             </p>
+          )}
+          {annotationByBucket.has(readoutBucket) && (
+            <p className="max-w-64 whitespace-normal">{annotationByBucket.get(readoutBucket)?.label}</p>
           )}
         </div>
       )}

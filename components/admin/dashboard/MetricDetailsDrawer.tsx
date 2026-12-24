@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { AlertOctagon, AlertTriangle, ArrowRight, Clock, Info, X } from "lucide-react";
+import { AlertOctagon, AlertTriangle, Clock, Info, X } from "lucide-react";
 import type { TrendPoint } from "@/lib/admin/dashboard";
 import type { DashboardMetric } from "@/lib/admin/dashboard-shared";
 import { useMetricSelection } from "./MetricSelection";
@@ -54,8 +54,12 @@ const ALERT_ICON: Record<string, typeof Info> = {
   pending: Clock,
 };
 
-/** The shared status vocabulary — the dot reads --dash-status-mark, which is
- *  the AA-safe step for a non-text mark. */
+const ALERT_STATUS: Record<string, string> = {
+  critical: "dash-status--crit",
+  warning: "dash-status--warn",
+};
+
+/** The shared status vocabulary, set on the row so its word takes the colour. */
 const LEVEL_STATUS: Record<string, string> = {
   ok: "dash-status--ok",
   warn: "dash-status--warn",
@@ -63,14 +67,8 @@ const LEVEL_STATUS: Record<string, string> = {
   unknown: "dash-status--neutral",
 };
 
-/**
- * Current period solid, previous period dashed — plus a zero baseline.
- *
- * Both lines wear the metric's own colour from the shared series palette, and
- * the comparison uses the same dash and opacity as the main graph. Opening the
- * Downloads drawer used to show an amber card with a navy trend line inside
- * it, and a grey previous-period line that matched nothing on the page.
- */
+/** This period in the measure's own colour, the previous one in grey, on zero:
+ *  the same two lines as the main graph. */
 function DrawerTrend({
   metric,
   series,
@@ -108,10 +106,8 @@ function DrawerTrend({
         <path
           d={path(prevSeries)}
           fill="none"
-          stroke={stroke}
-          strokeOpacity={ANALYTICS_CHART_TOKENS.comparisonOpacity}
+          stroke={ANALYTICS_CHART_TOKENS.previous}
           strokeWidth={ANALYTICS_CHART_TOKENS.comparisonLineWidth}
-          strokeDasharray={ANALYTICS_CHART_TOKENS.comparisonDash}
         />
       )}
       {series.length > 1 && (
@@ -139,8 +135,8 @@ function DrawerTrend({
  * (OverviewView → ExecutivePulse), and `position: fixed` only escapes to the
  * viewport while NO ancestor establishes a stacking context. Any ancestor that
  * does confines the whole subtree — the drawer's z-index then competes only
- * with its siblings inside that context, so the sticky DashboardControlBar
- * (z-index 30) painted straight over a z-index 51 drawer.
+ * with its siblings inside that context, so the sticky tabs above it
+ * painted straight over a z-index 51 drawer.
  *
  * Portalling makes the drawer a child of <body>, so it can never again be
  * captured by whatever the Overview tree grows above it. That is the durable
@@ -227,174 +223,119 @@ export default function MetricDetailsDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="dash-drawer"
+        className="dash-drawer dash-side"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-divider px-5 py-3.5">
+        <div className="dash-side-head">
           <div className="min-w-0">
-            <p className="dash-eyebrow">{t("detailsEyebrow")}</p>
-            <h2 className="dash-truncate-head text-base font-bold text-text-heading">{title}</h2>
+            <p className="dash-small">{t("detailsEyebrow")}</p>
+            <h2 className="dash-h">{title}</h2>
           </div>
           <button
             ref={closeRef}
             type="button"
             onClick={closeDetails}
             aria-label={t("closeDetails")}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-text-muted transition-colors hover:bg-paper hover:text-text-heading"
+            className="dash-side-x"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="dash-side-body">
           {isHealth ? (
             <>
-              <p className="text-sm font-semibold text-text-heading">{health.level}</p>
-              <ul className="mt-3 space-y-2">
+              <p>{health.level}</p>
+              <ul className="dash-list">
                 {health.checks.map((c) => (
-                  <li key={c.key} className="rounded-xl border border-divider bg-paper/50 p-3">
-                    <div className="flex items-center gap-2">
-                      <span aria-hidden="true" className={`dash-dot ${LEVEL_STATUS[c.level] ?? "dash-status--neutral"}`} />
-                      <span className="min-w-0 flex-1 text-xs font-semibold text-text-heading">{c.label}</span>
-                      <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-text-muted">
-                        {c.levelLabel}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs leading-4 text-text-muted">{c.detail}</p>
-                    <Link
-                      href={c.href}
-                      className="mt-1.5 inline-flex items-center gap-0.5 text-xs font-semibold text-brand hover:underline"
-                    >
+                  <li key={c.key} className={`py-3 ${LEVEL_STATUS[c.level] ?? "dash-status--neutral"}`}>
+                    <p className="flex justify-between gap-4">
+                      <b>{c.label}</b>
+                      <span className="dash-state">{c.levelLabel}</span>
+                    </p>
+                    <p className="dash-small">{c.detail}</p>
+                    <Link href={c.href} className="dash-link">
                       {t("inspect")}
-                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
                     </Link>
                   </li>
                 ))}
               </ul>
-              <Link
-                href={health.reportHref}
-                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
-              >
+              <Link href={health.reportHref} className="dash-link">
                 {health.reportLabel}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </>
           ) : payload ? (
             <>
-              <p className="flex items-start gap-2 rounded-xl bg-paper/70 p-3 text-xs leading-5 text-text-body">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
-                {payload.definition}
-              </p>
+              <p className="dash-note">{payload.definition}</p>
 
-              <dl className="mt-4 grid grid-cols-3 gap-3">
+              <dl className="dash-side-figures">
                 <div>
-                  <dt className="text-xs font-medium text-text-muted">{t("current")}</dt>
-                  <dd className="text-xl font-bold leading-tight tabular-nums text-text-heading">
-                    {payload.value}
-                  </dd>
+                  <dt>{t("current")}</dt>
+                  <dd>{payload.value}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-text-muted">{t("previousPeriod")}</dt>
-                  <dd className="text-xl font-bold leading-tight tabular-nums text-text-muted">
-                    {payload.previous ?? "—"}
-                  </dd>
+                  <dt>{t("previousPeriod")}</dt>
+                  <dd>{payload.previous ?? "–"}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-text-muted">{t("change")}</dt>
-                  <dd
-                    className={`text-xl font-bold leading-tight tabular-nums ${
-                      payload.changeDirection
-                        ? TREND_STYLE[payload.changeDirection].className
-                        : "text-text-muted"
-                    }`}
-                  >
-                    {payload.change ?? "—"}
+                  <dt>{t("change")}</dt>
+                  <dd className={payload.changeDirection ? TREND_STYLE[payload.changeDirection].className : undefined}>
+                    {payload.change ?? "–"}
                   </dd>
                 </div>
               </dl>
 
-              <div className="mt-4">
-                <h3 className="text-xs font-bold text-text-heading">{t("trendHeading")}</h3>
+              <section>
+                <h3 className="dash-side-h">{t("trendHeading")}</h3>
                 <DrawerTrend metric={details as DashboardMetric} series={payload.series} prevSeries={payload.prevSeries} />
-                <p className="text-xs text-text-muted">{t("trendLegend")}</p>
-              </div>
+                <p className="dash-small mt-1">{t("trendLegend")}</p>
+              </section>
 
-              <div className="mt-4">
-                <h3 className="text-xs font-bold text-text-heading">{t("topContentHeading")}</h3>
+              <section>
+                <h3 className="dash-side-h">{t("topContentHeading")}</h3>
                 {payload.top.length === 0 ? (
-                  <p className="mt-1.5 rounded-xl bg-paper/70 px-3 py-4 text-center text-xs text-text-muted">
-                    {t("noContentData")}
-                  </p>
+                  <p className="dash-note py-3">{t("noContentData")}</p>
                 ) : (
-                  <ol className="mt-1.5 space-y-1">
+                  <ol className="dash-list">
                     {payload.top.map((row) => (
-                      <li key={row.key} className="flex items-baseline gap-2 text-xs">
-                        <Link
-                          href={row.href}
-                          className="min-w-0 flex-1 dash-truncate font-medium text-text-body hover:text-brand hover:underline"
-                          title={row.title}
-                          dir="auto"
-                        >
-                          {row.title}
-                        </Link>
-                        <span className="shrink-0 text-xs text-text-muted">{row.secondary}</span>
-                        <span className="shrink-0 font-bold tabular-nums text-text-heading">{row.value}</span>
+                      <li key={row.key} className="dash-item">
+                        <div className="dash-item-main">
+                          <Link href={row.href} className="dash-item-title" dir="auto">
+                            {row.title}
+                          </Link>
+                          <p className="dash-small">{row.secondary}</p>
+                        </div>
+                        <b>{row.value}</b>
                       </li>
                     ))}
                   </ol>
                 )}
-              </div>
+              </section>
 
               {payload.alerts.length > 0 && (
-                <div className="mt-4">
-                  <h3 className="text-xs font-bold text-text-heading">{t("relatedAlerts")}</h3>
-                  <ul className="mt-1.5 space-y-1">
-                    {payload.alerts.map((a) => (
-                      <li key={a.key}>
-                        <Link
-                          href={a.href}
-                          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-text-body transition-colors hover:bg-paper"
-                        >
-                          {/* Severity was a bare coloured dot — no glyph, no
-                              text, no sr-only alternative — so it was invisible
-                              to a screen reader and to anyone who cannot
-                              separate the three hues. It now carries a shape
-                              and a word as well. */}
-                          <span
-                            className={
-                              a.severity === "critical"
-                                ? "dash-status--crit"
-                                : a.severity === "warning"
-                                  ? "dash-status--warn"
-                                  : "dash-status--info"
-                            }
-                          >
-                            {(() => {
-                              const Glyph = ALERT_ICON[a.severity] ?? Info;
-                              return <Glyph className="dash-mark h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
-                            })()}
+                <section>
+                  <h3 className="dash-side-h">{t("relatedAlerts")}</h3>
+                  <ul className="dash-list">
+                    {payload.alerts.map((a) => {
+                      // Severity is a shape and a word as well as a colour.
+                      const Glyph = ALERT_ICON[a.severity] ?? Info;
+                      return (
+                        <li key={a.key} className={ALERT_STATUS[a.severity] ?? "dash-status--info"}>
+                          <Link href={a.href} className="dash-item">
+                            <Glyph className="dash-mark h-4 w-4 shrink-0" aria-hidden="true" />
                             <span className="sr-only">{a.severityLabel}</span>
-                          </span>
-                          <span className="min-w-0 flex-1">{a.label}</span>
-                          <ArrowRight className="h-3 w-3 shrink-0 text-text-muted" aria-hidden="true" />
-                        </Link>
-                      </li>
-                    ))}
+                            <span className="dash-item-title dash-item-main">{a.label}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
-                </div>
+                </section>
               )}
 
-              {payload.limitation && (
-                <p className="dash-prose mt-4 rounded-xl border border-[var(--dash-line)] bg-[var(--dash-well)] p-3">
-                  {payload.limitation}
-                </p>
-              )}
+              {payload.limitation && <p className="dash-note">{payload.limitation}</p>}
 
-              <Link
-                href={payload.reportHref}
-                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
-              >
+              <Link href={payload.reportHref} className="dash-link">
                 {payload.reportLabel}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </>
           ) : null}

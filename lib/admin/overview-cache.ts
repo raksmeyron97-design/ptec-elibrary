@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { getCollectionPulse } from "./collection-pulse";
 import { getActionCenter, getHealthPulse } from "./intelligence";
 
 /**
@@ -15,3 +16,7 @@ import { getActionCenter, getHealthPulse } from "./intelligence";
  */
 export const getActionCenterOnce = cache(getActionCenter);
 export const getHealthPulseOnce = cache(getHealthPulse);
+
+/** The collection counts and panels, shared by the strip above the tabs and
+ *  the Overview below them. Both must pass the same access object. */
+export const getCollectionPulseOnce = cache(getCollectionPulse);

@@ -4,7 +4,6 @@ import type { DashboardFilters, DashboardMetric } from "@/lib/admin/dashboard-sh
 import { serializeDashboardFilters } from "@/lib/admin/dashboard-shared";
 import MetricCard, { type MetricCardData } from "./MetricCard";
 import { numberFormat } from "./formatters";
-import HealthCard from "./HealthCard";
 import MetricDetailsDrawer, {
   type HealthDetailPayload,
   type MetricDetailPayload,
@@ -42,11 +41,9 @@ const METRIC_FIELD: Record<DashboardMetric, keyof Pick<TopContentRow, "views" | 
   };
 
 /**
- * Executive Pulse: system health plus the four engagement measures, as one
- * interactive control row. Every payload the details drawer needs is built
- * here on the server (already-localised strings, no client formatting), so the
- * drawer stays a dumb presentational component and no extra request is made
- * when it opens.
+ * The four engagement measures, which are also the chart's switch, and the
+ * details drawer. Every payload the drawer needs is built here on the server
+ * (already in the reader's language), so opening it asks for nothing.
  */
 export default async function ExecutivePulse({
   data,
@@ -54,24 +51,20 @@ export default async function ExecutivePulse({
   actions,
   filters,
   rangeLabel,
-  periodTitle,
 }: {
   data: OverviewData;
   health: HealthPulseData | null;
   actions: ActionItem[];
   filters: DashboardFilters;
   rangeLabel: string;
-  /** Visible section label, e.g. "Last 30 days" — already localised. */
-  periodTitle: string;
 }) {
   // Four independent lookups: awaiting them in sequence made the card row
   // wait for four round trips it never needed.
-  const [t, tHealth, tActions, typeLabels, tPeriod, locale] = await Promise.all([
+  const [t, tHealth, tActions, typeLabels, locale] = await Promise.all([
     getTranslations("adminDashboard.kpi"),
     getTranslations("adminDashboard.health"),
     getTranslations("adminDashboard.actionCenter"),
     getTranslations("adminDashboard.toolbar"),
-    getTranslations("adminDashboard.library.period"),
     getLocale(),
   ]);
   const nf = numberFormat(locale);
@@ -209,58 +202,20 @@ export default async function ExecutivePulse({
   };
 
   return (
-    <section aria-labelledby="pulse-heading">
-      {/* A VISIBLE period label. The collection tiles above hold stock and
-          ignore the date range; these four cards are the period's traffic.
-          Two rows of big numbers without a label between them read as one
-          set, so the section names the period it answers for. */}
-      <div className="dash-section-head">
-        <h2 id="pulse-heading">
-          {periodTitle}
-          <span className="sr-only"> · {t("sectionLabel", { range: rangeLabel })}</span>
-        </h2>
-        <p>{filters.compare ? tPeriod("hintCompare") : tPeriod("hint")}</p>
+    <section aria-label={t("sectionLabel", { range: rangeLabel })}>
+      <div role="group" aria-label={t("chooseMeasure")} className="dash-measures">
+        {rowCards.map((card) => (
+          <MetricCard
+            key={card.metric}
+            data={card}
+            title={t(`${card.metric}Title`)}
+            definition={t(`${card.metric}Def`)}
+            collectingLabel={t("collecting")}
+            noComparisonLabel={noComparisonEverywhere ? null : t("noComparison")}
+          />
+        ))}
       </div>
-
-      {/* The full health card appears only when a check is NOT passing — then
-          it names the failing subsystem before any number. While everything
-          passes, the greeting line's status chip already says so, and a
-          full-width "Operational" card above the numbers was a row of the
-          page's most valuable space spent on good news. */}
-      {health === null ? (
-        <div className="dash-card mt-2.5 flex items-center gap-2 p-3.5 text-xs text-text-muted">
-          {tHealth("unavailable")}
-        </div>
-      ) : health.level !== "operational" ? (
-        <div className="mt-2.5">
-          <HealthCard pulse={health} />
-        </div>
-      ) : null}
-
-      {/* Below a 576px COLUMN this is a snap strip rather than a stack (four
-          stacked cards ran 792px on a 390px phone, before the attention queue
-          had said anything); two across up to a 1024px column; four across
-          beyond. Column, not window: the admin sidebar is 64px or 256px, and a
-          viewport breakpoint cannot know which. */}
-      <div className="@container mt-3">
-        <div className="dash-scroll-x -mx-1 flex snap-x snap-mandatory gap-3 px-1 pb-1 @xl:mx-0 @xl:grid @xl:snap-none @xl:grid-cols-2 @xl:gap-4 @xl:px-0 @xl:pb-0 @5xl:grid-cols-4 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start @xl:[&>*]:w-auto">
-          {rowCards.map((card) => (
-            <MetricCard
-              key={card.metric}
-              data={card}
-              title={t(`${card.metric}Title`)}
-              definition={t(`${card.metric}Def`)}
-              compareLabel={filters.compare ? data.vsLabel : null}
-              collectingLabel={t("collecting")}
-              noComparisonLabel={noComparisonEverywhere ? null : t("noComparison")}
-            />
-          ))}
-        </div>
-      </div>
-
-      {noComparisonEverywhere && (
-        <p className="dash-prose mt-2.5">{t("noComparison")}</p>
-      )}
+      {noComparisonEverywhere && filters.compare && <p className="dash-small mb-4">{t("noComparison")}</p>}
 
       <MetricDetailsDrawer metrics={metricPayloads} health={healthPayload} />
     </section>

@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { TrendPoint } from "@/lib/admin/dashboard";
 import type { KpiAccent } from "./KpiCard";
+import { monotonePath } from "./analytics/chart-math";
 
 /** The shared, validated series palette (app/admin.css). A card's spark line
  *  is the same hue as that metric's line in the graph below it. */
@@ -53,12 +54,11 @@ export default function SparkLine({
   const endInset = 4;
   const plotW = Math.max(1, width - endInset);
   const stepX = points.length > 1 ? plotW / (points.length - 1) : plotW;
-  const coords = points.map((p, i) => {
-    const x = i * stepX;
-    const y = height - 2 - (p.value / max) * (height - 4);
-    return [x, y] as const;
-  });
-  const line = coords.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const coords = points.map((p, i) => ({
+    x: i * stepX,
+    y: height - 2 - (p.value / max) * (height - 4),
+  }));
+  const line = monotonePath(coords);
   const area = `${line} L${plotW.toFixed(1)},${height} L0,${height} Z`;
 
   return (
@@ -72,7 +72,7 @@ export default function SparkLine({
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.12" />
+          <stop offset="0%" stopColor={color} stopOpacity="0.16" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
@@ -81,15 +81,15 @@ export default function SparkLine({
         d={line}
         fill="none"
         stroke={color}
-        strokeWidth="2"
+        strokeWidth="1.75"
         strokeLinejoin="round"
         strokeLinecap="round"
         vectorEffect={fluid ? "non-scaling-stroke" : undefined}
       />
       {!fluid && coords.length > 0 && (
         <circle
-          cx={coords[coords.length - 1][0]}
-          cy={coords[coords.length - 1][1]}
+          cx={coords[coords.length - 1].x}
+          cy={coords[coords.length - 1].y}
           r="2.6"
           fill={color}
           stroke="var(--dash-surface)"

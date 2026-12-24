@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { BookPlus, EyeOff, Loader2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { actOnSearchTerm } from "@/app/actions/search-insights";
 import { ebookUploadUrl } from "@/lib/admin/ebooks-url";
+import { numberFormat } from "./formatters";
 
 export type OpportunityItem = {
   kind: "zeroResult" | "lowCoverage";
@@ -14,14 +14,15 @@ export type OpportunityItem = {
 };
 
 /**
- * Collection-opportunity rows with their fixes attached: "Add book" opens the
- * existing upload flow pre-filled with the searched term, "Dismiss" records
- * an `ignored` search_term_action (same governance trail as
- * /admin/search-insights) and drops the row. Dismissal is reversible there —
+ * What readers searched for and the library could not give them, with the fix
+ * attached: "Add resource" opens the upload flow filled in with the term,
+ * "Dismiss" records an `ignored` search_term_action (the same governance trail
+ * as /admin/search-insights) and drops the row. Dismissal is reversible there;
  * nothing is deleted from raw analytics.
  */
 export default function OpportunityList({ items: initial }: { items: OpportunityItem[] }) {
   const t = useTranslations("adminDashboard.searchAi");
+  const nf = numberFormat(useLocale());
   const [items, setItems] = useState(initial);
   const [busyTerm, setBusyTerm] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,63 +47,51 @@ export default function OpportunityList({ items: initial }: { items: Opportunity
     });
   };
 
-  if (items.length === 0) {
-    return (
-      <p className="flex min-h-[160px] items-center justify-center px-3 py-6 text-center text-[13px] text-text-muted">
-        {t("noOpportunities")}
-      </p>
-    );
-  }
-
-  const actionBtn =
-    "flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-[var(--dash-well)] hover:text-text-heading [--focus-ring-offset:1px] disabled:opacity-40";
+  if (items.length === 0) return <p className="dash-none">{t("noOpportunities")}</p>;
 
   return (
     <>
-      <ul className="-mt-1 divide-y divide-[var(--dash-line-subtle)]">
+      <ul className="dash-list">
         {items.map((o) => (
-          <li key={`${o.kind}-${o.term}`} className="flex flex-wrap items-center gap-2 py-2.5">
-            <span className="dash-status--warn dash-chip shrink-0 text-xs font-bold">
-              {t(`opportunityKind.${o.kind}`)}
+          <li
+            key={`${o.kind}-${o.term}`}
+            className={`dash-task ${o.kind === "zeroResult" ? "dash-status--warn" : "dash-status--info"}`}
+          >
+            <span className="dash-count" aria-hidden="true">
+              {nf.format(o.count)}
             </span>
-            <span className="min-w-0 flex-1 dash-truncate text-xs font-medium text-text-body" title={o.term} dir="auto">
-              {o.term}
-            </span>
-            <span className="shrink-0 text-xs tabular-nums text-text-muted">
-              {t("searchedTimes", { count: o.count })}
-            </span>
-            <span className="flex shrink-0 items-center gap-0.5">
-              <Link
-                href={ebookUploadUrl(o.term)}
-                aria-label={t("addBookFor", { term: o.term })}
-                title={t("addBookFor", { term: o.term })}
-                className={actionBtn}
-              >
-                <BookPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-              <button
-                type="button"
-                disabled={busyTerm !== null}
-                onClick={() => dismiss(o.term)}
-                aria-label={t("dismissTerm", { term: o.term })}
-                title={t("dismissTerm", { term: o.term })}
-                className={actionBtn}
-              >
-                {busyTerm === o.term ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-              </button>
-            </span>
+            <div className="min-w-0">
+              <p className="dash-item-title" dir="auto">
+                {o.term}
+              </p>
+              <p className="dash-small">
+                {t(`opportunityKind.${o.kind}`)}
+                <span className="sr-only">, {t("searchedTimes", { count: o.count })}</span>
+              </p>
+              <p className="flex gap-5">
+                <Link href={ebookUploadUrl(o.term)} aria-label={t("addBookFor", { term: o.term })} className="dash-link">
+                  {t("addResource")}
+                </Link>
+                <button
+                  type="button"
+                  disabled={busyTerm !== null}
+                  onClick={() => dismiss(o.term)}
+                  aria-label={t("dismissTerm", { term: o.term })}
+                  className="dash-link"
+                >
+                  {t("dismiss")}
+                </button>
+              </p>
+            </div>
           </li>
         ))}
       </ul>
       {error && (
-        <p role="alert" className="mt-1.5 text-xs font-medium text-[var(--ptec-danger)]">
+        <p role="alert" className="dash-down">
           {error}
         </p>
       )}
+      <p className="dash-small mt-2">{t("countNote")}</p>
     </>
   );
 }

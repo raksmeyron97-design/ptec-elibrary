@@ -10,16 +10,17 @@ import {
   type DashboardView,
 } from "@/lib/admin/dashboard-shared";
 import { getDepartmentOptions } from "@/lib/admin/intelligence";
-import { getActionCenterOnce, getHealthPulseOnce } from "@/lib/admin/overview-cache";
+import { getCollectionPulseOnce, getHealthPulseOnce } from "@/lib/admin/overview-cache";
 import { canAccessRoute, type AdminViewer } from "@/lib/admin/access-policy";
 import { COLLECTION_TILE_HREF } from "@/lib/admin/collection-pulse";
 import { EBOOKS_BASE_PATH, EBOOKS_UPLOAD_PATH } from "@/lib/admin/ebooks-url";
 import { resolveEngagementChartVersion } from "@/lib/admin/analytics-flags";
 import DashboardHeader, { type QuickActionKey } from "@/components/admin/dashboard/DashboardHeader";
 import HeaderStatus from "@/components/admin/dashboard/HeaderStatus";
-import DashboardControlBar from "@/components/admin/dashboard/DashboardControlBar";
+import DashboardNav, { DashboardBody, DashboardTabs, DashboardTools } from "@/components/admin/dashboard/DashboardNav";
+import CollectionStrip from "@/components/admin/dashboard/CollectionStrip";
 import SectionBoundary from "@/components/admin/dashboard/SectionBoundary";
-import { OverviewSkeleton, TableSkeleton, CardsSkeleton } from "@/components/admin/dashboard/Skeletons";
+import { FiguresSkeleton, OverviewSkeleton } from "@/components/admin/dashboard/Skeletons";
 import OverviewView, { type OverviewAccess } from "@/components/admin/dashboard/views/OverviewView";
 import ContentView from "@/components/admin/dashboard/views/ContentView";
 import SearchView from "@/components/admin/dashboard/views/SearchView";
@@ -28,10 +29,6 @@ import SystemView from "@/components/admin/dashboard/views/SystemView";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 export const dynamic = "force-dynamic";
-
-const PUBLIC_SITE_URL = process.env.NEXT_PUBLIC_ROOT_DOMAIN
-  ? `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN}`
-  : "https://library.ptec.edu.kh";
 
 /**
  * Admin Intelligence Dashboard.
@@ -47,35 +44,27 @@ const PUBLIC_SITE_URL = process.env.NEXT_PUBLIC_ROOT_DOMAIN
  */
 /**
  * Live status for the header line. Streamed in its own Suspense boundary so a
- * slow health probe never delays the page shell, and its failure degrades to
- * "status unavailable" rather than taking the dashboard down.
+ * slow health probe never delays the page shell, and its failure leaves the
+ * line out rather than taking the dashboard down.
  */
 async function DashboardStatus({ filters }: { filters: DashboardFilters }) {
-  // Both reads are request-memoised and shared with the Overview body, which
-  // asks the same questions — the chips cost no extra queries on that view.
-  const [health, actions] = await Promise.all([
-    getHealthPulseOnce(filters).catch(() => null),
-    filters.view === "overview" ? getActionCenterOnce(filters).catch(() => null) : Promise.resolve(null),
-  ]);
+  // Request-memoised and shared with the Overview body, which asks the same.
+  const health = await getHealthPulseOnce(filters).catch(() => null);
   if (!health) return null;
   const qs = serializeDashboardFilters({ ...filters, view: "system" });
   return (
     <HeaderStatus
       level={health.level}
-      failing={health.failing}
-      generatedAt={health.generatedAt}
-      href={qs ? `/admin?${qs}` : "/admin"}
-      attention={
-        actions
-          ? {
-              count: actions.items.length,
-              critical: actions.items.some((i) => i.severity === "critical"),
-              href: "#attention",
-            }
-          : null
-      }
+      failing={health.checks.filter((c) => c.level === "warn" || c.level === "critical").map((c) => c.key)}
+      href={`/admin?${qs}`}
     />
   );
+}
+
+/** What the library holds, between the band and the tabs. */
+async function Holdings({ access }: { access: OverviewAccess }) {
+  const pulse = await getCollectionPulseOnce(access);
+  return <CollectionStrip counts={pulse.collection} hrefs={access.tileHrefs} />;
 }
 
 /**
@@ -114,22 +103,6 @@ function overviewAccess(viewer: AdminViewer): OverviewAccess {
   };
 }
 
-async function getPageIdentity(): Promise<{
-  name: string | null;
-  role: AppRole;
-  perms: Record<string, "none" | "read" | "write">;
-}> {
-  // Shared (React-cached) with the (protected) layout — no repeated
-  // auth/profile/permissions round-trips for the same request.
-  const identity = await getAdminIdentity();
-  if (!identity.user) return { name: null, role: "reader", perms: {} };
-  return {
-    name: identity.fullName ?? identity.user.email?.split("@")[0] ?? null,
-    role: identity.role,
-    perms: identity.perms,
-  };
-}
-
 export default async function AdminDashboardPage({
   searchParams,
 }: {
@@ -141,10 +114,10 @@ export default async function AdminDashboardPage({
   const filters = parseDashboardFilters(sp);
   const engagementChartVersion = resolveEngagementChartVersion();
 
-  const [{ name, role, perms }, departments] = await Promise.all([
-    getPageIdentity(),
-    getDepartmentOptions(),
-  ]);
+  // The identity is shared (React-cached) with the (protected) layout.
+  const [{ user, ...identity }, departments] = await Promise.all([getAdminIdentity(), getDepartmentOptions()]);
+  const role: AppRole = user ? identity.role : "reader";
+  const perms = user ? identity.perms : {};
 
   // System view is restricted server-side; others follow the layout's gate.
   const canSystem = ADMIN_ROLES.includes(role);
@@ -156,8 +129,10 @@ export default async function AdminDashboardPage({
   if (hasPermission(perms, "research", "write")) quickActions.push("addThesis");
   if (hasPermission(perms, "publications", "write")) quickActions.push("addPublication");
   if (hasPermission(perms, "posts", "write")) quickActions.push("createPost");
-  if (hasPermission(perms, "users", "write")) quickActions.push("manageUsers");
-  if (hasPermission(perms, "books", "write")) quickActions.push("reviewRequests");
+
+  // One object for the strip and the Overview: their shared read is memoised
+  // on its identity.
+  const access = overviewAccess(viewer);
 
   const filterQs = serializeDashboardFilters(activeFilters);
   const exportHref = `/api/admin/dashboard/export${filterQs ? `?${filterQs}` : ""}`;
@@ -176,62 +151,60 @@ export default async function AdminDashboardPage({
   const suspenseKey = `${filterQs}|${presetParam ?? ""}|${pageParam ?? ""}|${qParam ?? ""}|${queryViewParam ?? ""}`;
 
   return (
-    <div className="dash-shell adm-bleed min-h-full pb-8 pt-6">
-      <div className="w-full space-y-5 overflow-x-clip">
+    <div className="dash-shell dash-page adm-bleed pt-6">
+      <DashboardNav filters={activeFilters}>
         <DashboardHeader
           view={view}
-          name={name}
           actions={quickActions}
-          publicSiteUrl={PUBLIC_SITE_URL}
           status={
-            <Suspense fallback={<span className="sr-only">…</span>}>
+            <Suspense fallback={null}>
               <DashboardStatus filters={activeFilters} />
             </Suspense>
           }
+          tools={<DashboardTools departments={departments} exportHref={exportHref} />}
         />
-
-        <DashboardControlBar
-          filters={activeFilters}
-          active={view}
-          showSystem={canSystem}
-          departments={departments}
-          exportHref={exportHref}
-        />
-
-      <SectionBoundary>
         {view === "overview" && (
-          <Suspense key={suspenseKey} fallback={<OverviewSkeleton />}>
-            <OverviewView
-              filters={activeFilters}
-              metric={metric}
-              canSeeAudit={canSystem}
-              chartVersion={engagementChartVersion}
-              access={overviewAccess(viewer)}
-            />
+          <Suspense fallback={<div className="dash-holdings" aria-hidden="true" />}>
+            <Holdings access={access} />
           </Suspense>
         )}
-        {view === "content" && (
-          <Suspense key={suspenseKey} fallback={<TableSkeleton />}>
-            <ContentView filters={activeFilters} presetParam={presetParam} pageParam={pageParam} qParam={qParam} />
-          </Suspense>
-        )}
-        {view === "search" && (
-          <Suspense key={suspenseKey} fallback={<CardsSkeleton />}>
-            <SearchView filters={activeFilters} queryViewParam={queryViewParam} />
-          </Suspense>
-        )}
-        {view === "audience" && (
-          <Suspense key={suspenseKey} fallback={<CardsSkeleton />}>
-            <AudienceView filters={activeFilters} />
-          </Suspense>
-        )}
-        {view === "system" && canSystem && (
-          <Suspense key={suspenseKey} fallback={<CardsSkeleton />}>
-            <SystemView filters={activeFilters} />
-          </Suspense>
-        )}
-      </SectionBoundary>
-      </div>
+        <DashboardTabs showSystem={canSystem} />
+        <DashboardBody>
+          <SectionBoundary>
+            {view === "overview" && (
+              <Suspense key={suspenseKey} fallback={<OverviewSkeleton />}>
+                <OverviewView
+                  filters={activeFilters}
+                  metric={metric}
+                  canSeeAudit={canSystem}
+                  chartVersion={engagementChartVersion}
+                  access={access}
+                />
+              </Suspense>
+            )}
+            {view === "content" && (
+              <Suspense key={suspenseKey} fallback={<FiguresSkeleton figures={4} />}>
+                <ContentView filters={activeFilters} presetParam={presetParam} pageParam={pageParam} qParam={qParam} />
+              </Suspense>
+            )}
+            {view === "search" && (
+              <Suspense key={suspenseKey} fallback={<FiguresSkeleton figures={5} />}>
+                <SearchView filters={activeFilters} queryViewParam={queryViewParam} />
+              </Suspense>
+            )}
+            {view === "audience" && (
+              <Suspense key={suspenseKey} fallback={<FiguresSkeleton figures={4} />}>
+                <AudienceView filters={activeFilters} />
+              </Suspense>
+            )}
+            {view === "system" && canSystem && (
+              <Suspense key={suspenseKey} fallback={<FiguresSkeleton figures={4} />}>
+                <SystemView filters={activeFilters} />
+              </Suspense>
+            )}
+          </SectionBoundary>
+        </DashboardBody>
+      </DashboardNav>
     </div>
   );
 }

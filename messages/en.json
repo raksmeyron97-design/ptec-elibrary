@@ -2829,7 +2829,8 @@
         "empty": "No detail views in this period.",
         "bar": "{day}: {count}",
         "average": "Average {count}"
-      }
+      },
+      "lists": "Lists"
     },
     "header": {
       "eyebrow": "PTEC Library Administration",
@@ -2854,7 +2855,8 @@
         "viewSite": "View public site"
       },
       "create": "Create",
-      "more": "More"
+      "more": "More",
+      "title": "Library <em>Dashboard</em>"
     },
     "tabs": {
       "ariaLabel": "Dashboard views",
@@ -2903,7 +2905,8 @@
       "timezoneNote": "Dates are inclusive and use Asia/Phnom_Penh.",
       "compareNote": "The comparison period has the same length, immediately before the selected one.",
       "filterScope": "Filters apply to every section, for {range}.",
-      "done": "Done"
+      "done": "Done",
+      "applyDates": "Apply dates"
     },
     "kpi": {
       "sectionLabel": "Key metrics for {range}",
@@ -2940,14 +2943,15 @@
       "previousPeriod": "Previous",
       "change": "Change",
       "trendHeading": "Trend",
-      "trendLegend": "Solid line: this period. Dashed line: previous period.",
+      "trendLegend": "Coloured line: this period. Grey line: previous period.",
       "topContentHeading": "Content driving this metric",
       "noContentData": "No content recorded this metric during the period.",
       "relatedAlerts": "Related alerts",
       "openFullReport": "Open the full report",
       "inspect": "Inspect",
       "visitorsLimitation": "Anonymous visitors are identified by a daily-rotating hash, so one anonymous person active on several days counts once per day. This is a deliberate privacy trade-off.",
-      "collectingLimitation": "This event is newly instrumented, so earlier periods have no data to compare against."
+      "collectingLimitation": "This event is newly instrumented, so earlier periods have no data to compare against.",
+      "chooseMeasure": "Choose what the chart shows"
     },
     "engagement": {
       "title": "Engagement trends",
@@ -2990,7 +2994,7 @@
       "more": "More",
       "hideTable": "Hide data table",
       "retry": "Retry",
-      "visitorRollupNote": "· weekly and monthly points show the busiest day, since distinct visitors cannot be summed.",
+      "visitorRollupNote": "Weekly and monthly points show the busiest day, since distinct visitors cannot be summed.",
       "eventEyebrow": "Publishing event",
       "eventTitle": "Published on {date}",
       "eventCorrelation": "{series} in the {window, plural, =1 {bucket} other {# buckets}} after this date were {pct}% versus the same span before it. This is a correlation, not a demonstrated cause.",
@@ -3023,7 +3027,13 @@
       "fallbackResources": "Related resources (views fallback)",
       "rankingUnavailable": "Resource ranking unavailable",
       "rankingUnavailableHint": "There is not enough attributable, complete data to rank resources honestly.",
-      "unattributed": "{count, plural, =1 {1 event could not be attributed to a resource or visitor} other {# events could not be attributed to a resource or visitor}}"
+      "unattributed": "{count, plural, =1 {1 event could not be attributed to a resource or visitor} other {# events could not be attributed to a resource or visitor}}",
+      "chartTitle": "{series}, {range}",
+      "average": "{grain, select, hour {Average per hour} week {Average per week} month {Average per month} other {Average per day}}",
+      "best": "{grain, select, hour {Best hour} week {Best week} month {Best month} other {Best day}}",
+      "thisPeriod": "This period",
+      "previousPeriod": "Previous",
+      "changeRow": "Change"
     },
     "actionCenter": {
       "title": "Needs attention",
@@ -3150,6 +3160,21 @@
         "zeroResultQueries": "Zero-result searches",
         "lowStock": "Catalogue stock",
         "catalogEmpty": "Physical catalogue"
+      },
+      "subject": {
+        "brokenFiles": "{count, plural, =1 {File is broken or unreachable} other {Files are broken or unreachable}}",
+        "storageErrors": "{count, plural, =1 {Storage request failed} other {Storage requests failed}}",
+        "r2Fallback": "{count, plural, =1 {Download used the legacy R2 fallback} other {Downloads used the legacy R2 fallback}}",
+        "aiFailures": "{count, plural, =1 {AI request failed} other {AI requests failed}}",
+        "missingMetadata": "{count, plural, =1 {Published book has missing metadata} other {Published books have missing metadata}}",
+        "contentDrafts": "{count, plural, =1 {Draft awaits publication} other {Drafts await publication}}",
+        "staleDrafts": "{count, plural, =1 {Draft is older than 30 days} other {Drafts are older than 30 days}}",
+        "pendingRequests": "{count, plural, =1 {Book request awaits review} other {Book requests await review}}",
+        "contactInbox": "{count, plural, =1 {Unread contact message} other {Unread contact messages}}",
+        "needsReview": "{count, plural, =1 {Item is waiting in the review queue} other {Items are waiting in the review queue}}",
+        "zeroResultQueries": "{count, plural, =1 {Search term repeatedly finds nothing} other {Search terms repeatedly find nothing}}",
+        "lowStock": "{count, plural, =1 {Catalogue title is low on copies} other {Catalogue titles are low on copies}}",
+        "catalogEmpty": "Physical catalogue has no records yet"
       }
     },
     "insights": {
@@ -3270,7 +3295,10 @@
       },
       "noChange": "no change",
       "metaFormula": "Metadata completeness — the share of key catalogue fields filled in (cover, description, author, language, department, year, …)",
-      "filterByLang": "Filter by language: {lang}"
+      "filterByLang": "Filter by language: {lang}",
+      "completeMetadata": "Complete metadata",
+      "averageOfAll": "average of all records",
+      "healthTitle": "Collection health"
     },
     "health": {
       "title": "System health",
@@ -3389,7 +3417,7 @@
       },
       "searchedTimes": "{count, plural, =1 {searched once} other {searched # times}}",
       "resultsFound": "{count, plural, =1 {~1 result} other {~# results}}",
-      "actOnThis": "Act on this →",
+      "actOnThis": "Act on this",
       "trendTitle": "Search activity",
       "trendSubtitle": "Searches per day with the zero-result share",
       "trendSearches": "Searches",
@@ -3438,7 +3466,12 @@
       "dismissTerm": "Dismiss “{term}”",
       "dismissFailed": "Could not dismiss the term. Please try again.",
       "thresholdWarn": "Below healthy threshold",
-      "thresholdCritical": "Critical threshold exceeded"
+      "thresholdCritical": "Critical threshold exceeded",
+      "zeroRateTick": "Warning above 15%",
+      "ctrTick": "Warning below 10%",
+      "countNote": "The number is how many times readers searched for it.",
+      "addResource": "Add resource",
+      "dismiss": "Dismiss"
     },
     "audience": {
       "newRegistrations": "New registrations",
@@ -3464,7 +3497,9 @@
       "localeCollecting": "Language tracking is newly instrumented — data appears as new views are recorded.",
       "privacyNote": "Anonymous visitors are counted with a daily-rotating hash: one person returning across days counts once per day. Raw IP addresses are never stored, and no individual device is followed: a view records only its country and whether it came from a phone, tablet or computer.",
       "smallDataNote": "Small dataset ({count} public detail views in this period) — read shares as indicative, not conclusive.",
-      "internalExcluded": "Internal staff activity is excluded."
+      "internalExcluded": "Internal staff activity is excluded.",
+      "registrationsEmpty": "No accounts were created in this period.",
+      "accounts": "Accounts"
     },
     "system": {
       "storageTitle": "File storage",
@@ -3488,7 +3523,7 @@
       "never": "Never",
       "auditTitle": "Recent admin activity",
       "noAudit": "No recent admin actions.",
-      "allLogs": "All activity logs →",
+      "allLogs": "All activity logs",
       "healthTitle": "Health summary",
       "health": {
         "storage": "Storage",
@@ -3527,7 +3562,11 @@
       "backupSetupHint": "Backup logging is not set up — see docs/BACKUP-DR.md",
       "fixBrokenFiles": "Review & fix",
       "groupTimes": "{count}×",
-      "sensitiveAction": "Handles personal data"
+      "sensitiveAction": "Handles personal data",
+      "ofRequests": "{pct}% of {count} requests",
+      "backupWarns": "Warning after {hours} hours",
+      "lastCheckAt": "Last file-health check: {when}",
+      "hours": "{hours} hours"
     },
     "states": {
       "sectionError": "This section failed to load",

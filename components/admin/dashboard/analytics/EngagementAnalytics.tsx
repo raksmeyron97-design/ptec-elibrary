@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useReducer } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { RotateCcw, Table2 } from "lucide-react";
 import type { TrendPoint } from "@/lib/admin/dashboard";
 import {
   aggregateSeries,
@@ -19,6 +18,9 @@ import {
 import type { EngagementBreakdownRequest } from "@/lib/admin/engagement-breakdown";
 import type { EngagementSeries } from "../LegacyEngagementChart";
 import { useMetricSelection } from "../MetricSelection";
+import InfoTip from "../InfoTip";
+import MetricDetailsButton from "../MetricDetailsButton";
+import { averageOf, dateTimeFormat, phnomPenhDay } from "../formatters";
 import { useContainerWidth } from "../chart-utils";
 import {
   AnalyticsChartPlot,
@@ -45,11 +47,9 @@ function bucketLabel(bucket: string, grain: ChartGrain, locale: string): string 
   if (grain === "hour") return bucket.slice(11);
   const parsed = parseAnalyticsBucket(bucket, grain);
   if (!parsed) return bucket;
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: "Asia/Phnom_Penh",
-    month: "short",
-    day: grain === "month" ? undefined : "numeric",
-  }).format(parsed.start);
+  return dateTimeFormat(locale, grain === "month" ? { month: "short" } : { month: "short", day: "numeric" }).format(
+    parsed.start,
+  );
 }
 
 export type EngagementAnalyticsProps = {
@@ -73,6 +73,8 @@ export default function EngagementAnalytics({
   generatedAt,
 }: EngagementAnalyticsProps) {
   const t = useTranslations("adminDashboard.engagement");
+  const tKpi = useTranslations("adminDashboard.kpi");
+  const tRange = useTranslations("adminDashboard.toolbar.range");
   const locale = useLocale();
   const { metric, selectMetric } = useMetricSelection();
   const [containerRef, width] = useContainerWidth(760);
@@ -150,10 +152,7 @@ export default function EngagementAnalytics({
     (best, point) => (!best || point.value > best.value ? point : best),
     null,
   );
-  // 640, not 720: beside the publishing calendar the chart's column is
-  // ~690px at 1440, and the calendar stands ~300px tall — the taller plot is
-  // what keeps the two panels from ending a band apart.
-  const height = width >= 640 ? 300 : width >= 480 ? 260 : 230;
+  const height = width >= 640 ? 360 : width >= 480 ? 300 : 260;
   const collecting = state.metric === "readerOpens" && series.readerOpens === null;
   const comparisonLabel =
     state.comparison === "metrics"
@@ -211,129 +210,73 @@ export default function EngagementAnalytics({
   const selectedLabel = state.selectedBucket
     ? bucketLabel(state.selectedBucket, state.grain, locale)
     : "";
+  const seriesName = t(`series.${state.metric}`);
+  const rangeName =
+    filters.range === "custom" ? `${filters.from ?? ""} – ${filters.to ?? ""}` : tRange(filters.range);
+  const nf = new Intl.NumberFormat(locale);
+  const today = phnomPenhDay(generatedAt);
+  const partialBucket =
+    today === null || state.grain === "hour"
+      ? null
+      : state.grain === "day"
+        ? today
+        : analyticsBucketKeyFromDay(today, state.grain);
   const tableBuckets = Array.from(new Set(plotSeries.flatMap((item) => item.points.map((point) => point.date)))).sort();
 
   return (
     <div data-engagement-chart-version="v2" data-range={granularity}>
-      {/* One toolbar row: WHAT is charted on the left, HOW on the right.
-          The comparison mode used to be announced a second time in a pill
-          ("Previous period on") beside the very controls that set it; the
-          legend under the row already names every series drawn. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="dash-seg" role="group" aria-label={t("metricLabel")}>
-          {METRICS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={state.metric === key}
-              onClick={() => selectGraphMetric(key)}
-              className="dash-seg-btn text-xs"
-            >
-              {t(`series.${key}`)}
-            </button>
-          ))}
+      <div className="dash-head">
+        <div>
+          <h2 className="dash-h">{t("chartTitle", { series: seriesName, range: rangeName })}</h2>
+          <InfoTip label={tKpi("definitionOf", { metric: seriesName })} text={tKpi(`${state.metric}Def`)} />
         </div>
-
-        <div className="ms-auto flex flex-wrap items-center gap-1.5">
-          <div className="dash-seg" role="group" aria-label={t("grainLabel")}>
-            {CHART_GRAINS.filter((grain) => granularity === "hour" ? grain === "hour" : grain !== "hour").map((grain) => (
-              <button
-                key={grain}
-                type="button"
-                aria-pressed={state.grain === grain}
-                onClick={() => dispatch({ type: "setGrain", grain })}
-                className="dash-seg-btn text-xs"
-              >
-                {t(`grain.${grain}`)}
-              </button>
-            ))}
-          </div>
-          <span className="sr-only" aria-live="polite">{comparisonLabel}</span>
-          <button
-            type="button"
-            aria-pressed={state.comparison === "metrics"}
-            onClick={() =>
-              dispatch({
-                type: "setComparison",
-                comparison: state.comparison === "metrics" ? state.defaultComparison : "metrics",
-              })
-            }
-            className="dash-navbtn"
-          >
-            {t("compareMetrics")}
-          </button>
+        <div>
+          <MetricDetailsButton />
           <button
             type="button"
             aria-pressed={state.tableVisible}
             onClick={() => dispatch({ type: "toggleTable" })}
-            aria-label={state.tableVisible ? t("hideTable") : t("showTable")}
-            title={state.tableVisible ? t("hideTable") : t("showTable")}
-            className="dash-navbtn dash-navbtn--icon"
+            className="dash-link"
           >
-            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: "reset" })}
-            aria-label={t("resetChart")}
-            title={t("resetChart")}
-            className="dash-navbtn dash-navbtn--icon"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {state.tableVisible ? t("hideTable") : t("showTable")}
           </button>
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
-        {state.comparison === "metrics" && (
-          <fieldset className="flex flex-wrap items-center gap-2" aria-label={t("advancedSeries")}>
-            {METRICS.map((key) => {
-              const checked = state.visibleSeries.includes(key);
-              return (
-                <label key={key} className="inline-flex items-center gap-1 text-xs font-medium text-text-body">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={key === state.metric || (!checked && state.visibleSeries.length >= 3)}
-                    onChange={() => dispatch({ type: "toggleSeries", metric: key })}
-                    className="h-3.5 w-3.5 accent-[var(--ptec-brand)]"
-                  />
-                  <SeriesKey metric={key} />
-                  {t(`series.${key}`)}
-                </label>
-              );
-            })}
-          </fieldset>
-        )}
-      </div>
-
-      {/* Identity for the previous-period overlay. In "compare metrics" mode
-          the checkboxes above already carry a line key each, so this would be
-          the same legend twice — each mode gets exactly one. */}
-      {state.comparison === "previous" && (
-        <ul
-          aria-label={t("legendLabel")}
-          className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1"
-        >
-          {plotSeries.map((item) => (
-            <li key={item.id} className="flex items-center gap-1.5 text-xs font-medium text-text-body">
-              <SeriesKey metric={item.metric} comparison={item.comparison} dashed={false} />
-              {item.label}
-            </li>
-          ))}
-        </ul>
+      <p className="sr-only" aria-live="polite">
+        {collecting ? t("readerOpensCollecting") : summary} {comparisonLabel}
+      </p>
+      {activePoints.length > 0 && (
+        <div className="dash-plot-facts">
+          <div>
+            <span>
+              {t("average", { grain: state.grain })} <b>{averageOf(total, activePoints.length, nf)}</b>
+            </span>
+            {peak && peak.value > 0 && (
+              <span>
+                {t("best", { grain: state.grain })} <b>{nf.format(peak.value)}</b>,{" "}
+                {bucketLabel(peak.date, state.grain, locale)}
+              </span>
+            )}
+          </div>
+          {/* Identity for the previous period. In "compare metrics" the
+              checkboxes under the chart carry a line key each instead. */}
+          {state.comparison === "previous" && (
+            <ul aria-label={t("legendLabel")}>
+              {plotSeries.map((item) => (
+                <li key={item.id} className="dash-key">
+                  <SeriesKey metric={item.metric} comparison={item.comparison} dashed={false} />
+                  {item.comparison ? t("previousPeriod") : t("thisPeriod")}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
-      <p className="mt-2 min-h-5 text-xs text-text-muted" aria-live="polite">
-        {collecting ? t("readerOpensCollecting") : summary}
-        {state.metric === "visitors" && (state.grain === "week" || state.grain === "month") && (
-          <span className="ms-1">{t("visitorRollupNote")}</span>
-        )}
-      </p>
-
-      <div ref={containerRef} className="relative mt-1 min-w-0">
+      <div ref={containerRef} className="relative min-w-0">
         {activePoints.length === 0 ? (
-          <div className="flex h-[230px] items-center justify-center rounded-xl border border-dashed border-divider bg-paper/40 px-6 text-center text-xs text-text-muted" role="status">
+          <div className="dash-none flex h-[260px] items-center justify-center text-center" role="status">
             {collecting ? t("readerOpensCollecting") : t("noChartData")}
           </div>
         ) : (
@@ -343,6 +286,8 @@ export default function EngagementAnalytics({
             series={plotSeries}
             annotations={plotAnnotations}
             selectedBucket={state.selectedBucket}
+            partialBucket={partialBucket}
+            changeLabel={t("changeRow")}
             label={t("chartLabel", { series: t(`series.${state.metric}`) })}
             description={`${summary} ${annotations.length > 0 ? t("publishCount", { count: annotations.length }) : ""}`}
             formatBucket={(bucket) => bucketLabel(bucket, state.grain, locale)}
@@ -359,28 +304,81 @@ export default function EngagementAnalytics({
         )}
       </div>
 
+      <div className="dash-plot-foot">
+        <div className="dash-choices" role="group" aria-label={t("grainLabel")}>
+          {CHART_GRAINS.filter((grain) => granularity === "hour" ? grain === "hour" : grain !== "hour").map((grain) => (
+            <button
+              key={grain}
+              type="button"
+              aria-pressed={state.grain === grain}
+              onClick={() => dispatch({ type: "setGrain", grain })}
+              className="dash-choice"
+            >
+              {t(`grain.${grain}`)}
+            </button>
+          ))}
+        </div>
+        <div className="dash-choices">
+          <button
+            type="button"
+            aria-pressed={state.comparison === "metrics"}
+            onClick={() =>
+              dispatch({
+                type: "setComparison",
+                comparison: state.comparison === "metrics" ? state.defaultComparison : "metrics",
+              })
+            }
+            className="dash-choice"
+          >
+            {t("compareMetrics")}
+          </button>
+          <button type="button" onClick={() => dispatch({ type: "reset" })} className="dash-choice">
+            {t("resetChart")}
+          </button>
+        </div>
+      </div>
+
+      {state.comparison === "metrics" && (
+        <fieldset className="mt-2 flex flex-wrap items-center gap-x-6" aria-label={t("advancedSeries")}>
+          {METRICS.map((key) => {
+            const checked = state.visibleSeries.includes(key);
+            return (
+              <label key={key} className="dash-check">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={key === state.metric || (!checked && state.visibleSeries.length >= 3)}
+                  onChange={() => dispatch({ type: "toggleSeries", metric: key })}
+                />
+                <SeriesKey metric={key} />
+                {t(`series.${key}`)}
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      {state.metric === "visitors" && (state.grain === "week" || state.grain === "month") && (
+        <p className="dash-small mt-2">{t("visitorRollupNote")}</p>
+      )}
+
       {state.tableVisible && (
-        <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-divider" tabIndex={0}>
-          <table className="w-full min-w-[420px] text-xs">
+        <div className="dash-scroll mt-4 max-h-80 overflow-y-auto" tabIndex={0}>
+          <table className="dash-table">
             <caption className="sr-only">{t("dataTableCaption", { summary })}</caption>
-            <thead className="dash-thead sticky top-0 bg-bg-surface">
+            <thead className="sticky top-0 bg-bg-surface">
               <tr>
-                <th scope="col" className="px-3 py-2 text-start font-bold">{t("date")}</th>
+                <th scope="col">{t("date")}</th>
                 {plotSeries.map((item) => (
-                  <th key={item.id} scope="col" className="px-3 py-2 text-end font-bold">{item.label}</th>
+                  <th key={item.id} scope="col">{item.label}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {tableBuckets.map((bucket) => (
-                <tr key={bucket} className="border-t border-divider">
-                  <th scope="row" className="px-3 py-1.5 text-start font-semibold text-text-body">
-                    {bucketLabel(bucket, state.grain, locale)}
-                  </th>
+                <tr key={bucket}>
+                  <th scope="row">{bucketLabel(bucket, state.grain, locale)}</th>
                   {plotSeries.map((item) => (
-                    <td key={item.id} className="px-3 py-1.5 text-end tabular-nums text-text-body">
-                      {item.points.find((point) => point.date === bucket)?.value ?? 0}
-                    </td>
+                    <td key={item.id}>{nf.format(item.points.find((point) => point.date === bucket)?.value ?? 0)}</td>
                   ))}
                 </tr>
               ))}

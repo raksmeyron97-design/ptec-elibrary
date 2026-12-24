@@ -9,6 +9,7 @@ import type { HealthPulse } from "@/lib/admin/dashboard-shared";
 import { MetricSelectionProvider } from "./MetricSelection";
 import MetricCard, { type MetricCardData } from "./MetricCard";
 import HealthCard from "./HealthCard";
+import MetricDetailsButton from "./MetricDetailsButton";
 import MetricDetailsDrawer, {
   type HealthDetailPayload,
   type MetricDetailPayload,
@@ -68,7 +69,6 @@ describe("MetricCard", () => {
           data={cardData()}
           title="Detail views"
           definition="Detail-page views."
-          compareLabel="vs previous 30 days"
           collectingLabel="Collecting data"
         />
       </Wrapper>,
@@ -86,14 +86,11 @@ describe("MetricCard", () => {
           data={cardData({ metric: "downloads" })}
           title="Downloads"
           definition="Completed downloads."
-          compareLabel={null}
           collectingLabel="Collecting data"
         />
       </Wrapper>,
     );
 
-    // The card itself is the only pressable control; "Details" is a separate
-    // affordance that happens to name the same metric.
     const control = screen.getAllByRole("button", { name: /Downloads/ }).find((b) =>
       b.hasAttribute("aria-pressed"),
     );
@@ -125,7 +122,6 @@ describe("MetricCard", () => {
           data={bare}
           title="Detail views"
           definition="Detail-page views."
-          compareLabel={null}
           collectingLabel="Collecting data"
         />
       </Wrapper>,
@@ -139,7 +135,6 @@ describe("MetricCard", () => {
           data={bare}
           title="Detail views"
           definition="Detail-page views."
-          compareLabel={null}
           collectingLabel="Collecting data"
           noComparisonLabel={null}
         />
@@ -157,7 +152,6 @@ describe("MetricCard", () => {
           data={cardData({ collecting: true, trend: null, formattedPrevious: null, spark: null })}
           title="Reader opens"
           definition="Reader opens."
-          compareLabel="vs previous 30 days"
           collectingLabel="Collecting data"
         />
       </Wrapper>,
@@ -175,7 +169,6 @@ describe("MetricCard", () => {
           data={cardData()}
           title="Detail views"
           definition="Detail-page views."
-          compareLabel={null}
           collectingLabel="Collecting data"
         />
       </Wrapper>,
@@ -402,14 +395,14 @@ describe("HealthCard + MetricDetailsDrawer", () => {
           data={cardData()}
           title="Detail views"
           definition="Detail-page views."
-          compareLabel={null}
           collectingLabel="Collecting data"
         />
+        <MetricDetailsButton />
         <MetricDetailsDrawer metrics={metricPayloads as never} health={healthPayload} />
       </Wrapper>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Details/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     const dialog = screen.getByRole("dialog", { name: "Detail views" });
     expect(within(dialog).getByText("317")).toBeInTheDocument();
     expect(within(dialog).getByText("213")).toBeInTheDocument();
@@ -462,73 +455,68 @@ const attention: ActionCenterData = {
 };
 
 describe("NeedsAttentionPanel", () => {
-  it("leads with severity, module, measured impact and a direct action", () => {
+  const open = (data: ActionCenterData = attention) => {
     render(
       <Wrapper>
-        <NeedsAttentionPanel data={attention} />
+        <NeedsAttentionPanel data={data} />
+      </Wrapper>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /View all/ }));
+  };
+
+  it("groups the queue by severity, most urgent first, and each row leads to its fix", () => {
+    render(
+      <Wrapper>
+        <NeedsAttentionPanel data={{ ...attention, items: [...attention.items].reverse() }} />
       </Wrapper>,
     );
 
-    expect(screen.getByText("3 files are broken or unreachable")).toBeInTheDocument();
-    expect(screen.getByText(/128 reader-open or download attempts/)).toBeInTheDocument();
-    expect(screen.getByText("Storage")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Repair files/ })).toHaveAttribute("href", "/admin/data-quality");
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Critical",
+      "Warning",
+      "Pending",
+    ]);
+    // The count is drawn beside the row, so the link's name has to carry it.
+    expect(
+      screen.getByRole("link", { name: "3 files are broken or unreachable. Repair files" }),
+    ).toHaveAttribute("href", "/admin/data-quality");
+    expect(screen.getByText("Storage · 1 hour ago")).toBeInTheDocument();
   });
 
-  it("caps the queue at three items and expands on demand", () => {
+  it("caps the queue at six rows and counts all of them on the button", () => {
+    const keys = ["brokenFiles", "zeroResultQueries", "pendingRequests", "contactInbox"] as const;
+    const items = [...attention.items, ...attention.items].map((item, i) => ({
+      ...item,
+      key: keys[i % keys.length],
+      count: i + 1,
+    }));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     render(
       <Wrapper>
-        <NeedsAttentionPanel data={attention} />
+        <NeedsAttentionPanel data={{ ...attention, items }} />
       </Wrapper>,
     );
 
-    expect(screen.queryByText("2 unread contact messages")).not.toBeInTheDocument();
-
-    // "View all (n)" must count what it would SHOW, not what is hidden. The
-    // fixture holds 4 items and 3 are visible, so the button read "View all
-    // (1)" beneath a heading announcing 4 — label and number disagreeing.
-    const expand = screen.getByRole("button", { name: /View all/ });
-    expect(expand).toHaveTextContent("View all (4)");
-
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
+    // "View all (n)" counts what it would show, not what is hidden.
+    const expand = screen.getByRole("button", { name: "View all (8)" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(expand);
-    expect(screen.getByText("2 unread contact messages")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(8);
+    consoleError.mockRestore();
   });
 
-  it("filters by severity", () => {
-    render(
-      <Wrapper>
-        <NeedsAttentionPanel data={attention} />
-      </Wrapper>,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /^Critical/ }));
-    expect(screen.getByText("3 files are broken or unreachable")).toBeInTheDocument();
-    expect(screen.queryByText(/search terms repeatedly find nothing/)).not.toBeInTheDocument();
+  it("opens to why each item matters, its measured effect and where else to look", () => {
+    open();
+    expect(screen.getByText(/readers see an error instead of the document/)).toBeInTheDocument();
+    expect(screen.getByText(/128 reader-open or download attempts/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open file manager" })).toHaveAttribute("href", "/admin/storage");
   });
 
   it("explains that alerts clear themselves instead of offering a fake resolve", () => {
-    render(
-      <Wrapper>
-        <NeedsAttentionPanel data={attention} />
-      </Wrapper>,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /^Clear/ }));
+    open();
     expect(screen.getByText(/derived live from your data/)).toBeInTheDocument();
-    expect(screen.getByText("R2 fallback")).toBeInTheDocument();
-  });
-
-  it("expands a row to show why the issue matters", () => {
-    render(
-      <Wrapper>
-        <NeedsAttentionPanel data={attention} />
-      </Wrapper>,
-    );
-
-    const expand = screen.getAllByRole("button", { name: /Show why this matters/ })[0];
-    expect(expand).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(expand);
-    expect(screen.getByText(/readers see an error instead of the document/)).toBeInTheDocument();
+    expect(screen.getByText(/R2 fallback/)).toBeInTheDocument();
   });
 
   it("renders the Khmer queue without falling back to raw keys", () => {

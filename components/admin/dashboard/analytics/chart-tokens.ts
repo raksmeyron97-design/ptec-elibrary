@@ -17,8 +17,9 @@ export type MetricChartStyle = {
  * • `grid` is drawn SOLID (there is no grid dash pattern). A dashed rule in a
  *   plot means "threshold" or "projection"; spending that vocabulary on a
  *   ruler leaves nothing to say it with, and dashes at hairline weight read as
- *   noise. Only the previous-period overlay is dashed, because it genuinely is
- *   the "not the real line" series.
+ *   noise. The previous period is a solid grey line for the same reason: it
+ *   was measured too. The one dotted stroke on a plot is the last bucket of a
+ *   period that is not over yet.
  * • `markerRing` is the surface colour, not a border. Overlapping markers are
  *   separated by a ring of the page behind them; a stroke in a darker colour
  *   would add ink that is not data.
@@ -33,18 +34,14 @@ export const ANALYTICS_CHART_TOKENS = {
   focus: "var(--ptec-focus-ring)",
   selection: "var(--ptec-accent-line)",
   annotation: "var(--ptec-accent)",
-  comparisonDash: "5 5",
-  /* Full strength. At 0.42 the previous-period line sat at 1.87:1 against the
-     card — below the 3:1 floor for a data mark, i.e. a line drawn to be
-     compared that could not reliably be seen. The dash pattern and the
-     narrower stroke are what distinguish it; that is what this file's own
-     comment says the dash is for, and unlike opacity they cost no contrast. */
-  comparisonOpacity: 1,
-  lineWidth: 2,
+  /** The previous period: 3.4:1 on white, and never a series colour. */
+  previous: "var(--dash-chart-previous)",
+  partialDash: "2 5",
+  lineWidth: 2.25,
   comparisonLineWidth: 1.5,
   markerRadius: 4,
   markerRingWidth: 2,
-  areaOpacity: 0.12,
+  areaOpacity: 0.22,
 } as const;
 
 /**

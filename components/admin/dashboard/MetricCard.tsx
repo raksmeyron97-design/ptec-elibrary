@@ -1,27 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { Eye, Users, BookOpenCheck, Download, type LucideIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import type { TrendInfo, DashboardMetric } from "@/lib/admin/dashboard-shared";
 import type { TrendPoint } from "@/lib/admin/dashboard";
 import { useMetricSelection } from "./MetricSelection";
-import KpiCard from "./KpiCard";
+import { Change } from "./Figure";
+import SparkLine from "./SparkLine";
 
-const METRIC_ICON: Record<DashboardMetric, LucideIcon> = {
-  visitors: Users,
-  views: Eye,
-  readerOpens: BookOpenCheck,
-  downloads: Download,
-};
-
-/** Metric → accent token (icon tint, top strip, sparkline stroke). */
-const METRIC_ACCENT: Record<DashboardMetric, "visitors" | "views" | "reader" | "downloads"> = {
+/** The metric's one colour, on its figure, its line and the chart below. */
+const ACCENT = {
   visitors: "visitors",
   views: "views",
   readerOpens: "reader",
   downloads: "downloads",
-};
+} as const satisfies Record<DashboardMetric, string>;
 
 export type MetricCardData = {
   metric: DashboardMetric;
@@ -31,73 +24,67 @@ export type MetricCardData = {
   previous: number | null;
   formattedPrevious: string | null;
   spark: TrendPoint[] | null;
-  /** Instrumentation newer than the selected period — no honest comparison. */
+  /** Instrumentation newer than the selected period, so no honest comparison. */
   collecting: boolean;
 };
 
 /**
- * An Executive Pulse KPI. The whole card is one button that selects the metric
- * — selection drives the engagement chart and the supporting panels below, so
- * the row is a control surface, not five links that navigate away.
- *
- * This is the client half of the shared KPI card: it owns the selection hook
- * and the definition-popover's open state, then hands both to `KpiCard` via
- * its `selected` wiring. The visual implementation itself — icon tile,
- * headline figure, trend line, definition popover markup — lives in
- * `KpiCard.tsx`, shared with every other KPI card on the dashboard.
+ * One of the Overview's four measures. The whole of it is a button that picks
+ * what the chart below draws. The previous period's value is spoken and shown
+ * on hover; the change beside the figure is what the eye needs.
  */
 export default function MetricCard({
   data,
   title,
   definition,
-  compareLabel,
   collectingLabel,
   noComparisonLabel,
 }: {
   data: MetricCardData;
   title: string;
   definition: string;
-  /** e.g. "vs previous 30 days" — already localised by the server. */
-  compareLabel: string | null;
   collectingLabel: string;
-  /** `null` when the row states it once beneath itself instead (see
-   *  ExecutivePulse.tsx). Defaults to the per-card sentence. */
+  /** `null` when the row says it once beneath itself. By default the measure
+   *  says it, because in a mixed row the sentence tells the measures apart. */
   noComparisonLabel?: string | null;
 }) {
   const t = useTranslations("adminDashboard.kpi");
-  const { metric: selected, selectMetric, openDetails } = useMetricSelection();
-  const [defOpen, setDefOpen] = useState(false);
-
-  const isSelected = selected === data.metric;
-  const accent = METRIC_ACCENT[data.metric];
-  const Icon = METRIC_ICON[data.metric];
+  const { metric: selected, selectMetric } = useMetricSelection();
+  const accent = ACCENT[data.metric];
+  const compared = data.trend && data.trend.mode !== "hidden";
+  const previous = data.formattedPrevious === null ? null : t("previously", { value: data.formattedPrevious });
+  const sentence = data.collecting
+    ? collectingLabel
+    : compared
+      ? null
+      : noComparisonLabel === undefined
+        ? t("noComparison")
+        : noComparisonLabel;
 
   return (
-    <KpiCard
-      title={title}
-      value={data.formattedValue}
-      definition={definition}
-      trend={data.collecting ? null : data.trend}
-      compareLabel={compareLabel}
-      spark={data.collecting ? null : data.spark}
-      icon={Icon}
-      accent={accent}
-      selected={{
-        isSelected,
-        onSelect: () => selectMetric(data.metric),
-        selectedLabel: t("charted"),
-        detailsLabel: t("details"),
-        onOpenDetails: () => openDetails(data.metric),
-        defOpen,
-        onToggleDef: setDefOpen,
-        definitionAriaLabel: t("definitionOf", { metric: title }),
-        collecting: data.collecting,
-        collectingLabel,
-        formattedPrevious: data.formattedPrevious,
-        previousLabel:
-          data.formattedPrevious !== null ? t("previously", { value: data.formattedPrevious }) : null,
-        noComparisonLabel: noComparisonLabel === undefined ? t("noComparison") : noComparisonLabel,
-      }}
-    />
+    <button
+      type="button"
+      aria-pressed={selected === data.metric}
+      title={[definition, previous].filter(Boolean).join(" ")}
+      onClick={() => selectMetric(data.metric)}
+      className="dash-measure"
+      style={
+        {
+          "--c": `var(--ptec-series-${accent})`,
+          "--c-ink": `var(--ptec-series-${accent}-ink)`,
+        } as CSSProperties
+      }
+    >
+      <span className="dash-measure-name">{title}</span>
+      <span className="dash-figure-num">
+        <span>{data.formattedValue}</span>
+        {!data.collecting && <Change trend={data.trend} />}
+      </span>
+      {!data.collecting && previous && <span className="sr-only">{previous}</span>}
+      {sentence && <span className="dash-small">{sentence}</span>}
+      <span className="dash-measure-line">
+        {!data.collecting && data.spark && <SparkLine points={data.spark} accent={accent} height={34} fluid />}
+      </span>
+    </button>
   );
 }

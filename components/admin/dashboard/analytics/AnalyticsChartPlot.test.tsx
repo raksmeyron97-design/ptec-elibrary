@@ -160,7 +160,7 @@ describe("AnalyticsChartPlot", () => {
     expect(onSelect).toHaveBeenCalledWith({ bucket: "2026-07-21", metric: "downloads" });
   });
 
-  it("styles comparison data as a subdued dashed overlay", () => {
+  it("draws the previous period as a plain grey line, never dashed", () => {
     render(
       <AnalyticsChartPlot
         width={640}
@@ -173,7 +173,10 @@ describe("AnalyticsChartPlot", () => {
         pointLabel={({ date }) => date}
       />,
     );
-    expect(screen.getByTestId("series-path-views-previous")).toHaveAttribute("stroke-dasharray", "5 5");
+    // Dashes are kept for the part of the current period that is not over yet.
+    const previous = screen.getByTestId("series-path-views-previous");
+    expect(previous).not.toHaveAttribute("stroke-dasharray");
+    expect(previous).toHaveAttribute("stroke", "var(--dash-chart-previous)");
     expect(screen.getByRole("button", { name: "2026-07-21" })).toHaveAttribute("aria-pressed", "true");
   });
 });

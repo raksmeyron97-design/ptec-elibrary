@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { getTranslations, getLocale } from "next-intl/server";
-import { CircleCheck, TrendingUp } from "lucide-react";
 import type { SearchOpportunity } from "@/lib/admin/dashboard-shared";
+import DashPanel from "./DashPanel";
 import OpportunityActions from "./OpportunityActions";
 import { numberFormat } from "./formatters";
 
-/** The shared status vocabulary — `.dash-chip` reads its surface, border and
- *  ink from these, so a "zero results" badge here is the same red as a
- *  critical check in the health ribbon. */
+/** The status vocabulary the rest of the dashboard uses. */
 const KIND_STATUS: Record<SearchOpportunity["kind"], string> = {
   zeroResult: "dash-status--crit",
   lowCoverage: "dash-status--warn",
@@ -36,92 +34,45 @@ export default async function SearchOpportunityPanel({
   const nf = numberFormat(locale);
 
   return (
-    <section aria-labelledby="opportunities-heading" className="dash-card flex h-full flex-col">
-      <div className="dash-panel-head justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="min-w-0">
-            <h2 id="opportunities-heading" className="text-sm font-bold text-text-heading">
-              {t("title")}
-            </h2>
-            <p className="mt-0.5 text-xs leading-[18px] text-text-muted">{t("subtitle", { range: rangeLabel })}</p>
-          </div>
-        </div>
-        <Link
-          href={searchHref}
-          className="shrink-0 rounded-lg px-1.5 py-1 text-xs font-semibold text-brand hover:underline"
-        >
+    <DashPanel
+      id="opportunities"
+      title={t("title")}
+      note={t("subtitle", { range: rangeLabel })}
+      inTab
+      action={
+        <Link href={searchHref} className="dash-link">
           {t("viewAll")}
         </Link>
-      </div>
-
-      <div className="dash-panel-body flex flex-1 flex-col">
-        {opportunities.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-3 py-8 text-center">
-            <CircleCheck className="size-5 text-[var(--ptec-success)]" aria-hidden="true" />
-            <p className="text-[13px] font-semibold text-text-heading">{t("emptyTitle")}</p>
-            <p className="max-w-xs text-xs text-text-muted">{t("emptyHint")}</p>
-          </div>
-        ) : (
-          <ul className="-mt-1 flex-1 divide-y divide-[var(--dash-line-subtle)]">
-            {opportunities.map((o) => (
-              <li key={o.term} className="py-3 first:pt-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className={`${KIND_STATUS[o.kind]} dash-chip shrink-0 text-xs font-bold`}>
-                    {t(`kind.${o.kind}`)}
-                  </span>
-                  <span
-                    className="min-w-0 flex-1 dash-truncate text-sm font-semibold text-text-heading"
-                    title={o.term}
-                    dir="auto"
-                  >
-                    {o.term}
-                  </span>
-                  {o.trending && (
-                    <span className="dash-status--ok dash-chip shrink-0 text-xs font-bold">
-                      <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                      {t("trending")}
-                    </span>
-                  )}
-                  {o.lang && (
-                    <span className="shrink-0 text-[11px] font-semibold uppercase text-text-muted">
-                      {o.lang}
-                    </span>
-                  )}
-                </div>
-
-                {/* Evidence: the numbers behind the recommendation. */}
-                <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-muted">
-                  <div className="flex items-center gap-1">
-                    <dt>{t("evidence.searches")}</dt>
-                    <dd className="font-bold tabular-nums text-text-body">{nf.format(o.searches)}</dd>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <dt>{t("evidence.results")}</dt>
-                    <dd className="font-bold tabular-nums text-text-body">
-                      {o.avgResults === null ? "—" : nf.format(o.avgResults)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <dt>{t("evidence.ctr")}</dt>
-                    <dd className="font-bold tabular-nums text-text-body">
-                      {o.ctrPct === null ? "—" : `${o.ctrPct}%`}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-medium text-text-body">{t(`recommend.${o.kind}`)}</p>
-                  <OpportunityActions term={o.term} kind={o.kind} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <p className="mt-3 border-t border-[var(--dash-line-subtle)] pt-3 text-xs leading-[18px] text-text-muted">
-          {t("methodology")}
+      }
+    >
+      {opportunities.length === 0 ? (
+        <p className="dash-none">
+          {t("emptyTitle")}. {t("emptyHint")}
         </p>
-      </div>
-    </section>
+      ) : (
+        <ul className="dash-list">
+          {opportunities.map((o) => (
+            <li key={o.term} className="dash-item">
+              <div className="dash-item-main">
+                <p className="dash-item-title">
+                  <span dir="auto">{o.term}</span>
+                  <span className={`${KIND_STATUS[o.kind]} dash-state ms-3`}>{t(`kind.${o.kind}`)}</span>
+                  {o.trending && <span className="dash-up ms-3">{t("trending")}</span>}
+                </p>
+                {/* The numbers behind the advice. */}
+                <p className="dash-small">
+                  {t("evidence.searches")} {nf.format(o.searches)} · {t("evidence.results")}{" "}
+                  {o.avgResults === null ? "–" : nf.format(o.avgResults)} · {t("evidence.ctr")}{" "}
+                  {o.ctrPct === null ? "–" : `${o.ctrPct}%`}
+                </p>
+                <p className="dash-small">{t(`recommend.${o.kind}`)}</p>
+              </div>
+              <OpportunityActions term={o.term} kind={o.kind} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="dash-small mt-2">{t("methodology")}</p>
+    </DashPanel>
   );
 }
