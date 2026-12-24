@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Star, Upload, Undo2, X } from "lucide-react";
 
-export const MAX_IMAGES = 10;
+export const MAX_IMAGES = 30;
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 

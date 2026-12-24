@@ -197,6 +197,9 @@ export default function NavbarStickyWrapper({ children }: { children: ReactNode 
             : "relative w-full z-40"
         }
         style={isPill && hidden ? { transform: "translateY(-100%)" } : undefined}
+        // Read by a page-level sticky bar that must step below the floating
+        // menu while it is on screen (components/ui/posts/posts.css).
+        data-nav-pill={isPill ? (hidden ? "hidden" : "shown") : undefined}
       >
         {/* ── Pill / bar shape morph — plain CSS transition ── */}
         <div

@@ -1,5 +1,6 @@
 import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
+import { SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
 import PostCard from "@/components/ui/posts/PostCard";
 import { normalizeCategory } from "@/lib/admin/posts-shared";
 import type { PostListItem } from "@/lib/posts-data";
@@ -13,16 +14,13 @@ export interface RelatedPostRow {
   cover_urls: string[] | null;
   category: string;
   created_at: string | null;
+  event_start_at?: string | null;
+  event_end_at?: string | null;
 }
 
 /**
- * "More from News & Events" — the three most recent posts sharing this post's
- * category.
- *
- * This used to render its own card markup, which meant a second visual
- * language for the same object and a date pinned to "km-KH" for every reader.
- * It now renders the same <PostCard> the listing grid uses, so the two
- * surfaces can never drift apart again.
+ * "More news": three posts to go on to, as the listing's own <PostCard>, so
+ * the two pages cannot drift apart.
  */
 export default async function RelatedPosts({
   posts,
@@ -34,9 +32,8 @@ export default async function RelatedPosts({
   const t = await getTranslations({ locale, namespace: "posts" });
   if (posts.length === 0) return null;
 
-  // PostCard reads the listing's normalized shape. Related rows carry no
-  // excerpt or event columns, so those stay null and the card renders its
-  // news variant.
+  // PostCard reads the listing's normalized shape. An event row carries its
+  // dates and nothing else about the event: the card shows no more than that.
   const items: PostListItem[] = posts.map((row) => ({
     id: row.id,
     title: row.title,
@@ -44,44 +41,40 @@ export default async function RelatedPosts({
     category: normalizeCategory(row.category),
     excerpt: null,
     coverUrl: row.cover_urls?.[0] ?? row.cover_url ?? null,
-    coverAlt: row.title,
+    coverAlt: null,
     author: "",
     publishedAt: row.created_at,
     featured: false,
-    event: null,
+    event: row.event_start_at
+      ? {
+          startAt: row.event_start_at,
+          endAt: row.event_end_at ?? null,
+          location: null,
+          format: null,
+          registrationUrl: null,
+          registrationDeadline: null,
+          statusOverride: null,
+        }
+      : null,
   }));
 
   return (
-    <section aria-labelledby="related-posts-heading" className="border-t border-divider bg-bg-surface">
-      <div className="page-container py-12">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="h-7 w-[5px] rounded-full bg-accent" aria-hidden="true" />
-            <h2
-              id="related-posts-heading"
-              className="m-0 font-khmer-serif text-2xl font-bold text-text-heading"
-            >
-              {t("relatedPosts")}
-            </h2>
-          </div>
-          <Link
-            href="/posts"
-            className="inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-brand no-underline transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
-          >
-            {t("backToPosts")}
-          </Link>
-        </div>
-
-        {/* Three across on desktop; a snapping scroll row on narrow screens so
-            the cards keep their proportions instead of squeezing to a strip. */}
-        <ul className="-mx-[var(--page-gutter)] flex snap-x snap-mandatory list-none gap-5 overflow-x-auto px-[var(--page-gutter)] pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
-          {items.map((post) => (
-            <li key={post.id} className="w-[78vw] min-w-0 shrink-0 snap-start sm:w-auto sm:shrink">
-              <PostCard post={post} eventStatus={null} locale={locale} />
-            </li>
-          ))}
-        </ul>
+    <section aria-labelledby="related-posts-heading" className="mt-14 border-t border-divider pt-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="related-posts-heading" className={SECTION_HEADING_LATIN_FIRST}>
+          {t("moreNews")}
+        </h2>
+        <Link href="/posts" className="focus-field inline-flex min-h-11 items-center rounded-sm text-[15px] font-semibold text-brand hover:underline">
+          {t("allNews")}
+        </Link>
       </div>
+      <ul className="mt-5 grid list-none grid-cols-1 gap-x-8 gap-y-9 md:grid-cols-3">
+        {items.map((post) => (
+          <li key={post.id} data-rise className="min-w-0">
+            <PostCard post={post} eventStatus={null} locale={locale} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -1,7 +1,6 @@
 import { Link } from "@/i18n/navigation";
 import { decodeSlugParam } from "@/lib/slug";
 import NextLink from "next/link";
-import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import type { AppRole } from "@/lib/types/roles";
 import { ADMIN_PANEL_ROLES, ADMIN_ROLES } from "@/lib/types/roles";
@@ -13,26 +12,29 @@ import { contributorNodes } from "@/lib/seo/contributor";
 import { breadcrumbSchema } from "@/lib/seo/schema";
 import Markdown, { extractToc, computeReadingTime } from "./Markdown";
 import ViewTracker from "./ViewTracker";
-import EngagementBar from "./EngagementBar";
-import ShareSection from "./ShareSection";
-import ImageGallery from "./ImageGallery";
-import RelatedPosts from "./RelatedPosts";
+import PostActions from "./PostActions";
+import PostPhotos, { PhotoGallery, PhotoMosaic } from "./PostPhotos";
+import RelatedPosts, { type RelatedPostRow } from "./RelatedPosts";
 import CommentsSection from "./CommentsSection";
 import TableOfContents from "./TableOfContents";
+import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
 import PostEventPanel from "@/components/ui/posts/PostEventPanel";
+import PostsMotion from "@/components/ui/posts/PostsMotion";
+import { SECTION_HEADING_LATIN_FIRST } from "@/components/ui/record/styles";
+import { normalizeCategory } from "@/lib/admin/posts-shared";
 import { eventColumnsAvailable } from "@/lib/posts-data";
+import { langFor } from "@/lib/i18n/script";
 import { SITE_URL } from "@/lib/seo/site";
 import { localeAlternates } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
 import { postEventJsonLd, POSTS_FALLBACK_OG_IMAGE } from "@/lib/seo/posts-seo";
 import type { EventFields } from "@/lib/posts/event-status";
-import { formatPtecDate, formatDateParts } from "@/lib/posts/event-status";
-import DateBlock from "@/components/ui/posts/DateBlock";
-import { categoryBadge } from "@/components/ui/posts/postStyles";
+import { formatPtecDate } from "@/lib/posts/event-status";
 import { getTranslations } from "next-intl/server";
 import { getOrgIdentity } from "@/lib/system-settings/config";
 import { fitDescription, fitTitle } from "@/lib/seo/text-fit";
 import { brandSuffixFor } from "@/lib/seo/brand";
+import "@/components/ui/posts/posts.css";
 
 // ── Row shapes ──────────────────────────────────────────────────────────────
 // The detail SELECT is assembled at runtime (the event_* columns only exist
@@ -55,13 +57,13 @@ interface PostRow {
   excerpt: string | null;
   cover_url: string | null;
   cover_urls: string[] | null;
+  cover_meta: Record<string, { alt?: string | null }> | null;
   category: string;
   tags: string[] | null;
   is_published: boolean;
   views: number | null;
   like_count: number | null;
   save_count: number | null;
-  comment_count: number | null;
   created_at: string | null;
   updated_at: string | null;
   event_start_at?: string | null;
@@ -83,19 +85,6 @@ interface MetadataPostRow {
   author: Pick<PostAuthor, "full_name" | "email"> | null;
 }
 
-// The hero badge sits on a photo at 12px bold, so it needs the AA small-text
-// ratio (4.5:1) against white. The -500 shades these used were all well under
-// it — blue 3.68, orange 2.89, teal 2.49, amber 2.15 — and axe only ever
-// flagged whichever one the post being scanned happened to use. The -700
-// shades clear it (5.0–6.7:1) with the same hue.
-const heroBadgeStyles: Record<string, string> = {
-  Research:     "bg-blue-700 text-white",
-  Announcement: "bg-amber-700 text-white",
-  Event:        "bg-orange-700 text-white",
-  Journal:      "bg-teal-700 text-white",
-  Other:        "bg-black/55 text-white",
-};
-
 function authorName(
   author: Pick<PostAuthor, "full_name" | "email"> | null,
   fallback: string,
@@ -103,14 +92,8 @@ function authorName(
   return author?.full_name ?? author?.email ?? fallback;
 }
 
-function getInitial(name: string): string {
-  return name.trim().charAt(0).toUpperCase();
-}
-
-/** Breadcrumb trails read better truncated than wrapped onto three lines. */
-function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
-}
+/** The Photos section shows from the fourth photo on; the first three open the post. */
+const PHOTOS_ON_TOP = 3;
 
 export async function generateMetadata({
   params,
@@ -211,7 +194,7 @@ export default async function PostDetailPage({
   // parsing of the dynamic column list.
   const withEvents = await eventColumnsAvailable();
   const detailSelect: string = `
-      id, title, slug, content, excerpt, cover_url, cover_urls, category, tags,
+      id, title, slug, content, excerpt, cover_url, cover_urls, cover_meta, category, tags,
       is_published, views, like_count, save_count, created_at, updated_at${withEvents ? `,
       event_start_at, event_end_at, event_location, event_format,
       event_registration_url, event_registration_deadline, event_status_override` : ""},
@@ -231,18 +214,6 @@ export default async function PostDetailPage({
   if (!post || (!post.is_published && !isAdmin)) notFound();
 
   const author = authorName(post.author, org.libraryName);
-  const authorInitial = getInitial(author);
-  const role: AppRole = post.author?.role ?? "staff";
-
-  // The author's byline used to be assembled from a hardcoded Khmer role map
-  // and org.libraryNameKm, so English readers were served Khmer here. Both the
-  // role and the sentence frame now come from the message catalogue.
-  const authorTitle = t("authorBio", {
-    role: t(`authorRole.${role}` as never),
-    library: locale === "km" ? org.libraryNameKm : org.libraryName,
-    institution: org.institutionName,
-  });
-
   // Fetch user's like/save state for this post
   let initialLiked = false;
   let initialSaved = false;
@@ -279,24 +250,32 @@ export default async function PostDetailPage({
         }
       : null;
 
-  const categoryLabel = t(`category${post.category}` as never);
+  const categoryLabel = t(`category${normalizeCategory(post.category)}` as never);
   const readingTime = computeReadingTime(post.content ?? "");
   const toc = extractToc(post.content ?? "");
   // Formatted for the reader's locale in the library's timezone. This used to
   // be pinned to "km-KH" for everyone, so English pages carried Khmer dates.
   const publishedDate = formatPtecDate(post.created_at, locale);
-  const dateParts = formatDateParts(post.created_at, locale);
   const viewCount = post.views ?? 0;
   const categoryHref = `/posts?category=${encodeURIComponent(post.category)}`;
 
-  const { data: relatedRows } = await supabase
-    .from("posts")
-    .select("id, title, slug, cover_url, cover_urls, category, created_at")
-    .eq("category", post.category)
-    .eq("is_published", true)
-    .neq("slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(3);
+  // Same subject first, then the newest of the rest, so a post in a small
+  // category still leads somewhere.
+  const relatedSelect: string = `id, title, slug, cover_url, cover_urls, category, created_at${withEvents ? ", event_start_at, event_end_at" : ""}`;
+  const related = () =>
+    supabase
+      .from("posts")
+      .select(relatedSelect)
+      .eq("is_published", true)
+      .eq("visibility", "public")
+      .neq("id", post.id)
+      .order("created_at", { ascending: false })
+      .limit(3);
+  const [{ data: sameCategory }, { data: others }] = await Promise.all([
+    related().eq("category", post.category),
+    related().neq("category", post.category),
+  ]);
+  const relatedRows = ([...(sameCategory ?? []), ...(others ?? [])] as unknown as RelatedPostRow[]).slice(0, 3);
 
   const { data: rawComments } = await supabase
     .from("post_comments")
@@ -372,279 +351,153 @@ export default async function PostDetailPage({
       })
     : null;
 
+  const photos = [...new Set(coverUrls)].map((url) => ({ url, alt: post.cover_meta?.[url]?.alt?.trim() ?? "" }));
+  const hasPhotoSection = photos.length > PHOTOS_ON_TOP;
+  const contents = [
+    ...toc.map((entry) => ({ ...entry, lang: langFor(entry.text, locale) ?? undefined })),
+    ...(hasPhotoSection ? [{ id: "post-photos", text: t("galleryTitle") }] : []),
+    { id: "post-comments", text: t("commentsHeading") },
+  ];
+
   return (
-    <article className="min-h-screen bg-bg-app">
+    <div className="posts-page min-h-screen bg-bg-app">
       <PageJsonLd nodes={[eventSchema ?? postSchema, postBreadcrumbSchema]} />
       <ViewTracker postId={post.id} />
+      <PostsMotion />
 
-      {/* ── Hero ── */}
-      <section
-        className="relative flex bg-blue-950 pt-[72px]"
-        style={{ minHeight: "clamp(360px, 50vh, 540px)" }}
-      >
-        {coverUrl ? (
-          <Image
-            src={coverUrl}
-            alt={post.title}
-            fill
-            priority
-            fetchPriority="high"
-            sizes="100vw"
-            className="object-cover"
-          />
-        ) : (
-          /* No cover: a branded plate rather than a bare navy void. The mark is
-             decorative here — the post title sits right below it in the <h1>. */
-          <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-            <Image
-              src="/logo.png"
-              alt=""
-              width={168}
-              height={168}
-              priority
-              className="h-24 w-24 opacity-[0.14] sm:h-32 sm:w-32"
-            />
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-blue-950/20 via-blue-950/55 to-blue-950/96" />
-
-        <div className="page-container relative pb-10 pt-8 flex flex-col justify-end gap-3.5">
-
-          {/* Breadcrumb (mirrors the BreadcrumbList JSON-LD above) */}
-          <nav aria-label={t("detailBreadcrumbAria")} className="flex flex-wrap items-center gap-2 text-sm text-white/65">
-            <Link href="/" className="transition-colors hover:text-amber-300">
+      <PostPhotos photos={photos}>
+        <div className="page-container pb-16 pt-6">
+          {/* Mirrors the BreadcrumbList JSON-LD above; the last step, this
+              post, is the <h1> right below it. */}
+          <BreadcrumbNav className="flex flex-wrap items-center gap-2 text-[14px] text-text-muted">
+            <Link href="/" className="rounded-sm transition-colors hover:text-brand hover:underline">
               {tNav("home")}
             </Link>
-            <span aria-hidden="true" className="opacity-50">›</span>
-            <Link href="/posts" className="transition-colors hover:text-amber-300">
+            <span aria-hidden="true">/</span>
+            <Link href="/posts" className="rounded-sm transition-colors hover:text-brand hover:underline">
               {t("title")}
             </Link>
-            <span aria-hidden="true" className="opacity-50">›</span>
-            <span className="font-semibold text-white/90" aria-current="page">
-              {truncate(post.title, 40)}
-            </span>
-          </nav>
+          </BreadcrumbNav>
 
-          {/* Back to listing */}
-          <Link
-            href="/posts"
-            className="inline-flex items-center gap-2 text-white/75 text-sm font-semibold hover:text-amber-300 transition-colors w-fit"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>
-            </svg>
-            {t("backToPosts")}
-          </Link>
-
-          {/* Badges row */}
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Link
-              href={categoryHref}
-              aria-label={t("browseCategory", { category: categoryLabel })}
-              className={`text-xs font-bold tracking-wide px-3.5 py-1.5 rounded-full no-underline transition-opacity hover:opacity-85 ${heroBadgeStyles[post.category] ?? heroBadgeStyles.Other}`}
-            >
-              {categoryLabel}
-            </Link>
-            {!post.is_published && (
-              <span className="rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                {t("draftPreview")}
-              </span>
-            )}
-            {isAdmin && (
-              <NextLink
-                href={`/admin/posts/edit/${post.id}`}
-                className="rounded-full bg-white/10 border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/20 transition-colors"
+          <article>
+            <header className="mt-7">
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[14.5px] text-text-muted">
+                <Link
+                  href={categoryHref}
+                  aria-label={t("browseCategory", { category: categoryLabel })}
+                  className="rounded-sm font-semibold text-brand hover:underline"
+                >
+                  {categoryLabel}
+                </Link>
+                <span aria-hidden="true">·</span>
+                <span>{publishedDate}</span>
+                {!post.is_published && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <strong className="font-semibold text-warning">{t("draftPreview")}</strong>
+                  </>
+                )}
+                {isAdmin && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <NextLink href={`/admin/posts/edit/${post.id}`} className="rounded-sm font-semibold text-brand hover:underline">
+                      {t("editPost")}
+                    </NextLink>
+                  </>
+                )}
+              </p>
+              <h1
+                lang={langFor(post.title, locale) ?? undefined}
+                className="post-head mt-1.5 font-record text-[clamp(26px,3.7vw,44px)] font-bold leading-[1.2] text-brand [overflow-wrap:anywhere] [text-wrap:pretty] [&:lang(km)]:leading-[1.5]"
               >
-                {t("editPost")}
-              </NextLink>
-            )}
-          </div>
+                {post.title}
+              </h1>
+              {post.excerpt && (
+                <p
+                  lang={langFor(post.excerpt, locale) ?? undefined}
+                  className="post-head-2 mt-3 text-[clamp(17px,1.5vw,19px)] leading-[1.7] text-text-body [&:lang(km)]:leading-[1.85]"
+                >
+                  {post.excerpt}
+                </p>
+              )}
+              <div className="relative mt-3.5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+                <p className="text-[14.5px] text-text-muted">
+                  {t("byAuthor", { name: author })} · {t("minRead", { minutes: readingTime })}
+                  {viewCount > 0 && ` · ${t("viewCount", { count: viewCount })}`}
+                </p>
+                <PostActions
+                  postId={post.id}
+                  postTitle={post.title}
+                  initialLikeCount={post.like_count ?? 0}
+                  initialSaveCount={post.save_count ?? 0}
+                  initialLiked={initialLiked}
+                  initialSaved={initialSaved}
+                />
+              </div>
+            </header>
 
-          {/* Title */}
-          <h1
-            className="font-title text-white leading-[1.45] m-0 max-w-[22ch] text-wrap-pretty drop-shadow-lg"
-            style={{ fontSize: "clamp(22px, 3.6vw, 40px)" }}
-          >
-            {post.title}
-          </h1>
+            <PhotoMosaic />
 
-          {/* Meta row */}
-          <div className="flex items-center gap-4 flex-wrap text-white/85 text-sm">
-            {/* Author avatar + name */}
-            <span className="inline-flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center font-khmer-serif font-bold text-white text-sm flex-none">
-                {authorInitial}
-              </span>
-              <span className="font-semibold">{author}</span>
-            </span>
-
-            <span className="text-white/30">·</span>
-
-            {/* Date */}
-            <span className="inline-flex items-center gap-1.5 text-white/70">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-              </svg>
-              {publishedDate}
-            </span>
-
-            <span className="text-white/30">·</span>
-
-            {/* Reading time */}
-            <span className="inline-flex items-center gap-1.5 text-white/70">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 19.5V6a2 2 0 012-2h12v16H6.5a2.5 2.5 0 010-5H18"/>
-              </svg>
-              {t("minRead", { minutes: readingTime })}
-            </span>
-
-            {/* Views */}
-            <span className="text-white/30">·</span>
-            <span className="inline-flex items-center gap-1.5 text-white/60">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
-              {t("viewCount", { count: viewCount })}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Content grid ──
-          The article keeps a reading measure (48rem, ~75 characters at the
-          body size) and starts on the page edge; the rail ends on the other
-          edge. On a wide screen the space between them grows, not the lines. */}
-      <div className="page-container py-10 pb-16 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,48rem)_308px] lg:justify-between lg:gap-12 items-start">
-
-        {/* ── Article column ── */}
-        <div className="min-w-0">
-
-          {/* Dateline + lead.
-              The date block that leads every card on the listing reappears
-              here, so an item carries the same mark in the index and in the
-              record itself. The rule under the day is the page's one repeated
-              ornament. */}
-          <div className="mb-8 flex gap-5 border-b border-divider pb-7">
-            {dateParts && <DateBlock parts={dateParts} />}
-            {post.excerpt ? (
-              <p className="m-0 font-khmer-serif text-[19px] font-medium leading-[1.8] text-text-body">
-                {post.excerpt}
-              </p>
-            ) : (
-              <p className="m-0 self-center font-sans text-sm text-text-muted">
-                {author}
-              </p>
-            )}
-          </div>
-
-          {/* Markdown body */}
-          <div className="prose-content font-sans khmer">
-            <Markdown content={post.content ?? ""} />
-          </div>
-
-          {/* Multi-image gallery */}
-          {coverUrls.length > 1 && (
-            <div className="mt-10">
-              <ImageGallery urls={coverUrls} alt={post.title} pageUrl={`${SITE_URL}/posts/${slug}`} postTitle={post.title} />
-            </div>
-          )}
-
-          {/* Tags */}
-          <div className="flex flex-wrap gap-2 mt-10 pt-6 border-t border-divider">
-            <Link
-              href={categoryHref}
-              aria-label={t("browseCategory", { category: categoryLabel })}
-              className={`text-sm px-3.5 py-1.5 rounded-full no-underline transition-opacity hover:opacity-80 ${categoryBadge(post.category)}`}
-            >
-              #{categoryLabel}
-            </Link>
-            {postTags.map((tag) => (
-              <span
-                key={tag}
-                className="text-sm text-text-body bg-paper border border-divider px-3.5 py-1.5 rounded-full hover:border-brand hover:text-brand transition-colors cursor-default"
+            <div className="mt-9 grid grid-cols-1 items-start gap-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-16">
+              <aside
+                className={`flex flex-col gap-6 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:[scrollbar-width:thin] ${eventFields ? "" : "max-lg:hidden"}`}
               >
-                #{tag}
-              </span>
-            ))}
-            <span className="text-sm text-text-body bg-paper border border-divider px-3.5 py-1.5 rounded-full">#PTEC</span>
-          </div>
+                {eventFields && <PostEventPanel event={eventFields} title={post.title} />}
+                <TableOfContents toc={contents} />
+              </aside>
 
-          {/* Engagement bar */}
-          <EngagementBar
-            postId={post.id}
-            viewCount={viewCount}
-            initialLikeCount={post.like_count ?? 0}
-            initialSaveCount={post.save_count ?? 0}
-            initialLiked={initialLiked}
-            initialSaved={initialSaved}
-          />
+              <div className="min-w-0">
+                <div lang={langFor(post.content, locale) ?? undefined} className="prose-content">
+                  <Markdown content={post.content ?? ""} />
+                </div>
 
-          {/* Author card */}
-          <div className="flex gap-4 items-start mt-10 bg-bg-surface border border-divider rounded-2xl p-6 shadow-sm">
-            <span className="w-14 h-14 rounded-full bg-brand text-brand-contrast flex items-center justify-center font-khmer-serif font-bold text-2xl flex-none shadow-sm">
-              {authorInitial}
-            </span>
-            <div>
-              <div className="text-text-muted text-[11px] tracking-widest uppercase mb-1 font-sans">{t("writtenBy")}</div>
-              <div className="text-text-heading font-bold text-lg font-khmer-serif">{author}</div>
-              <p className="m-0 mt-2 text-sm leading-relaxed text-text-body font-sans">
-                {authorTitle}
-              </p>
+                {postTags.length > 0 && (
+                  <p className="mt-7 text-[15px] leading-[1.9] text-text-body">
+                    <strong className="font-semibold text-text-heading">{t("tagsLabel")}</strong>{" "}
+                    {postTags.map((tag, i) => (
+                      <span key={tag}>
+                        {i > 0 && ", "}
+                        <Link
+                          href={`/posts?q=${encodeURIComponent(tag)}`}
+                          rel="nofollow"
+                          lang={langFor(tag, locale) ?? undefined}
+                          className="rounded-sm text-brand hover:underline"
+                        >
+                          {tag}
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                )}
+
+                {hasPhotoSection && (
+                  <section aria-labelledby="post-photos" className="mt-11 border-t border-divider pt-8">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <h2 id="post-photos" className={`${SECTION_HEADING_LATIN_FIRST} scroll-mt-24`}>
+                        {t("galleryTitle")}
+                      </h2>
+                      <span className="text-[14.5px] tabular-nums text-text-muted">
+                        {t("photoCount", { count: photos.length })}
+                      </span>
+                    </div>
+                    <PhotoGallery headingId="post-photos" />
+                  </section>
+                )}
+
+                <CommentsSection
+                  postId={post.id}
+                  postSlug={slug}
+                  initialComments={initialComments}
+                  currentUserId={user?.id ?? null}
+                  canModerate={canModerateComments}
+                />
+              </div>
             </div>
-          </div>
+          </article>
 
-          {/* Comments */}
-          <CommentsSection
-            postId={post.id}
-            postSlug={slug}
-            initialComments={initialComments}
-            commentCount={post.comment_count ?? 0}
-            currentUserId={user?.id ?? null}
-            isAdmin={isAdmin}
-            canModerate={canModerateComments}
-          />
+          <RelatedPosts posts={relatedRows} locale={locale} />
         </div>
-
-        {/* ── Sidebar ── */}
-        <aside className="flex flex-col gap-5 lg:sticky lg:top-[90px]">
-
-          {/* Event details (Event-category posts only) */}
-          {eventFields && <PostEventPanel event={eventFields} title={post.title} />}
-
-          {/* The "Quick facts" card stood here. Every one of its four rows —
-              published date, category, reading time, view count — is already
-              in the hero meta row directly above the article, so it restated
-              the page back to the reader in a second visual style. Cut, and
-              the sidebar drops from four near-identical boxes to two with
-              real jobs: what the event is, and where you are in the text. */}
-
-          {/* Table of contents — active-scroll, client component */}
-          <TableOfContents toc={toc} />
-
-          {/* Share section */}
-          <ShareSection postTitle={post.title} />
-        </aside>
-      </div>
-
-      {/* ── Related posts ── */}
-      <RelatedPosts posts={relatedRows ?? []} locale={locale} />
-
-      {/* ── Back to the listing (the hero link is above the fold; a reader who
-             has read to the end should not have to scroll back up for it) ── */}
-      <div className="border-t border-divider bg-bg-app">
-        <div className="page-container py-8">
-          <Link
-            href="/posts"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-brand no-underline transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-app rounded-md"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>
-            </svg>
-            {t("backToPosts")}
-          </Link>
-        </div>
-      </div>
-    </article>
+      </PostPhotos>
+    </div>
   );
 }

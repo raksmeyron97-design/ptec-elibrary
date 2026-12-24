@@ -579,7 +579,6 @@
      through to Hanuman. The old `font-khmer-serif` h1 listed Hanuman first,
      so every English thesis title was set in Hanuman's Latin companion. */
   --font-record: var(--font-var-serif), "Crimson Pro", "Hanuman", var(--font-var-hanuman), Georgia, serif;
-  --font-title: var(--font-var-angkor);
   --font-body: "Hanuman", var(--font-var-hanuman);
   /* The E-Books listing's UI face (`font-ui`). `--font-var-ui` is declared
      only where the page applies `plusJakarta.variable`; anywhere else the
@@ -1610,7 +1609,7 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
 
 @media (min-width: 768px) {
   .prose-content {
-    font-size: 1.0625rem;
+    font-size: 1.09375rem;
   }
 }
 
@@ -1619,7 +1618,7 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
    measured by its own content, not by the URL prefix. */
 .prose-content:lang(km),
 .prose-content [lang="km"] {
-  line-height: 1.9;
+  line-height: 1.95;
 }
 
 /* Paragraph rhythm — 1.5em between blocks, per the reading spec. The
@@ -1772,18 +1771,21 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   }
 }
 
-/* Journal pages: English text in Inter, Khmer in Hanuman, on both locales.
+/* Journal and News & Events pages: English text in Inter, Khmer in Hanuman, on both locales.
    `html:lang("km") body` lists Hanuman first, so an English title or author
    on a Khmer page was set in Hanuman's Latin letters. Listing Inter first
    fixes that: it has no Khmer, so every Khmer run falls through to Hanuman.
    Put it on the page's own wrapper. In `@layer components` so a `font-*` or
    `leading-*` utility still wins. */
 @layer components {
-  .journal-page {
+  .journal-page,
+  .posts-page {
     font-family: var(--font-var-sans), "Inter", "Hanuman", var(--font-var-hanuman), "Noto Sans Khmer", "Kantumruy Pro", system-ui, sans-serif;
   }
   .journal-page:lang(km),
-  .journal-page [lang="km"] {
+  .journal-page [lang="km"],
+  .posts-page:lang(km),
+  .posts-page [lang="km"] {
     line-height: 1.75;
   }
 }

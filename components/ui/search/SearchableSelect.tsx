@@ -46,6 +46,12 @@ interface SearchableSelectProps {
   noResultsText?: string;
   /** Extra class for the open menu, e.g. a page's own entrance motion. `data-side` says where it opened. */
   menuClassName?: string;
+  /**
+   * "field" (default): a bordered box as wide as its parent. "text": a plain
+   * text control for a toolbar, as wide as its label, with a menu of its own
+   * width aligned to the end from `md` and to the start on a phone.
+   */
+  appearance?: "field" | "text";
 }
 
 function normalize(options: string[] | SearchableSelectOption[]): SearchableSelectOption[] {
@@ -69,6 +75,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
   searchLabel = ariaLabel ? `Search ${ariaLabel}` : "Search options",
   noResultsText = "No results found.",
   menuClassName = "",
+  appearance = "field",
 }, ref) {
   const isControlled = value !== undefined;
   const normalizedOptions = normalize(options);
@@ -284,7 +291,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
   }
 
   return (
-    <div className="relative w-full" ref={wrapperRef}>
+    <div className={appearance === "text" ? "relative" : "relative w-full"} ref={wrapperRef}>
       {/* Hidden input for native form submission.
           Rendered in BOTH modes on purpose. It used to be uncontrolled-only,
           which quietly broke the contract this component advertises by taking a
@@ -310,9 +317,13 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={isOpen ? listboxId : undefined}
-        className="flex h-11 w-full items-center justify-between rounded-lg border border-divider bg-bg-surface px-4 text-sm text-text-heading outline-none transition focus:border-brand focus:ring-2 focus:ring-focus-ring/30 disabled:bg-paper disabled:opacity-60"
+        className={
+          appearance === "text"
+            ? "focus-field flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm text-[15px] font-medium text-text-heading transition-colors hover:text-brand disabled:opacity-60"
+            : "flex h-11 w-full items-center justify-between rounded-lg border border-divider bg-bg-surface px-4 text-sm text-text-heading outline-none transition focus:border-brand focus:ring-2 focus:ring-focus-ring/30 disabled:bg-paper disabled:opacity-60"
+        }
       >
-        <span className={selectedLabel ? "text-text-heading" : "text-text-muted"}>
+        <span className={selectedLabel ? (appearance === "text" ? undefined : "text-text-heading") : "text-text-muted"}>
           {selectedLabel || placeholder}
         </span>
         <Icon
@@ -329,7 +340,7 @@ const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectProps>(fu
       {isOpen && !disabled && (
         <div
           data-side={dropUp ? "top" : "bottom"}
-          className={`absolute z-50 w-full rounded-lg border border-divider bg-bg-surface p-2 shadow-xl ${
+          className={`absolute z-50 ${appearance === "text" ? "tab-panel-in w-[220px] max-md:left-0 md:right-0" : "w-full"} rounded-lg border border-divider bg-bg-surface p-2 shadow-xl ${
             dropUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
           } ${menuClassName}`}
         >
