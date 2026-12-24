@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { unicodeSlug } from "@/lib/slug";
 import Field from "./Field";
-import { MONO_INPUT_CLASS } from "./styles";
+import { INPUT_INVALID_CLASS, MONO_INPUT_CLASS } from "./styles";
 
 type Availability = "idle" | "checking" | "available" | "taken";
 
@@ -154,7 +154,7 @@ export default function SlugField({
       htmlFor={htmlFor}
       hint={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 break-all font-mono">
+          <span className="min-w-0 break-all">
             {siteUrl}
             {routePrefix}/{value || "…"}
           </span>
@@ -189,19 +189,19 @@ export default function SlugField({
             type="button"
             onClick={() => setManual(false)}
             disabled={disabled}
-            className="focus-field rounded text-xs font-medium text-brand transition hover:text-brand-hover hover:underline disabled:opacity-60"
+            className="focus-field rounded text-[15px] text-brand transition hover:text-brand-hover hover:underline disabled:opacity-60"
           >
             {labels.reset}
           </button>
         ) : (
-          <span className="text-xs text-text-muted">{labels.autoHint}</span>
+          <span className="text-[15px] text-text-muted">{labels.autoHint}</span>
         )
       }
     >
       {(p) => (
         <input
           {...p}
-          className={shownError ? `${MONO_INPUT_CLASS} border-danger` : MONO_INPUT_CLASS}
+          className={shownError ? `${MONO_INPUT_CLASS} ${INPUT_INVALID_CLASS}` : MONO_INPUT_CLASS}
           name="slug"
           value={value}
           disabled={disabled}

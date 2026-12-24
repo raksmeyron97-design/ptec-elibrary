@@ -4,8 +4,9 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Undo2, Inbox, Pencil } from "lucide-react";
+import { AlertTriangle, Inbox, Pencil, Undo2 } from "lucide-react";
 import { restoreDuplicateGroup } from "@/app/actions/duplicates";
+import EbookCover from "@/components/admin/ebooks/EbookCover";
 import { EmptyState, useToast } from "@/components/admin/kit";
 
 export type UIDismissal = {
@@ -15,7 +16,7 @@ export type UIDismissal = {
   /** `title: null` means the record has since been deleted. The row is kept —
    *  "one of these books is gone" is the honest answer to why the group has
    *  not come back, and it is the reviewer's cue to restore and re-check. */
-  books: { id: string; title: string | null }[];
+  books: { id: string; title: string | null; coverUrl: string | null }[];
 };
 
 /**
@@ -42,7 +43,7 @@ export default function DismissedGroups({
   if (unavailable) {
     return (
       <EmptyState
-        icon={<AlertTriangle className="h-6 w-6 text-warning" />}
+        icon={<AlertTriangle />}
         title={t("dismissals.unavailableTitle")}
         description={t("dismissals.unavailable")}
       />
@@ -52,7 +53,7 @@ export default function DismissedGroups({
   if (dismissals.length === 0) {
     return (
       <EmptyState
-        icon={<Inbox className="h-6 w-6" />}
+        icon={<Inbox />}
         title={t("dismissals.emptyTitle")}
         description={t("dismissals.emptyDescription")}
       />
@@ -74,71 +75,49 @@ export default function DismissedGroups({
   };
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm leading-6 text-text-body">{t("dismissals.lead")}</p>
-
-      <ul className="space-y-3">
-        {dismissals.map((entry) => {
-          const working = pending && busy === entry.fingerprint;
-          return (
-            <li
-              key={entry.fingerprint}
-              className="rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.11em] text-text-muted">
-                    {t("records", { count: entry.books.length })}
-                    {entry.dismissedLabel ? ` · ${t("dismissals.on", { date: entry.dismissedLabel })}` : ""}
-                  </p>
-
-                  <ul className="mt-2 space-y-1.5">
-                    {entry.books.map((book) => (
-                      <li key={book.id} className="flex flex-wrap items-center gap-2 text-[13px] leading-5">
-                        {book.title ? (
-                          <>
-                            <span dir="auto" className="min-w-0 break-words font-semibold text-text-body">
-                              {book.title}
-                            </span>
-                            <Link
-                              href={`/admin/edit/${book.id}`}
-                              className="focus-field inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-semibold text-text-muted transition hover:text-text-heading"
-                            >
-                              <Pencil className="h-3 w-3" aria-hidden="true" />
-                              {t("edit")}
-                            </Link>
-                          </>
-                        ) : (
-                          <span className="italic text-text-muted">{t("dismissals.recordGone")}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-
-                  {entry.note && (
-                    <p
-                      dir="auto"
-                      className="mt-2 break-words rounded-lg border border-divider bg-paper px-3 py-2 text-[12.5px] leading-5 text-text-body"
-                    >
-                      {entry.note}
-                    </p>
+    <>
+      <p className="ebk-line">{t("dismissals.lead")}</p>
+      <ul className="ebk-dismissed">
+        {dismissals.map((entry) => (
+          <li key={entry.fingerprint}>
+            <div className="adm-meta">
+              {t("records", { count: entry.books.length })}
+              {entry.dismissedLabel ? ` · ${t("dismissals.on", { date: entry.dismissedLabel })}` : ""}
+            </div>
+            <ul className="ebk-dismissed-books">
+              {entry.books.map((book) => (
+                <li key={book.id} className="ebk-doc">
+                  {book.title ? (
+                    <>
+                      <EbookCover coverUrl={book.coverUrl} title={book.title} size="small" />
+                      <div>
+                        <div className="adm-title" dir="auto">
+                          {book.title}
+                        </div>
+                        <Link href={`/admin/edit/${book.id}`} className="adm-link">
+                          <Pencil aria-hidden="true" />
+                          {t("edit")}
+                        </Link>
+                      </div>
+                    </>
+                  ) : (
+                    <span className="ebk-quiet">{t("dismissals.recordGone")}</span>
                   )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => restore(entry.fingerprint)}
-                  disabled={pending}
-                  className="focus-field inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-divider bg-bg-surface px-3 py-2 text-[12.5px] font-semibold text-text-body transition hover:bg-paper disabled:opacity-50"
-                >
-                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {working ? t("dismissals.restoring") : t("dismissals.restore")}
-                </button>
-              </div>
-            </li>
-          );
-        })}
+                </li>
+              ))}
+            </ul>
+            {entry.note && (
+              <p dir="auto" className="ebk-note">
+                {entry.note}
+              </p>
+            )}
+            <button type="button" className="adm-link" onClick={() => restore(entry.fingerprint)} disabled={pending}>
+              <Undo2 aria-hidden="true" />
+              {pending && busy === entry.fingerprint ? t("dismissals.restoring") : t("dismissals.restore")}
+            </button>
+          </li>
+        ))}
       </ul>
-    </div>
+    </>
   );
 }

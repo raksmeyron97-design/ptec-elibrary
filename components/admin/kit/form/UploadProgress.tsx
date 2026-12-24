@@ -90,7 +90,7 @@ export default function UploadProgress({
   return (
     <div
       data-tone={tone}
-      className={`upl rounded-xl border border-[var(--upl-line)] bg-[var(--upl-soft)] px-4 py-3.5 ${className}`}
+      className={`upl border-b border-[var(--upl-line)] pb-5 ${className}`}
     >
       {/* The ONLY live region. Wrapping the whole panel — which is what both
           predecessors did — would make a screen reader read a new percentage
@@ -100,7 +100,7 @@ export default function UploadProgress({
       </p>
 
       {/* ── Rail ── */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {steps.map((step, i) => {
           const done = i < index;
           const active = i === index;
@@ -127,7 +127,7 @@ export default function UploadProgress({
               )}
               <span className="flex shrink-0 items-center gap-1.5">
                 <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-colors duration-300 ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-bold transition-colors duration-300 ${
                     done
                       ? "bg-success text-white"
                       : active
@@ -139,7 +139,7 @@ export default function UploadProgress({
                   {done ? <Check className="upl-check h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
                 </span>
                 <span
-                  className={`text-xs font-semibold transition-colors duration-300 ${
+                  className={`text-[15px] font-semibold transition-colors duration-300 ${
                     active ? "text-[var(--upl-text)]" : done ? "text-success-text" : "text-text-muted"
                   }`}
                 >
@@ -174,7 +174,7 @@ export default function UploadProgress({
       </div>
 
       {/* ── Readout ── */}
-      <div className="mt-2 flex items-baseline justify-between gap-3 text-[11px] font-medium text-text-muted">
+      <div className="mt-2 flex items-baseline justify-between gap-3 text-[15px] text-text-muted">
         <span className="min-w-0 truncate">
           {fileName && <span className="text-text-body">{fileName}</span>}
           {fileName && measured && <span aria-hidden="true"> · </span>}

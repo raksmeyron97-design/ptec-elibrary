@@ -5759,7 +5759,8 @@
       "signalAll": "Any signal",
       "sort": "Sort by",
       "clear": "Clear filters",
-      "showing": "Showing {shown} of {total} groups"
+      "showing": "Showing {shown} of {total} groups",
+      "booksAffected": "{count, plural, one {# book affected} other {# books affected}}"
     },
     "sort": {
       "confidence": "Highest confidence",
@@ -5884,6 +5885,16 @@
       "emptyDescription": "When you mark a group as not duplicates, it moves here so you can undo it later.",
       "unavailableTitle": "Dismissals could not be read",
       "unavailable": "Dismissed groups could not be read, so any group previously dismissed is showing in the queue again. Nothing has been lost — refresh to try again."
+    },
+    "loading": "Looking for duplicates",
+    "compare": {
+      "author": "Author",
+      "year": "Year",
+      "isbn": "ISBN",
+      "pages": "Pages",
+      "fileSize": "File size",
+      "added": "Added",
+      "url": "URL"
     }
   },
   "adminDataQuality": {
@@ -7134,11 +7145,12 @@
       "breakdown": "E-book breakdown",
       "unverifiedLive": "Unverified live",
       "unverifiedSub": "{count} not verified",
-      "featured": "Featured"
+      "featured": "Featured",
+      "storageNote": "PDF files"
     },
     "toolbar": {
       "searchLabel": "Search e-books",
-      "searchPlaceholder": "Search e-books by title, author, department, keyword…",
+      "searchPlaceholder": "Title, author, department, keyword",
       "clearSearch": "Clear search",
       "results": "{count, plural, one {# result} other {# results}}",
       "showing": "Showing {count, plural, one {# e-book} other {# e-books}}",
@@ -7218,7 +7230,10 @@
       "anyVerification": "Any verification",
       "featuredLabel": "Featured",
       "anyFeatured": "Featured or not",
-      "featuredChip": "Curation: {label}"
+      "featuredChip": "Curation: {label}",
+      "findOption": "Find an option",
+      "noOption": "No match",
+      "moreFiltersCount": "More filters ({count})"
     },
     "actions": {
       "menuFor": "Actions for {title}",
@@ -7242,7 +7257,11 @@
       "archive": "Archive",
       "delete": "Delete",
       "unfeatureBook": "Remove from Featured",
-      "featureNeedsVerified": "Publish and verify to feature"
+      "featureNeedsVerified": "Publish and verify to feature",
+      "linkCopied": "Public link copied.",
+      "linkCopyFailed": "The link could not be copied.",
+      "viewAnalytics": "View analytics",
+      "more": "More actions"
     },
     "bulk": {
       "toolbarLabel": "Bulk e-book actions",
@@ -7289,7 +7308,11 @@
       "viewPublic": "View public page",
       "viewPublicFor": "View public page for {title}",
       "analytics": "Analytics",
-      "analyticsFor": "Analytics of {title}"
+      "analyticsFor": "Analytics of {title}",
+      "deleteFor": "Delete {title}",
+      "updatedOn": "Updated {date}",
+      "viewsCount": "Views {count}",
+      "downloadsCount": "Downloads {count}"
     },
     "toasts": {
       "failed": "Action failed",
@@ -7340,7 +7363,8 @@
     },
     "qualityBadge": {
       "missing": "Missing: {fields}",
-      "complete": "All fields complete"
+      "complete": "All fields complete",
+      "score": "Record {score}% complete"
     },
     "fileHealth": {
       "brokenFile": "Broken file",
@@ -7354,13 +7378,46 @@
     "coverAlt": {
       "noCover": "No cover for {title}",
       "brokenCover": "Broken cover image for {title}",
-      "failedToLoad": "Cover image failed to load"
+      "failedToLoad": "Cover image failed to load",
+      "cover": "Cover of {title}"
     },
     "seoPanel": {
       "title": "SEO & Metadata Quality",
       "subtitle": "Factual completeness — never blocks saving",
       "googlePreview": "Google preview",
-      "optional": "optional"
+      "optional": "optional",
+      "complete": "{percent}% complete",
+      "untitled": "Untitled book",
+      "state": {
+        "ok": "done",
+        "warn": "worth a look",
+        "missing": "missing"
+      },
+      "check": {
+        "title": "Title",
+        "description": "Description",
+        "cover": "Cover image",
+        "author": "Author",
+        "language": "Language",
+        "year": "Publication year",
+        "pages": "Page count",
+        "isbn": "ISBN",
+        "publisher": "Publisher (not PTEC)",
+        "tags": "Keywords / tags"
+      },
+      "hint": {
+        "title": "Every book needs a unique, descriptive title.",
+        "description": "Add a factual summary. A standard text is used until then.",
+        "descriptionShort": "Aim for 120–250 characters of real detail.",
+        "cover": "Used when the book is shared. A standard picture is used otherwise.",
+        "author": "Helps search and citations. Leave blank if it is genuinely unknown; don't guess.",
+        "language": "Khmer or English, so that search engines recognise it.",
+        "year": "The real publication year. Leave blank rather than inventing one.",
+        "pages": "The real page count. 1 is treated as unknown.",
+        "isbn": "Optional, but a valid ISBN makes the book easier to find.",
+        "publisher": "The book's actual publisher, if known. PTEC provides the book; it is not the publisher.",
+        "tags": "A few subject keywords help readers find the book."
+      }
     },
     "states": {
       "emptyTitle": "No e-books yet",
@@ -7457,10 +7514,37 @@
         "hint": "The books below it move up one position.",
         "confirm": "Remove from Featured",
         "busy": "Removing…"
-      }
+      },
+      "asReaders": "As readers see it",
+      "featuredBy": "Featured by {name}"
     },
     "manage": {
-      "renameChangesUrl": "Renaming changes the public URL. The old URL redirects automatically."
+      "renameChangesUrl": "Renaming changes the public URL. The old URL redirects automatically.",
+      "categories": {
+        "title": "Manage categories",
+        "loadFailed": "The categories could not be loaded.",
+        "newName": "New category name",
+        "empty": "No categories yet.",
+        "deleteTitle": "Delete this category?"
+      },
+      "departments": {
+        "title": "Manage departments",
+        "loadFailed": "The departments could not be loaded.",
+        "newName": "New department name",
+        "empty": "No departments yet.",
+        "deleteTitle": "Delete this department?"
+      },
+      "failed": "That did not work. Try again.",
+      "close": "Close",
+      "add": "Add",
+      "loading": "Loading…",
+      "save": "Save",
+      "cancel": "Cancel",
+      "rename": "Rename {name}",
+      "delete": "Delete {name}",
+      "deleteBody": "“{name}” will be deleted. This cannot be undone.",
+      "deleteConfirm": "Delete",
+      "deleting": "Deleting…"
     },
     "edit": {
       "back": "Back to e-books",
@@ -7470,12 +7554,6 @@
         "details": "Book details",
         "seo": "SEO & metadata quality",
         "review": "Review & verify"
-      },
-      "fileRow": {
-        "present": "Present",
-        "required": "Required",
-        "optional": "Optional",
-        "queued": "queued"
       },
       "step": {
         "uploadingPdf": "Uploading PDF",
@@ -7517,33 +7595,25 @@
       },
       "toastUpdated": "Book updated",
       "context": {
-        "fileStatus": "File status",
-        "fileStatusHint": "What a reader can open, and what the listing shows.",
-        "bookPdf": "Book PDF",
-        "coverImage": "Cover image",
         "replaceNote": "Replacing a file takes effect when you save. Nothing is overwritten until then.",
         "previewTitle": "Search result preview",
         "previewHint": "Roughly how this book appears in Google and on shared links.",
         "untitled": "Untitled book",
         "noSummary": "No summary yet — search engines will invent a snippet from the page.",
-        "overrideNote": "Override the title and description on the SEO tab if the automatic version is not what you want."
+        "overrideNote": "Override the title and description on the SEO tab if the automatic version is not what you want.",
+        "statusTitle": "Status",
+        "status": "Book",
+        "checked": "Metadata",
+        "verified": "Verified",
+        "unverified": "Not verified",
+        "noCover": "No cover"
       },
       "pdf": {
-        "title": "PDF file",
-        "constraints": "PDF only · max 100 MB · recommended under 25 MB",
         "ready": "PDF ready",
         "missing": "Missing PDF",
-        "newSelected": "New PDF selected",
-        "current": "Current file · {format} · {size}",
-        "open": "Open",
-        "replaceAria": "Replace PDF file",
-        "uploadAria": "Upload PDF file",
-        "selected": "Selected: {name}",
-        "clickReplace": "Click to replace PDF",
-        "clickUpload": "Click to upload PDF",
-        "compressAdvice": "Compress scanned PDFs before uploading so the online reader stays fast.",
-        "inputLabel": "PDF file",
-        "cancel": "Cancel PDF replacement"
+        "cancel": "Cancel PDF replacement",
+        "storedName": "Current file",
+        "queued": "New PDF, replaces the current file when you save"
       },
       "access": {
         "title": "Reader access",
@@ -7580,21 +7650,6 @@
         "messageHint": "Shown to readers in place of the download action. Leave blank for the standard wording.",
         "messagePlaceholder": "This book is available for online reading only."
       },
-      "cover": {
-        "title": "Cover image",
-        "constraints": "JPEG, PNG, WebP · max 5 MB",
-        "current": "Current cover",
-        "newSelected": "New cover selected",
-        "previewAlt": "Cover preview",
-        "remove": "Remove cover",
-        "none": "No cover",
-        "replaceAria": "Replace cover image",
-        "uploadAria": "Upload cover image",
-        "selected": "Selected: {name}",
-        "clickReplace": "Click to replace cover",
-        "clickSelect": "Click to select cover image",
-        "inputLabel": "Cover image"
-      },
       "details": {
         "title": "Book details",
         "sub": "Title, author, category, and more",
@@ -7614,9 +7669,112 @@
         "summaryHint": "Shown on the book page and used by search engines. Recommended.",
         "keywords": "Keywords / tags",
         "detecting": "Detecting pages…",
-        "detected": "Detected {count} pages"
+        "detected": "Detected {count} pages",
+        "publication": "Publication",
+        "publicationSub": "Publisher, year, ISBN and license",
+        "about": "Summary and keywords",
+        "aboutSub": "Shown on the book page and used by search",
+        "keywordsPlaceholder": "Type a word, then Enter"
       },
-      "tabHasErrors": "has fields to fix"
+      "tabHasErrors": "has fields to fix",
+      "untitled": "Untitled e-book",
+      "description": "Metadata, cover image and PDF file for this e-book.",
+      "viewOnSite": "View on site",
+      "cancel": "Cancel",
+      "files": {
+        "title": "Files",
+        "sub": "The PDF readers open, and the cover."
+      },
+      "state": {
+        "published": "Published",
+        "draft": "Draft",
+        "pending_review": "Waiting for review",
+        "needs_review": "Waiting for review",
+        "in_review": "In review",
+        "changes_requested": "Changes requested",
+        "rejected": "Rejected",
+        "archived": "Archived"
+      },
+      "coverQueued": "New cover: {name}"
+    },
+    "verify": {
+      "item": {
+        "title": "Title",
+        "author": "Author",
+        "language": "Language",
+        "year": "Publication year",
+        "description": "Summary",
+        "license": "License",
+        "cover": "Cover image",
+        "source": "Source",
+        "category": "Category",
+        "isbn": "ISBN",
+        "pages": "Page count",
+        "keywords": "Keywords",
+        "citation": "Citation"
+      },
+      "weak": {
+        "year": "the year looks wrong, check it against the book",
+        "description": "very short; a longer one helps search and citations",
+        "license": "without a known license the book stays out of external repository feeds",
+        "pages": "missing, or still the placeholder 1",
+        "citation": "some parts will be left out until the fields above are filled in"
+      },
+      "missing": "Missing: {item}",
+      "tab": {
+        "files": "Files",
+        "details": "Book details"
+      },
+      "failed": "That did not work. Try again.",
+      "done": {
+        "verify": "Metadata verified.",
+        "unverify": "Verification removed.",
+        "submit": "Sent to the review queue."
+      },
+      "verifiedBy": "Verified on {date} by {name}.",
+      "verifiedOn": "Verified on {date}.",
+      "needFields": "Fill in the missing fields above first.",
+      "needSave": "Save your changes first. Verification applies to the saved version.",
+      "verified": "Verified and complete",
+      "ready": "Ready to verify",
+      "notReady": "Not ready to verify",
+      "verifiedBody": "Readers see the trust badge and a citation without a warning.",
+      "readyBody": "Every required field is present. Verifying stamps this record and removes the citation warning.",
+      "effect": {
+        "title": "What verifying does",
+        "badge": "Shows “Verified by librarian” on the public book page.",
+        "citation": "Removes the “not yet verified” warning from the citation box.",
+        "feed": "Admits the record to the OAI-PMH feed and metadata exports.",
+        "separate": "Verifying is separate from publishing: the status of the book does not change."
+      },
+      "verify": "Verify metadata",
+      "verifying": "Verifying…",
+      "remove": "Remove verification",
+      "removing": "Removing…",
+      "submit": "Send to review queue",
+      "submitting": "Sending…",
+      "inQueue": "Already in the queue"
+    },
+    "loading": "Loading e-books",
+    "languages": {
+      "km": "Khmer",
+      "en": "English",
+      "fr": "French",
+      "zh": "Chinese"
+    },
+    "fields": {
+      "title": "title",
+      "author": "author",
+      "department": "department",
+      "category": "category",
+      "year": "year",
+      "language": "language",
+      "description": "description",
+      "tags": "keywords",
+      "cover": "cover",
+      "pdf": "PDF",
+      "license": "license",
+      "publisher": "publisher"
     }
   },
   "adminTheses": {
@@ -9475,12 +9633,12 @@
         "keywords": "Keywords / Tags",
         "keywordsPlaceholder": "e.g. គណិតវិទ្យា, algebra, textbook…",
         "keywordsHint": "Press Enter or comma to add each tag.",
-        "authorHint": "Pick an existing author where one matches, so the library keeps one record per person.",
         "isbnValid": "Valid ISBN.",
         "isbnInvalid": "This ISBN’s check digit does not verify. Save anyway if it is what the book prints.",
         "downloadReason": "Restriction message",
         "downloadReasonHint": "Shown to readers in place of the download button. Leave blank for the standard wording.",
-        "downloadReasonPlaceholder": "This book is available for online reading only."
+        "downloadReasonPlaceholder": "This book is available for online reading only.",
+        "authorHint": "Pick an existing author where one matches, so the library keeps one record per person."
       },
       "visibility": "Visibility",
       "publishNow": "Publish immediately",
@@ -9528,7 +9686,16 @@
       "downloadPermissionHint": "Allow readers to download this book.",
       "canReadOnline": "Read online",
       "canDownload": "Download PDF",
-      "cannotDownload": "Download PDF — the server refuses the file, not just the button"
+      "cannotDownload": "Download PDF — the server refuses the file, not just the button",
+      "pageCount": "{count, plural, one {# page} other {# pages}}",
+      "preview": {
+        "title": "Preview",
+        "hint": "How the book will look to readers.",
+        "untitled": "Untitled book"
+      },
+      "editBook": "Edit {title}",
+      "openPdf": "Open",
+      "replace": "Replace"
     },
     "bulk": {
       "rowStatus": {
@@ -9546,18 +9713,19 @@
       "step2": "Step 2 — Select files",
       "step2Sub": "CSV, PDF folder, and optional cover folder",
       "step3": "Step 3 — Review & Upload",
-      "csvReady": "{count} rows parsed",
+      "csvReady": "{count, plural, one {# row} other {# rows}} parsed",
       "selectCsv": "Click to select CSV",
-      "pdfReady": "{count} PDF files",
+      "pdfReady": "{count, plural, one {# PDF file} other {# PDF files}}",
       "selectPdfs": "Click to select PDFs",
-      "coversReady": "{count} cover files",
+      "coversReady": "{count, plural, one {# cover file} other {# cover files}}",
       "selectCovers": "Click to select covers",
       "col": {
         "title": "Title",
         "author": "Author",
         "pdf": "PDF",
         "cover": "Cover",
-        "status": "Status"
+        "status": "Status",
+        "files": "Files"
       },
       "summary": "{total} books · {done} done · {errors} errors",
       "pdfMissing": "{count} PDF missing",
@@ -9600,7 +9768,12 @@
         "overrideUndo": "Skip this row after all",
         "overriddenCount": "{count, plural, one {# flagged row will be imported anyway. The decision is recorded, and the file is still checked for an exact match when it is saved.} other {# flagged rows will be imported anyway. The decision is recorded, and each file is still checked for an exact match when it is saved.}}"
       },
-      "transportChunked": "Large PDFs are being sent in chunks — reliable over the proxy, but they use the one-file storage endpoint (60 requests/hour), not the batched one."
+      "transportChunked": "Large PDFs are being sent in chunks — reliable over the proxy, but they use the one-file storage endpoint (60 requests/hour), not the batched one.",
+      "csvLabel": "CSV file",
+      "pdfLabel": "PDF folder",
+      "coverLabel": "Cover folder",
+      "viewBook": "View book",
+      "notFound": "{name} — not found"
     },
     "title": "Upload books",
     "description": "Add a single book with full metadata, or import many at once from a CSV.",
@@ -11586,7 +11759,7 @@
     "readFailed": "Part of this page could not be loaded, so the lists below may be incomplete. Reload to try again.",
     "elsewhereUnavailable": "We could not check which of these URLs already work another way, so none are marked “Resolved elsewhere”.",
     "suggestionsUnavailable": "We could not load the library's titles, so no similar records are suggested below.",
-    "elsewhereSummary": "{count, plural, one {# URL already works another way} other {# URLs already work another way}} and need no decision.",
+    "elsewhereSummary": "{count, plural, one {# URL already works another way and needs} other {# URLs already work another way and need}} no decision.",
     "resolvedElsewhere": "Resolved elsewhere",
     "retiredOn": "Retired {date}",
     "suggestedLabel": "Suggested successor:",
@@ -11720,7 +11893,8 @@
       "from": "Old URL",
       "to": "Redirect to",
       "submit": "Add redirect"
-    }
+    },
+    "loading": "Loading retired URLs"
   },
   "adminMemberships": {
     "title": "PTEC memberships",
@@ -12276,6 +12450,56 @@
       "privacy": "Your privacy",
       "privacyText": "No reader is ever named. Countries, sources and devices with fewer than {min} views are not shown. We keep a country, never an address or a city.",
       "readingText": "How far readers get comes from the furthest page of signed-in readers."
+    }
+  },
+  "adminForm": {
+    "aside": "About this section",
+    "review": {
+      "blockedCount": "{count, plural, one {# item} other {# items}} must be resolved first.",
+      "clear": "Nothing outstanding. Every check passed.",
+      "open": "Go to the field",
+      "blocking": {
+        "title": "Must be fixed",
+        "intro": "This cannot go ahead until these are filled in."
+      },
+      "warning": {
+        "title": "Warnings",
+        "intro": "It can go ahead, but these look like mistakes."
+      },
+      "recommendation": {
+        "title": "Suggestions",
+        "intro": "Optional improvements for readers and search."
+      }
+    },
+    "select": {
+      "placeholder": "Choose…",
+      "search": "Search…",
+      "searchIn": "Search {name}",
+      "noResults": "No results"
+    },
+    "language": {
+      "Khmer": "Khmer",
+      "English": "English"
+    },
+    "license": {
+      "none": "Not specified",
+      "public_domain": "Public Domain",
+      "cc_by": "CC BY (attribution)",
+      "cc_by_nc": "CC BY-NC (non-commercial)",
+      "cc_by_nc_nd": "CC BY-NC-ND (no derivatives)",
+      "moeys_open": "MoEYS Open (Cambodian education use)",
+      "all_rights_reserved": "All Rights Reserved"
+    },
+    "seo": {
+      "heading": "Search and sharing",
+      "hint": "Optional. Leave blank to use the record's title, summary and cover.",
+      "seoTitle": "SEO title",
+      "seoDescription": "Meta description",
+      "ogImage": "Social image URL",
+      "searchPreview": "Search result preview",
+      "titlePlaceholder": "Defaults to the record title",
+      "descPlaceholder": "Defaults to an automatic summary",
+      "ogPlaceholder": "Defaults to the cover image"
     }
   }
 }

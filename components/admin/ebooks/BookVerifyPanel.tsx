@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, ShieldOff, ClipboardCheck } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { ShieldCheck, ShieldOff } from "lucide-react";
 import { useToast } from "@/components/admin/kit";
 import {
   ReviewDashboard,
@@ -13,6 +14,7 @@ import {
   type ReviewFinding,
   type ReviewTone,
 } from "@/components/admin/kit/form";
+import { dateTimeFormat } from "@/components/admin/dashboard/formatters";
 import { evaluateQuality, type ChecklistItem } from "@/lib/metadata-quality";
 import { verifyEbook, unverifyEbook, submitEbookForReview } from "@/app/actions/ebooks";
 
@@ -33,31 +35,14 @@ import { verifyEbook, unverifyEbook, submitEbookForReview } from "@/app/actions/
  * silently verifying yesterday's metadata.
  */
 
-/** Which tab resolves each checklist item. */
-const FINDING_HOME: Record<string, { tab: "files" | "details" | "seo"; label: string }> = {
-  title: { tab: "details", label: "Book Details" },
-  author: { tab: "details", label: "Book Details" },
-  language: { tab: "details", label: "Book Details" },
-  year: { tab: "details", label: "Book Details" },
-  description: { tab: "details", label: "Book Details" },
-  license: { tab: "details", label: "Book Details" },
-  category: { tab: "details", label: "Book Details" },
-  isbn: { tab: "details", label: "Book Details" },
-  pages: { tab: "details", label: "Book Details" },
-  keywords: { tab: "details", label: "Book Details" },
-  cover: { tab: "files", label: "Files" },
-  source: { tab: "details", label: "Book Details" },
-};
+/** The tab that resolves a checklist item. Everything but the cover is a field
+ *  of the book. */
+const tabOf = (key: string): "files" | "details" => (key === "cover" ? "files" : "details");
 
 function toneOf(item: ChecklistItem): ReviewTone {
   if (item.required && item.status === "missing") return "blocking";
   if (item.status === "weak") return "warning";
   return "recommendation";
-}
-
-function messageOf(item: ChecklistItem): string {
-  if (item.hint) return `${item.label} — ${item.hint}`;
-  return item.status === "missing" ? `${item.label} is missing` : `${item.label} needs attention`;
 }
 
 export type VerifyRow = Record<string, unknown>;
@@ -81,6 +66,8 @@ export default function BookVerifyPanel({
   dirty: boolean;
   onNavigate: (tab: "files" | "details" | "seo") => void;
 }) {
+  const t = useTranslations("adminEbooks.verify");
+  const locale = useLocale();
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState<null | "verify" | "unverify" | "submit">(null);
@@ -96,12 +83,18 @@ export default function BookVerifyPanel({
   };
   for (const item of quality.items) {
     if (item.status === "ok") continue;
-    const home = FINDING_HOME[item.key];
+    /* The citation line only repeats a missing title, author or year, and the
+       source has no field on this form. */
+    const tab = item.key === "citation" || item.key === "source" ? null : tabOf(item.key);
+    const label = t(`item.${item.key}` as "item.title");
     findings[toneOf(item)].push({
       id: item.key,
-      message: messageOf(item),
-      onNavigate: home ? () => onNavigate(home.tab) : undefined,
-      navigateLabel: home?.label,
+      message:
+        item.status === "missing"
+          ? t("missing", { item: label })
+          : `${label} — ${t(`weak.${item.key}` as "weak.year")}`,
+      onNavigate: tab ? () => onNavigate(tab) : undefined,
+      navigateLabel: tab ? t(`tab.${tab}`) : undefined,
     });
   }
 
@@ -119,90 +112,64 @@ export default function BookVerifyPanel({
             ? await unverifyEbook(bookId)
             : await submitEbookForReview(bookId);
       if (!result.success) {
-        setActionError(result.error ?? "Action failed");
+        setActionError(result.error ?? t("failed"));
         return;
       }
-      toast.success(
-        kind === "verify"
-          ? "Metadata verified."
-          : kind === "unverify"
-            ? "Verification removed."
-            : "Sent to the review queue.",
-      );
+      toast.success(t(`done.${kind}`));
       startTransition(() => router.refresh());
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Action failed");
+      setActionError(err instanceof Error ? err.message : t("failed"));
     } finally {
       setBusy(null);
     }
   }
 
-  const verifiedLine = verifiedAt
-    ? `Verified ${new Date(verifiedAt).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })}${verifierName ? ` by ${verifierName}` : ""}.`
-    : null;
+  /* Chrome has no Khmer date data, so the date is worded by the admin's own
+     formatter, the same on the server and in the browser. */
+  const day = verifiedAt ? dateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(verifiedAt)) : "";
+  const verifiedLine = verifierName
+    ? t("verifiedBy", { date: day, name: verifierName })
+    : t("verifiedOn", { date: day });
 
   // Reasons the verify button cannot fire, most important first. The server
   // re-checks all of them; this is only so the librarian is told which one.
   const verifyBlockedReason = blocked
-    ? "Fill in the blocking fields above first."
+    ? t("needFields")
     : dirty
-      ? "Save your changes first — verification stamps the saved version."
+      ? t("needSave")
       : null;
 
   return (
     <ReviewDashboard
       findings={findings}
       verdictReady={!blocked}
-      readyTitle={isVerified ? "Verified and complete" : "Ready to verify"}
-      readyBody={
-        isVerified
-          ? `${verifiedLine} Readers see the trust badge and an unqualified citation.`
-          : "Every required field is present. Verifying stamps this record and removes the citation warning."
-      }
-      blockedTitle="Not ready to verify"
+      readyTitle={isVerified ? t("verified") : t("ready")}
+      readyBody={isVerified ? `${verifiedLine} ${t("verifiedBody")}` : t("readyBody")}
+      blockedTitle={t("notReady")}
     >
-      {actionError ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[12.5px] font-medium text-danger-text"
-        >
-          {actionError}
-        </p>
-      ) : null}
-
       {/* What the stamp actually does, stated once. A librarian pressing this
           is making a public claim and should know its blast radius. */}
-      <div className="rounded-xl border border-divider bg-paper px-4 py-3">
-        <h3 className="text-sm font-semibold text-text-heading">What verification changes</h3>
-        <ul className="mt-1.5 space-y-1 text-[12.5px] leading-[1.6] text-text-body">
-          <li>· Shows the “Verified by librarian” badge on the public book page.</li>
-          <li>· Removes the “not yet verified” warning from the citation box.</li>
-          <li>· Admits the record to the OAI-PMH feed and metadata exports.</li>
+      <section className="border-t border-divider pt-5">
+        <h3 className="af-h">{t("effect.title")}</h3>
+        <ul className="mt-2 list-disc ps-5 text-[16px] leading-relaxed">
+          <li>{t("effect.badge")}</li>
+          <li>{t("effect.citation")}</li>
+          <li>{t("effect.feed")}</li>
         </ul>
-        <p className="mt-2 text-[12px] text-text-muted">
-          Verification is separate from publishing — it does not change this book’s{" "}
-          <span className="font-medium text-text-body">{status}</span> status.
-        </p>
-      </div>
+        <p className="adm-meta mt-2">{t("effect.separate")}</p>
+      </section>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-4">
+      {actionError && <p role="alert" className="af-note af-note--bad">{actionError}</p>}
+
+      <div className="flex flex-wrap items-center gap-3">
         {isVerified ? (
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => run("unverify")}
-            className={BTN_DANGER}
-          >
+          <button type="button" disabled={busy !== null} onClick={() => run("unverify")} className={BTN_DANGER}>
             {busy === "unverify" ? (
-              <ButtonBusy label="Removing…" />
+              <ButtonBusy label={t("removing")} />
             ) : (
               <>
                 <ShieldOff className="h-4 w-4" aria-hidden="true" />
-                Remove verification
+                {t("remove")}
               </>
             )}
           </button>
@@ -216,11 +183,11 @@ export default function BookVerifyPanel({
               className={BTN_PRIMARY}
             >
               {busy === "verify" ? (
-                <ButtonBusy label="Verifying…" />
+                <ButtonBusy label={t("verifying")} />
               ) : (
                 <>
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  Verify metadata
+                  {t("verify")}
                 </>
               )}
             </button>
@@ -231,19 +198,16 @@ export default function BookVerifyPanel({
               className={BTN_SECONDARY}
             >
               {busy === "submit" ? (
-                <ButtonBusy label="Submitting…" />
+                <ButtonBusy label={t("submitting")} />
+              ) : status === "pending_review" ? (
+                t("inQueue")
               ) : (
-                <>
-                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                  {status === "pending_review" ? "Already in the queue" : "Send to review queue"}
-                </>
+                t("submit")
               )}
             </button>
-            {verifyBlockedReason ? (
-              <p id="verify-blocked-reason" className="text-[12px] text-text-muted">
-                {verifyBlockedReason}
-              </p>
-            ) : null}
+            {verifyBlockedReason && (
+              <p id="verify-blocked-reason" className="adm-meta">{verifyBlockedReason}</p>
+            )}
           </>
         )}
       </div>

@@ -86,7 +86,7 @@ export default function Field({
         <label htmlFor={id} className={LABEL_CLASS}>
           {label}
           {required && (
-            <span className="ms-0.5 font-normal text-danger" aria-hidden="true">
+            <span className="af-req" aria-hidden="true">
               *
             </span>
           )}

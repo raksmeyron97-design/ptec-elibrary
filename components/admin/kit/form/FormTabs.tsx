@@ -2,12 +2,31 @@
 
 import { useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
+import "./styles";
 
+/**
+ * Trailing indicator.
+ *
+ *   error     red dot      blocking; this section stops a publish
+ *   warning   amber dot    non-blocking; worth a look before going live
+ *   complete  green dot    done
+ *   todo      hollow ring  required and still empty, nothing blocked yet
+ *   optional  nothing      quiet on purpose
+ *
+ * Deliberately a dot and not a count: the number told the author something they
+ * could not act on — nobody needs to know a tab has three problems rather than
+ * two before opening it — and a fresh form lit up with red numerals.
+ *
+ * `error` and `warning` are separate because the publication form has always
+ * distinguished them and collapsing both to red would make "you cannot publish"
+ * and "you might want to check this" the same signal.
+ */
 export type FormTabState = "complete" | "error" | "warning" | "todo" | "optional";
 
 export type FormTab<K extends string> = {
   key: K;
   label: string;
+  /** Accepted for existing callers; a tab is words only. */
   icon?: LucideIcon;
   /** Drives the trailing indicator. Omit for a tab with nothing to report. */
   state?: FormTabState;
@@ -140,84 +159,34 @@ export default function FormTabs<K extends string>({
   }
 
   return (
-    <div className="relative mt-6 border-b border-divider">
-      <div
-        ref={listRef}
-        role="tablist"
-        aria-label={ariaLabel}
-        aria-orientation="horizontal"
-        onBlur={handleBlur}
-        className="flex gap-6 overflow-x-auto whitespace-nowrap px-5 [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden"
-      >
-        {tabs.map((tab) => {
-          const isActive = active === tab.key;
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              id={`${idPrefix}-tab-${tab.key}`}
-              aria-selected={isActive}
-              aria-controls={`${idPrefix}-panel-${tab.key}`}
-              tabIndex={tabbableKey === tab.key ? 0 : -1}
-              onClick={() => activate(tab.key)}
-              onKeyDown={(e) => handleKeyDown(e, tab.key)}
-              className={`focus-field -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 pt-1 text-[15px] transition-all duration-200 ${
-                isActive
-                  ? "border-accent font-semibold text-admin-accent-text"
-                  : "border-transparent font-medium text-text-muted hover:text-text-body"
-              }`}
-            >
-              {Icon && (
-                <Icon
-                  className={`h-5 w-5 transition-colors ${isActive ? "text-admin-accent" : "text-text-muted/70"}`}
-                  aria-hidden="true"
-                />
-              )}
-              {tab.label}
-              <TabIndicator state={tab.state} />
-              {tab.stateLabel && <span className="sr-only"> — {tab.stateLabel}</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Fade over the right edge when the row scrolls. Pointer-events-none so
-          it never eats a click on the tab underneath it. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-bg-surface to-transparent sm:hidden"
-      />
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      aria-orientation="horizontal"
+      onBlur={handleBlur}
+      className="adm-tabs"
+    >
+      {tabs.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          role="tab"
+          id={`${idPrefix}-tab-${tab.key}`}
+          aria-selected={active === tab.key}
+          aria-controls={`${idPrefix}-panel-${tab.key}`}
+          tabIndex={tabbableKey === tab.key ? 0 : -1}
+          onClick={() => activate(tab.key)}
+          onKeyDown={(e) => handleKeyDown(e, tab.key)}
+          className="adm-tab"
+        >
+          {tab.label}
+          {tab.state && tab.state !== "optional" && (
+            <i className="af-tab-state" data-state={tab.state} aria-hidden="true" />
+          )}
+          {tab.stateLabel && <span className="sr-only"> — {tab.stateLabel}</span>}
+        </button>
+      ))}
     </div>
   );
-}
-
-/**
- * Trailing indicator.
- *
- *   error     red dot      blocking; this section stops a publish
- *   warning   amber dot    non-blocking; worth a look before going live
- *   complete  green dot    done
- *   todo      hollow ring  required and still empty, nothing blocked yet
- *   optional  nothing      quiet on purpose
- *
- * Deliberately a dot and not a count: the number told the author something they
- * could not act on — nobody needs to know a tab has three problems rather than
- * two before opening it — and a fresh form lit up with red numerals.
- *
- * `error` and `warning` are separate because the publication form has always
- * distinguished them and collapsing both to red would make "you cannot publish"
- * and "you might want to check this" the same signal.
- */
-const INDICATOR: Record<Exclude<FormTabState, "optional">, string> = {
-  error: "h-2 w-2 rounded-full bg-danger",
-  warning: "h-2 w-2 rounded-full bg-warning",
-  complete: "h-2 w-2 rounded-full bg-success",
-  todo: "h-2 w-2 rounded-full border-[1.5px] border-text-muted/40",
-};
-
-function TabIndicator({ state }: { state?: FormTabState }) {
-  if (!state || state === "optional") return null;
-  return <span className={`shrink-0 ${INDICATOR[state]}`} aria-hidden="true" />;
 }

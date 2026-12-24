@@ -6,62 +6,62 @@ import { BookOpen, ImageOff } from "lucide-react";
 
 const COVERS = process.env.NEXT_PUBLIC_R2_COVERS_URL ?? "";
 
-/** Zima covers are full URLs; legacy R2 rows store a bare object key. */
+/** Zima covers are full URLs, a site file starts with "/", and legacy R2 rows
+ *  store a bare object key. */
 function resolveCoverSrc(raw: string): string {
-  return raw.startsWith("http") ? raw : `${COVERS}/${raw}`;
+  return /^(https?:|\/)/.test(raw) ? raw : `${COVERS}/${raw}`;
 }
 
 /**
- * Fixed-aspect, lazy-loaded cover thumbnail. Never causes layout shift
- * (the box is sized whether or not the image loads) and downgrades to a
- * clearly-broken placeholder when the image request fails — a live signal
- * on top of the out-of-band file_health check.
+ * A cover in a box that keeps its size whether or not the picture loads. A
+ * book without one shows a dashed box; one that fails to load shows a red
+ * mark, a live sign beside the stored file check.
  */
 export default function EbookCover({
   coverUrl,
   title,
-  className = "h-14 w-10",
+  size = "row",
+  className,
 }: {
   coverUrl: string | null;
   title: string;
+  size?: "row" | "small" | "large" | "shelf";
+  /** Replaces `size`. */
   className?: string;
 }) {
   const t = useTranslations("adminEbooks.coverAlt");
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  // The forms give their own size and do not load these pages' stylesheet.
+  const box = className
+    ? `${className} inline-flex shrink-0 items-center justify-center border border-divider bg-paper object-cover text-text-muted`
+    : `ebk-cover ebk-cover--${size}`;
 
   if (!coverUrl) {
     return (
-      <div
-        className={`${className} flex shrink-0 items-center justify-center rounded-md border border-dashed border-divider bg-paper text-text-muted`}
-        role="img"
-        aria-label={t("noCover", { title })}
-      >
-        <BookOpen className="h-4 w-4 opacity-50" aria-hidden="true" />
-      </div>
+      <span className={`${box} ebk-cover--none`} role="img" aria-label={t("noCover", { title })}>
+        <BookOpen aria-hidden="true" />
+      </span>
     );
   }
-
-  if (failed) {
+  if (failedUrl === coverUrl) {
     return (
-      <div
-        className={`${className} flex shrink-0 items-center justify-center rounded-md border border-danger-line bg-danger-soft text-danger-text`}
-        role="img"
-        aria-label={t("brokenCover", { title })}
-        title={t("failedToLoad")}
-      >
-        <ImageOff className="h-4 w-4" aria-hidden="true" />
-      </div>
+      <span className={`${box} ebk-cover--broken`} role="img" aria-label={t("brokenCover", { title })} title={t("failedToLoad")}>
+        <ImageOff aria-hidden="true" />
+      </span>
     );
   }
-
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      // A picture that failed before the page was interactive fires no event.
+      ref={(img) => {
+        if (img?.complete && img.naturalWidth === 0) setFailedUrl(coverUrl);
+      }}
       src={resolveCoverSrc(coverUrl)}
-      alt={`Cover of ${title}`}
+      alt={t("cover", { title })}
       loading="lazy"
-      onError={() => setFailed(true)}
-      className={`${className} shrink-0 rounded-md border border-divider object-cover`}
+      onError={() => setFailedUrl(coverUrl)}
+      className={box}
     />
   );
 }

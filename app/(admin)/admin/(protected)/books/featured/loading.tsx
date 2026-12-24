@@ -1,28 +1,24 @@
-/** Zone-for-zone with featured/page.tsx — header, workspace nav, placement
- *  note, then the shelf rows — so nothing shifts when the data lands. The nav
- *  strip block is load-bearing for the same reason it is in books/loading.tsx:
- *  without it every zone below jumps up by 36px. */
+import "@/app/admin-ebooks.css";
+import { useTranslations } from "next-intl";
+import { RowsSkeleton, TabsSkeleton } from "@/components/admin/ebooks/EbookSkeleton";
+import { PageHeader } from "@/components/admin/kit";
+
 export default function Loading() {
+  const t = useTranslations("adminEbooks");
   return (
-    <div className="w-full space-y-6">
-      <div className="mb-4 space-y-2">
-        <div className="h-4 w-40 animate-pulse rounded bg-paper" />
-        <div className="h-8 w-56 animate-pulse rounded bg-paper" />
-        <div className="h-4 w-96 max-w-full animate-pulse rounded bg-paper" />
-      </div>
-
-      <div className="flex gap-1">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-9 w-32 animate-pulse rounded-lg bg-paper" />
-        ))}
-      </div>
-
-      <div className="h-11 w-full animate-pulse rounded-xl bg-paper" />
-
-      <div className="space-y-2">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-[92px] w-full animate-pulse rounded-xl bg-paper" />
-        ))}
+    <div className="adm-page ebk">
+      <PageHeader title={t("featured.title")} description={t("featured.description")} />
+      <div role="status" aria-label={t("loading")}>
+        <TabsSkeleton />
+        <div className="ebk-line">
+          <span className="ebk-wait-line skeleton" />
+        </div>
+        <div className="ebk-shelf ebk-wait-shelf">
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} className="ebk-cover ebk-cover--shelf skeleton" />
+          ))}
+        </div>
+        <RowsSkeleton rows={5} />
       </div>
     </div>
   );

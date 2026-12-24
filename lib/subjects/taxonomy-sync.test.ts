@@ -81,11 +81,11 @@ describe("0172 keeps subjects in step with categories", () => {
 });
 
 describe("the rename control says the URL changes", () => {
-  const modal = read("components/admin/ManageCategoriesModal.tsx");
+  const modal = read("components/admin/ManageTaxonomyModal.tsx");
 
   it("renders the note and ties it to the rename field", () => {
-    expect(modal).toContain('t("renameChangesUrl")');
-    expect(modal).toContain("aria-describedby={renameNoteId}");
+    expect(modal).toMatch(/<p id=\{`\$\{uid\}-note`\}[^>]*>\{tm\("renameChangesUrl"\)\}/);
+    expect(modal).toContain('aria-describedby={kind === "categories" ? `${uid}-note` : undefined}');
   });
 
   it("both catalogues carry it", () => {

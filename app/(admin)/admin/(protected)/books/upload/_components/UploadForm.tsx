@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useEffect, useRef, useCallback } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -17,22 +16,22 @@ import {
   bookCoverPath,
   LICENSE_OPTIONS,
 } from "@/lib/book-utils";
-import Icon from "@/components/ui/core/Icon";
-import SearchableSelect from "@/components/ui/search/SearchableSelect";
 import TagInput from "@/components/ui/core/TagInput";
 import {
   Field,
   FormSection,
+  FormSelect,
   StickyActionBar,
   ButtonBusy,
   UploadProgress,
   BTN_PRIMARY,
-  BTN_SECONDARY,
+  BTN_QUIET,
   LABEL_CLASS,
   TEXTAREA_CLASS,
   HINT_CLASS,
   Switch,
   useDirtyGuard,
+  useWideContext,
 } from "@/components/admin/kit/form";
 import {
   uploadWithProgress,
@@ -44,24 +43,18 @@ import { EBOOKS_BASE_PATH, EBOOKS_REVIEW_PATH } from "@/lib/admin/ebooks-url";
 import { getPdfPageCount, isPdfFile } from "@/lib/pdf-client-utils";
 import AuthorPicker, { type AuthorSelection } from "@/components/admin/books/AuthorPicker";
 import DuplicateAlert, { type DuplicateOverride } from "@/components/admin/books/DuplicateAlert";
-import PreflightPanel from "@/components/admin/books/PreflightPanel";
+import PdfField from "@/components/admin/books/form/PdfField";
+import CoverField from "@/components/admin/books/form/CoverField";
+import { formatBytes } from "@/components/admin/books/form/files";
 import { useDuplicateCheck } from "@/components/admin/books/use-duplicate-check";
 import { hashFile } from "@/lib/books/duplicate-detection/client-hash";
 import { validateIsbn } from "@/lib/books/duplicate-detection/normalize";
 import { buildPreflight } from "@/lib/books/upload-preflight";
-import {
-  FileText,
-  ImagePlus,
-  Upload,
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  Sparkles,
-  Send,
-  Globe,
-  X,
-} from "lucide-react";
+import { Upload } from "lucide-react";
 import { BOOK_LANGUAGES } from "@/lib/books/language";
+import AiAssistant, { type AiField } from "./single/AiAssistant";
+import UploadAside, { type RecentBook } from "./single/UploadAside";
+import UploadDone from "./single/UploadDone";
 
 // The one vocabulary — shared with the normalizer and the SEO builder so a
 // third spelling cannot enter through this form.
@@ -80,62 +73,6 @@ const COVER_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 type Phase = "idle" | "uploading-pdf" | "uploading-cover" | "saving" | "done";
 type PublishMode = "published" | "pending_review";
-
-/** Fields the AI extractor can fill. Tracked so the form can tell the librarian
- *  which values it drafted — an unattributed value is one nobody reviews. */
-type AiField = "title" | "author" | "year" | "language" | "summary" | "pages";
-
-/** A drop bypasses the input element, so the picked file has to be written
- *  back into it — the form reads `pdf` out of FormData on submit.
- *  Module scope: it closes over nothing, so rebuilding it per render bought
- *  nothing. */
-function assignToInput(input: HTMLInputElement | null, file: File) {
-  if (!input) return;
-  const transfer = new DataTransfer();
-  transfer.items.add(file);
-  input.files = transfer.files;
-}
-
-function formatBytes(bytes: number): string {
-  const mb = bytes / (1024 * 1024);
-  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-/**
- * A composite control (SearchableSelect, TagInput) renders its own trigger and
- * owns its own accessible name, so it cannot take `Field`'s `htmlFor` — a
- * `<label htmlFor>` pointing at an id nothing renders is worse than no label
- * element at all. The visible text is a `<span>` styled exactly like a field
- * label, and the control receives the same string as its `aria-label`.
- */
-function CompositeField({
-  label,
-  required,
-  hint,
-  className = "",
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  hint?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={`min-w-0 ${className}`}>
-      <span className={LABEL_CLASS}>
-        {label}
-        {required && (
-          <span className="ms-0.5 font-normal text-danger" aria-hidden="true">
-            *
-          </span>
-        )}
-      </span>
-      {children}
-      {hint && <p className={HINT_CLASS}>{hint}</p>}
-    </div>
-  );
-}
 
 /* ── Upload progress ──────────────────────────────────────────────────────
    Named steps AND real bytes. The transport is `XMLHttpRequest`
@@ -177,7 +114,7 @@ function processingKey(stage: Transfer["stage"] | undefined): string {
 export default function UploadForm({
   recentBooks = [],
   initialTitle = "",
-}: { recentBooks?: unknown[]; initialTitle?: string } = {}) {
+}: { recentBooks?: RecentBook[]; initialTitle?: string } = {}) {
   const router = useRouter();
   const supabase = createClient();
 
@@ -195,8 +132,6 @@ export default function UploadForm({
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [coverMeta, setCoverMeta] = useState<{ name: string; size: number } | null>(null);
   const [pdfMeta, setPdfMeta] = useState<{ name: string; size: number } | null>(null);
-  const [pdfDragging, setPdfDragging] = useState(false);
-  const [coverDragging, setCoverDragging] = useState(false);
   const [deptList, setDeptList] = useState<string[]>(defaultDepartments);
   const [catList, setCatList] = useState<string[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
@@ -223,6 +158,9 @@ export default function UploadForm({
   const [yearTouched, setYearTouched] = useState(false);
   const [category, setCategory] = useState("");
   const [department, setDepartment] = useState("");
+  /* Not read by the gate, but shown in the preview beside the form. */
+  const [language, setLanguage] = useState<string>("Khmer");
+  const [pages, setPages] = useState("1");
 
   /* sha256 of the chosen PDF, computed locally so "this file is already in the
      library" is answerable BEFORE the transfer, not after it. Null is a real
@@ -233,13 +171,13 @@ export default function UploadForm({
   const [duplicateOverride, setDuplicateOverride] = useState<DuplicateOverride>(null);
 
   const t = useTranslations("adminUpload.single");
+  const tf = useTranslations("adminForm");
+  const wide = useWideContext();
 
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const languageSelectRef = useRef<HTMLSelectElement>(null);
   const summaryInputRef = useRef<HTMLTextAreaElement>(null);
-  const pagesInputRef = useRef<HTMLInputElement>(null);
   /* Enter, a click and a double click can all reach the handler before React
      has re-rendered with `disabled`. The ref closes that window; `phase` alone
      does not. */
@@ -396,7 +334,7 @@ export default function UploadForm({
       try {
         const count = await getPdfPageCount(file);
         if (count && count > 0) {
-          if (pagesInputRef.current) pagesInputRef.current.value = String(count);
+          setPages(String(count));
           setDetectedPages(count);
         }
       } catch (err) {
@@ -476,10 +414,9 @@ export default function UploadForm({
         return;
       }
 
-      const { title: aiTitle, author: aiAuthor, year: aiYear, language, summary } = res.data;
-      // Imperative fill — these are uncontrolled inputs (native defaultValue),
-      // matching the rest of this form; only overwrite fields the model
-      // actually returned a value for, and never touch category/department
+      const { title: aiTitle, author: aiAuthor, year: aiYear, language: aiLanguage, summary } = res.data;
+      // Only fields the model actually returned a value for are filled, and
+      // never category/department
       // (this library's taxonomy is too specific for the model to guess).
       const filled: AiField[] = [];
       // A value the librarian has already typed is the human answer and wins.
@@ -498,8 +435,8 @@ export default function UploadForm({
         setYear(String(aiYear));
         filled.push("year");
       }
-      if (language && languageSelectRef.current) {
-        languageSelectRef.current.value = language;
+      if (aiLanguage && (LANGUAGES as readonly string[]).includes(aiLanguage)) {
+        setLanguage(aiLanguage);
         filled.push("language");
       }
       if (summary && summaryInputRef.current && !summaryInputRef.current.value.trim()) {
@@ -508,8 +445,8 @@ export default function UploadForm({
       }
 
       // Fill pages if not already detected from the file pick.
-      if (pageCount && pagesInputRef.current) {
-        pagesInputRef.current.value = String(pageCount);
+      if (pageCount) {
+        setPages(String(pageCount));
         setDetectedPages(pageCount);
       }
       if (pageCount || detectedPages) filled.push("pages");
@@ -782,50 +719,33 @@ export default function UploadForm({
         ? t("phaseStep.uploading-cover")
         : t("phaseStep.saving");
 
-  /* ── Success ──────────────────────────────────────────────────────────
-     Rendered while `router.push` resolves the destination, so the librarian
-     gets a confirmation instead of a form that has gone quiet. Nothing is
-     delayed to show it. */
   if (phase === "done") {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="upl-done flex flex-col items-center justify-center rounded-2xl border border-success-line bg-success-soft px-6 py-16 text-center"
-      >
-        <span
-          className="upl-done-mark relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-success-line bg-bg-surface text-success"
-          aria-hidden="true"
-        >
-          <CheckCircle2 className="h-6 w-6" />
-        </span>
-        <p className="text-base font-bold text-text-heading">{t("success.title")}</p>
-        <p className="mt-1.5 max-w-sm text-sm text-text-body">
-          {publishMode === "published" ? t("success.published") : t("success.pending")}
-        </p>
-        {saveWarning ? (
-          /* Saved, with a caveat. No spinner and no redirect: this is a message
-             to act on, not a status to watch scroll past. */
-          <>
-            <p className="mt-4 max-w-sm rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning-text">
-              {saveWarning}
-            </p>
-            <Link
-              href={publishMode === "pending_review" ? EBOOKS_REVIEW_PATH : EBOOKS_BASE_PATH}
-              className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-brand underline underline-offset-2"
-            >
-              {publishMode === "published" ? t("success.redirectBooks") : t("success.redirectReview")}
-            </Link>
-          </>
-        ) : (
-          <p className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-text-muted">
-            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            {publishMode === "published" ? t("success.redirectBooks") : t("success.redirectReview")}
-          </p>
-        )}
-      </div>
-    );
+    return <UploadDone published={publishMode === "published"} warning={saveWarning} />;
   }
+
+  /* A picked cover names itself; a detected page count is worth showing, the
+     "1" the box starts with is not. */
+  const aside = (
+    <UploadAside
+      preview={{
+        cover: coverPreview,
+        title: title.trim(),
+        author: author.name.trim(),
+        category,
+        facts: [
+          year.trim(),
+          LANGUAGES.includes(language as (typeof LANGUAGES)[number])
+            ? tf(`language.${language}` as "language.Khmer")
+            : language,
+          Number(pages) > 1 ? t("pageCount", { count: Number(pages) }) : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
+      preflight={preflight}
+      recentBooks={recentBooks}
+    />
+  );
 
   return (
     <form
@@ -834,671 +754,362 @@ export default function UploadForm({
         if (!touched) setTouched(true);
       }}
       noValidate
-      className="space-y-6"
+      className="af-cols"
+      data-aside={wide ? "" : undefined}
     >
-      <UploadProgress
-        steps={PHASE_STEPS.map((id) => ({ id, label: t(`phaseStep.${id}`) }))}
-        /* "done" is impossible here — the success screen returns above.
-           While the PDF is in flight the rail follows the SERVER's stage, not
-           the form's: once the bytes are gone the honest answer is "finalizing",
-           and that is a different step from "uploading". */
-        currentId={
-          phase === "idle"
-            ? null
-            : phase === "uploading-pdf" && transfer && transfer.stage !== "sending"
-              ? "finalizing"
-              : phase
-        }
-        transfer={transfer}
-        fileName={transferName}
-        processingLabel={t(processingKey(transfer?.stage))}
-        transferredLabel={(done, total) => t("progress.transferred", { done, total })}
-        announceLabel={(current, total, label) =>
-          t("progress.step", { current, total, label })
-        }
-      />
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-6">
-          {/* ── Step 1 · Files ─────────────────────────────────────────── */}
-          <FormSection
-            title={t("files")}
-            description={t("filesSub")}
-            action={
-              pdfMeta && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-success-line bg-success-soft px-2 py-0.5 text-xs font-semibold text-success-text">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("pdfReady")}
-                </span>
-              )
+      <div className="af-main">
+        <div className="af-panel">
+          <UploadProgress
+            className="mb-6"
+            steps={PHASE_STEPS.map((id) => ({ id, label: t(`phaseStep.${id}`) }))}
+            /* "done" is impossible here — the success screen returns above.
+               While the PDF is in flight the rail follows the SERVER's stage, not
+               the form's: once the bytes are gone the honest answer is "finalizing",
+               and that is a different step from "uploading". */
+            currentId={
+              phase === "idle"
+                ? null
+                : phase === "uploading-pdf" && transfer && transfer.stage !== "sending"
+                  ? "finalizing"
+                  : phase
             }
-          >
-            {/* PDF — a real <label for> over an sr-only input, so the control is
-                reachable by keyboard and has a genuine accessible name. The
-                previous div[role=button] + .click() had neither. */}
-            <div>
-              <span className={LABEL_CLASS}>
-                {t("pdfFile")}
-                <span className="ms-0.5 font-normal text-danger" aria-hidden="true">*</span>
-              </span>
-              <label
-                htmlFor="book-pdf"
-                onDragOver={(e) => { e.preventDefault(); if (!busy) setPdfDragging(true); }}
-                onDragLeave={() => setPdfDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setPdfDragging(false);
-                  if (busy) return;
-                  const file = e.dataTransfer.files?.[0];
-                  if (!file) return;
-                  assignToInput(pdfInputRef.current, file);
-                  void acceptPdf(file);
-                }}
-                className={`focus-shell flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors duration-150 ${
-                  pdfMeta
-                    ? "border-success-line bg-success-soft/40"
-                    : pdfDragging
-                      ? "border-brand bg-surface-brand-soft"
-                      : "border-divider bg-paper hover:border-border-strong"
-                } ${busy ? "pointer-events-none opacity-60" : ""}`}
-              >
-                <span
-                  className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
-                    pdfMeta ? "bg-success-soft text-success-text" : "bg-surface-brand-soft text-brand"
-                  }`}
-                  aria-hidden="true"
-                >
-                  <FileText className="h-6 w-6" />
-                </span>
-                {pdfMeta ? (
-                  <>
-                    <span className="max-w-full truncate text-sm font-semibold text-text-heading">
-                      {pdfMeta.name}
-                    </span>
-                    <span className="text-xs tabular-nums text-text-muted">
-                      {formatBytes(pdfMeta.size)} · {t("clickReplace")}
-                    </span>
-                    {pdfMeta.size > RECOMMENDED_PDF_BYTES && (
-                      <span className="text-xs font-semibold text-warning-text">
-                        {t("largeFileWarning")}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span className="text-sm font-semibold text-text-heading">
-                      {t("clickSelectPdf")}
-                    </span>
-                    <span className="text-xs text-text-muted">
-                      {t("pdfConstraints", { limit: formatBytes(MAX_PDF_BYTES) })}
-                    </span>
-                    <span className="max-w-sm text-xs leading-5 text-text-muted">
-                      {t("pdfSizeAdvice")}
-                    </span>
-                  </>
-                )}
-              </label>
-              <input
-                ref={pdfInputRef}
+            transfer={transfer}
+            fileName={transferName}
+            processingLabel={t(processingKey(transfer?.stage))}
+            transferredLabel={(done, total) => t("progress.transferred", { done, total })}
+            announceLabel={(current, total, label) =>
+              t("progress.step", { current, total, label })
+            }
+          />
+
+          <FormSection title={t("files")} description={t("filesSub")}>
+            <div className="af-rows">
+              <PdfField
                 id="book-pdf"
                 name="pdf"
-                type="file"
-                accept=".pdf,application/pdf"
+                inputRef={pdfInputRef}
+                file={pdfMeta?.name ?? null}
+                detail={
+                  pdfMeta &&
+                  [
+                    t("pdfReady"),
+                    formatBytes(pdfMeta.size),
+                    isDetectingPages
+                      ? t("detectingPages")
+                      : detectedPages
+                        ? t("pageCount", { count: detectedPages })
+                        : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                }
+                warning={pdfMeta && pdfMeta.size > RECOMMENDED_PDF_BYTES ? t("largeFileWarning") : undefined}
+                limit={formatBytes(MAX_PDF_BYTES)}
+                busy={busy}
                 required
-                disabled={busy}
-                onChange={(e) => void acceptPdf(e.target.files?.[0])}
-                className="sr-only"
+                onPick={(file) => void acceptPdf(file)}
               />
-            </div>
-
-            {/* AI metadata assistant. Only offered once there is a file to read,
-                and never presented as authoritative — the librarian reviews. */}
-            {pdfMeta && (
-              <div className="rounded-xl border border-admin-accent-line bg-admin-accent-soft p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-sm font-semibold text-admin-accent-text">
-                      <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {t("ai.title")}
-                    </p>
-                    <p className="mt-0.5 text-xs text-text-body">{t("autoFillHint")}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAutoFill}
-                    disabled={busy || aiLoading}
-                    className={`${BTN_SECONDARY} h-9 shrink-0 px-3 text-[13px]`}
-                  >
-                    {aiLoading ? (
-                      <ButtonBusy label={t("readingPdf")} />
-                    ) : (
-                      <>
-                        <Sparkles className="h-4 w-4" aria-hidden="true" />
-                        {t("ai.action")}
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {aiFilled.length > 0 && (
-                  <div className="mt-3 border-t border-admin-accent-line pt-3">
-                    <p className="text-xs font-semibold text-text-body">{t("ai.draftedTitle")}</p>
-                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                      {aiFilled.map((field) => (
-                        <li key={field}>
-                          <span className="inline-flex items-center gap-1 rounded-md border border-divider bg-bg-surface px-2 py-0.5 text-xs font-medium text-text-body">
-                            <CheckCircle2 className="h-3 w-3 shrink-0 text-success" aria-hidden="true" />
-                            {t(`field.${field}` as "field.title")}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-2 text-xs text-text-muted">{t("ai.reviewNotice")}</p>
-                  </div>
-                )}
-
-                {aiError && (
-                  <p role="alert" className="mt-2 text-xs font-medium text-danger">
-                    {aiError}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Cover */}
-            <div>
-              <span className={LABEL_CLASS}>{t("coverImage")}</span>
-              <div className="flex items-start gap-4">
-                {coverPreview ? (
-                  <div className="relative h-32 w-[88px] shrink-0 overflow-hidden rounded-xl border border-divider shadow-sm">
-                    <Image
-                      src={coverPreview}
-                      alt={t("coverPreviewAlt")}
-                      fill
-                      sizes="88px"
-                      className="object-cover"
-                      unoptimized
-                    />
-                  </div>
-                ) : (
-                  <div className="flex h-32 w-[88px] shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-divider bg-paper px-2 text-center text-xs font-medium text-text-muted">
-                    {t("noCover")}
-                  </div>
-                )}
-
-                <div className="min-w-0 flex-1">
-                  <label
-                    htmlFor="book-cover"
-                    onDragOver={(e) => { e.preventDefault(); if (!busy) setCoverDragging(true); }}
-                    onDragLeave={() => setCoverDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setCoverDragging(false);
-                      if (busy) return;
-                      const file = e.dataTransfer.files?.[0];
-                      if (!file) return;
-                      assignToInput(coverInputRef.current, file);
-                      acceptCover(file);
-                    }}
-                    className={`focus-shell flex h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 text-center transition-colors duration-150 ${
-                      coverDragging ? "border-brand bg-surface-brand-soft" : "border-divider bg-paper hover:border-border-strong"
-                    } ${busy ? "pointer-events-none opacity-60" : ""}`}
-                  >
-                    <ImagePlus className="h-6 w-6 text-text-muted" aria-hidden="true" />
-                    <span className="text-xs font-medium text-text-body">
-                      {coverPreview ? t("clickReplaceCover") : t("clickSelectCover")}
-                    </span>
-                    <span className="text-xs text-text-muted">{t("coverConstraints")}</span>
-                  </label>
-                  <input
-                    ref={coverInputRef}
-                    id="book-cover"
-                    name="cover"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif"
-                    disabled={busy}
-                    onChange={(e) => acceptCover(e.target.files?.[0])}
-                    className="sr-only"
-                  />
-                  {coverMeta && (
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="min-w-0 truncate text-xs text-text-muted">
-                        {coverMeta.name} · {formatBytes(coverMeta.size)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={removeCover}
-                        disabled={busy}
-                        className="focus-field inline-flex items-center gap-1 rounded px-1 text-xs font-semibold text-text-muted transition-colors hover:text-danger-text disabled:opacity-50"
-                      >
-                        <X className="h-3 w-3" aria-hidden="true" />
-                        {t("removeCover")}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
+              {pdfMeta && (
+                <AiAssistant
+                  loading={aiLoading}
+                  busy={busy}
+                  filled={aiFilled}
+                  error={aiError}
+                  onRun={handleAutoFill}
+                />
+              )}
+              <CoverField
+                id="book-cover"
+                name="cover"
+                inputRef={coverInputRef}
+                src={coverPreview}
+                detail={coverMeta && `${coverMeta.name} · ${formatBytes(coverMeta.size)}`}
+                busy={busy}
+                onPick={acceptCover}
+                onRemove={removeCover}
+              />
             </div>
           </FormSection>
 
-          {/* The gate. Placed between the file and the metadata because both
-              feed it: the PDF's fingerprint arrives on pick, the identifiers
-              arrive as they are typed, and the answer has to be visible
-              throughout rather than appearing at the end of the form. It
-              renders nothing until there is enough of a record to check, so it
-              is not gated on the file — a librarian who types the title first
-              is warned first. */}
-          <DuplicateAlert
-            snapshot={duplicates}
-            override={duplicateOverride}
-            onOverrideChange={setDuplicateOverride}
-          />
-
-          {/* ── Step 2 · Book information ──────────────────────────────── */}
           <FormSection title={t("bookDetails")} description={t("bookDetailsSub")}>
-            <Field label={t("field.title")} required>
-              {(p) => (
-                <input
-                  {...p}
-                  ref={titleInputRef}
-                  name="title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t("field.titlePlaceholder")}
+            <div className="af-fields">
+              <div>
+                <Field label={t("field.title")} required>
+                  {(p) => (
+                    <input
+                      {...p}
+                      ref={titleInputRef}
+                      name="title"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder={t("field.titlePlaceholder")}
+                    />
+                  )}
+                </Field>
+                {/* The gate. It is not tied to the file: a librarian who types
+                    the title first is warned first. It renders nothing until
+                    there is enough of a record to check. */}
+                <DuplicateAlert
+                  snapshot={duplicates}
+                  override={duplicateOverride}
+                  onOverrideChange={setDuplicateOverride}
+                  className="mt-3"
                 />
-              )}
-            </Field>
+              </div>
 
-            {/* Two columns, and each row is a genuinely related pair —
-                identity, then publication, then taxonomy, then physical
-                description. License spans the measure because its CC option
-                labels are long enough to truncate in half a row. */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {/* The picker owns its own `<input>`, so `Field` is told which id
-                  to label rather than handing one out. */}
-              <Field
-                label={t("field.author")}
-                required
-                htmlFor="book-author"
-                hint={author.id ? undefined : t("field.authorHint")}
-              >
-                <AuthorPicker
-                  id="book-author"
-                  value={author}
-                  onChange={setAuthor}
-                  disabled={busy}
+              {/* Each row is a related pair: identity, publication, taxonomy,
+                  then what the book physically is. */}
+              <div className="af-pair">
+                {/* The picker owns its own `<input>`, so `Field` is told which
+                    id to label rather than handing one out. */}
+                <Field
+                  label={t("field.author")}
                   required
-                  placeholder={t("field.authorPlaceholder")}
-                  ariaLabel={t("field.author")}
-                />
-              </Field>
-
-              <Field
-                label={t("field.isbn")}
-                hint={
-                  isbnAssessment.status === "invalid"
-                    ? undefined
-                    : isbnAssessment.status === "valid"
-                      ? t("field.isbnValid")
-                      : undefined
-                }
-                /* An unverifiable check digit is worth saying and never worth
-                   refusing a book over — a real printed ISBN can be wrong. */
-                error={isbnAssessment.status === "invalid" ? t("field.isbnInvalid") : undefined}
-              >
-                {(p) => (
-                  <input
-                    {...p}
-                    name="isbn"
-                    value={isbn}
-                    onChange={(e) => setIsbn(e.target.value)}
-                    inputMode="numeric"
-                    placeholder={t("optional")}
+                  htmlFor="book-author"
+                  /* Empty, the picker shows its own advice. */
+                  hint={!author.id && author.name.trim() ? t("field.authorHint") : undefined}
+                >
+                  <AuthorPicker
+                    id="book-author"
+                    value={author}
+                    onChange={setAuthor}
+                    disabled={busy}
+                    required
+                    placeholder={t("field.authorPlaceholder")}
+                    ariaLabel={t("field.author")}
                   />
-                )}
-              </Field>
+                </Field>
 
-              <Field label={t("field.publisher")}>
-                {(p) => (
-                  <input
-                    {...p}
-                    name="publisher"
-                    value={publisher}
-                    onChange={(e) => setPublisher(e.target.value)}
-                    placeholder={t("optional")}
-                  />
-                )}
-              </Field>
+                <Field
+                  label={t("field.isbn")}
+                  hint={isbnAssessment.status === "valid" ? t("field.isbnValid") : undefined}
+                  /* An unverifiable check digit is worth saying and never worth
+                     refusing a book over — a real printed ISBN can be wrong. */
+                  error={isbnAssessment.status === "invalid" ? t("field.isbnInvalid") : undefined}
+                >
+                  {(p) => (
+                    <input
+                      {...p}
+                      name="isbn"
+                      value={isbn}
+                      onChange={(e) => setIsbn(e.target.value)}
+                      inputMode="numeric"
+                      placeholder={t("optional")}
+                    />
+                  )}
+                </Field>
 
-              <Field label={t("field.year")}>
-                {(p) => (
-                  <input
-                    {...p}
-                    name="year"
-                    type="number"
-                    min="1900"
-                    max="2099"
-                    value={year}
-                    onChange={(e) => {
-                      setYear(e.target.value);
-                      setYearTouched(true);
-                    }}
-                  />
-                )}
-              </Field>
+                <Field label={t("field.publisher")}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      name="publisher"
+                      value={publisher}
+                      onChange={(e) => setPublisher(e.target.value)}
+                      placeholder={t("optional")}
+                    />
+                  )}
+                </Field>
 
-              <CompositeField label={t("field.category")} required>
-                <SearchableSelect
+                <Field label={t("field.year")}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      name="year"
+                      type="number"
+                      min="1900"
+                      max="2099"
+                      value={year}
+                      onChange={(e) => {
+                        setYear(e.target.value);
+                        setYearTouched(true);
+                      }}
+                    />
+                  )}
+                </Field>
+
+                <FormSelect
                   name="category"
+                  label={t("field.category")}
                   required
                   options={catList}
                   value={category}
                   onChange={setCategory}
                   disabled={busy}
-                  ariaLabel={t("field.category")}
-                  chevron="down"
                 />
-              </CompositeField>
-
-              <CompositeField label={t("field.department")} required>
-                <SearchableSelect
+                <FormSelect
                   name="department"
+                  label={t("field.department")}
                   required
                   options={deptList}
                   value={department}
                   onChange={setDepartment}
                   disabled={busy}
-                  ariaLabel={t("field.department")}
-                  chevron="down"
                 />
-              </CompositeField>
-
-              <Field label={t("field.language")} required>
-                {(p) => (
-                  <select {...p} ref={languageSelectRef} name="language" defaultValue="Khmer">
-                    {LANGUAGES.map((lang) => (
-                      <option key={lang} value={lang}>
-                        {lang}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-
-              <Field
-                label={t("field.pages")}
-                labelSuffix={
-                  isDetectingPages ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-text-muted">
-                      <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                      {t("detectingPages")}
-                    </span>
-                  ) : detectedPages ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      {t("detectedPages", { count: detectedPages })}
-                    </span>
-                  ) : undefined
-                }
-              >
-                {(p) => <input {...p} ref={pagesInputRef} name="pages" type="number" min="1" defaultValue="1" />}
-              </Field>
-
-              <Field label={t("field.license")} className="sm:col-span-2">
-                {(p) => (
-                  <select {...p} name="license" defaultValue="">
-                    {LICENSE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            </div>
-
-            <Field label={t("field.summary")}>
-              {(p) => (
-                <textarea
-                  {...p}
-                  ref={summaryInputRef}
-                  name="summary"
-                  rows={4}
-                  className={`${TEXTAREA_CLASS} resize-none`}
-                  placeholder={t("field.summaryPlaceholder")}
+                <FormSelect
+                  name="language"
+                  label={t("field.language")}
+                  required
+                  options={LANGUAGES.map((value) => ({ value, label: tf(`language.${value}`) }))}
+                  value={language}
+                  onChange={setLanguage}
+                  disabled={busy}
                 />
-              )}
-            </Field>
-
-            <CompositeField label={t("field.keywords")} hint={t("field.keywordsHint")}>
-              <TagInput
-                name="tags"
-                placeholder={t("field.keywordsPlaceholder")}
-                disabled={busy}
-                placement="top"
-              />
-            </CompositeField>
-          </FormSection>
-
-          {/* ── Step 3 · Publication decision ──────────────────────────── */}
-          <FormSection title={t("publication")} description={t("publicationSub")}>
-            <fieldset>
-              <legend className="sr-only">{t("visibility")}</legend>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <PublishChoice
-                  name="publishMode"
-                  value="published"
-                  checked={publishMode === "published"}
-                  onSelect={() => setPublishMode("published")}
-                  icon={Globe}
-                  title={t("publishNow")}
-                  description={t("publishNowHint")}
-                />
-                <PublishChoice
-                  name="publishMode"
-                  value="pending_review"
-                  checked={publishMode === "pending_review"}
-                  onSelect={() => setPublishMode("pending_review")}
-                  icon={Send}
-                  title={t("submitReview")}
-                  description={t("submitReviewHint")}
+                <Field
+                  label={t("field.pages")}
+                  hint={
+                    isDetectingPages
+                      ? t("detectingPages")
+                      : detectedPages
+                        ? t("detectedPages", { count: detectedPages })
+                        : undefined
+                  }
+                >
+                  {(p) => (
+                    <input
+                      {...p}
+                      name="pages"
+                      type="number"
+                      min="1"
+                      value={pages}
+                      onChange={(e) => setPages(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <FormSelect
+                  name="license"
+                  label={t("field.license")}
+                  options={LICENSE_OPTIONS.map(({ value }) => ({
+                    value,
+                    label: tf(`license.${value || "none"}` as "license.none"),
+                  }))}
+                  defaultValue=""
+                  disabled={busy}
+                  className="af-wide"
                 />
               </div>
-            </fieldset>
-          </FormSection>
 
-          {/* ── Step 4 · Reader access ──────────────────────────────────
-              Asked here, next to the publication decision, rather than in a
-              settings screen: "may readers download this?" is only answerable
-              once you know which book it is, and the person attaching the PDF
-              is the person who knows the answer.
-
-              This is a LIBRARY POLICY switch, and it is enforced by
-              /api/books/[slug]/download — the server refuses the file, it is
-              not a hidden button. Reading online is unaffected either way. */}
-          <FormSection title={t("access")} description={t("accessSub")}>
-            <Switch
-              tone="success"
-              checked={allowDownload}
-              onChange={setAllowDownload}
-              label={t("downloadPermission")}
-              description={t("downloadPermissionHint")}
-              onDescription={
-                <ul className="space-y-1">
-                  <li>&#10003; {t("canReadOnline")}</li>
-                  <li>&#10003; {t("canDownload")}</li>
-                </ul>
-              }
-              offDescription={
-                <ul className="space-y-1">
-                  <li>&#10003; {t("canReadOnline")}</li>
-                  <li>&#10007; {t("cannotDownload")}</li>
-                </ul>
-              }
-            />
-
-            {/* Only asked for when it applies — a restriction message on a
-                downloadable book has nowhere to appear. */}
-            {!allowDownload && (
-              <Field label={t("field.downloadReason")} hint={t("field.downloadReasonHint")}>
+              <Field label={t("field.summary")}>
                 {(p) => (
-                  <input
+                  <textarea
                     {...p}
-                    value={downloadReason}
-                    onChange={(e) => setDownloadReason(e.target.value)}
-                    maxLength={200}
-                    placeholder={t("field.downloadReasonPlaceholder")}
+                    ref={summaryInputRef}
+                    name="summary"
+                    rows={4}
+                    className={TEXTAREA_CLASS}
+                    placeholder={t("field.summaryPlaceholder")}
                   />
                 )}
               </Field>
-            )}
+
+              {/* TagInput names its own box, so its heading is not a <label>:
+                  one pointing at an id nothing renders is worse than none. */}
+              <div>
+                <span className={LABEL_CLASS}>{t("field.keywords")}</span>
+                <TagInput
+                  name="tags"
+                  placeholder={t("field.keywordsPlaceholder")}
+                  disabled={busy}
+                  placement="top"
+                />
+                <p className={HINT_CLASS}>{t("field.keywordsHint")}</p>
+              </div>
+            </div>
           </FormSection>
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-3 rounded-xl border border-danger-line bg-danger-soft px-4 py-3"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
-              <p className="text-sm text-danger-text">{error}</p>
+          <FormSection title={t("publication")} description={t("publicationSub")}>
+            <fieldset>
+              <legend className="sr-only">{t("visibility")}</legend>
+              {(["published", "pending_review"] as const).map((mode) => (
+                <label key={mode} className="af-choice">
+                  <input
+                    type="radio"
+                    name="publishMode"
+                    value={mode}
+                    checked={publishMode === mode}
+                    onChange={() => setPublishMode(mode)}
+                  />
+                  <span>
+                    <b>{mode === "published" ? t("publishNow") : t("submitReview")}</b>
+                    <small>{mode === "published" ? t("publishNowHint") : t("submitReviewHint")}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </FormSection>
+
+          {/* Asked here, next to the publication decision, because the person
+              attaching the PDF is the person who knows the answer. It is a
+              LIBRARY POLICY, enforced by /api/books/[slug]/download: the server
+              refuses the file, it is not a hidden button. */}
+          <FormSection title={t("access")} description={t("accessSub")}>
+            <div className="af-fields">
+              <Switch
+                tone="success"
+                checked={allowDownload}
+                onChange={setAllowDownload}
+                label={t("downloadPermission")}
+                description={t("downloadPermissionHint")}
+                offDescription={t("cannotDownload")}
+              />
+              {/* Only asked for when it applies — a restriction message on a
+                  downloadable book has nowhere to appear. */}
+              {!allowDownload && (
+                <Field label={t("field.downloadReason")} hint={t("field.downloadReasonHint")}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      value={downloadReason}
+                      onChange={(e) => setDownloadReason(e.target.value)}
+                      maxLength={200}
+                      placeholder={t("field.downloadReasonPlaceholder")}
+                    />
+                  )}
+                </Field>
+              )}
             </div>
-          )}
+          </FormSection>
+
+          {!wide && <div className="af-inline-aside">{aside}</div>}
         </div>
 
-        {/* ── Context aside ───────────────────────────────────────────── */}
-        <aside className="w-full min-w-0 space-y-4 xl:sticky xl:top-6">
-          <PreflightPanel report={preflight} />
-
-          <div className="overflow-hidden rounded-2xl border border-divider bg-bg-surface">
-            <div className="border-b border-divider bg-paper px-5 py-3.5">
-              <h3 className="text-sm font-semibold text-text-heading">{t("recentUploads")}</h3>
-              <p className="mt-0.5 text-xs text-text-muted">{t("recentUploadsSub")}</p>
-            </div>
-
-            {recentBooks.length > 0 ? (
-              <ul className="divide-y divide-divider">
-                {(recentBooks as RecentBook[]).map((book) => (
-                  <li key={book.id} className="flex items-start gap-3 px-5 py-3">
-                    <span
-                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-brand-soft"
-                      aria-hidden="true"
-                    >
-                      <Icon name="pdf" className="text-sm text-brand" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-text-heading" title={book.title}>
-                        {book.title}
-                      </p>
-                      <p className="mt-0.5 truncate text-xs text-text-muted">
-                        {book.authors?.name ?? t("noAuthor")}
-                        {book.book_files?.[0]?.file_size_kb
-                          ? ` · ${(book.book_files[0].file_size_kb / 1024).toFixed(1)} MB`
-                          : ""}
-                      </p>
-                      <Link
-                        href={`/admin/edit/${book.id}`}
-                        className="focus-field mt-1 inline-block rounded text-xs font-semibold text-brand transition-colors hover:text-brand-hover"
-                      >
-                        {t("editRecent")}
-                      </Link>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+        <StickyActionBar
+          status={
+            error ? (
+              /* In the bar, because Save is pressed from anywhere in the form. */
+              <span role="alert" className="font-bold text-danger-text">{error}</span>
+            ) : saveBlocked ? (
+              <span className="font-bold text-danger-text">{t("statusBlocked")}</span>
+            ) : overrideSatisfies ? (
+              <span className="font-bold text-warning-text">{t("statusOverride")}</span>
             ) : (
-              <p className="px-5 py-4 text-sm text-text-muted">{t("noBooks")}</p>
+              <span className="font-bold">
+                {publishMode === "published" ? t("statusWillPublish") : t("statusWillQueue")}
+              </span>
+            )
+          }
+        >
+          <Link href={EBOOKS_BASE_PATH} className={BTN_QUIET}>
+            {t("cancel")}
+          </Link>
+          <button type="submit" disabled={busy || saveBlocked} className={BTN_PRIMARY}>
+            {busy ? (
+              <ButtonBusy label={busyLabel} />
+            ) : (
+              <>
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                {submitLabel}
+              </>
             )}
-          </div>
-        </aside>
+          </button>
+        </StickyActionBar>
       </div>
 
-      <StickyActionBar
-        status={
-          saveBlocked ? (
-            <span className="font-semibold text-danger-text">{t("statusBlocked")}</span>
-          ) : overrideSatisfies ? (
-            <span className="font-semibold text-warning-text">{t("statusOverride")}</span>
-          ) : (
-            <span className="text-text-muted">
-              {publishMode === "published" ? t("statusWillPublish") : t("statusWillQueue")}
-            </span>
-          )
-        }
-      >
-        <Link href={EBOOKS_BASE_PATH} className={BTN_SECONDARY}>
-          {t("cancel")}
-        </Link>
-        <button type="submit" disabled={busy || saveBlocked} className={BTN_PRIMARY}>
-          {busy ? (
-            <ButtonBusy label={busyLabel} />
-          ) : (
-            <>
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              {submitLabel}
-            </>
-          )}
-        </button>
-      </StickyActionBar>
+      {wide && (
+        <aside className="af-aside" aria-label={tf("aside")}>
+          <div className="af-stick">{aside}</div>
+        </aside>
+      )}
     </form>
-  );
-}
-
-type RecentBook = {
-  id: string;
-  title: string;
-  slug: string;
-  authors?: { name: string | null } | null;
-  book_files?: { file_size_kb: number | null }[] | null;
-};
-
-/**
- * One publication choice, as a selectable card rather than a bare radio in a
- * row. The decision changes where the book goes and who sees it, and it was
- * previously two radios sharing a line with a parenthetical — the least
- * prominent control on a form whose most consequential choice it is.
- * The radio itself stays a real `<input type="radio">`, so the group keeps
- * native keyboard semantics.
- */
-function PublishChoice({
-  name,
-  value,
-  checked,
-  onSelect,
-  icon: Icon,
-  title,
-  description,
-}: {
-  name: string;
-  value: string;
-  checked: boolean;
-  onSelect: () => void;
-  icon: typeof Globe;
-  title: string;
-  description: string;
-}) {
-  return (
-    <label
-      className={`focus-shell flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 ${
-        checked
-          ? "border-brand bg-surface-brand-soft"
-          : "border-divider bg-bg-surface hover:border-border-strong hover:bg-paper/60"
-      }`}
-    >
-      <input
-        type="radio"
-        name={name}
-        value={value}
-        checked={checked}
-        onChange={onSelect}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ptec-brand)]"
-      />
-      <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-text-heading">
-          <Icon className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-          {title}
-        </span>
-        <span className="mt-0.5 block text-xs leading-5 text-text-muted">{description}</span>
-      </span>
-    </label>
   );
 }

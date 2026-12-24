@@ -1,0 +1,98 @@
+/* ══ E-book forms ════════════════════════════════════════════════════════
+   /admin/books/upload and /admin/edit/[id]: the files, the cover, the preview
+   beside the form and the list of a bulk import. Imported by those two pages;
+   fields, sections and the bar come from admin-form.css. */
+
+/* ── Single or bulk ─────────────────────────────────────────────────────── */
+.bkf-modes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 28px; margin-bottom: 24px; border-bottom: 1px solid var(--adm-line); }
+.bkf-modes > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; }
+.bkf-modes .adm-link { min-height: 48px; color: var(--adm-ink-2); font-size: 15px; }
+.bkf-modes .adm-link:hover { color: var(--adm-navy); }
+
+/* ── Files ──────────────────────────────────────────────────────────────── */
+.bkf-file { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.bkf-file > svg { flex: none; width: 24px; height: 24px; margin-top: 2px; color: var(--adm-navy); }
+.bkf-file > div { flex: 1 1 190px; min-width: 0; }
+.bkf-file > .bkf-file-acts { flex: none; margin-inline-start: auto; }
+.bkf-file-acts { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.bkf-pick { position: relative; cursor: pointer; }
+.bkf-pick[data-busy] { opacity: .5; pointer-events: none; }
+.af-file:focus-visible ~ * .bkf-pick, .af-file:focus-visible ~ .bkf-pick { outline: 2px solid var(--adm-navy); outline-offset: 3px; border-radius: 4px; }
+.bkf-ai { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; }
+.bkf-ai > div { flex: 1 1 240px; min-width: 0; }
+.bkf-ai > .bkf-ai-done.bkf-ai-done { flex-basis: 100%; }
+
+.bkf-cover-row { display: flex; gap: 18px; border-radius: 6px; }
+.bkf-cover-row[data-over] { outline: 2px dashed var(--adm-navy); outline-offset: 8px; }
+.bkf-cover { position: relative; flex: none; display: grid; place-items: center; width: 80px; height: 112px; overflow: hidden; border-radius: 3px; background: #EEF2FB; color: var(--adm-ink-3); font-size: 14px; line-height: 1.4; text-align: center; }
+.bkf-cover:has(img) { background: #fff; box-shadow: 0 6px 14px -4px rgba(11, 21, 48, .35), 0 0 0 1px rgba(11, 21, 48, .08); }
+
+/* ── Beside the form ────────────────────────────────────────────────────── */
+.bkf-preview { display: flex; gap: 18px; }
+.bkf-preview .bkf-cover { width: 110px; height: 153px; }
+.bkf-preview > div:last-child { min-width: 0; }
+.bkf-cat { color: #7A5B00; font-size: 15px; }
+.bkf-checks { display: grid; gap: 7px; color: var(--adm-ink-2); font-size: 16px; line-height: 1.5; }
+.bkf-checks li { display: flex; align-items: flex-start; gap: 11px; }
+.bkf-checks svg { flex: none; width: 15px; height: 15px; margin-top: 5px; }
+.bkf-checks [data-tone="pass"] svg { color: var(--adm-navy); }
+.bkf-checks [data-tone="warn"] svg { color: #7A3E0C; }
+.bkf-checks [data-tone="fail"] svg { color: var(--ptec-danger); }
+.bkf-checks [data-tone="pending"] svg { color: var(--adm-ink-3); }
+.bkf-recent li { display: flex; gap: 14px; padding-block: 12px; border-bottom: 1px solid var(--adm-line); }
+.bkf-recent li:last-child { border-bottom: 0; }
+.bkf-recent li > div { flex: 1; min-width: 0; }
+.bkf-snippet { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.bkf-snippet > :first-child { color: var(--ptec-success-text); font-size: 14px; }
+.bkf-snippet > :nth-child(2) { color: var(--adm-navy); font-size: 18px; line-height: 1.6; }
+.bkf-facts { display: grid; gap: 8px; font-size: 16px; }
+.bkf-facts li { display: flex; justify-content: space-between; gap: 16px; }
+.bkf-facts li > span:last-child:not(.adm-word) { color: var(--adm-ink-3); }
+.bkf-facts li > span:last-child { text-align: end; }
+
+/* ── A possible duplicate ───────────────────────────────────────────────── */
+.bkf-dup { display: flex; gap: 14px; padding-block: 12px; }
+.bkf-dup + .bkf-dup { border-top: 1px solid var(--adm-line); }
+.bkf-dup > div { flex: 1; min-width: 0; }
+
+/* ── Saved ──────────────────────────────────────────────────────────────── */
+.bkf-done { display: grid; justify-items: center; gap: 6px; max-width: 460px; margin: 0 auto; padding-block: 72px; text-align: center; font-size: 16px; }
+.bkf-done > svg { width: 44px; height: 44px; margin-bottom: 8px; color: var(--ptec-success); }
+
+/* ── Bulk import ────────────────────────────────────────────────────────── */
+.bkf-csv { overflow-x: auto; scrollbar-width: thin; }
+.bkf-csv table { border-collapse: collapse; font-size: 15px; white-space: nowrap; }
+.bkf-csv :is(th, td) { padding: 9px 22px 9px 0; border-bottom: 1px solid var(--adm-line); text-align: start; font-weight: 400; }
+.bkf-csv th { color: var(--adm-ink-3); }
+.bkf-picks { display: grid; gap: 16px; }
+.bkf-picks .af-drop { min-height: 120px; padding: 14px; }
+.bkf-picks .af-drop[data-ready] { border-style: solid; border-color: #C9D1DF; }
+.bkf-meter { width: 160px; height: 6px; overflow: hidden; border-radius: 3px; background: var(--adm-line); }
+.bkf-meter > i { display: block; height: 100%; background: var(--adm-navy); transform-origin: 0 50%; }
+.bkf-jobs { width: 100%; border-collapse: collapse; }
+.bkf-jobs :is(th, td) { padding: 14px 20px 14px 0; border-bottom: 1px solid var(--adm-line); text-align: start; vertical-align: top; font-size: 15px; font-weight: 400; }
+.bkf-jobs th { padding-block: 9px; color: var(--adm-ink-3); white-space: nowrap; }
+.bkf-jobs :is(th, td):last-child { padding-right: 0; }
+.bkf-job { display: flex; gap: 14px; min-width: 0; }
+.bkf-job > div { min-width: 0; }
+.bkf-job .bkf-cover { width: 44px; height: 62px; font-size: 12px; }
+.bkf-name { overflow-wrap: anywhere; }
+
+@media (min-width: 768px) {
+  .bkf-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .bkf-ai .adm-link { min-height: 44px; }
+  /* Each row of the import becomes a block: the book, its files, its state. */
+  .bkf-jobs, .bkf-jobs tbody, .bkf-jobs tr, .bkf-jobs td { display: block; }
+  .bkf-jobs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bkf-jobs tr { padding-block: 14px; border-bottom: 1px solid var(--adm-line); }
+  .bkf-jobs td { padding: 0; border: 0; }
+  .bkf-jobs td + td { margin-top: 5px; padding-left: 58px; }
+  .bkf-jobs td.bkf-num { display: none; }
+  .bkf-jobs td.bkf-num + td { margin-top: 0; padding-left: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bkf-meter > i { transition: width .5s var(--adm-ease); }
+}
+.bkf-wrap { white-space: normal; }

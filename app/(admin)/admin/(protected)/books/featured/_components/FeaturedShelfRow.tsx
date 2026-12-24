@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, ArrowDown, ArrowUp, GripVertical, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
 
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import { bookDate } from "@/components/admin/ebooks/dates";
 import EbookCover from "@/components/admin/ebooks/EbookCover";
-import { featuredRowWarning, positionLabel } from "@/lib/books/featured";
+import { featuredRowWarning } from "@/lib/books/featured";
 import type { FeaturedBookRow } from "@/app/actions/featured-books";
 
 /**
@@ -53,10 +55,7 @@ export default function FeaturedShelfRow({
   const locale = useLocale();
   const warning = featuredRowWarning(book);
 
-  const featuredOn = new Date(book.featuredAt).toLocaleDateString(
-    locale === "km" ? "km-KH" : "en-US",
-    { year: "numeric", month: "short", day: "numeric" },
-  );
+  const date = bookDate(book.featuredAt, locale) ?? "–";
 
   return (
     <li
@@ -70,91 +69,72 @@ export default function FeaturedShelfRow({
         e.preventDefault();
         onDrop(book.id);
       }}
-      className={`flex items-start gap-3 rounded-xl border bg-bg-surface p-3 shadow-sm transition-colors ${
-        isDragging ? "border-brand bg-surface-brand-soft" : "border-divider"
-      } ${isBusy ? "opacity-50" : ""}`}
+      data-dragging={isDragging || undefined}
+      aria-busy={isBusy || undefined}
     >
       {canCurate && (
-        <span className="mt-3 hidden shrink-0 cursor-grab text-text-muted/60 sm:block" aria-hidden="true">
-          <GripVertical className="h-4 w-4" />
+        <span className="ebk-grip" aria-hidden="true">
+          <GripVertical />
         </span>
       )}
+      <span className="ebk-place">{numberFormat(locale).format(index + 1)}</span>
+      <EbookCover coverUrl={book.coverUrl} title={book.title} size="large" />
 
-      {/* The position is the product, so it is rendered as text rather than
-          implied by row order alone — it is what a librarian reads back to a
-          colleague on the phone. */}
-      <span className="mt-2 w-7 shrink-0 text-center text-sm font-bold tabular-nums text-text-muted">
-        {positionLabel(index)}
-      </span>
+      <div className="ebk-order-text">
+        {canCurate ? (
+          <Link href={`/admin/edit/${book.id}`} className="adm-title ebk-title" dir="auto">
+            {book.title}
+          </Link>
+        ) : (
+          <div className="adm-title" dir="auto">
+            {book.title}
+          </div>
+        )}
+        <div className="ebk-soft">{[book.author ?? t("noAuthor"), book.category].filter(Boolean).join(" · ")}</div>
+        {warning && <div className="ebk-issues">{t(`warning.${warning}`)}</div>}
+      </div>
 
-      <EbookCover coverUrl={book.coverUrl} title={book.title} className="h-14 w-10 shrink-0" />
-
-      <div className="min-w-0 flex-1">
-        <Link
-          href={`/admin/edit/${book.id}`}
-          className="line-clamp-1 text-sm font-semibold text-text-heading transition-colors hover:text-brand"
-        >
-          {book.title}
-        </Link>
-        <p className="truncate text-xs text-text-muted">
-          {book.author ?? t("noAuthor")}
-          {book.category ? ` · ${book.category}` : ""}
-        </p>
-
-        {/* Three facts, three badges — never one merged status. */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-full bg-surface-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
-            <Sparkles className="h-3 w-3" aria-hidden="true" /> {t("badge")}
-          </span>
-          {book.verifiedAt && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-text">
-              <ShieldCheck className="h-3 w-3" aria-hidden="true" /> {t("verified")}
-            </span>
-          )}
-          {warning && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning-text">
-              <AlertTriangle className="h-3 w-3" aria-hidden="true" /> {t(`warning.${warning}`)}
-            </span>
-          )}
-        </div>
-
-        <p className="mt-1.5 text-[11px] text-text-muted">
-          {book.featuredBy
-            ? t("provenance", { name: book.featuredBy.name, date: featuredOn })
-            : t("provenanceUnknown", { date: featuredOn })}
-        </p>
+      <div className="adm-meta ebk-order-by">
+        {book.featuredBy ? (
+          <>
+            <span>{t("featuredBy", { name: book.featuredBy.name })}</span> <span>{date}</span>
+          </>
+        ) : (
+          t("provenanceUnknown", { date })
+        )}
       </div>
 
       {canCurate && (
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ebk-actions">
           <button
             type="button"
-            id={`feature-move-up-${book.id}`}
+            id={`feature-up-${book.id}`}
+            className="adm-act"
             onClick={() => onMove(book.id, -1)}
             disabled={index === 0 || saving}
             aria-label={t("moveUpFor", { title: book.title })}
-            className="focus-field flex h-8 w-8 items-center justify-center rounded-md border border-divider text-text-muted transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
           >
-            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+            <ArrowUp aria-hidden="true" />
           </button>
           <button
             type="button"
+            id={`feature-down-${book.id}`}
+            className="adm-act"
             onClick={() => onMove(book.id, 1)}
             disabled={index === total - 1 || saving}
             aria-label={t("moveDownFor", { title: book.title })}
-            className="focus-field flex h-8 w-8 items-center justify-center rounded-md border border-divider text-text-muted transition-colors hover:border-brand/40 hover:text-brand disabled:opacity-40"
           >
-            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            <ArrowDown aria-hidden="true" />
           </button>
           <button
             type="button"
+            className="adm-act adm-act--danger"
             onClick={() => onRemove(book)}
             disabled={saving}
-            className="focus-field inline-flex h-8 items-center gap-1.5 rounded-md border border-divider px-2.5 text-xs font-semibold text-text-muted transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-40"
+            aria-label={t("removeFor", { title: book.title })}
+            title={t("remove")}
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("remove")}</span>
-            <span className="sr-only sm:hidden">{t("removeFor", { title: book.title })}</span>
+            <X aria-hidden="true" />
           </button>
         </div>
       )}

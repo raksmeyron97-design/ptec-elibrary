@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, ExternalLink, Sparkles, Star } from "lucide-react";
+import { Eye, Plus, Star } from "lucide-react";
 
 import { ConfirmDialog, EmptyState, useToast } from "@/components/admin/kit";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
+import EbookCover from "@/components/admin/ebooks/EbookCover";
+import { useLastTarget, useReturnFocus } from "@/components/admin/ebooks/useReturnFocus";
 import FeaturedShelfRow from "./FeaturedShelfRow";
 import {
   reorderFeaturedBooks,
@@ -57,7 +59,9 @@ export default function FeaturedBooksClient({ rows }: { rows: FeaturedBookRow[] 
   const [dragId, setDragId] = useState<string | null>(null);
   const [unfeatureTarget, setUnfeatureTarget] = useState<FeaturedBookRow | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const focusAfterMove = useRef<string | null>(null);
+  const focusAfterMove = useRef<{ id: string; delta: -1 | 1 } | null>(null);
+  const shownTarget = useLastTarget(unfeatureTarget);
+  useReturnFocus(unfeatureTarget !== null);
 
   // The server is the source of truth for the shelf. A refresh (our own after
   // a save, or somebody else's change arriving on a navigation) replaces the
@@ -77,10 +81,13 @@ export default function FeaturedBooksClient({ rows }: { rows: FeaturedBookRow[] 
   // Focus has to follow the row, or a keyboard user presses "Move up" and the
   // button under their finger now belongs to a different book.
   useEffect(() => {
-    const id = focusAfterMove.current;
-    if (!id) return;
+    const moved = focusAfterMove.current;
+    if (!moved) return;
     focusAfterMove.current = null;
-    document.getElementById(`feature-move-up-${id}`)?.focus();
+    // The same button, or its neighbour when the row reached an end.
+    const button = (way: string) => document.querySelector<HTMLButtonElement>(`#feature-${way}-${moved.id}:not(:disabled)`);
+    const [same, other] = moved.delta < 0 ? ["up", "down"] : ["down", "up"];
+    (button(same) ?? button(other))?.focus();
   }, [order]);
 
   const dirty = !sameOrder(order, serverOrder);
@@ -97,7 +104,7 @@ export default function FeaturedBooksClient({ rows }: { rows: FeaturedBookRow[] 
     const from = order.indexOf(id);
     const to = from + delta;
     if (from < 0 || to < 0 || to >= order.length) return;
-    focusAfterMove.current = id;
+    focusAfterMove.current = { id, delta };
     setOrder((prev) => moveItem(prev, from, to));
     setAnnouncement(
       t("announce.moved", {
@@ -158,16 +165,13 @@ export default function FeaturedBooksClient({ rows }: { rows: FeaturedBookRow[] 
   if (rows.length === 0) {
     return (
       <EmptyState
-        icon={<Sparkles className="h-6 w-6" />}
+        icon={<Star />}
         title={t("empty.title")}
         description={t("empty.description")}
         action={
           canCurate ? (
-            <Link
-              href={ebooksFilterUrl({ status: "published", verification: "verified" })}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand px-3.5 text-sm font-semibold text-brand-contrast transition-colors hover:bg-brand-hover"
-            >
-              <Star className="h-4 w-4" aria-hidden="true" />
+            <Link href={ebooksFilterUrl({ status: "published", verification: "verified" })} className="adm-btn adm-btn--main">
+              <Plus aria-hidden="true" />
               {t("empty.action")}
             </Link>
           ) : undefined
@@ -176,90 +180,77 @@ export default function FeaturedBooksClient({ rows }: { rows: FeaturedBookRow[] 
     );
   }
 
-  return (
-    <div className="space-y-4">
-      {/* Where these books actually appear. A curation tool that does not say
-          what it merchandises makes the librarian guess. */}
-      <p className="flex items-start gap-2 rounded-xl border border-divider bg-paper px-3.5 py-2.5 text-[13px] leading-relaxed text-text-body">
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
-        <span>
-          {t("placement", { count: rows.length })}{" "}
-          <Link href="/books" target="_blank" className="font-semibold text-brand hover:underline">
-            {t("viewPublic")}
-            <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" />
-          </Link>
-        </span>
-      </p>
+  const shelf = order.flatMap((id) => byId.get(id) ?? []);
 
-      {/* Stated, never silent. There is no cap on how many books may be
-          featured, but /books renders a bounded number of them — a librarian
-          who curates past it must be told, not left wondering why position 31
-          never appears. */}
+  return (
+    <>
+      <div className="ebk-line">
+        <p>{t("placement", { count: rows.length })}</p>
+        <Link href="/books" target="_blank" className="adm-link">
+          <Eye aria-hidden="true" />
+          {t("viewPublic")}
+        </Link>
+      </div>
+
+      {/* Any number of books may be featured, but /books shows a limited
+          number of them, and the librarian has to know which. */}
       {rows.length > PUBLIC_FEATURED_RENDER_LIMIT && (
-        <p className="flex items-start gap-2 rounded-xl border border-warning-line bg-warning-soft px-3.5 py-2.5 text-[13px] leading-relaxed text-warning-text">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t("overRenderLimit", { shown: PUBLIC_FEATURED_RENDER_LIMIT, total: rows.length })}</span>
-        </p>
+        <p className="ebk-line ebk-warn">{t("overRenderLimit", { shown: PUBLIC_FEATURED_RENDER_LIMIT, total: rows.length })}</p>
       )}
 
-      <ol className="space-y-2">
-        {order.map((id, index) => {
-          const book = byId.get(id);
-          if (!book) return null;
-          return (
-            <FeaturedShelfRow
-              key={book.id}
-              book={book}
-              index={index}
-              total={order.length}
-              canCurate={canCurate}
-              saving={saving}
-              isBusy={busyId === book.id}
-              isDragging={dragId === book.id}
-              onMove={move}
-              onDragStart={setDragId}
-              onDragEnd={() => setDragId(null)}
-              onDrop={dropOn}
-              onRemove={setUnfeatureTarget}
-            />
-          );
-        })}
+      <section aria-labelledby="ebk-shelf-title" className="ebk-readers">
+        <h2 id="ebk-shelf-title">{t("asReaders")}</h2>
+        <ol className="ebk-shelf" tabIndex={0} aria-labelledby="ebk-shelf-title">
+          {shelf.slice(0, PUBLIC_FEATURED_RENDER_LIMIT).map((book, index) => (
+            <li key={book.id}>
+              <EbookCover coverUrl={book.coverUrl} title={book.title} size="shelf" />
+              <span aria-hidden="true">{index + 1}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <ol className="ebk-order">
+        {shelf.map((book, index) => (
+          <FeaturedShelfRow
+            key={book.id}
+            book={book}
+            index={index}
+            total={shelf.length}
+            canCurate={canCurate}
+            saving={saving}
+            isBusy={busyId === book.id}
+            isDragging={dragId === book.id}
+            onMove={move}
+            onDragStart={setDragId}
+            onDragEnd={() => setDragId(null)}
+            onDrop={dropOn}
+            onRemove={setUnfeatureTarget}
+          />
+        ))}
       </ol>
 
-      {/* Announced, never only shown: a reorder done from the keyboard has no
-          visual anchor for a screen-reader user. */}
+      {/* A move made from the keyboard has nothing to see on a screen reader. */}
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
 
       {canCurate && dirty && (
-        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-brand-line bg-surface-brand-soft px-4 py-3 shadow-lg">
-          <p className="text-[13px] font-medium text-text-body">{t("unsaved")}</p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setOrder(serverOrder)}
-              disabled={saving}
-              className="focus-field inline-flex h-9 items-center rounded-lg border border-divider bg-bg-surface px-3.5 text-sm font-semibold text-text-body transition-colors hover:bg-paper disabled:opacity-50"
-            >
-              {t("discard")}
-            </button>
-            <button
-              type="button"
-              onClick={saveOrder}
-              disabled={saving}
-              className="focus-field inline-flex h-9 items-center rounded-lg bg-brand px-3.5 text-sm font-semibold text-brand-contrast transition-colors hover:bg-brand-hover disabled:opacity-50"
-            >
-              {saving ? t("saving") : t("saveOrder")}
-            </button>
-          </div>
+        <div className="adm-bar ebk-save">
+          <p role="status">{t("unsaved")}</p>
+          <button type="button" className="adm-btn" onClick={() => setOrder(serverOrder)} disabled={saving}>
+            {t("discard")}
+          </button>
+          <button type="button" className="adm-btn adm-btn--main" onClick={saveOrder} disabled={saving}>
+            {saving ? t("saving") : t("saveOrder")}
+          </button>
         </div>
       )}
 
       <ConfirmDialog
         open={unfeatureTarget !== null}
         title={t("removeDialog.title")}
-        description={t("removeDialog.description", { title: unfeatureTarget?.title ?? "" })}
+        description={t("removeDialog.description", { title: shownTarget?.title ?? "" })}
         hint={t("removeDialog.hint")}
         tone="brand"
         confirmLabel={t("removeDialog.confirm")}
@@ -268,6 +259,6 @@ export default function FeaturedBooksClient({ rows }: { rows: FeaturedBookRow[] 
         onCancel={() => setUnfeatureTarget(null)}
         onConfirm={confirmUnfeature}
       />
-    </div>
+    </>
   );
 }

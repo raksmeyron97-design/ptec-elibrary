@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { CheckCheck } from "lucide-react";
 import { ConfirmDialog, useToast } from "@/components/admin/kit";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
 import { ignoreResolvedElsewhere } from "@/app/actions/retired-urls";
@@ -40,8 +41,9 @@ export default function IgnoreResolvedButton({ count }: { count: number }) {
         type="button"
         onClick={() => setOpen(true)}
         disabled={pending}
-        className="focus-field inline-flex items-center rounded-lg border border-divider bg-bg-surface px-3 py-1.5 text-sm font-semibold text-text-body transition hover:bg-paper disabled:opacity-50"
+        className="adm-link"
       >
+        <CheckCheck aria-hidden="true" />
         {t("actions.ignoreResolved")}
       </button>
       <ConfirmDialog

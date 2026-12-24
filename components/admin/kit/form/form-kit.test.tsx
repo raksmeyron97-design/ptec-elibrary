@@ -10,7 +10,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
+import { NextIntlClientProvider } from "next-intl";
 
+import messages from "@/messages/en.json";
 import Field from "./Field";
 import SlugField from "./SlugField";
 import FormShell from "./FormShell";
@@ -245,10 +247,12 @@ describe("<FormShell action>", () => {
   it("hands the action what was typed, and keeps it there once the action settles", async () => {
     const seen: string[] = [];
     render(
-      <FormShell backHref="/admin" backLabel="Back" title="Add" action={async (fd) => { seen.push(String(fd.get("title"))); }}>
-        <input name="title" aria-label="title" defaultValue="" />
-        <button type="submit">Save</button>
-      </FormShell>,
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <FormShell backHref="/admin" backLabel="Back" title="Add" action={async (fd) => { seen.push(String(fd.get("title"))); }}>
+          <input name="title" aria-label="title" defaultValue="" />
+          <button type="submit">Save</button>
+        </FormShell>
+      </NextIntlClientProvider>,
     );
     fireEvent.change(screen.getByLabelText("title"), { target: { value: "Typed by a librarian" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

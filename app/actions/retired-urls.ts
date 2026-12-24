@@ -319,7 +319,7 @@ export async function addUrlRedirect(input: { from: string; to: string }): Promi
   }
 }
 
-export type RedirectTargetOption = { path: string; title: string; kind: "book" | "thesis" | "subject" };
+export type RedirectTargetOption = { path: string; title: string; kind: "book" | "thesis" | "subject"; coverUrl?: string | null };
 
 /** `%` and `_` are ilike wildcards; a reader's words must match literally. */
 function likeLiteral(q: string): string {
@@ -337,13 +337,13 @@ export async function searchRedirectTargets(query: string): Promise<RedirectTarg
     if (q.length < 2) return [];
     const pattern = `%${likeLiteral(q)}%`;
     const [books, theses, subjects] = await Promise.all([
-      supabase.from("books").select("slug, title").eq("is_published", true).ilike("title", pattern).order("title").limit(8),
-      supabase.from("research_reports").select("slug, title").eq("is_published", true).ilike("title", pattern).order("title").limit(5),
+      supabase.from("books").select("slug, title, cover_url").eq("is_published", true).ilike("title", pattern).order("title").limit(8),
+      supabase.from("research_reports").select("slug, title, cover_url").eq("is_published", true).ilike("title", pattern).order("title").limit(5),
       supabase.from("categories").select("slug, name").ilike("name", pattern).order("name").limit(4),
     ]);
     const out: RedirectTargetOption[] = [];
-    for (const r of books.data ?? []) if (r.slug) out.push({ path: `/books/${r.slug}`, title: r.title ?? r.slug, kind: "book" });
-    for (const r of theses.data ?? []) if (r.slug) out.push({ path: `/theses/${r.slug}`, title: r.title ?? r.slug, kind: "thesis" });
+    for (const r of books.data ?? []) if (r.slug) out.push({ path: `/books/${r.slug}`, title: r.title ?? r.slug, kind: "book", coverUrl: r.cover_url });
+    for (const r of theses.data ?? []) if (r.slug) out.push({ path: `/theses/${r.slug}`, title: r.title ?? r.slug, kind: "thesis", coverUrl: r.cover_url });
     for (const r of subjects.data ?? []) if (r.slug) out.push({ path: `/subjects/${r.slug}`, title: r.name ?? r.slug, kind: "subject" });
     return out;
   } catch {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, ChevronDown, Loader2, UserPlus, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Loader2, UserPlus } from "lucide-react";
 import { searchBookAuthors } from "@/app/actions/book-duplicates";
 import type { AuthorSuggestion } from "@/lib/books/duplicate-detection/service";
 import { INPUT_CLASS } from "@/components/admin/kit/form";
@@ -238,7 +238,7 @@ export default function AuthorPicker({
             if (!value.id && value.name.trim().length >= MIN_QUERY) setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          className={`${INPUT_CLASS} pe-9 ${selected ? "border-success-line" : ""}`}
+          className={`${INPUT_CLASS} pe-9`}
         />
 
         <span className="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3">
@@ -258,10 +258,9 @@ export default function AuthorPicker({
       {/* One live region for the whole control: what was selected, or why the
           list is empty. Screen readers get the state change without the option
           list being announced on every keystroke. */}
-      <p id={statusId} role="status" className="mt-1.5 text-xs">
+      <p id={statusId} role="status" className="af-hint">
         {selected ? (
-          <span className="inline-flex items-center gap-1 font-medium text-success-text">
-            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="inline-flex flex-wrap items-center gap-x-3">
             {t("selected")}
             <button
               type="button"
@@ -270,9 +269,8 @@ export default function AuthorPicker({
                 inputRef.current?.focus();
               }}
               disabled={disabled}
-              className="focus-field ms-1 inline-flex items-center gap-0.5 rounded text-text-muted transition-colors hover:text-danger-text disabled:opacity-50"
+              className="focus-field rounded text-brand hover:underline disabled:opacity-50"
             >
-              <X className="h-3 w-3" aria-hidden="true" />
               {t("clear")}
             </button>
           </span>
@@ -288,7 +286,7 @@ export default function AuthorPicker({
           id={listId}
           role="listbox"
           aria-label={t("suggestions")}
-          className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-divider bg-bg-surface py-1 shadow-lg"
+          className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-divider bg-bg-surface py-1 shadow-xl"
         >
           {visible.map((suggestion, index) => (
             <li
@@ -304,15 +302,15 @@ export default function AuthorPicker({
               }`}
             >
               <span className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate text-sm font-medium text-text-heading">
+                <span className="min-w-0 text-[16px] text-text-heading">
                   {suggestion.name}
                 </span>
-                <span className="shrink-0 text-xs tabular-nums text-text-muted">
+                <span className="shrink-0 text-sm tabular-nums text-text-muted">
                   {t("bookCount", { count: suggestion.bookCount })}
                 </span>
               </span>
               {suggestion.matchKind === "fuzzy" && (
-                <span className="mt-0.5 block text-xs text-text-muted">{t("fuzzyNote")}</span>
+                <span className="block text-sm text-text-muted">{t("fuzzyNote")}</span>
               )}
             </li>
           ))}
@@ -329,7 +327,7 @@ export default function AuthorPicker({
                 activeIndex === visible.length ? "bg-surface-brand-soft" : ""
               }`}
             >
-              <span className="flex items-center gap-2 text-sm font-semibold text-brand">
+              <span className="flex items-center gap-2 text-[16px] text-brand">
                 <UserPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {t("createNew", { name: typed })}
               </span>
