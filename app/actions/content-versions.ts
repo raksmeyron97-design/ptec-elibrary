@@ -47,6 +47,11 @@ const RESTORE_EXCLUDED = new Set([
   "has_file",
   "has_supplementary",
   "has_pdf",
+  // Who a book is for (0187). An old snapshot says `public`, so writing it
+  // back would open a members-only book as a side effect of undoing a typo;
+  // and restricting one means moving its file first, which only updateBook()
+  // does. The audience changes on the edit page and nowhere else.
+  "audience_scope",
 ]);
 
 function assertTable(table: string): asserts table is VersionedTable {

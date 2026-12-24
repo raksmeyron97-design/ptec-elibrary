@@ -149,7 +149,7 @@ describe("the restricted set (Phase 5)", () => {
     const src = stripComments(read("lib/books/restricted.ts"));
     const cached = src.slice(src.indexOf("const loadRestrictedBookIds = unstable_cache("));
     expect(cached).toContain("readRestrictedIds(");
-    expect(src).toMatch(/tags: \["books"\]/);
+    expect(src).toMatch(/tags: \["books", BOOK_ACCESS_TAG\]/);
     // The old single-predicate read must not come back on its own.
     expect(cached.slice(0, cached.indexOf("]"))).not.toMatch(/\.eq\("file_access", "catalogue_only"\)/);
   });

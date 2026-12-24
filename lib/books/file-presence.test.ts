@@ -338,6 +338,11 @@ const SERVICE_ROLE_READERS: Record<string, { why: string; client: "service" } | 
     why: "BOOK_SELECT, a select string; every importer reads with the service role",
     callers: ["lib/ai/citation-source.ts", "lib/home-data.ts"],
   },
+  "lib/books/protected-file.ts": {
+    client: "injected",
+    why: "moves the file between public and protected storage and rewrites its address (Q-C)",
+    callers: ["app/(admin)/admin/(protected)/books/actions.ts", "app/actions/ebooks.ts"],
+  },
   "lib/indexing/reconcile.ts": {
     client: "injected",
     why: "the indexer must hold real addresses to extract text",

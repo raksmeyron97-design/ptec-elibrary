@@ -54,7 +54,7 @@ config();
 import { createClient } from "@supabase/supabase-js";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { isZimaUrl } from "../lib/zima";
+import { isZimaUrl, storageReadUrl } from "../lib/zima";
 import {
   decideProbe,
   shouldFallBackToRangedGet,
@@ -163,7 +163,9 @@ async function probeOnce(url: string, presigned: boolean): Promise<ProbeResult> 
 
 async function checkUrl(rawUrl: string): Promise<ProbeVerdict> {
   const isFullUrl = rawUrl.startsWith("http://") || rawUrl.startsWith("https://");
-  const url = isFullUrl ? rawUrl : await presignLegacyKey(rawUrl);
+  // A protected file is refused at its own address for everyone; probe where
+  // the app reads it. An address the allow-list does not know is probed as is.
+  const url = isFullUrl ? (storageReadUrl(rawUrl)?.href ?? rawUrl) : await presignLegacyKey(rawUrl);
 
   if (!url) {
     // Bare key but no R2 credentials configured to presign it — can't check, don't guess.

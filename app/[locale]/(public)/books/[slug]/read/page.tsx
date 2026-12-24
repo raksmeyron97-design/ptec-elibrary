@@ -7,6 +7,7 @@ import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 import { getMembershipViewer } from "@/lib/institutional/membership-server";
 import { isMissingColumn } from "@/lib/db/missing-column";
 import { unstable_cache } from "next/cache";
+import { BOOK_ACCESS_TAG } from "@/lib/books/access-tag";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { mapRowToBook } from "@/lib/books";
@@ -86,7 +87,7 @@ const getReadableBook = unstable_cache(
   },
   // v2: audience_scope (0187). An older entry lacks it and would read public.
   ["book-read-v2"],
-  { revalidate: 3600, tags: ["books"] },
+  { revalidate: 3600, tags: ["books", BOOK_ACCESS_TAG] },
 );
 
 

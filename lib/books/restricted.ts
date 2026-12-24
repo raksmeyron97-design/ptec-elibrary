@@ -46,6 +46,7 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
+import { BOOK_ACCESS_TAG } from "@/lib/books/access-tag";
 import { createServiceClient } from "@/lib/supabase/server";
 
 export type RestrictedBooks =
@@ -121,7 +122,7 @@ const loadRestrictedBookIds = unstable_cache(
   // The `books` tag is fired by revalidateBook() on every save, so a
   // librarian's change takes effect on the next request rather than at the
   // end of a timer. The hour is only a backstop.
-  { revalidate: 3600, tags: ["books"] },
+  { revalidate: 3600, tags: ["books", BOOK_ACCESS_TAG] },
 );
 
 export async function getRestrictedBookIds(): Promise<RestrictedBooks> {

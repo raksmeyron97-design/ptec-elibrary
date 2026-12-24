@@ -585,6 +585,25 @@ export async function zimaDelete(fileUrl: string): Promise<void> {
 }
 
 /**
+ * The URL to actually READ for a stored file address, or null when the
+ * address is not allow-listed.
+ *
+ * It is the address itself, except for a protected file (members-only books,
+ * lib/storage/protected-key.ts): the storage server refuses `/files/protected/*`
+ * to everyone, key or not, and serves those bytes only from
+ * `/api/protected-files/*`. The stored address stays the file's name; only the
+ * request goes elsewhere. The origin is always ZIMA_API_URL's.
+ */
+export function storageReadUrl(fileUrl: string): URL | null {
+  const target = toAllowedStorageUrl(fileUrl);
+  if (!target || !zimaBaseHosts().includes(target.hostname.toLowerCase())) return target;
+  const protectedPath = target.pathname.match(/^\/files\/protected\/(.+)$/)?.[1];
+  if (!protectedPath) return target;
+  const safe = safeZimaObjectPath(protectedPath);
+  return safe ? zimaApiEndpoint(process.env.ZIMA_API_URL ?? "", "/api/protected-files", safe) : null;
+}
+
+/**
  * Fetch a file from Zima CDN (or any HTTPS URL), forwarding an optional Range header.
  * Returns the raw fetch Response so the caller can stream it.
  */
@@ -593,7 +612,7 @@ export async function zimaFetch(fileUrl: string, rangeHeader?: string | null): P
   // arbitrary string. Never let the server fetch a non-storage host (internal
   // services, cloud metadata, localhost). Callers treat a non-ok Response as
   // "file unavailable" and return 404, so a blocked URL degrades cleanly.
-  const target = toAllowedStorageUrl(fileUrl);
+  const target = storageReadUrl(fileUrl);
   if (!target) {
     console.warn(`[zima] refused to proxy non-allowlisted URL host`);
     return new Response("Blocked", { status: 502 });

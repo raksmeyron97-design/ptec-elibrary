@@ -12,7 +12,8 @@ file describes what is live in the code and how it decides.
 | 3 | Admin decisions (`memberships` permission resource) | shipped |
 | 4 | Book audience (`books.audience_scope`, 0187) enforced in reader, file and download routes | shipped |
 | 5 | Search and AI exclusion of member-only text | shipped (with 4) |
-| **6** | **Offline copies follow the book's current rules; rollout runbook** | **this document** |
+| 6 | Offline copies follow the book's current rules; rollout runbook | shipped |
+| **Q-C** | **Protected storage: a members-only book's file needs a key** | **this document; needs the storage server release first** |
 
 Everything is behind `INSTITUTIONAL_ACCESS=on` — **off unless set, in every
 environment** (`lib/institutional/flag.ts`).
@@ -262,12 +263,67 @@ rather than saving the rest, and audits each change as
 `book.audience_changed` (from, to). The form posts the audience only when it
 was changed.
 
-**No book is to be set to a members-only audience in production until
-protected storage for its file is confirmed (owner decision Q-C).** The form
-says so. A copy a reader saved to their device while the book was public is
+**A members-only book's file is kept in protected storage (owner decision Q-C,
+next section).** The save moves it there and refuses the audience if it cannot.
+A copy a reader saved to their device while the book was public is
 removed by the app the next time that device opens its offline library or
 offline reader online (Phase 6, below) — bytes already on a device can still
 be copied out of browser storage by anyone who looks; this is not DRM.
+
+## Protected storage (Q-C) — the file, not only the page
+
+Everything under the storage server's `/files` is public. The app's routes
+refuse a non-member, but before this the file itself opened for anyone who had
+its address. The storage server now has one category that is not public:
+
+| Address | Answer |
+|---|---|
+| `/files/books/…` | the file, to anyone (as before) |
+| `/files/protected/books/…` | refused for everyone, even with a valid key |
+| `/api/protected-files/books/…` | the file, only with the library's key; `no-store` |
+
+`/files/protected` refuses keyed requests too because Cloudflare may cache
+`/files/*`: a copy cached from the library's own read could be served to
+anyone. An address that never returns the bytes leaves nothing to cache.
+
+- **The stored address stays `/files/protected/…`.** `storageReadUrl()`
+  (`lib/zima.ts`) is the one place that sends the request to the keyed route,
+  and `zimaFetch()` uses it, so every reader of stored files goes through
+  `zimaFetch()`, the indexer and the OCR scripts included.
+- **Restricting** (`updateBook()`, `lib/books/protected-file.ts`): the file
+  moves first, then the audience is saved. If the move fails, the audience is
+  refused and the book stays as it was. A file outside PTEC storage (an old R2
+  or Drive link), or one another book also uses, is refused with the reason.
+- **Lifting**: the audience is saved first, then the file moves back. If that
+  move fails the book is open and still readable through the app; the audit row
+  says `fileLeftInProtectedStorage`.
+- **Replacing the PDF** of a members-only book protects the new file before any
+  row names it.
+- **An interrupted save** is finished by saving again: a file missing at its old
+  place is looked for at its new one. If a librarian sees "did not confirm the
+  move", that is what to do.
+- **Restoring an old version** of a book no longer writes the audience. Before,
+  it could have reopened a members-only book.
+- **The file manager** refuses to move or copy a file into or out of
+  `protected/`.
+- **Changes apply to the next request.** The records that decide access carry
+  their own cache tag (`lib/books/access-tag.ts`), expired at once; the
+  `books` tag serves the old entry one more time.
+- **Covers stay public**, as the catalogue record does.
+
+**The old address can work for up to a day.** Moving a file does not empty
+Cloudflare's cache, so someone who already had the old link may still get the
+cached copy until the edge TTL ends (1 day by default). To close it at once:
+Cloudflare → Caching → Purge → Custom purge → the old address, which the
+storage server's `file-moved` audit event records as `fromKey`.
+
+**Do not roll the storage server back** to a version without this category while
+any book is members-only: the old version would serve `protected/` to anyone.
+Set those books back to Everyone first.
+
+Pinned by `lib/books/protected-file.test.ts`,
+`lib/books/protected-file-boundary.test.ts`, `lib/storage/protected-key.test.ts`
+and `lib/zima.test.ts`; the storage half by its own `test/protectedFiles.test.js`.
 
 ## Phase 6 — a saved copy follows the book's current rules
 
@@ -329,7 +385,7 @@ Turning the switch off hides the panel and the route again; rows stay.
 
 Phases 4 + 5: migration 0187 is applied with the release. Every book reads
 `public`, so nothing changes until a librarian chooses an audience — which
-waits on Q-C (above). To verify on the box with a TEST book only: set its
+needs protected storage deployed (Q-C, above). To verify on the box with a TEST book only: set its
 audience to PTEC members, then read it as an approved member (reader, no
 Download), as a signed-in non-member (notice), signed out (sign-in notice),
 and confirm `/api/books/<id>/download` answers 403 for both; set it back to
@@ -347,11 +403,11 @@ Do these in order. Each step can be stopped at, and each has its own way back.
 | 1 | Deploy with the switch off | `/api/me/institutional-membership` answers 404; every book page unchanged | — |
 | 2 | Set `INSTITUTIONAL_ACCESS=on`, restart | Dashboard panel shows for a `@ptec.edu.kh` Google sign-in; a Gmail sign-in is told why not | Unset, restart. Rows stay |
 | 3 | Approve one real request (a second librarian) | Reader's dashboard reads "active"; approving your own request is refused | Suspend the membership |
-| 4 | **Q-C: protected storage confirmed for the test book's file** | The file's storage address, fetched with no API key, is refused; the app still serves it to the member | — (blocking) |
-| 5 | Make ONE test book members-only | Member: reader, no Download, no Save offline. Non-member: notice. Signed out: sign-in notice. `/download` → 403 for all. `/api/books/<id>/file?offline=1` → 403 for the member | Set the audience back to Everyone (audited) |
+| 4 | **Q-C: deploy the storage server release, then this app.** If the keys in `ZIMA_API_KEY` and `STORAGE_SERVICE_TOKEN` are limited to folders, add `protected` to both | `curl -i https://storage-ptec.online/files/protected/x.pdf` → 403; `curl -i https://storage-ptec.online/api/protected-files/x.pdf` → 401 (a 404 on either means the old version is still running) | Roll back the app first, then the storage server; no book is members-only yet |
+| 5 | Copy the test book's file address, then make ONE test book members-only | The old address, opened in a private window, is refused once Cloudflare's copy is purged or a day has passed. Member: reader, no Download, no Save offline. Non-member: notice. Signed out: sign-in notice. `/download` → 403 for all. `/api/books/<id>/file?offline=1` → 403 for the member | Set the audience back to Everyone (audited) |
 | 6 | Offline check with that book | On a device that saved it while public: open Downloaded books online → "can no longer be kept offline", the row is gone; offline first → still listed (expected), removed on the next online open | As step 5 |
 | 7 | Suspend the test member | Their next file request → 403 (`membership_suspended`), within the same reading session | Reactivate |
-| 8 | Real books, a few at a time | Each one's file passed step 4 first | Per book: back to Everyone |
+| 8 | Real books, a few at a time | Each save succeeds (a file that cannot be protected is refused); treat a book as protected a day after saving, or after a purge | Per book: back to Everyone |
 
 **Turning everything off.** Unset `INSTITUTIONAL_ACCESS` and restart: the panel
 and the membership route disappear and every members-only book is closed to

@@ -4,7 +4,10 @@
 import { revalidateLocalizedPath as revalidatePath, revalidateBook, revalidateTaxonomy } from "@/lib/cache/revalidate";
 import { toBookFileAccess, type BookFileAccess } from "@/lib/books/access";
 import { isBookAudience, readBookAudience, type BookAudience } from "@/lib/books/audience";
+import { BOOK_ACCESS_TAG } from "@/lib/books/access-tag";
+import { placeBookFiles } from "@/lib/books/protected-file";
 import { institutionalAccessEnabled } from "@/lib/institutional/flag";
+import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { requirePermission } from "@/lib/auth/requireAdmin";
 import { slugify } from "@/lib/books";
@@ -782,7 +785,7 @@ export async function updateBook(
   formData: FormData,
 ): Promise<{ error: string } | { success: true; slug: string }> {
   try {
-    const { supabase, user } = await requirePermission("books", "write");
+    const { supabase, user, role } = await requirePermission("books", "write");
 
     const title      = requiredText(formData, "title");
     const author     = requiredText(formData, "author");
@@ -978,15 +981,35 @@ export async function updateBook(
       previousFileAccess = prev?.file_access ? toBookFileAccess(prev.file_access) : null;
     }
 
-    // Previous audience, for its own audit row. Tolerated like the read above.
+    // Previous audience, for its own audit row.
     let previousAudience: string | null = null;
+    let filesMoved = 0;
     if (audienceScope !== null) {
-      const { data: prev } = await supabase
+      const { data: prev, error: prevError } = await supabase
         .from("books")
         .select("audience_scope")
         .eq("id", bookId)
         .maybeSingle();
       previousAudience = prev ? readBookAudience((prev as { audience_scope?: string | null }).audience_scope) : null;
+
+      // Restricting: the FILE moves to protected storage before the audience is
+      // saved, and a file that cannot be moved refuses the change (Q-C). Its
+      // /files address needs no key, so a members-only book whose file stayed
+      // there would be closed in the app and open on the storage server.
+      if (audienceScope !== "public") {
+        const noColumn = prevError?.code === "42703" || prevError?.code === "PGRST204";
+        if (prevError && !noColumn) {
+          throw new Error("The book's current audience could not be read. Nothing was changed.");
+        }
+        // Without the column (pre-0187) the update below refuses the audience,
+        // so there is nothing to move for.
+        if (!noColumn) {
+          const placed = await placeBookFiles(supabase, bookId, "protected", { actorId: user.id, actorRole: role });
+          filesMoved = placed.moved;
+          if (filesMoved > 0) updateTag(BOOK_ACCESS_TAG);
+          if (!placed.ok) throw new Error(placed.error);
+        }
+      }
     }
 
     const bookUpdate = {
@@ -1067,6 +1090,15 @@ export async function updateBook(
     if (bookError) throw new Error(`Book update failed: ${bookError.message}`);
     if (!book) throw new Error("Book update failed: the record no longer exists.");
 
+    // Lifting: the audience is already saved, so a move that fails here leaves
+    // an open book in protected storage, which every route reads just as well.
+    let releaseFailed = false;
+    if (audienceScope === "public" && previousAudience !== null && previousAudience !== "public") {
+      const placed = await placeBookFiles(supabase, bookId, "public", { actorId: user.id, actorRole: role });
+      filesMoved = placed.moved;
+      releaseFailed = !placed.ok;
+    }
+
     await logAdminAction(user.id, "book.update", "books", bookId, { title });
 
     // A change to who may take the file away is a security-relevant decision, not
@@ -1089,6 +1121,8 @@ export async function updateBook(
         title,
         from: previousAudience,
         to: audienceScope,
+        filesMoved,
+        ...(releaseFailed ? { fileLeftInProtectedStorage: true } : {}),
       });
     }
 
@@ -1104,6 +1138,7 @@ export async function updateBook(
       });
     });
 
+    updateTag(BOOK_ACCESS_TAG);
     revalidateBook(book.slug, { affectsHome: true });
     revalidatePath("/admin");
     revalidatePath(EBOOKS_BASE_PATH);
