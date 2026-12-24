@@ -162,6 +162,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
      /books is part of knowing the collection, and every control that changes
      the shelf is gated separately on `books.feature`. */
   { id: "books.featured", route: "/admin/books/featured", requires: perm("books", "read"), navKey: "featuredBooks", backTo: "/admin/books" },
+  { id: "books.analytics", route: "/admin/books/[id]/analytics", requires: perm("books", "read"), backTo: "/admin/books" },
   { id: "books.edit", route: "/admin/edit/[id]", requires: perm("books", "write"), backTo: "/admin/books" },
   /* The queue is READ. Everything you *do* to an item in it is WRITE, checked
      per action — protecting the whole page with `books: write` would hide the

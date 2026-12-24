@@ -4385,7 +4385,8 @@
       "create": "Create",
       "breadcrumb": "Breadcrumb",
       "crumbNew": "Add new",
-      "crumbEdit": "Edit"
+      "crumbEdit": "Edit",
+      "crumbAnalytics": "Book Analytics"
     },
     "palette": {
       "dialogLabel": "Command menu",
@@ -7285,7 +7286,9 @@
       "views": "views",
       "downloads": "downloads",
       "viewPublic": "View public page",
-      "viewPublicFor": "View public page for {title}"
+      "viewPublicFor": "View public page for {title}",
+      "analytics": "Analytics",
+      "analyticsFor": "Analytics of {title}"
     },
     "toasts": {
       "failed": "Action failed",
@@ -12041,6 +12044,196 @@
       "priority": "The priority could not be changed.",
       "delete": "The message could not be deleted.",
       "copy": "The email could not be copied."
+    }
+  },
+  "adminBookAnalytics": {
+    "title": "Book Analytics",
+    "description": "How readers find, open and read one book.",
+    "loading": "Loading the figures",
+    "allBooks": "All e-books",
+    "book": "The book",
+    "comma": ", ",
+    "language": {
+      "km": "Khmer",
+      "en": "English"
+    },
+    "pages": "{count, plural, one {{shown} page} other {{shown} pages}}",
+    "added": "added {date}",
+    "edit": "Edit book",
+    "publicPage": "Public page",
+    "picker": {
+      "label": "Look at another book",
+      "search": "Search titles",
+      "searchLabel": "Search books by title",
+      "none": "No book matches."
+    },
+    "export": {
+      "button": "Export figures",
+      "nothing": "Nothing to export yet",
+      "date": "Date",
+      "views": "Views",
+      "opens": "Opened to read",
+      "downloads": "Downloads"
+    },
+    "figures": {
+      "views": "Views",
+      "opened": "Opened to read",
+      "downloads": "Downloads",
+      "finished": "Read to the end",
+      "since": "since {date}",
+      "ofViews": "{percent}% of views",
+      "noViews": "no views yet",
+      "ofReaders": "{percent}% of signed-in readers",
+      "fewReaders": "not enough readers yet"
+    }
+  },
+  "contentMetrics": {
+    "sections": {
+      "label": "Sections of this page",
+      "views": "Views",
+      "reading": "Reading",
+      "places": "Places",
+      "readers": "Readers",
+      "related": "Related books",
+      "how": "How we count",
+      "readingNote": "Totals only. No reader is named.",
+      "nothingYet": "Nobody has opened this book yet.",
+      "reach": "How far readers get",
+      "fewReaders": "Not enough signed-in readers yet. This part appears from {min} readers up.",
+      "placesTitle": "Where readers are",
+      "noCountries": "No country has been recorded for this book yet.",
+      "readersTitle": "How they arrive, and on what",
+      "relatedTitle": "Readers of this book also opened",
+      "relatedNote": "Choose one to see its figures.",
+      "noRelated": "No other book shares enough readers with this one yet.",
+      "inCommon": "{count, plural, one {{shown} reader} other {{shown} readers}} in common",
+      "funnel": "From looking to reading",
+      "funnelNote": "How many go on to each step, one person counted once a day. The last two are estimated from {count, plural, one {{shown} signed-in reader} other {{shown} signed-in readers}}.",
+      "funnelShort": "How many go on to each step, one person counted once a day.",
+      "about": "about {shown}",
+      "steps": {
+        "viewed": "Opened the book page",
+        "opened": "Opened the reader",
+        "half": "Reached half of the book",
+        "finished": "Read to the end"
+      }
+    },
+    "split": {
+      "nothing": "Nothing recorded yet.",
+      "few": "Not enough recorded yet. This list appears from {min} views up.",
+      "entry": {
+        "title": "How they found it",
+        "search": "Search engines",
+        "social": "Social media",
+        "referral": "Other websites",
+        "direct": "Straight to the page",
+        "internal": "Inside the library site",
+        "missing": "{count, plural, one {{shown} view has} other {{shown} views have}} no source recorded."
+      },
+      "device": {
+        "title": "What they read on",
+        "phone": "Phone",
+        "tablet": "Tablet",
+        "computer": "Computer",
+        "missing": "{count, plural, one {{shown} view has} other {{shown} views have}} no device recorded."
+      },
+      "locale": {
+        "title": "Language of the site",
+        "km": "Khmer",
+        "en": "English",
+        "missing": "{count, plural, one {{shown} view has} other {{shown} views have}} no language recorded."
+      }
+    },
+    "how": {
+      "title": "How we count",
+      "views": "One view a day",
+      "viewsText": "The same person counts once a day for a book. Known search robots are left out.",
+      "reading": "Reading",
+      "readingText": "We keep the furthest page a signed-in reader reached.",
+      "places": "Places",
+      "placesText": "Only a two-letter country code is kept, never an address or a city. Collected for this book since {date}.",
+      "placesNone": "Only a two-letter country code is kept, never an address or a city. None is recorded for this book yet."
+    },
+    "map": {
+      "area": "Area of the map",
+      "world": "World",
+      "near": "Near Cambodia",
+      "countries": "{count, plural, one {{n} country} other {{n} countries}}",
+      "hint": "Choose a country to see its views.",
+      "views": "{count, plural, one {{n} view} other {{n} views}}",
+      "viewsShare": "{views}, {share}",
+      "noViews": "No views yet",
+      "label": "Map of views by country. Plus and minus zoom, the arrow keys move, zero shows the whole map.",
+      "loading": "Loading the map",
+      "failed": "The map could not be loaded. The list is complete.",
+      "zoom": "Zoom",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "whole": "Whole map",
+      "legend": "Views by country, from 1 (light) to {max} (dark)",
+      "top": "Top {n} countries",
+      "show": "Show on the map",
+      "others": "{views} from {count, plural, one {{n} other country} other {{n} other countries}}",
+      "base": "Shares are of the {n} views with a country.",
+      "missing": "{count, plural, one {{n} view has no country.} other {{n} views have no country.}}",
+      "since": "Countries have been recorded since {date}.",
+      "few": "The map appears after {min} views with a country. So far there {count, plural, =0 {are none} one {is {n}} other {are {n}}}.",
+      "all": "Countries"
+    },
+    "chart": {
+      "title": "Views over time",
+      "period": "Period",
+      "periods": {
+        "30d": "30 days",
+        "first90": "First 90 days",
+        "6m": "6 months",
+        "12m": "12 months",
+        "all": "Total"
+      },
+      "span": "{a} to {b}",
+      "lines": "Lines to show",
+      "views": "Views",
+      "opens": "Opened to read",
+      "downloads": "Downloads",
+      "keepOne": "One line always stays",
+      "asTable": "Show as table",
+      "asGraph": "Show as graph",
+      "when": "When",
+      "unfinished": "Not finished yet",
+      "cut": "Only {days} days",
+      "open": {
+        "day": "Today is not over yet.",
+        "week": "The last week is not over yet.",
+        "month": "The last month is not over yet."
+      },
+      "drag": "Drag across the graph to look closer.",
+      "zoom": "Look closer",
+      "in": "Closer",
+      "out": "Further out",
+      "whole": "Whole period",
+      "earlier": "Earlier",
+      "later": "Later",
+      "label": "Views over time: {views} views, {opens} opened to read, {downloads} downloads",
+      "keys": "Arrow keys read each point. Plus and minus look closer or further out, 0 shows the whole period, Escape closes the card.",
+      "bestDay": "Busiest day",
+      "bestDayValue": "{date}, {views} views",
+      "bestHours": "Busiest hours",
+      "bestWeekday": "Busiest weekday",
+      "weekday": "{day}",
+      "empty": "No views have been recorded yet. The graph starts with the first one."
+    },
+    "reach": {
+      "title": "How far readers get",
+      "percent": "{n}%",
+      "half": "Half of the readers get to {percent}.",
+      "halfEnd": "At least half of the readers get to the end.",
+      "halfStart": "Half of the readers stop at the start.",
+      "at": "{percent} of the book",
+      "still": "Readers who got here",
+      "place": "Part of the book",
+      "value": "{percent} of the book: {share} of readers got here",
+      "label": "How far readers get. {summary}",
+      "keys": "Arrow keys read each point. Escape closes the card."
     }
   }
 }

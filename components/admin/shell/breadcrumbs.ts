@@ -48,5 +48,6 @@ function leaf(pathname: string, href: string, crumbs: Crumb[], t: NavT): Crumb[]
   const trail = [...crumbs.slice(0, -1), section];
   if (rest.some((part) => CREATE_WORDS.has(part))) return [...trail, { label: t("crumbNew") }];
   if (rest.includes("edit")) return [...trail, { label: t("crumbEdit") }];
+  if (rest.at(-1) === "analytics") return [...trail, { label: t("crumbAnalytics") }];
   return trail;
 }

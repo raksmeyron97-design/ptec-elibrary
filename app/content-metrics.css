@@ -1,0 +1,17 @@
+/* ══ Content metrics ═════════════════════════════════════════════════════
+   How one record is read: graph, reading, map, splits. Loaded by the admin
+   layout today and by the public metrics pages later, so it may use only the
+   tokens declared here. */
+.cm {
+  --cm-ink: #0B1530;
+  --cm-ink-2: #475569;
+  --cm-ink-3: #59677E;
+  --cm-line: #E5E7EB;
+  --cm-line-2: #D6DAE0;
+  --cm-navy: #1E3A8A;
+  --cm-wash: #E4EAF7;
+  --cm-gold: #B7860B;
+  --cm-views: #2A47A6;
+  --cm-opens: #1D9A8A;
+  --cm-downloads: #C2410C;
+}
