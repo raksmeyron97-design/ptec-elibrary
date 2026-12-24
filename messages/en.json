@@ -2187,6 +2187,7 @@
           "To publish the reviews you choose to post, shown with your display name and photo.",
           "To reply to messages you send through the contact form.",
           "To keep download and search counts, find searches that return no results, and improve the catalog.",
+          "To show how a book, thesis or article is read, as anonymous totals: how many readers, from which countries, and on what kind of device.",
           "To protect the service against abuse, spam, and unauthorised access."
         ],
         "note": "We do not use your information for advertising, profiling for marketing, or automated decisions that affect you."
@@ -2356,7 +2357,7 @@
         },
         "logs": {
           "category": "Download & view logs",
-          "examples": "Item opened, timestamp",
+          "examples": "Item opened, timestamp, country, kind of device (phone, tablet or computer), how you arrived",
           "purpose": "Security and catalog statistics",
           "source": "Automatic",
           "retention": "1 year, then anonymous counts",
@@ -2481,6 +2482,7 @@
       "title": "Version history",
       "versionLabel": "Version",
       "effectiveLabel": "Effective",
+      "v2_1": "Page views now also record a two-letter country code, whether the reader used a phone, tablet or computer, and how a visit began (for example, from a search engine). No address, city or browser details are kept with a view. Added that public pages may show anonymous reading figures for a work.",
       "v2_0": "Expanded and clarified: disclosed the optional download access profile, push notifications, IP and rate-limiting data, cookieless analytics, and AI processing of search terms. Separated data in transit, at rest, and access control. Added category-based retention, deletion exceptions, and a complaints channel.",
       "v1_0": "First published privacy policy covering account data, library activity, storage, visibility, and retention.",
       "current": "Current"
@@ -3460,7 +3462,7 @@
       "english": "English",
       "khmer": "Khmer",
       "localeCollecting": "Language tracking is newly instrumented — data appears as new views are recorded.",
-      "privacyNote": "Anonymous visitors are counted with a daily-rotating hash: one person returning across days counts once per day. Raw IP addresses are never stored, and device-level tracking is not performed.",
+      "privacyNote": "Anonymous visitors are counted with a daily-rotating hash: one person returning across days counts once per day. Raw IP addresses are never stored, and no individual device is followed: a view records only its country and whether it came from a phone, tablet or computer.",
       "smallDataNote": "Small dataset ({count} public detail views in this period) — read shares as indicative, not conclusive.",
       "internalExcluded": "Internal staff activity is excluded."
     },

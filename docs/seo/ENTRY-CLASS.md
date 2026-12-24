@@ -4,7 +4,7 @@ SEO audit 2026-10, WI-3 / P2-10. Migration `0173_entry_class.sql`.
 
 ## What is recorded
 
-`view_logs.entry_class` (book detail views) and `reader_open_logs.entry_class`
+`view_logs.entry_class` (book detail views; thesis and article views since 0193) and `reader_open_logs.entry_class`
 (reader opens) hold ONE of five classes, or NULL:
 
 | Class | Landing referrer host |

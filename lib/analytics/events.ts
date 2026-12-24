@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { EntryClass } from "@/lib/analytics/entry-class";
+import { viewAudience } from "@/lib/analytics/view-audience";
 import { headers } from "next/headers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { anonymousSessionHash, isLikelyBot } from "@/lib/search/analytics";
@@ -92,7 +93,16 @@ export async function logContentView(
       locale: ctx.locale,
     };
     if (entryClass) payload.entry_class = entryClass;
+    const { country, device } = viewAudience(await headers());
+    if (country) payload.country = country;
+    if (device) payload.device = device;
     let { error } = await supabase.from("view_logs").insert(payload);
+    if (error && RETRYABLE_COLUMN_ERRORS.has(error.code ?? "") && (country || device)) {
+      // Pre-0193 (the deploy window): no country/device columns yet.
+      delete payload.country;
+      delete payload.device;
+      ({ error } = await supabase.from("view_logs").insert(payload));
+    }
     if (error && RETRYABLE_COLUMN_ERRORS.has(error.code ?? "") && "entry_class" in payload) {
       // Pre-0173 (the deploy window): no entry_class column yet. Drop only it.
       delete payload.entry_class;

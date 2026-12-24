@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { incrementThesisViewCount } from "@/app/actions/theses";
+import { landingEntryClass } from "@/lib/analytics/entry-class";
 
 export default function ThesisViewPing({ id }: { id: string }) {
   useEffect(() => {
@@ -15,7 +16,8 @@ export default function ThesisViewPing({ id }: { id: string }) {
     } catch {
       // Private mode — ping anyway.
     }
-    incrementThesisViewCount(id).catch(() => {});
+    // How this tab's session began (WI-3): the class only, never a referrer.
+    incrementThesisViewCount(id, landingEntryClass()).catch(() => {});
   }, [id]);
   return null;
 }

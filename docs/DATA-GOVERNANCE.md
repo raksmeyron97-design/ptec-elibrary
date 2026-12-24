@@ -27,7 +27,7 @@ implements each rule — policy and implementation must not drift apart._
 | Search term actions/synonyms/curated | Internal | Indefinite (curation record) | — |
 | Contact messages + replies | Personal | 2 years after resolution, then delete thread | annual manual sweep (M4 add-on); Gmail side follows same rule |
 | Account data (profile, notes, annotations, progress, lists) | Personal | Life of account | self-service export (`app/actions/export.ts`); deletion below |
-| Download/view logs | Personal-adjacent (user-linked) | 1 year, then aggregate only | aggregates in `daily_content_*`; raw sweep with the search purge cadence |
+| Download/view logs | Personal-adjacent (user-linked) | 1 year, then aggregate only | aggregates in `daily_content_*` and `content_daily_metrics` (0193); raw sweep with the search purge cadence |
 | Push subscriptions | Personal | Until unsubscribed/expired (auto-pruned on send failures) | 0081 hardening |
 | Backups | Mixed (contains the above) | 7 daily + 4 weekly + 6 monthly | BACKUP-DR §3 prune |
 | ops_events | Internal | 1 year | annual prune with M4 |

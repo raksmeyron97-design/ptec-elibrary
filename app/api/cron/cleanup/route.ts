@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { refreshContentMetrics } from "@/lib/analytics/refresh-metrics";
 import { logSecurityEvent } from "@/lib/security-log";
 import { verifyBearer } from "@/lib/security/bearer";
 import {
@@ -56,6 +57,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Cleanup failed" }, { status: 500 });
   }
 
+  // Per-record daily figures (migration 0193). BEFORE the purges below, so a
+  // log row is always counted before anything may remove it.
+  const metrics = await refreshContentMetrics(db);
+
   // Retention purges (docs/DATA-GOVERNANCE.md): raw search analytics after
   // 365 days, content version snapshots after 400. Both RPCs ship with
   // migrations 0086/0087 — a missing-function error just means they aren't
@@ -107,5 +112,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, cleaned: "rate_limit", retention, securityRetention });
+  return NextResponse.json({ ok: true, cleaned: "rate_limit", metrics, retention, securityRetention });
 }

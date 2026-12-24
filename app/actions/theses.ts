@@ -14,6 +14,7 @@ import { normalizeStatus, slugify, type ThesisStatus } from "@/lib/admin/theses-
 import { checkThesisPublishReady } from "@/lib/publish-readiness";
 import { canActorVerifyInPlace } from "@/lib/content-status";
 import { evaluateQuality } from "@/lib/metadata-quality";
+import { entryClassForLog } from "@/lib/analytics/entry-class-server";
 import { logContentView } from "@/lib/analytics/events";
 import { clientIpOrUndefined } from "@/lib/client-ip";
 import {
@@ -378,7 +379,7 @@ export async function getThesisBySlug(slug: string) {
   return { data, error: null };
 }
 
-export async function incrementThesisViewCount(id: string) {
+export async function incrementThesisViewCount(id: string, entry?: unknown) {
   // The lifetime counter stays signed-in-only (spam-resistant public badge);
   // view_logs analytics record every human visitor — anonymous included,
   // bot-filtered and rate-limited inside logContentView.
@@ -391,7 +392,7 @@ export async function incrementThesisViewCount(id: string) {
     ({ error } = await supabase.rpc("increment_research_view_count", { row_id: id }));
   }
 
-  await logContentView("research_report", id);
+  await logContentView("research_report", id, entryClassForLog(entry));
   if (error) {
     console.error("Failed to increment view count:", error);
   }
