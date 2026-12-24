@@ -54,7 +54,11 @@ export function referenceDoi(text: string): string | null {
  */
 export function referenceDoiHref(text: string): string | null {
   const doi = referenceDoi(text);
-  return doi && !/doi\.org\//i.test(text) ? `https://doi.org/${doi}` : null;
+  return doi && !referenceParts(text).some(isDoiAddress) ? `https://doi.org/${doi}` : null;
+}
+
+function isDoiAddress({ href }: ReferencePart): boolean {
+  return !!href && /^https?:\/\/(?:dx\.)?doi\.org\//i.test(href);
 }
 
 /**

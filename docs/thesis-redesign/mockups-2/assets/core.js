@@ -48,9 +48,10 @@ function address(params) {
   if (Q.has("bar")) params.set("bar", Q.get("bar"));
   const q = params.toString();
   try { history.replaceState(null, "", location.pathname.split("/").pop() + (q ? "?" + q : "")); } catch { /* some browsers refuse this for a file */ }
-  const other = $("#other-lang"); if (other) other.href = otherLang();
-  $$("[data-otherlang]").forEach((a) => (a.href = otherLang()));
+  syncLang();
 }
+/* The language links carry this page's own address. Set as a property, never written into the HTML. */
+function syncLang() { $$("#other-lang, [data-otherlang]").forEach((a) => (a.href = otherLang())); }
 let toastTimer;
 function toast(text) {
   $(".toast")?.remove(); clearTimeout(toastTimer);
@@ -175,7 +176,7 @@ function otherLang() { const f = location.pathname.split("/").pop(); return (KM 
 function mockBar(states) {
   if (Q.get("bar") === "0") document.body.classList.add("nobar");
   const s = (states || []).map(([label, href, on]) => `<a class="ff" href="${href}"${on ? ' aria-current="true"' : ""}>${label}</a>`).join("");
-  return `<div class="mock" role="region" aria-label="${L("Mockup controls", "ឧបករណ៍គំរូ")}"><div class="mock-in"><b>${L("Mockup, sample data", "គំរូ ទិន្នន័យសាកល្បង")}</b>${s ? `<div class="mock-states">${s}</div>` : ""}<div class="mock-end"><a class="ff" id="other-lang" href="${otherLang()}" lang="${KM ? "en" : "km"}">${KM ? "English" : "ខ្មែរ"}</a><a class="ff" href="index.html">${L("All screens", "អេក្រង់ទាំងអស់")}</a></div></div></div>`;
+  return `<div class="mock" role="region" aria-label="${L("Mockup controls", "ឧបករណ៍គំរូ")}"><div class="mock-in"><b>${L("Mockup, sample data", "គំរូ ទិន្នន័យសាកល្បង")}</b>${s ? `<div class="mock-states">${s}</div>` : ""}<div class="mock-end"><a class="ff" id="other-lang" href="#" lang="${KM ? "en" : "km"}">${KM ? "English" : "ខ្មែរ"}</a><a class="ff" href="index.html">${L("All screens", "អេក្រង់ទាំងអស់")}</a></div></div></div>`;
 }
 
 /* ── The site's frame. The header, footer and phone bar are today's and do not change. ── */
@@ -183,13 +184,14 @@ function site(content, { states, dock = "" } = {}) {
   const nav = [["house", L("Home", "ទំព័រដើម")], ["library", L("Digital Library", "បណ្ណាល័យឌីជីថល"), 1], ["landmark", L("Physical Library", "សៀវភៅក្នុងបណ្ណាល័យ")], ["newspaper", L("News & Events", "ព័ត៌មាន និងព្រឹត្តិការណ៍")], ["info", L("About", "អំពីយើង")]];
   const logo = `<a class="logo ff" href="${link("list")}"><img src="assets/img/logo.webp" alt=""><span><span lang="km">បណ្ណាល័យ វ.គ.ភ</span><br>PTEC Library</span></a>`;
   document.body.innerHTML = `${mockBar(states)}
-  <div class="top"><div class="page"><span>${ic("clock")}${L("Mon-Fri 7:00–17:00 · Sat 8:00–16:00", "ច-សុ 7:00–17:00 · សៅ 8:00–16:00")}</span><span>${ic("mail")}info@ptec.edu.kh</span><a class="end ff" href="${otherLang()}" data-otherlang lang="${KM ? "en" : "km"}"><span>${ic("globe")}${KM ? "English" : "ខ្មែរ"}</span></a></div></div>
+  <div class="top"><div class="page"><span>${ic("clock")}${L("Mon-Fri 7:00–17:00 · Sat 8:00–16:00", "ច-សុ 7:00–17:00 · សៅ 8:00–16:00")}</span><span>${ic("mail")}info@ptec.edu.kh</span><a class="end ff" href="#" data-otherlang lang="${KM ? "en" : "km"}"><span>${ic("globe")}${KM ? "English" : "ខ្មែរ"}</span></a></div></div>
   <header class="head"><div class="page">${logo}<nav aria-label="${L("Primary", "ម៉ឺនុយមេ")}">${nav.map(([i, t, on]) => `<a class="ff" href="${on ? link("list") : "#"}"${on ? ' aria-current="true"' : ""}>${ic(i)}${t}</a>`).join("")}</nav><div class="end"><button type="button" class="iconbtn ff" data-theme-btn aria-label="${L("Switch light or dark theme", "ប្ដូររូបរាងភ្លឺ ឬងងឹត")}">${ic("moon")}</button><span class="find">${ic("search")}${L("Search the library", "ស្វែងរកក្នុងបណ្ណាល័យ")}</span><a class="btn btn-1 ff" href="#">${L("Login", "ចូលគណនី")}</a></div></div></header>
   <header class="phonehead"><div class="page">${logo}<button type="button" class="iconbtn ff" data-theme-btn aria-label="${L("Switch light or dark theme", "ប្ដូររូបរាងភ្លឺ ឬងងឹត")}">${ic("moon")}</button></div></header>
   <main id="main">${content}</main>
   <footer class="foot"><div class="page"><span>${L("PTEC Library · Phnom Penh Teacher Education College", "បណ្ណាល័យ វ.គ.ភ · វិទ្យាស្ថានគរុកោសល្យរាជធានីភ្នំពេញ")}</span><span>${L("The site's footer stays as it is", "ផ្នែកខាងក្រោមនៃគេហទំព័រមិនផ្លាស់ប្ដូរទេ")}</span></div></footer>
   ${dock}
   <nav class="tabbar" aria-label="${L("Main navigation", "ការរុករកមេ")}">${[["house", L("Home", "ទំព័រដើម")], ["compass", L("Explore", "រុករក"), 1], ["search", L("Search", "ស្វែងរក")], ["bookmark", L("Saved", "រក្សាទុក")], ["menu", L("More", "បន្ថែម")]].map(([i, t, on]) => `<a class="ff" href="${on ? link("list") : "#"}"${on ? ' aria-current="true"' : ""}>${ic(i)}${t}</a>`).join("")}</nav>`;
+  syncLang();
 }
 if (Q.get("theme") === "dark") document.documentElement.classList.add("dark");
 document.addEventListener("click", (e) => {

@@ -31,6 +31,12 @@ describe("a reference's DOI", () => {
     expect(referenceDoiHref(text)).toBeNull();
   });
 
+  it("is linked when the text has no https, or only another site's address holds it", () => {
+    expect(referenceDoiHref("Smith, J. (2020). Play. doi.org/10.1000/abc")).toBe("https://doi.org/10.1000/abc");
+    expect(referenceDoiHref("Smith, J. (2020). Play. https://notdoi.org/10.1000/abc")).toBe("https://doi.org/10.1000/abc");
+    expect(referenceDoiHref("Smith, J. (2020). Play. http://dx.doi.org/10.1000/abc")).toBeNull();
+  });
+
   it("is never invented", () => {
     expect(referenceDoiHref("Lee, K. (2019). Counting. Vol. 10, p. 12.")).toBeNull();
   });
