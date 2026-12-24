@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info" | "brand";
 
 /**
- * The one badge shape for admin tables and cards.
+ * The one badge shape for admin tables and cards: a soft tint, no border.
  *
  * Admin surfaces had drifted into two shapes (`rounded-full` pills and
  * `rounded-md` chips) over hand-written `bg-emerald-50 text-emerald-700
@@ -16,12 +16,12 @@ export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info" | 
  * Server-component safe.
  */
 const TONES: Record<BadgeTone, string> = {
-  neutral: "border-divider bg-paper text-text-body",
-  success: "border-success-line bg-success-soft text-success-text",
-  warning: "border-warning-line bg-warning-soft text-warning-text",
-  danger: "border-danger-line bg-danger-soft text-danger-text",
-  info: "border-info-line bg-info-soft text-info-text",
-  brand: "border-surface-brand-line bg-surface-brand-soft text-brand",
+  neutral: "bg-paper text-text-body",
+  success: "bg-success-soft text-success-text",
+  warning: "bg-warning-soft text-warning-text",
+  danger: "bg-danger-soft text-danger-text",
+  info: "bg-info-soft text-info-text",
+  brand: "bg-surface-brand-soft text-brand",
 };
 
 export default function Badge({
@@ -41,7 +41,7 @@ export default function Badge({
   return (
     <span
       title={title}
-      className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium leading-5 ${TONES[tone]} ${className}`}
+      className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[13px] font-medium leading-5 ${TONES[tone]} ${className}`}
     >
       {Icon && <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />}
       <span className="truncate">{children}</span>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Search, CornerDownLeft, ExternalLink } from "lucide-react";
 import { ebooksFilterUrl } from "@/lib/admin/ebooks-url";
+import { usePresence } from "@/components/admin/shell/usePresence";
 
 type CmdIcon = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
@@ -44,6 +45,7 @@ const AdminCommandPalette = forwardRef<AdminCommandPaletteHandle, { commands: Ad
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const prevFocus = useRef<HTMLElement | null>(null);
+  const { mounted, state } = usePresence(open);
   const baseId = useId();
   const listboxId = `${baseId}-listbox`;
 
@@ -160,28 +162,23 @@ const AdminCommandPalette = forwardRef<AdminCommandPaletteHandle, { commands: Ad
     }
   }
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-start justify-center px-4 pt-[12vh] pb-4"
+      className="adm-dialog adm-palette"
+      data-state={state}
+      inert={!open}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
-      {/* Scrim — click-transparent so the wrapper's outside-click handler fires. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-slate-900/40 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
-      />
-
       {/* Panel */}
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("dialogLabel")}
-        className="relative flex w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-divider bg-bg-surface shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-150"
-        style={{ maxHeight: "min(70vh, 560px)" }}
+        className="adm-dialog-box"
       >
         {/* Search input */}
         <div className="focus-shell focus-underline flex items-center gap-2.5 border-b border-divider px-4">
@@ -203,7 +200,7 @@ const AdminCommandPalette = forwardRef<AdminCommandPaletteHandle, { commands: Ad
             }}
             onKeyDown={onInputKeyDown}
             placeholder={t("placeholder")}
-            className="h-14 w-full bg-transparent text-[15px] text-text-heading outline-none placeholder:text-text-muted"
+            className="h-14 w-full bg-transparent text-[17px] text-text-heading outline-none placeholder:text-text-muted"
           />
           <kbd className="hidden shrink-0 rounded-md border border-divider bg-paper px-1.5 py-0.5 font-sans text-[10px] font-medium text-text-muted sm:inline-block">
             ESC
@@ -213,13 +210,13 @@ const AdminCommandPalette = forwardRef<AdminCommandPaletteHandle, { commands: Ad
         {/* Results */}
         <div id={listboxId} role="listbox" aria-label={t("commands")} className="overflow-y-auto overscroll-contain py-2">
           {results.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-text-muted">
+            <p className="px-4 py-8 text-center text-base text-text-muted">
               {t("noMatches", { query: query.trim() })}
             </p>
           ) : (
             groups.map(({ group, items }) => (
               <div key={group} className="mb-1 last:mb-0">
-                <div className="px-4 pb-1 pt-2 text-[10.5px] font-bold uppercase tracking-widest text-text-muted">
+                <div className="px-[18px] pb-1 pt-2 text-[14px] font-bold text-text-muted">
                   {group}
                 </div>
                 {items.map(({ cmd, idx }) => {
@@ -238,19 +235,10 @@ const AdminCommandPalette = forwardRef<AdminCommandPaletteHandle, { commands: Ad
                         e.preventDefault();
                         activate(cmd);
                       }}
-                      className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
-                        isActive ? "bg-brand/[0.06]" : "hover:bg-paper"
-                      }`}
+                      className="adm-palette-row"
                     >
-                      <span
-                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset ${
-                          isActive ? "bg-brand/10 text-brand ring-brand/15" : "bg-paper text-text-muted ring-divider"
-                        }`}
-                        aria-hidden="true"
-                      >
-                        <Icon className="h-[17px] w-[17px]" />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-text-heading">
+                      <Icon className="adm-row-ico" />
+                      <span className="min-w-0 flex-1">
                         {cmd.label}
                       </span>
                       {cmd.external ? (
@@ -267,7 +255,7 @@ const AdminCommandPalette = forwardRef<AdminCommandPaletteHandle, { commands: Ad
         </div>
 
         {/* Footer hints */}
-        <div className="flex items-center gap-4 border-t border-divider bg-paper px-4 py-2.5 text-[11px] text-text-muted">
+        <div className="flex items-center gap-4 border-t border-divider bg-paper px-[18px] py-2.5 text-[13px] text-text-muted">
           <span className="flex items-center gap-1.5">
             <kbd className="rounded border border-divider bg-bg-surface px-1.5 py-0.5 font-sans">↑</kbd>
             <kbd className="rounded border border-divider bg-bg-surface px-1.5 py-0.5 font-sans">↓</kbd>

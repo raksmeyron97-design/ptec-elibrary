@@ -150,7 +150,6 @@ export default async function RetiredUrlsPage({ searchParams }: { searchParams: 
         breadcrumb={<BooksBreadcrumb current={t("title")} />}
         title={t("title")}
         description={t("description")}
-        className="mb-4"
       />
 
       <BooksWorkspaceNav current="retiredUrls" retiredUrlCount={pending.length} />

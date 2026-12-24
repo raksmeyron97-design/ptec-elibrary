@@ -45,7 +45,6 @@ export default async function BooksUploadPage({
         breadcrumb={<BooksBreadcrumb current={t("title")} />}
         title={t("title")}
         description={t("description")}
-        className="mb-4"
       />
 
       <BooksWorkspaceNav current="upload" />

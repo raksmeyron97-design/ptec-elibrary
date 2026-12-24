@@ -4285,12 +4285,11 @@
   },
   "adminShell": {
     "brand": {
-      "library": "PTEC Library",
-      "panel": "Admin Panel",
-      "mobileTitle": "PTEC Admin"
+      "home": "PTEC Library, go to the dashboard",
+      "nameKm": "បណ្ណាល័យ វ.គ.ភ",
+      "nameEn": "PTEC Library"
     },
     "nav": {
-      "menu": "Menu",
       "dashboard": "Dashboard",
       "inbox": "Inbox",
       "groupBooks": "Books",
@@ -4322,7 +4321,6 @@
       "closeMenu": "Close navigation menu",
       "expandSidebar": "Expand sidebar",
       "collapseSidebar": "Collapse sidebar",
-      "collapse": "Collapse",
       "viewPublicSite": "View public site",
       "signOut": "Sign out",
       "badgeAttention": "{count} items awaiting action",
@@ -4331,7 +4329,9 @@
       "journals": "Journals",
       "featuredBooks": "Featured Books",
       "retiredUrls": "Retired URLs",
-      "memberships": "PTEC memberships"
+      "memberships": "PTEC memberships",
+      "sectionLibrary": "Library",
+      "sectionSystem": "System"
     },
     "roles": {
       "superAdmin": "Super Admin",
@@ -4340,10 +4340,13 @@
       "staff": "Staff"
     },
     "topbar": {
-      "searchLabel": "Search actions, pages, e-books…",
-      "openProfileSettings": "Open my profile settings",
       "openProfileMenu": "Open profile menu",
-      "myProfile": "My profile"
+      "myProfile": "My profile",
+      "search": "Search or jump to",
+      "create": "Create",
+      "breadcrumb": "Breadcrumb",
+      "crumbNew": "Add new",
+      "crumbEdit": "Edit"
     },
     "palette": {
       "dialogLabel": "Command menu",
@@ -4369,10 +4372,8 @@
       "label": "Notifications",
       "unreadLabel": "Notifications ({count} unread)",
       "markAllRead": "Mark all read",
-      "close": "Close",
       "caughtUp": "All caught up!",
       "empty": "No notifications yet",
-      "view": "View",
       "viewLogs": "View security logs",
       "justNow": "just now",
       "minutesAgo": "{count}m ago",
@@ -4390,6 +4391,14 @@
     "confirm": {
       "cancel": "Cancel",
       "working": "Working…"
+    },
+    "create": {
+      "bookCopy": "Book copy",
+      "ebook": "E-book",
+      "thesis": "Thesis",
+      "article": "Journal article",
+      "post": "Post",
+      "announcement": "Announcement"
     }
   },
   "adminStorage": {

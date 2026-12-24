@@ -114,7 +114,7 @@ export default function FormShell({
   }, [contentKey]);
 
   const CARD_CLASS =
-    "w-full min-w-0 flex-1 border-y border-divider bg-bg-surface shadow-sm sm:rounded-xl sm:border";
+    "w-full min-w-0 flex-1 border-y border-divider bg-bg-surface sm:rounded-xl sm:border";
 
   const isForm = Boolean(onSubmit || action);
 
@@ -128,8 +128,8 @@ export default function FormShell({
     <>
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-6 sm:px-8">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-text-heading">{title}</h1>
-          {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
+          <h1 className="text-[28px] font-bold leading-tight text-text-heading">{title}</h1>
+          {description && <p className="mt-1 text-base text-text-muted">{description}</p>}
         </div>
         {headerActions && <div className="flex shrink-0 items-center gap-2">{headerActions}</div>}
       </div>

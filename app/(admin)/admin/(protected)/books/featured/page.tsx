@@ -41,7 +41,6 @@ export default async function FeaturedBooksPage() {
         breadcrumb={<BooksBreadcrumb current={t("title")} />}
         title={t("title")}
         description={t("description")}
-        className="mb-4"
         actions={
           canCurate && shelf && !shelf.unavailable ? (
             <Link

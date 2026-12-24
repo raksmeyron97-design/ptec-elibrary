@@ -62,7 +62,7 @@ export default async function AdminPostsPage({
 
   return (
     <div className="w-full space-y-6">
-      <PageHeader title={t("title")} description={t("description")} className="mb-0" />
+      <PageHeader title={t("title")} description={t("description")} />
 
       <PostStats summary={summary} />
 

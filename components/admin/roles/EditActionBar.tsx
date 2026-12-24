@@ -56,7 +56,7 @@ export default function EditActionBar({
   })();
 
   return (
-    <div className="sticky bottom-0 z-30 -mx-7 mt-4 border-t border-divider bg-bg-surface/95 px-7 py-3 shadow-[0_-8px_24px_-16px_rgba(0,0,0,0.3)] backdrop-blur">
+    <div className="adm-bleed-x sticky bottom-0 z-30 mt-4 border-t border-divider bg-bg-surface/95 py-3 shadow-[0_-8px_24px_-16px_rgba(0,0,0,0.3)] backdrop-blur">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5" aria-live="polite">
           <span

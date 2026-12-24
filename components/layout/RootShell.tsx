@@ -53,9 +53,13 @@ import { getSiteConfig } from "@/lib/system-settings/config";
 
 export default async function RootShell({
   locale,
+  className = "",
   children,
 }: {
   locale: string;
+  /** Extra classes for <html>. The admin panel sets its own typefaces here, so
+   *  that dialogs portalled to <body> inherit them too. */
+  className?: string;
   children: React.ReactNode;
 }) {
   // Passing `locale` explicitly keeps next-intl off `headers()` — see
@@ -74,7 +78,7 @@ export default async function RootShell({
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${inter.variable} ${hanuman.variable} ${crimsonPro.variable} ${koulen.variable}`}
+      className={`${inter.variable} ${hanuman.variable} ${crimsonPro.variable} ${koulen.variable} ${className}`.trimEnd()}
     >
       <head>
         {/* Client-side data (covers, suggestions, auth refresh) hits these

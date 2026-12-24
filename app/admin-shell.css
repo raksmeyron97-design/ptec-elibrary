@@ -1,0 +1,542 @@
+/* ══ Admin shell ═════════════════════════════════════════════════════════
+   Typefaces, sidebar, top bar, menus, page heading and motion shared by every
+   /admin page. Loaded by app/(admin)/layout.tsx only, after admin.css, so none
+   of it reaches the public site. Design: docs/admin-redesign.
+
+   Two rules hold the look together:
+     • Few shapes. Lines and space separate things; a box is for something
+       that floats (a menu, a dialog) or holds a value (a field).
+     • Navy is where you are or what you do; gold marks work that is waiting. */
+
+.admin-ui {
+  --adm-font: "Times New Roman", var(--font-var-admin-latin), var(--font-var-admin-khmer), "Khmer OS Battambang", "Noto Serif Khmer", serif;
+
+  --adm-ink: #0B1530;
+  --adm-ink-2: #334155;
+  --adm-ink-3: #59677E;             /* 5.7:1 on white, 5.4:1 on --adm-side-bg */
+  --adm-icon: #64748B;
+  --adm-navy: var(--ptec-brand);    /* #1E3A8A */
+  --adm-gold: var(--ptec-accent);   /* #DDB022 — marks, never text */
+  --adm-gold-fill: #EDCB55;         /* a button on navy; ink on it is 11:1 */
+  --adm-line: #E1E6EE;
+  --adm-side-bg: #F7F8FC;
+  --adm-hover: #ECF0F9;
+  --adm-here: #E3EAF9;
+  --adm-field: #F1F4FA;
+
+  --adm-ease: cubic-bezier(.16, 1, .3, 1);
+  --adm-ease-out: cubic-bezier(.4, 0, 1, 1);
+  --adm-shadow: 0 0 0 1px rgba(11, 21, 48, .08), 0 22px 50px -10px rgba(11, 21, 48, .3);
+  --adm-bar-h: 60px;
+
+  /* The forms' accent was indigo; in the admin it is the PTEC navy. */
+  --ptec-admin-accent: var(--ptec-brand);
+  --ptec-admin-accent-hover: var(--ptec-brand-hover);
+  --ptec-admin-accent-soft: #EEF2FB;
+  --ptec-admin-accent-line: #C5D0EA;
+  --ptec-admin-accent-text: var(--ptec-brand);
+}
+
+/* ── Typefaces ────────────────────────────────────────────────────────────
+   Tailwind writes a font utility's whole stack into the utility
+   (`@theme inline`), so a variable cannot redirect it; the utilities are named
+   here instead. Times New Roman has no Khmer letters, so a Khmer title inside
+   an English page falls through to Koh Santepheap letter by letter.
+   `.font-mono` stays: codes and identifiers are read character by character. */
+html.admin-ui body,
+html.admin-ui :is(.font-body, .font-sans, .font-serif, .font-khmer-serif, .font-kh, .font-ui, .font-record, .khmer, .dash-shell, .dash-drawer) {
+  font-family: var(--adm-font);
+}
+/* Small capitals with wide spacing are hard to read in this face and do
+   nothing in Khmer. A small label is a sentence like any other. */
+.admin-ui :is([class*="tracking-"], th).uppercase,
+.admin-ui :is(thead, .dash-label) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Times New Roman is drawn about a tenth smaller than the face these pages were
+   sized for, so the small steps go up by one or two pixels. New pages are drawn
+   at their own sizes and do not need this. */
+.admin-ui {
+  --dash-t-xs: 12.5px;
+  --dash-t-sm: 13.5px;
+  --dash-t-md: 14.5px;
+  --dash-t-lg: 15.5px;
+}
+.admin-ui :is(.text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\]) { font-size: 12.5px; }
+.admin-ui :is(.text-xs, .text-\[12px\], .text-\[12\.5px\]) { font-size: 13.5px; }
+.admin-ui :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: 14.5px; }
+.admin-ui .text-sm { font-size: 15px; }
+
+/* ── Frame ──────────────────────────────────────────────────────────────── */
+.adm-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background: var(--dash-bg);
+  color: var(--adm-ink);
+}
+.adm-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.adm-main {
+  --adm-pad-x: 16px;
+  --adm-pad-y: 24px;                /* .dash-navbar pins against this number */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--adm-pad-y) var(--adm-pad-x);
+}
+/* Undo the page padding, then put it back inside. */
+.adm-bleed,
+.adm-bleed-x {
+  margin-inline: calc(-1 * var(--adm-pad-x));
+  padding-inline: var(--adm-pad-x);
+}
+.adm-bleed { margin-block: calc(-1 * var(--adm-pad-y)); }
+
+.adm-desk-only.adm-desk-only { display: none; }
+@media (min-width: 1024px) {
+  .adm-main { --adm-pad-x: 28px; }
+  .adm-desk-only.adm-desk-only { display: block; }
+  .adm-icobtn.adm-desk-only { display: flex; }
+  .adm-phone-only.adm-phone-only { display: none; }
+}
+
+/* ── Brand ──────────────────────────────────────────────────────────────── */
+.adm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--adm-navy);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.adm-brand-logo { flex: none; width: 40px; height: 40px; object-fit: contain; }
+.adm-brand-name > span { display: block; }
+
+/* ── Sidebar ────────────────────────────────────────────────────────────── */
+.adm-side { display: none; }
+@media (min-width: 1024px) {
+  .adm-side {
+    position: relative;
+    z-index: 32;                    /* its side menus open over the page */
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 248px;
+    background: var(--adm-side-bg);
+    border-right: 1px solid var(--adm-line);
+    transition: width .28s var(--adm-ease);
+  }
+  .adm-side[data-rail] { width: 72px; }
+}
+.adm-side-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--adm-bar-h);
+  padding-inline: 14px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--adm-line);
+}
+.adm-side[data-rail] .adm-side-head { justify-content: center; padding-inline: 0; }
+.adm-side-foot { flex: none; padding: 8px 12px 12px; border-top: 1px solid var(--adm-line); }
+
+.adm-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 14px 12px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.adm-nav:hover { scrollbar-color: #CBD3E1 transparent; }
+.adm-nav-caption { margin: 18px 0 6px; padding-inline: 12px; font-size: 13px; font-weight: 700; color: var(--adm-ink-3); }
+.adm-nav-rule { margin: 12px 10px; border: 0; border-top: 1px solid var(--adm-line); }
+.adm-nav li + li { margin-top: 2px; }
+
+.adm-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  color: var(--adm-ink-2);
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color .16s, color .16s;
+}
+.adm-row-ico { flex: none; width: 19px; height: 19px; color: var(--adm-icon); transition: color .16s; }
+.adm-row-name { flex: 1; min-width: 0; }
+.adm-row-chev { flex: none; width: 16px; height: 16px; color: var(--adm-icon); transition: rotate .26s var(--adm-ease); }
+.adm-row[aria-expanded="true"] .adm-row-chev { rotate: 180deg; }
+.adm-row:hover { background: var(--adm-hover); color: var(--adm-navy); }
+.adm-row:hover .adm-row-ico,
+.adm-row[data-on] .adm-row-ico { color: var(--adm-navy); }
+.adm-row[data-on] { color: var(--adm-navy); font-weight: 700; }
+.adm-row[aria-current="page"] { background: var(--adm-navy); color: #fff; font-weight: 700; }
+.adm-row[aria-current="page"] .adm-row-ico { color: var(--adm-gold-fill); }
+[data-rail] .adm-row { justify-content: center; padding-inline: 0; }
+
+/* A group's rows. The height animates with grid rows, so nothing is measured. */
+.adm-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s var(--adm-ease), opacity .2s; }
+.adm-fold[data-open] { grid-template-rows: 1fr; opacity: 1; }
+.adm-fold > div { min-height: 0; overflow: hidden; }
+
+.adm-sub { position: relative; margin: 4px 0 8px 21px; padding-left: 11px; }
+.adm-sub::before { content: ""; position: absolute; inset: 4px auto 4px 0; width: 1px; background: #D3DAE7; }
+.adm-subrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 35px;
+  padding: 3px 12px;
+  border-radius: 7px;
+  color: var(--dash-ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+  transition: background-color .16s, color .16s;
+}
+.adm-subrow:hover { background: var(--adm-hover); color: var(--adm-navy); }
+.adm-subrow[aria-current="page"] { background: var(--adm-here); color: var(--adm-navy); font-weight: 700; }
+.adm-sub .adm-subrow[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset: 7px auto 7px -12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--adm-gold);
+}
+
+.adm-count {
+  flex: none;
+  min-width: 22px;
+  padding-inline: 6px;
+  border-radius: 10px;
+  background: #FBEDC2;
+  color: #6B4E00;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.adm-count[data-severity="critical"] { background: var(--ptec-danger); color: #fff; }
+.adm-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--adm-gold); }
+.adm-dot[data-severity="critical"] { background: var(--ptec-danger); }
+[data-rail] .adm-dot { position: absolute; top: 8px; right: 9px; }
+
+/* Folded sidebar: a name tip for a link, a side menu for a group. Fixed, with
+   a measured top, because the scrolling list would clip them. */
+.adm-tip,
+.adm-fly { position: fixed; left: 72px; z-index: 50; }
+.adm-tip {
+  margin-left: 6px;
+  padding-inline: 12px;
+  border-radius: 7px;
+  background: var(--adm-ink);
+  color: #fff;
+  font-size: 14px;
+  line-height: 30px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.adm-fly { padding-left: 6px; margin-left: -4px; }     /* no gap for the pointer to fall into */
+.adm-fly-box { width: 236px; padding: 0 7px 9px; border-radius: 12px; background: #fff; box-shadow: var(--adm-shadow); }
+.adm-fly-title { padding: 12px 12px 6px; font-size: 15px; font-weight: 700; }
+.adm-fly .adm-sub { margin: 0; padding: 0; }
+.adm-fly .adm-sub::before,
+.adm-fly .adm-sub .adm-subrow::before { content: none; }
+
+/* ── Top bar ────────────────────────────────────────────────────────────── */
+.adm-topbar {
+  position: relative;
+  z-index: 31;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--adm-bar-h);
+  padding-inline: 6px;
+  background: #fff;
+  border-bottom: 1px solid var(--adm-line);
+}
+.adm-icobtn {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--adm-ink-2);
+  cursor: pointer;
+  transition: background-color .16s, color .16s;
+}
+.adm-icobtn > svg { width: 20px; height: 20px; }
+.adm-icobtn:hover,
+.adm-icobtn[aria-expanded="true"] { background: var(--adm-hover); color: var(--adm-navy); }
+
+.adm-crumbs { flex: 1; min-width: 0; }
+.adm-crumbs ol { display: flex; align-items: center; min-width: 0; }
+.adm-crumbs li { display: flex; align-items: center; min-width: 0; white-space: nowrap; color: var(--adm-ink-3); font-size: 15px; line-height: 1.7; }
+.adm-crumbs li > svg { flex: none; width: 14px; height: 14px; margin-inline: 8px; color: var(--dash-ink-decorative); }
+.adm-crumbs a { border-radius: 4px; }
+.adm-crumbs a:hover { color: var(--adm-navy); text-decoration: underline; text-underline-offset: 3px; }
+.adm-crumbs [aria-current] { overflow: hidden; text-overflow: ellipsis; color: var(--adm-ink); font-weight: 700; }
+
+.adm-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--adm-ink-2);
+  cursor: pointer;
+  transition: background-color .16s, border-color .16s, color .16s;
+}
+.adm-search > svg { flex: none; width: 20px; height: 20px; }
+.adm-search > :is(span, kbd) { display: none; }
+.adm-search:hover { background: var(--adm-hover); color: var(--adm-navy); }
+
+.adm-create {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 15px 0 12px;
+  border: 1px solid var(--adm-navy);
+  border-radius: 8px;
+  color: var(--adm-navy);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .16s, color .16s;
+}
+.adm-create > svg { width: 17px; height: 17px; }
+.adm-create:hover,
+.adm-create[aria-expanded="true"] { background: var(--adm-navy); color: #fff; }
+
+.adm-lang { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 9px; background: var(--adm-field); }
+.adm-lang button {
+  min-width: 44px;
+  height: 44px;
+  padding-inline: 9px;
+  border-radius: 7px;
+  color: var(--dash-ink-2);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color .16s, color .16s;
+}
+.adm-lang button:hover { color: var(--adm-navy); }
+.adm-lang button[aria-pressed="true"] { background: #fff; color: var(--adm-navy); font-weight: 700; box-shadow: 0 1px 3px rgba(11, 21, 48, .16); }
+.adm-lang button:disabled { opacity: .6; }
+
+.adm-account { display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 6px 0 4px; border-radius: 22px; color: var(--adm-icon); cursor: pointer; transition: background-color .16s; }
+.adm-account > svg { width: 15px; height: 15px; transition: rotate .2s var(--adm-ease); }
+.adm-account:hover,
+.adm-account[aria-expanded="true"] { background: var(--adm-hover); }
+.adm-account[aria-expanded="true"] > svg { rotate: 180deg; }
+
+.adm-bell-count {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  min-width: 18px;
+  padding-inline: 4px;
+  border-radius: 9px;
+  background: var(--ptec-danger);
+  box-shadow: 0 0 0 2px #fff;
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .adm-topbar { gap: 10px; padding-inline: 14px 22px; }
+  .adm-topbar .adm-icobtn { width: 40px; height: 40px; }
+  .adm-topbar .adm-lang button { height: 34px; min-width: 40px; }
+  .adm-search { width: 40px; height: 40px; }
+}
+@media (min-width: 1240px) {
+  .adm-search { justify-content: flex-start; gap: 10px; width: 270px; padding: 0 8px 0 13px; background: var(--adm-field); color: var(--adm-ink-3); font-size: 15px; cursor: text; }
+  .adm-search:hover { background: #fff; border-color: #B9C4DA; color: var(--adm-ink-3); }
+  .adm-search > svg { width: 17px; height: 17px; }
+  .adm-search > span { display: block; flex: 1; min-width: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; line-height: 1.8; }
+  .adm-search > kbd { display: block; padding-inline: 7px; border-radius: 5px; background: #fff; box-shadow: 0 0 0 1px #DDE3EE; font: inherit; font-size: 13px; line-height: 22px; }
+}
+
+/* ── Panels under the top bar ───────────────────────────────────────────── */
+.adm-menu { position: relative; flex: none; }
+.adm-pop {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 50;
+  width: 256px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--adm-shadow);
+  transform-origin: 100% 0;
+}
+.adm-pop--bell { display: flex; flex-direction: column; width: 380px; max-height: min(560px, calc(100dvh - 90px)); }
+.adm-pop-head { display: flex; flex: none; align-items: center; gap: 12px; min-height: 54px; padding: 10px 18px; border-bottom: 1px solid var(--adm-line); }
+.adm-pop-title { overflow: hidden; text-overflow: ellipsis; color: var(--adm-ink); font-size: 16px; font-weight: 700; line-height: 1.5; }
+.adm-pop-note { overflow: hidden; text-overflow: ellipsis; color: var(--adm-ink-3); font-size: 14px; line-height: 1.5; }
+.adm-pop-list { padding: 7px; }
+.adm-pop-row { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 42px; padding: 4px 12px; border-radius: 7px; color: var(--adm-ink); font-size: 15.5px; line-height: 1.5; cursor: pointer; transition: background-color .16s; }
+.adm-pop-row .adm-row-ico { width: 18px; height: 18px; color: var(--adm-navy); }
+.adm-pop-row:hover { background: var(--adm-hover); }
+.adm-pop-apart { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--adm-line); }
+.adm-textbtn { display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 36px; border-radius: 6px; color: var(--adm-navy); font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.adm-textbtn > svg { width: 15px; height: 15px; }
+.adm-textbtn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.adm-notes { flex: 1; min-height: 0; overflow-y: auto; }
+.adm-notes li + li { border-top: 1px solid var(--adm-line); }
+.adm-note { display: flex; gap: 13px; width: 100%; padding: 13px 18px; font-size: 15px; line-height: 1.5; text-align: start; cursor: pointer; transition: background-color .16s; }
+.adm-note:hover { background: var(--adm-side-bg); }
+.adm-note .adm-row-ico { color: var(--adm-navy); }
+.adm-note-title { display: block; color: var(--adm-ink); }
+.adm-note-title[data-unread] { font-weight: 700; }
+.adm-note-body { color: var(--dash-ink-2); }
+.adm-note-dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--ptec-info); }
+.adm-pop-more { flex: none; width: 100%; min-height: 46px; border-top: 1px solid var(--adm-line); color: var(--adm-navy); font-size: 15px; font-weight: 700; cursor: pointer; }
+.adm-pop-more:hover { background: var(--adm-side-bg); }
+@media (max-width: 1023px) {
+  .adm-pop--bell { position: fixed; top: calc(var(--adm-bar-h) + 6px); right: 12px; left: 12px; width: auto; max-width: 420px; margin-left: auto; }
+  .adm-textbtn { min-height: 44px; }
+}
+
+/* ── Phone drawer ───────────────────────────────────────────────────────── */
+.adm-drawer { position: fixed; inset: 0; z-index: 60; }
+.adm-drawer-dim { position: absolute; inset: 0; background: rgba(11, 21, 48, .45); }
+.adm-drawer-panel { position: absolute; inset: 0 auto 0 0; display: flex; flex-direction: column; width: min(320px, 86vw); background: #fff; box-shadow: 20px 0 60px rgba(11, 21, 48, .3); }
+.adm-drawer-head { display: flex; flex: none; align-items: center; justify-content: space-between; height: 64px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--adm-line); }
+.adm-drawer-foot { flex: none; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--adm-line); background: var(--adm-side-bg); }
+.adm-drawer-me { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; border-radius: 8px; padding-left: 4px; }
+.adm-drawer .adm-row { min-height: 46px; font-size: 17px; }
+.adm-drawer .adm-subrow { min-height: 44px; font-size: 16px; }
+@media (min-width: 1024px) { .adm-drawer { display: none; } }
+
+/* ── Page heading ───────────────────────────────────────────────────────────
+   A navy band across the whole column, whatever width the page's own wrapper
+   is. The colour is a border image painted past the box on both sides, which
+   adds no scrollable width and clips no menu opened from the band. The band
+   pulls itself up over the page padding. */
+.adm-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin: calc(-1 * var(--adm-pad-y, 24px)) 0 24px;
+  padding-block: 20px 22px;
+  border-image: linear-gradient(var(--adm-navy), var(--adm-navy)) fill 0 / 0 / 0 100vmax;
+  color: #fff;
+}
+.adm-head > * { min-width: 0; }
+.adm-head h1 { color: #fff; font-size: clamp(28px, 1.2rem + 2vw, 40px); font-weight: 700; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+.adm-head h1 em { color: #F4DE8A; font-style: normal; }
+.adm-head:lang(km) h1 { font-size: clamp(24px, 1rem + 1.6vw, 33px); line-height: 1.55; }
+.adm-head-note { max-width: 70ch; margin-top: 4px; color: #DCE4F7; font-size: 16px; line-height: 1.55; }
+.adm-head-trail { margin-bottom: 6px; font-size: 14.5px; }
+.adm-head-trail,
+.adm-head-trail * { color: #DCE4F7; }
+.adm-head-trail a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+/* From here up the top bar carries the trail; a "back to" link still shows. */
+@media (min-width: 1024px) { .adm-head-trail:has(> nav) { display: none; } }
+.adm-head :focus-visible { --focus-color: var(--adm-gold-fill); }
+
+/* Buttons a page puts in the band. The one main action is gold; the rest are
+   outlined. Only controls directly in the row are matched, never the contents
+   of a menu one of them opens. */
+.adm-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adm-head-actions :is(a, button).border-divider {
+  border-color: rgba(255, 255, 255, .45);
+  background: transparent;
+  color: #fff;
+  box-shadow: none;
+}
+.adm-head-actions :is(a, button).border-divider:hover { border-color: #fff; background: rgba(255, 255, 255, .1); color: #fff; }
+.adm-head-actions :is(a, button):is(.bg-brand, .bg-admin-accent, .btn-brand-gradient) { background: var(--adm-gold-fill); color: var(--adm-ink); box-shadow: none; }
+.adm-head-actions :is(a, button):is(.bg-brand, .bg-admin-accent, .btn-brand-gradient):hover { background: #F5DC83; }
+.adm-head-actions :is(span, div).rounded-full { border: 0; padding-inline: 0; background: transparent; color: #fff; box-shadow: none; }
+.adm-head-actions .adm-status { color: #fff; font-size: 15px; }
+
+/* ── State word: a coloured dot and the word itself, no box ─────────────── */
+.adm-status { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.adm-status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--adm-status, var(--adm-icon)); }
+
+/* ── Dialogs ────────────────────────────────────────────────────────────── */
+.adm-dialog { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(11, 21, 48, .45); }
+.adm-dialog-box { width: 100%; max-width: 460px; max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 12px; background: #fff; box-shadow: var(--adm-shadow); }
+
+/* ── Command palette ────────────────────────────────────────────────────── */
+.adm-palette { align-items: flex-start; padding-top: 12vh; z-index: 120; }
+.adm-palette .adm-dialog-box { display: flex; flex-direction: column; max-width: 580px; max-height: min(70vh, 560px); overflow: hidden; }
+.adm-palette-row { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 44px; padding: 5px 18px; font-size: 16px; line-height: 1.5; text-align: start; cursor: pointer; }
+.adm-palette-row[aria-selected="true"] { background: var(--adm-hover); color: var(--adm-navy); }
+.adm-palette-row[aria-selected="true"] .adm-row-ico { color: var(--adm-navy); }
+
+/* ── Motion ─────────────────────────────────────────────────────────────────
+   One curve, 140–340ms. What opens comes from where it was asked for; what
+   closes leaves faster than it came. With reduced motion everything simply
+   appears and disappears. */
+:is(.adm-pop, .adm-tip, .adm-fly, .adm-drawer, .adm-dialog)[data-state="closed"] { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes adm-in { from { opacity: 0; } }
+  @keyframes adm-out { to { opacity: 0; } }
+  @keyframes adm-menu-in { from { opacity: 0; translate: 0 -6px; scale: .98; } }
+  @keyframes adm-menu-out { to { opacity: 0; translate: 0 -4px; } }
+  @keyframes adm-side-in { from { opacity: 0; translate: -4px 0; } }
+  @keyframes adm-drawer-in { from { translate: -100% 0; } }
+  @keyframes adm-drawer-out { to { translate: -100% 0; } }
+  @keyframes adm-dialog-in { from { opacity: 0; translate: 0 12px; scale: .985; } }
+  @keyframes adm-dialog-out { to { opacity: 0; translate: 0 6px; } }
+  @keyframes adm-toast-in { from { opacity: 0; translate: 0 14px; } }
+
+  .adm-pop { animation: adm-menu-in .22s var(--adm-ease); }
+  .adm-pop[data-state="closed"] { animation: adm-menu-out .16s var(--adm-ease-out) forwards; }
+  .adm-tip, .adm-fly { animation: adm-side-in .2s var(--adm-ease); }
+  .adm-tip[data-state="closed"], .adm-fly[data-state="closed"] { animation: adm-out .14s forwards; }
+  .adm-drawer-dim, .adm-dialog { animation: adm-in .22s; }
+  .adm-drawer-panel { animation: adm-drawer-in .34s var(--adm-ease); }
+  .adm-drawer[data-state="closed"] .adm-drawer-dim { animation: adm-out .24s forwards; }
+  .adm-drawer[data-state="closed"] .adm-drawer-panel { animation: adm-drawer-out .24s var(--adm-ease-out) forwards; }
+  .adm-dialog-box { animation: adm-dialog-in .3s var(--adm-ease); }
+  .adm-dialog[data-state="closed"] { animation: adm-out .16s forwards; }
+  .adm-dialog[data-state="closed"] .adm-dialog-box { animation: adm-dialog-out .16s var(--adm-ease-out) forwards; }
+  .adm-toast { animation: adm-toast-in .34s var(--adm-ease); }
+  .adm-shell :is(.adm-icobtn, .adm-create, .adm-textbtn):active { scale: .96; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.adm-pop, .adm-tip, .adm-fly, .adm-drawer, .adm-dialog)[data-state="closed"] { visibility: hidden; }
+  .adm-side, .adm-fold, .adm-row, .adm-row-ico, .adm-row-chev, .adm-subrow, .adm-account > svg { transition: none; }
+}

@@ -1,4 +1,3 @@
-import { Users, BookOpen, Shield, GraduationCap, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import StatCard from "@/components/admin/dashboard/StatCard";
 import type { UsersSummary } from "@/lib/admin/users-shared";
@@ -29,12 +28,12 @@ export default function UserStats({ summary }: { summary: UsersSummary }) {
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-      <StatCard title={t("total")} value={summary.total} icon={Users} href="/admin/users" tone="blue" />
-      <StatCard title={t("readers")} value={byRole.reader} icon={BookOpen} href="/admin/users?role=reader" tone="gray" />
-      <StatCard title={t("staff")} value={byRole.staff} icon={Users} href="/admin/users?role=staff" tone="cyan" />
-      <StatCard title={t("librarians")} value={byRole.librarian} icon={GraduationCap} href="/admin/users?role=librarian" tone="green" />
-      <StatCard title={t("admins")} value={byRole.admin + byRole.super_admin} icon={Shield} href="/admin/users?role=admins" tone="gold" />
-      <StatCard title={t("newThisMonth")} value={summary.newThisMonth} icon={UserPlus} trend={trend} tone="purple" />
+      <StatCard title={t("total")} value={summary.total} href="/admin/users" />
+      <StatCard title={t("readers")} value={byRole.reader} href="/admin/users?role=reader" />
+      <StatCard title={t("staff")} value={byRole.staff} href="/admin/users?role=staff" />
+      <StatCard title={t("librarians")} value={byRole.librarian} href="/admin/users?role=librarian" />
+      <StatCard title={t("admins")} value={byRole.admin + byRole.super_admin} href="/admin/users?role=admins" />
+      <StatCard title={t("newThisMonth")} value={summary.newThisMonth} trend={trend} />
     </div>
   );
 }

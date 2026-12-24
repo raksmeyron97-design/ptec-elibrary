@@ -173,7 +173,7 @@ export default function UserProfileClient({
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         {/* ── Identity aside ────────────────────────────────────────────── */}
         <aside className="space-y-4">
           <section className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm">

@@ -84,7 +84,7 @@ export default async function IncidentsPage({
 
   if (!result.available) {
     return (
-      <div className="p-6">
+      <div>
         <PageHeader title="Security incidents" />
         <div className="rounded-xl border border-divider bg-bg-surface p-6">
           <p className="text-sm text-text-heading">Incident tables are not present.</p>
@@ -112,7 +112,7 @@ export default async function IncidentsPage({
   };
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader
         breadcrumb={
           <Link href="/admin/security" className="focus-field text-xs text-text-muted hover:underline">
