@@ -70,6 +70,9 @@ const ANON_ZERO_TABLES = [
   "saved_books",
   "download_logs",
   "view_logs",
+  // 0193 — per-record daily figures and same-reader pairs; service role only.
+  "content_daily_metrics",
+  "content_co_readers",
   "book_requests",
   "notifications",
   "search_result_clicks",

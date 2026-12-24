@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { incrementPublicationViewCount } from "@/app/actions/publications";
+import { landingEntryClass } from "@/lib/analytics/entry-class";
 
 export default function PublicationViewPing({ id }: { id: string }) {
   useEffect(() => {
@@ -15,7 +16,8 @@ export default function PublicationViewPing({ id }: { id: string }) {
     } catch {
       // Private mode — ping anyway.
     }
-    incrementPublicationViewCount(id).catch(() => {});
+    // How this tab's session began (WI-3): the class only, never a referrer.
+    incrementPublicationViewCount(id, landingEntryClass()).catch(() => {});
   }, [id]);
   return null;
 }

@@ -87,6 +87,7 @@ only (RLS enabled, no client policies — PostgREST returns zero rows / 42501).
 | contact_messages / notes / replies / drafts / audit_logs / rate_limit | svc (RLS enabled, no policies) |
 | admin_audit_log | admin SELECT/INSERT; svc |
 | daily_content_views / downloads / user_signups | admin SELECT; svc write |
+| content_daily_metrics / content_co_readers (0193) | **svc only** — RLS enabled, no policies, ALL revoked |
 | file_health | librarian |
 | role_permissions | admin SELECT; svc write |
 | post_drafts / thesis_drafts | admin (ALL) |

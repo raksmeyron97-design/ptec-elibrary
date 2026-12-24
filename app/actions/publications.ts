@@ -12,6 +12,7 @@ import { createAdminNotification } from "@/lib/admin-notifications";
 import { requirePermission } from "@/lib/auth/requireAdmin";
 import { logAdminAction } from "@/app/actions/audit";
 import { indexPdfPagesSafe } from "@/lib/pdf-page-index";
+import { entryClassForLog } from "@/lib/analytics/entry-class-server";
 import { logContentView } from "@/lib/analytics/events";
 import {
   notifyPublicationSubscribers,
@@ -306,7 +307,7 @@ export async function getPublicationBySlug(slug: string): Promise<{
   return { data: pub, error: null };
 }
 
-export async function incrementPublicationViewCount(id: string) {
+export async function incrementPublicationViewCount(id: string, entry?: unknown) {
   // The lifetime counter stays signed-in-only (spam-resistant public badge);
   // view_logs analytics record every human visitor — anonymous included,
   // bot-filtered and rate-limited inside logContentView.
@@ -319,7 +320,7 @@ export async function incrementPublicationViewCount(id: string) {
     ({ error } = await supabase.rpc("increment_publication_view_count", { row_id: id }));
   }
 
-  await logContentView("publication", id);
+  await logContentView("publication", id, entryClassForLog(entry));
   if (error) {
     console.error("Failed to increment publication view count:", error);
   }

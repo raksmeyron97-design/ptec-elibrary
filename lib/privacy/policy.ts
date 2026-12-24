@@ -11,11 +11,11 @@
 
 /** Policy version shown in the hero and version history. Bump on any
  *  substantive change and add a matching entry to POLICY_VERSIONS. */
-export const POLICY_VERSION = "2.0";
+export const POLICY_VERSION = "2.1";
 
 /** Machine-readable effective date of the current version (ISO, UTC). Rendered
  *  with the viewer's locale so we never hardcode a localized date string. */
-export const POLICY_EFFECTIVE_DATE = "2026-07-25";
+export const POLICY_EFFECTIVE_DATE = "2026-12-24";
 
 /**
  * Ordered list of policy sections. `id` is the anchor (`#overview`) and the
@@ -90,6 +90,7 @@ export type PrivacyTableColumn = (typeof PRIVACY_TABLE_COLUMNS)[number];
  * the change summary is `privacy.versions.<version>` in the message catalogue.
  */
 export const POLICY_VERSIONS = [
+  { version: "2.1", date: "2026-12-24" },
   { version: "2.0", date: "2026-07-25" },
   { version: "1.0", date: "2026-07-01" },
 ] as const;
