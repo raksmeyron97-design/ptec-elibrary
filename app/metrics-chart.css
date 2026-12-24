@@ -14,7 +14,7 @@
 .cmc-seg { display: flex; flex-wrap: wrap; padding: 3px; border-radius: 9px; background: var(--cm-wash); }
 .cmc-seg button { flex: 1 1 auto; min-height: 34px; padding: 0 14px; border-radius: 7px; font-size: 14px; white-space: nowrap; }
 .cmc-seg button:hover { color: var(--cm-navy); }
-.cmc-seg button[aria-pressed="true"] { background: #fff; color: var(--cm-ink); font-weight: 700; box-shadow: 0 1px 3px rgb(11 21 48 / .2); }
+.cmc-seg button[aria-pressed="true"] { background: var(--cm-paper); color: var(--cm-ink); font-weight: 700; box-shadow: 0 1px 3px rgb(11 21 48 / .2); }
 
 .cmc-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 20px; margin: 14px 0 12px; }
 .cmc-legend > div { display: flex; flex-wrap: wrap; gap: 0 26px; }
@@ -40,12 +40,12 @@
 .cmc-line path:not([fill]) { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .cmc-line path[data-dashed] { stroke-dasharray: 2 5; }
 .cmc-cross { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--cm-ink-3); pointer-events: none; }
-.cmc-dot { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border: 2px solid #fff; border-radius: 50%; pointer-events: none; }
+.cmc-dot { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border: 2px solid var(--cm-ground); border-radius: 50%; pointer-events: none; }
 .cmc-band { position: absolute; top: 0; bottom: 0; background: var(--cm-navy); opacity: .1; pointer-events: none; }
 .cmc-xs span { position: absolute; bottom: 0; white-space: nowrap; }
 .cmc-xs { position: absolute; left: calc(var(--left) + 6px); right: 8px; bottom: 0; }
 
-.cmc-card { position: absolute; z-index: 3; top: 4px; width: max-content; min-width: 176px; max-width: 280px; padding: 10px 14px; border: 1px solid var(--cm-line-2); border-radius: 8px; background: #fff; box-shadow: 0 10px 26px -8px rgb(11 21 48 / .25); font-size: 14px; line-height: 1.7; color: var(--cm-ink); pointer-events: none; }
+.cmc-card { position: absolute; z-index: 3; top: 4px; width: max-content; min-width: 176px; max-width: 280px; padding: 10px 14px; border: 1px solid var(--cm-line-2); border-radius: 8px; background: var(--cm-paper); box-shadow: 0 10px 26px -8px rgb(11 21 48 / .25); font-size: 14px; line-height: 1.7; color: var(--cm-ink); pointer-events: none; }
 .cmc-card[data-side="after"] { transform: translateX(14px); }
 .cmc-card[data-side="before"] { transform: translateX(calc(-100% - 14px)); }
 .cmc-card strong, .cmc-card em { display: block; }
@@ -58,7 +58,7 @@
 .cmc-table table { width: 100%; border-collapse: collapse; }
 .cmc-table th, .cmc-table td { padding: 8px 0 8px 12px; border-bottom: 1px solid var(--cm-line); text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--cm-ink); }
 .cmc-table th:first-child { padding-left: 0; text-align: left; }
-.cmc-table thead th { position: sticky; top: 0; background: #fff; border-color: var(--cm-line-2); font-size: 14px; color: var(--cm-ink-3); vertical-align: bottom; }
+.cmc-table thead th { position: sticky; top: 0; background: var(--cm-ground); border-color: var(--cm-line-2); font-size: 14px; color: var(--cm-ink-3); vertical-align: bottom; }
 .cmc-table small { display: block; font-size: 13px; color: var(--cm-ink-3); }
 
 /* ── Zoom ── */
@@ -67,7 +67,7 @@
 .cmc-thumb { position: absolute; top: 0; height: 6px; min-width: 24px; border-radius: 3px; background: var(--cm-ink-3); cursor: grab; }
 .cmc-thumb:active { cursor: grabbing; }
 .cmc-thumb::before { content: ""; position: absolute; inset: -8px 0; }
-.cmc-thumb i { position: absolute; top: -5px; width: 8px; height: 16px; border: 2px solid #fff; border-radius: 4px; background: var(--cm-navy); cursor: ew-resize; }
+.cmc-thumb i { position: absolute; top: -5px; width: 8px; height: 16px; border: 2px solid var(--cm-ground); border-radius: 4px; background: var(--cm-navy); cursor: ew-resize; }
 .cmc-thumb i[data-end="from"] { left: -4px; }
 .cmc-thumb i[data-end="to"] { right: -4px; }
 .cmc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; min-height: 36px; font-size: 14px; }

@@ -1,6 +1,6 @@
 /**
- * What a metrics page shows about one record. Admin pages and, later, public
- * pages draw from this same shape. Client-safe: types and constants only.
+ * What a metrics page shows about one record. Admin pages and public pages
+ * (after lib/metrics/public.ts) draw from this same shape. Client-safe: types and constants only.
  * How the numbers are counted: docs/CONTENT-METRICS.md.
  */
 
@@ -22,7 +22,13 @@ export type MetricTotals = { views: number; opens: number; downloads: number };
 export type MetricPart = { key: string; count: number };
 
 /** `recorded` is the sum of the parts. The rest of the views carry nothing. */
-export type MetricSplit = { parts: MetricPart[]; recorded: number };
+export type MetricSplit = {
+  parts: MetricPart[];
+  recorded: number;
+  /** Public pages only: every view outside the parts. Its value was not
+   *  recorded, or belongs to a group too small to name. */
+  other?: number;
+};
 
 export type MetricCountry = MetricPart & {
   /** In the language of the page. Browsers have no Khmer country names. */
@@ -37,8 +43,18 @@ export type MetricReading = {
   finished: number;
 };
 
+/** What the shared sections need. On a public page there is no number of
+ *  readers: with one, a share would count a handful of people. */
+export type ReachShares = Pick<MetricReading, "reach"> & { readers?: number };
+
+export type PublicMetrics = Omit<ContentMetrics, "reading"> & { reading: Pick<MetricReading, "reach"> | null };
+
+/** Either of the two, for the sections both pages draw. */
+export type SharedMetrics = Omit<ContentMetrics, "reading"> & { reading: ReachShares | null };
+
 export type RelatedRecord = {
   id: string;
+  slug: string;
   title: string;
   author: string | null;
   coverUrl: string | null;
@@ -55,7 +71,7 @@ export type ContentMetrics = {
   entry: MetricSplit;
   device: MetricSplit;
   locale: MetricSplit;
-  countries: { parts: MetricCountry[]; recorded: number; since: string | null };
+  countries: { parts: MetricCountry[]; recorded: number; since: string | null; other?: number };
   /** Null below MIN_GROUP readers. */
   reading: MetricReading | null;
   /** 0 to 23, Phnom Penh time. Null without enough views. */

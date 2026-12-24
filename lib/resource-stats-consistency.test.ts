@@ -67,6 +67,7 @@ describe("counting the countable entities happens in exactly one place", () => {
         "lib/admin/sidebar-badges.ts",
         "lib/admin/intelligence.ts",
         "lib/admin/dashboard.ts",
+        "lib/metrics/public-book.ts", // a book's place in its own category, never a total
         "lib/books-data.ts", // filtered listing count — a different metric
         // The retrieval benchmark records the corpus each result describes.
         // It must NOT read through getCollectionStats: that is the cached

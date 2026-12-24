@@ -796,7 +796,8 @@
     "pageCount": "{count, plural, one {# page} other {# pages}}",
     "authors": "Authors",
     "subject": "Subject",
-    "publisher": "Publisher"
+    "publisher": "Publisher",
+    "metrics": "Metrics"
   },
   "physical": {
     "available": "Available",
@@ -12085,7 +12086,8 @@
       "noViews": "no views yet",
       "ofReaders": "{percent}% of signed-in readers",
       "fewReaders": "not enough readers yet"
-    }
+    },
+    "publicMetrics": "Public metrics"
   },
   "contentMetrics": {
     "sections": {
@@ -12116,7 +12118,9 @@
         "opened": "Opened the reader",
         "half": "Reached half of the book",
         "finished": "Read to the end"
-      }
+      },
+      "fewCountries": "No country has {min} views yet, so none is shown.",
+      "funnelShares": "How many go on to each step, one person counted once a day. The last two are estimated from signed-in readers."
     },
     "split": {
       "nothing": "Nothing recorded yet.",
@@ -12142,7 +12146,8 @@
         "km": "Khmer",
         "en": "English",
         "missing": "{count, plural, one {{shown} view has} other {{shown} views have}} no language recorded."
-      }
+      },
+      "other": "{count, plural, one {{shown} view is} other {{shown} views are}} from smaller groups, or nothing was recorded."
     },
     "how": {
       "title": "How we count",
@@ -12170,7 +12175,7 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "whole": "Whole map",
-      "legend": "Views by country, from 1 (light) to {max} (dark)",
+      "legend": "Views by country, from {min} (light) to {max} (dark)",
       "top": "Top {n} countries",
       "show": "Show on the map",
       "others": "{views} from {count, plural, one {{n} other country} other {{n} other countries}}",
@@ -12178,7 +12183,10 @@
       "missing": "{count, plural, one {{n} view has no country.} other {{n} views have no country.}}",
       "since": "Countries have been recorded since {date}.",
       "few": "The map appears after {min} views with a country. So far there {count, plural, =0 {are none} one {is {n}} other {are {n}}}.",
-      "all": "Countries"
+      "all": "Countries",
+      "fewViews": "Fewer than {min} views",
+      "baseShown": "Shares are of the {n} views shown here.",
+      "other": "{count, plural, one {{n} view comes} other {{n} views come}} from countries with too few views to show, or no country was recorded."
     },
     "chart": {
       "title": "Views over time",
@@ -12234,6 +12242,40 @@
       "value": "{percent} of the book: {share} of readers got here",
       "label": "How far readers get. {summary}",
       "keys": "Arrow keys read each point. Escape closes the card."
+    }
+  },
+  "bookMetrics": {
+    "metaTitle": "Metrics: {title}",
+    "metaDescription": "How often {title} is viewed, read online and downloaded in the PTEC Library, and where its readers are.",
+    "parts": "Parts of this book",
+    "book": "Book",
+    "tab": "Metrics",
+    "rankFirst": "Most viewed book in {subject}",
+    "rank": "Number {rank} of {peers} most viewed books in {subject}",
+    "summary": {
+      "title": "Summary",
+      "since": "Since the book was added on {date}",
+      "views": "Views",
+      "opens": "Opened to read",
+      "downloads": "Downloads",
+      "countries": "Countries",
+      "countriesNote": "where readers are",
+      "monthly": "about {n} a month",
+      "ofViews": "{percent}% of views"
+    },
+    "few": {
+      "title": "Not enough readers yet",
+      "text": "The graph, the map and the other figures appear once this book has {min} views."
+    },
+    "about": {
+      "title": "About these figures",
+      "views": "One view a day",
+      "viewsText": "The same person counts once a day for a book. Known search robots are left out.",
+      "fresh": "Counted every night",
+      "freshText": "The newest views appear the next day.",
+      "privacy": "Your privacy",
+      "privacyText": "No reader is ever named. Countries, sources and devices with fewer than {min} views are not shown. We keep a country, never an address or a city.",
+      "readingText": "How far readers get comes from the furthest page of signed-in readers."
     }
   }
 }

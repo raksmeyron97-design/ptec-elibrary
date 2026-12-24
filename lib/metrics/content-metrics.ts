@@ -31,13 +31,19 @@ const RELATED_SHOWN = 6;
 export async function getContentMetrics(
   type: MetricContentType,
   id: string,
-  { since, locale }: { /** When the record was added (ISO). */ since: string; locale: string },
+  { since, locale, withHour = true }: {
+    /** When the record was added (ISO). */
+    since: string;
+    locale: string;
+    /** Public pages never show the hour, so they do not read it either. */
+    withHour?: boolean;
+  },
 ): Promise<ContentMetrics> {
   const db = createServiceClient();
   const [rows, furthest, busiestHour, related] = await Promise.all([
     dailyRows(db, type, id),
     type === "book" ? furthestReads(db, id) : [],
-    readBusiestHour(db, type, id),
+    withHour ? readBusiestHour(db, type, id) : null,
     type === "book" ? relatedBooks(db, id) : [],
   ]);
 
@@ -119,7 +125,7 @@ async function relatedBooks(db: Service, bookId: string): Promise<RelatedRecord[
 
   const books = await db
     .from("books")
-    .select("id, title, cover_url, authors(name)")
+    .select("id, slug, title, cover_url, authors(name)")
     .in("id", pairs.data.map((p) => p.other_id))
     .eq("is_published", true);
   if (books.error) throw new Error(`Content metrics: related books failed: ${books.error.message}`);
@@ -129,6 +135,6 @@ async function relatedBooks(db: Service, bookId: string): Promise<RelatedRecord[
     const book = byId.get(pair.other_id);
     if (!book) return [];
     const author = Array.isArray(book.authors) ? book.authors[0] : (book.authors as { name: string | null } | null);
-    return [{ id: book.id, title: book.title, author: author?.name ?? null, coverUrl: book.cover_url, readers: pair.readers }];
+    return [{ id: book.id, slug: book.slug, title: book.title, author: author?.name ?? null, coverUrl: book.cover_url, readers: pair.readers }];
   }).slice(0, RELATED_SHOWN);
 }

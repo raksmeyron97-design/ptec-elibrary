@@ -1,0 +1,40 @@
+/* ══ Book Analytics: the page around the metrics sections ════════════════ */
+.adm-main:has(> .cma, > * .cma) { background: #fff; }
+.cma > .adm-head { margin-bottom: 0; }
+.cma-all { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding-inline: 14px; border-radius: 8px; color: #fff; }
+.cma-all > svg { width: 17px; height: 17px; }
+.cma-all:hover { background: rgba(255, 255, 255, .1); }
+.adm-head-actions .cma-export { border-color: transparent; }
+
+.cma-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: calc(-1 * var(--adm-pad-x)); padding-inline: var(--adm-pad-x); border-bottom: 1px solid var(--adm-line); }
+.cma-figures > div { display: flex; flex-direction: column; padding: 14px 24px 18px 0; }
+.cma-figures > :not(:first-child) { padding-left: 24px; border-left: 1px solid var(--adm-line); }
+.cma-number { order: -1; color: var(--adm-navy); font-size: 29px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.cma-note { color: var(--adm-ink-3); font-size: 15px; }
+
+.cma-book { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(240px, 320px); gap: 0 24px; align-items: center; padding-block: 26px; border-bottom: 1px solid #D6DAE0; }
+.cma-cover { display: block; width: 84px; height: 118px; overflow: hidden; border-radius: 2px; box-shadow: 0 1px 3px rgba(11, 21, 48, .3); }
+.cma-about { color: var(--adm-ink-2); overflow-wrap: anywhere; }
+.cma-about h2 { color: var(--adm-ink); font-size: 24px; font-weight: 700; line-height: 1.4; }
+.cma-about h2:lang(km), .cma:lang(km) .cma-about h2 { font-size: 22px; line-height: 1.7; }
+.cma-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 8px; }
+.cma-pick > label { display: block; margin-bottom: 6px; font-weight: 700; }
+.cma-pick button[aria-haspopup] { font-size: 16px; }
+
+.cma-wait-number { display: block; width: 80px; height: 30px; margin-block: 4px 8px; }
+.cma-wait-line { display: block; width: min(220px, 80%); height: 16px; margin-block: 6px; }
+.cma-wait-tabs { height: 50px; margin-inline: calc(-1 * var(--adm-pad-x)); border-bottom: 1px solid var(--adm-line); }
+.cma-wait-graph { display: block; height: 300px; margin-top: 34px; }
+
+@media (max-width: 767px) {
+  .cma .adm-head-actions { width: 100%; }
+  .cma-export { flex: 1; }
+  .cma-all { min-height: 44px; }
+  .cma-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cma-figures > div, .cma-figures > :not(:first-child) { padding: 12px 12px 14px 0; border-left: 0; }
+  .cma-figures > :nth-child(-n + 2) { border-bottom: 1px solid var(--adm-line); }
+  .cma-book { grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: start; padding-block: 20px; }
+  .cma-cover { width: 72px; height: 101px; }
+  .cma-about h2, .cma:lang(km) .cma-about h2 { font-size: 20px; }
+  .cma-pick { grid-column: 1 / -1; margin-top: 16px; }
+}

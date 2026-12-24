@@ -4,13 +4,13 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { numberFormat } from "@/components/admin/dashboard/formatters";
 import { halfReach, reachPoints } from "@/lib/metrics/series";
-import type { MetricReading } from "@/lib/metrics/types";
+import type { ReachShares } from "@/lib/metrics/types";
 import MetricPlot from "./MetricPlot";
 
 /** The points nearest these get a label below the graph. */
 const MARKS = [0, 25, 50, 75, 100];
 
-export default function ReachChart({ reading, locale }: { reading: MetricReading; locale: string }) {
+export default function ReachChart({ reading, locale }: { reading: ReachShares; locale: string }) {
   const t = useTranslations("contentMetrics.reach");
   const nf = numberFormat(locale);
   const [active, setActive] = useState<number | null>(null);

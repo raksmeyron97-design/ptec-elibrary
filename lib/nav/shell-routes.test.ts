@@ -163,6 +163,7 @@ describe("backTarget", () => {
     ["/books/effective-school-management", "/books"],
     ["/km/books/effective-school-management", "/books"],
     ["/books/effective-school-management/", "/books"],
+    ["/km/books/effective-school-management/metrics", "/books/effective-school-management"],
     ["/theses/a-thesis", "/theses"],
     ["/theses/summary", "/theses"],
     ["/journals/articles/handmade-conductivity", "/journals"],

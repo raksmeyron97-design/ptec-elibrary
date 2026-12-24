@@ -113,6 +113,7 @@ describe("one JSON-LD block per page", () => {
     "offline-reader/page.tsx",
     "search/page.tsx",
     "books/[slug]/read/page.tsx",
+    "books/[slug]/metrics/page.tsx",
   ]);
   const PUBLIC = path.join(ROOT, "app/[locale]/(public)");
   const pages = walk(PUBLIC).filter((f) => f.endsWith("page.tsx"));

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
-import type { ContentMetrics } from "@/lib/metrics/types";
+import type { ContentMetrics, SharedMetrics } from "@/lib/metrics/types";
 import MetricsSections from "./MetricsSections";
 
 vi.mock("./ViewsChart", () => ({ default: () => null }));
@@ -20,22 +20,28 @@ const base: ContentMetrics = {
   countries: { parts: [], recorded: 0, since: null },
   reading: null,
   busiestHour: null,
-  related: [{ id: "b2", title: "Second book", author: null, coverUrl: null, readers: 4 }],
+  related: [{ id: "b2", slug: "second-book", title: "Second book", author: null, coverUrl: null, readers: 4 }],
 };
-const show = (more: Partial<ContentMetrics> = {}) =>
+const show = (more: Partial<SharedMetrics> = {}) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <MetricsSections metrics={{ ...base, ...more }} relatedHref={(id) => `/somewhere/${id}`} />
+      <MetricsSections metrics={{ ...base, ...more }} relatedHref={(book) => `/somewhere/${book.id}`} />
     </NextIntlClientProvider>,
   );
 
 describe("MetricsSections", () => {
   it("scales the last two steps from signed-in readers, and says they are estimates", () => {
     const reach = Array.from({ length: 11 }, (_, i) => ({ percent: i * 10, share: i <= 5 ? 50 : 25 }));
-    show({ reading: { readers: 8, reach, finished: 2 } });
+    show({ reading: { readers: 8, reach } });
     expect(screen.getByText("about 40")).toBeInTheDocument();
     expect(screen.getByText("about 20")).toBeInTheDocument();
     expect(screen.getByText(/estimated from 8 signed-in readers/)).toBeInTheDocument();
+  });
+
+  it("gives no number of readers when it was not sent one", () => {
+    show({ reading: { reach: [{ percent: 50, share: 50 }, { percent: 100, share: 30 }] } });
+    expect(screen.getByText("about 24")).toBeInTheDocument();
+    expect(screen.getByText(/estimated from signed-in readers/)).toBeInTheDocument();
   });
 
   it("leaves those steps out when there are too few readers", () => {

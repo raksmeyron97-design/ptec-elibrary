@@ -3,7 +3,7 @@
    content-metrics.css. */
 .cmm {
   /* One hue in five steps. Land without views is grey, never the first step. */
-  --cmm-0: color-mix(in srgb, var(--cm-line) 88%, white);
+  --cmm-0: color-mix(in srgb, var(--cm-line) 88%, var(--cm-ground));
   --cmm-1: color-mix(in oklab, var(--cm-navy) 22%, var(--cm-wash));
   --cmm-2: color-mix(in oklab, var(--cm-navy) 42%, var(--cm-wash));
   --cmm-3: color-mix(in oklab, var(--cm-navy) 62%, var(--cm-wash));
@@ -34,7 +34,7 @@
 }
 .cmm-seg button:hover { color: var(--cm-ink); }
 .cmm-seg button[aria-pressed="true"] {
-  background: white; color: var(--cm-ink); font-weight: 700;
+  background: var(--cm-paper); color: var(--cm-ink); font-weight: 700;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--cm-ink) 20%, transparent);
 }
 
@@ -48,7 +48,7 @@
 .cmm-map[data-zoomed] { cursor: grab; touch-action: none; }
 .cmm-map[data-dragging] { cursor: grabbing; }
 .cmm-map svg { display: block; width: 100%; height: 100%; }
-.cmm-map path { vector-effect: non-scaling-stroke; stroke: white; stroke-width: .7; stroke-linejoin: round; }
+.cmm-map path { vector-effect: non-scaling-stroke; stroke: var(--cm-ground); stroke-width: .7; stroke-linejoin: round; }
 .cmm [data-shade="0"] { --shade: var(--cmm-0); }
 .cmm [data-shade="1"] { --shade: var(--cmm-1); }
 .cmm [data-shade="2"] { --shade: var(--cmm-2); }
@@ -57,7 +57,7 @@
 .cmm [data-shade="5"] { --shade: var(--cmm-5); }
 .cmm-map path[data-shade] { fill: var(--shade); }
 .cmm-map .cmm-dot path { fill: none; stroke: var(--shade); stroke-width: 7; stroke-linecap: round; }
-.cmm-map .cmm-dot .cmm-dot-edge { stroke: white; stroke-width: 9.5; }
+.cmm-map .cmm-dot .cmm-dot-edge { stroke: var(--cm-ground); stroke-width: 9.5; }
 .cmm-dot[data-shade="0"] { visibility: hidden; }
 .cmm-map[data-close] .cmm-dot[data-shade="0"] { visibility: visible; --shade: var(--cm-line-2); }
 .cmm-map .cmm-active { fill: none; stroke: var(--cm-ink); stroke-width: 1.8; pointer-events: none; }
@@ -66,13 +66,13 @@
 }
 .cmm-labels { pointer-events: none; }
 .cmm-labels text {
-  font-size: 13px; font-weight: 600; fill: var(--cm-ink); stroke: white; stroke-width: 3.5px;
+  font-size: 13px; font-weight: 600; fill: var(--cm-ink); stroke: var(--cm-ground); stroke-width: 3.5px;
   stroke-linejoin: round; paint-order: stroke; opacity: 0;
 }
 .cmm-labels text[data-on] { opacity: 1; }
 .cmm-card {
   position: absolute; inset-block-start: 0; left: 0; display: grid; width: max-content; max-width: 240px;
-  padding: 8px 12px; border: 1px solid var(--cm-line-2); border-radius: 6px; background: white;
+  padding: 8px 12px; border: 1px solid var(--cm-line-2); border-radius: 6px; background: var(--cm-paper);
   box-shadow: 0 6px 18px color-mix(in srgb, var(--cm-ink) 12%, transparent);
   font-size: 14px; line-height: 1.6; color: var(--cm-ink-2); font-variant-numeric: tabular-nums;
   opacity: 0; pointer-events: none;

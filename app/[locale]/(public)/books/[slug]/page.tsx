@@ -53,6 +53,7 @@ import BookOnThisPage from "@/components/ui/books/BookOnThisPage";
 import BookSummary from "@/components/ui/books/BookSummary";
 import RecentlyViewedRecorder from "@/components/ui/books/RecentlyViewedRecorder";
 import { breadcrumbSchema } from "@/lib/seo/schema";
+import { publicMetricsEnabled } from "@/lib/metrics/public-flag";
 
 // The public book shell (title, cover, description, metadata) is served from
 // unstable_cache (tag: "books") and renders immediately. User-specific data
@@ -607,6 +608,15 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                 {pageTotal ? <span>{t("pageCount", { count: pageTotal })}</span> : null}
                 {isbn && <span className="max-lg:hidden">ISBN {isbn}</span>}
                 {downloads > 0 && <span className="lg:hidden">{t("downloadCount", { count: downloads })}</span>}
+                {publicMetricsEnabled() && (
+                  <Link
+                    href={`/books/${slug}/metrics`}
+                    prefetch={false}
+                    className="focus-field inline-flex min-h-11 items-center text-brand hover:underline lg:min-h-0"
+                  >
+                    {t("metrics")}
+                  </Link>
+                )}
               </div>
             </header>
 

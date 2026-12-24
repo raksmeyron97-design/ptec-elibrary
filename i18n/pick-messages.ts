@@ -44,6 +44,7 @@ export const PUBLIC_NAMESPACES = [
   "catalogs",
   "cite",
   "contact",
+  "contentMetrics",
   "dashboard",
   "downloadProfile",
   "errors",
