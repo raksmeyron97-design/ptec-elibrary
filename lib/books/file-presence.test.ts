@@ -329,7 +329,7 @@ const SERVICE_ROLE_READERS: Record<string, { why: string; client: "service" } | 
   "app/actions/ebooks.ts": { client: "service", why: "admin file replacement compares and retires real addresses" },
   "app/(admin)/admin/(protected)/books/actions.ts": { client: "service", why: "admin delete collects real addresses to trash in storage" },
   "app/(admin)/admin/(protected)/edit/[id]/page.tsx": { client: "service", why: "admin editor needs the current file" },
-  "components/ui/books/RelatedBooks.tsx": { client: "service", why: "server component; mapRowToBook emits the proxy href" },
+  "app/[locale]/(public)/books/[slug]/_components/RelatedBooks.tsx": { client: "service", why: "server component; mapRowToBook emits the proxy href" },
   "lib/admin/ebooks.ts": { client: "service", why: "admin list's server-side file-status filters; the client row omits it" },
   "lib/publications/related.ts": { client: "service", why: "server-side related-books shelf; mapped to the proxy href" },
   "lib/search/native-search.ts": { client: "service", why: "argument to resolveBookDownloadAccess(); no result field carries it" },

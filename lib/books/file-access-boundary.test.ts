@@ -178,7 +178,7 @@ describe("no surface offers a reader the file route will refuse", () => {
   });
 
   it("the embedded reader, the quick-nav Read link and the resume banner are all gated on it", () => {
-    expect(page).toMatch(/\{readable && \(\s*<div id="reader"/);
+    expect(page).toMatch(/\{readable && \(\s*<section id="reader"/);
     expect(page).toMatch(/hasPdf=\{readable\}/);
     expect(page).toMatch(/\{readable && book\.dbId && \(\s*<Suspense fallback=\{null\}>\s*<ResumeBanner/);
   });

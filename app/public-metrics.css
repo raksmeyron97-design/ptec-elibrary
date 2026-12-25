@@ -27,10 +27,11 @@
 }
 .dark .bkm .cm { --cm-views: #7D9BEA; --cm-opens: #2BA695; --cm-downloads: #DE6B35; }
 .bkm .cmp-section { scroll-margin-top: calc(var(--ptec-sticky-top, 0px) + 12px); }
+.bkm:not(:lang(km)) :is(.cmp h2, .cmc-head h2) { font-size: 25px; }
 .bkm .cmm { --cmm-0: color-mix(in srgb, var(--cm-line-2) 70%, var(--cm-ground)); }
 
 .bkm-trail { display: flex; flex-wrap: wrap; gap: 2px 9px; margin-bottom: 26px; color: var(--ptec-text-muted); font-size: 14px; }
-.bkm-trail > * { min-width: 0; overflow-wrap: anywhere; }
+.bkm-trail > * { min-width: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bkm :is(.bkm-trail, .bkm-subject) a:hover { color: var(--ptec-brand); text-decoration: underline; text-underline-offset: 3px; }
 .bkm :is(a, button):focus-visible { outline: 2px solid var(--ptec-brand); outline-offset: 3px; border-radius: 4px; }
 
@@ -44,7 +45,8 @@
 .bkm-main { grid-area: main; min-width: 0; }
 
 .bkm-subject { color: var(--ptec-brand); font-weight: 600; }
-.bkm-title h1 { max-width: 28ch; margin-block: 6px 8px; color: var(--ptec-text-heading); font-family: var(--font-khmer-serif); font-size: 32px; font-weight: 700; line-height: 1.55; }
+.bkm-title h1 { margin-block: 6px 8px; color: var(--ptec-text-heading); font-family: var(--font-khmer-serif); font-size: 36px; font-weight: 700; line-height: 1.45; }
+.bkm-title h1:lang(km) { font-size: 31px; line-height: 1.75; }
 .bkm-rank { display: flex; align-items: flex-start; gap: 9px; margin-top: 6px; color: var(--ptec-text-heading); }
 .bkm-rank svg { flex: none; width: 18px; height: 1.65em; color: var(--ptec-accent-text); }
 
@@ -63,7 +65,8 @@
 .bkm-share { color: var(--ptec-brand); cursor: pointer; }
 .bkm-share:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-.bkm-nav { position: sticky; top: 24px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--ptec-border-strong); font-size: 15px; }
+/* Clear of the floating menu. */
+.bkm-nav { position: sticky; top: 92px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--ptec-border-strong); font-size: 15px; }
 .bkm-nav > p { margin-bottom: 6px; color: var(--ptec-text-heading); font-weight: 700; }
 .bkm-nav a { display: block; padding: 7px 0 7px 16px; box-shadow: inset 2px 0 0 var(--ptec-border-strong); }
 .bkm-nav a:hover { color: var(--ptec-brand); }
@@ -75,7 +78,8 @@
 .bkm-tabs > [aria-current] { border-color: var(--ptec-accent-line); color: var(--ptec-brand); font-weight: 700; }
 
 .bkm-summary { padding-block: 34px 36px; border-bottom: 1px solid var(--ptec-border-strong); scroll-margin-top: calc(var(--ptec-sticky-top, 0px) + 12px); }
-.bkm-summary h2 { color: var(--ptec-text-heading); font-size: 22px; font-weight: 700; line-height: 1.5; }
+.bkm-summary h2 { color: var(--ptec-text-heading); font-size: 25px; font-weight: 700; line-height: 1.4; }
+.bkm-summary h2:lang(km) { font-size: 22px; line-height: 1.75; }
 .bkm-summary dl { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 24px; }
 .bkm-summary dl > div { display: flex; flex-direction: column; padding-inline-end: 16px; }
 .bkm-summary dl > :not(:first-child) { padding-inline-start: 26px; border-inline-start: 1px solid var(--ptec-border-strong); }
@@ -105,12 +109,13 @@
   .bkm-actions { grid-area: actions; display: flex; gap: 16px; }
   .bkm-read { flex: 1; max-width: 360px; }
   .bkm-nav { display: none; }
-  .bkm-title h1 { margin-block: 4px; font-size: 21px; line-height: 1.6; }
+  .bkm-title h1, .bkm-title h1:lang(km) { margin-block: 4px; font-size: 21px; line-height: 1.6; }
   .bkm-tabs { margin-top: 14px; }
 }
 @media (max-width: 639px) {
+  .bkm:not(:lang(km)) :is(.cmp h2, .cmc-head h2) { font-size: 22px; }
   .bkm-summary { padding-block: 26px 14px; }
-  .bkm-summary h2 { font-size: 20px; }
+  .bkm-summary h2 { font-size: 22px; }
   .bkm-summary dl { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
   .bkm-summary dl > div, .bkm-summary dl > :not(:first-child) { padding: 12px 12px 14px 0; border-inline-start: 0; }
   .bkm-summary dl > :nth-child(n + 3) { border-top: 1px solid var(--ptec-border-strong); }

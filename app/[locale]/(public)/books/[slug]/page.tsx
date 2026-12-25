@@ -5,7 +5,6 @@ import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import { Award, BookOpen, ShieldCheck } from "lucide-react";
 import Icon from "@/components/ui/core/Icon";
-import PDFReaderLauncher from "@/components/ui/reader/PDFReaderLauncher";
 import { resolveBookAccess, audienceNotice } from "@/lib/books/audience";
 import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 import { getMembershipViewer } from "@/lib/institutional/membership-server";
@@ -13,6 +12,7 @@ import { isMissingColumn } from "@/lib/db/missing-column";
 import BookViewPing from "@/components/ui/books/BookViewPing";
 import PDFCover from "@/components/ui/reader/PDFCover";
 import BookCover from "@/components/ui/books/BookCover";
+import SmartBookCover from "@/components/ui/books/SmartBookCover";
 import ReviewForm from "@/components/ui/reviews/ReviewForm";
 import SaveButton from "@/components/ui/pwa/SaveButton";
 import OfflineSaveButton from "@/components/ui/pwa/OfflineSaveButton";
@@ -38,10 +38,8 @@ import { unstable_cache } from "next/cache";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import { buildBookMetadata, bookCanonicalUrl, bookJsonLd, type BookSeoInput } from "@/lib/seo/book-seo";
 import { pdfTitleSuffixEnabled } from "@/lib/seo/seo-flags";
-import ResourceConnections from "@/components/seo/ResourceConnections";
 import BookTopics from "@/components/ui/books/BookTopics";
 import { hubLinkLabel, resolveAuthorLinks, resolveSubjectLinks } from "@/lib/resources/connections";
-import RelatedBooks from "@/components/ui/books/RelatedBooks";
 import MobileReadDock, { AskAboutBookButton } from "@/components/ui/books/MobileReadDock";
 import CiteBook from "@/components/ui/books/CiteBook";
 import BookNotes from "@/components/ui/books/BookNotes";
@@ -55,7 +53,9 @@ import { publicMetricsEnabled } from "@/lib/metrics/public-flag";
 import { getBookRank } from "@/lib/metrics/public-book";
 import { shortDate } from "@/lib/short-date";
 import BookReviews from "./_components/BookReviews";
+import LookInside from "./_components/LookInside";
 import ReadingTeaser from "./_components/ReadingTeaser";
+import RelatedBooks from "./_components/RelatedBooks";
 import Stars from "./_components/Stars";
 import "@/app/book-page.css";
 
@@ -69,8 +69,7 @@ import { SITE_URL } from "@/lib/seo/site";
 import { trustedPublicationDate } from "@/lib/seo/dates";
 import { descriptionGateWithheldSlugs } from "@/lib/seo/description-gate.server";
 import { bookScholarMeta, citationLocale } from "@/lib/seo/citation";
-import { bookToCitationWork, hasCitableMetadata } from "@/lib/books/citation";
-import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
+import { getOrgIdentity } from "@/lib/system-settings/config";
 import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
 
 
@@ -487,6 +486,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
       [t("isbn"), isbn],
       [t("publicationYear"), year],
       [tTrust("license.label"), license],
+      [t("addedOn"), book.createdAt ? shortDate(new Date(book.createdAt), locale) : null],
     ] as [string, ReactNode][]
   ).filter(([, value]) => value);
 
@@ -628,7 +628,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                 {book.verifiedAt && (
                   <li className="bkp-checked" title={tTrust("verifiedTooltip")}>
                     <ShieldCheck aria-hidden="true" />
-                    {tTrust("verifiedBadge")}
+                    {t("checked")}
                   </li>
                 )}
                 {/* A rating only exists once someone has actually rated the
@@ -643,8 +643,10 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                 )}
                 {languageLabel && <li>{languageLabel}</li>}
                 {pageTotal ? <li>{t("pageCount", { count: pageTotal })}</li> : null}
-                <li>{formatLabel}</li>
-                {downloads > 0 && <li>{t("downloadCount", { count: downloads })}</li>}
+                {/* A readable book says so with its button. */}
+                {!readable && <li>{formatLabel}</li>}
+                {/* The Metrics page has the downloads when it is on. */}
+                {!showMetrics && downloads > 0 && <li>{t("downloadCount", { count: downloads })}</li>}
               </ul>
 
               <Suspense fallback={<span className="bkp-wait bkp-wait--row" aria-hidden />}>
@@ -697,6 +699,14 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
               )}
             </section>
 
+            {readable && (
+              <section id="reader" aria-labelledby="reader-heading" className={SECTION}>
+                <Suspense fallback={<div className="bkp-wait bkp-wait--reader" aria-hidden />}>
+                  <LookInsideSection book={book} fileSrc={fileSrc as string} pages={pageTotal} />
+                </Suspense>
+              </section>
+            )}
+
             {detailRows.length > 0 && (
               <section id="book-details" aria-labelledby="book-details-heading" className={SECTION}>
                 <h2 id="book-details-heading">{t("details")}</h2>
@@ -709,23 +719,6 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                   ))}
                 </dl>
               </section>
-            )}
-
-            {readable && (
-              <div id="reader" className={SECTION}>
-                <div className="bkp-head">
-                  <h2>{t("preview")}</h2>
-                  {/* Long reading sessions get a dedicated, chrome-light route. */}
-                  <Link href={`/books/${slug}/read`} className="bkp-link">
-                    {t("openFullReader")}
-                  </Link>
-                </div>
-                <Suspense
-                  fallback={<div className="bkp-wait bkp-wait--reader" aria-hidden />}
-                >
-                  <ReaderSection book={book} fileSrc={fileSrc as string} />
-                </Suspense>
-              </div>
             )}
 
             {/* Physical Copies */}
@@ -756,20 +749,6 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
               </Suspense>
             )}
 
-            {/* Subject + author hubs. Streamed because both resolvers read cached
-                indexes rather than this request's data, so they must not hold up
-                the book itself. Renders nothing when neither name resolves to a
-                hub that has resources on it. */}
-            <Suspense fallback={null}>
-              <ResourceConnections
-                locale={locale}
-                subjectNames={[book.category]}
-                authorNames={bookAuthors}
-                className={SECTION}
-                variant="plain"
-              />
-            </Suspense>
-
             {/* Curriculum membership — self-fetching from one cached index, so a
                 book taught in no path costs nothing. Streams like the blocks
                 around it rather than holding up the record itself. */}
@@ -786,13 +765,13 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
             {/* Related Books — self-fetching; stream after the main content */}
             <Suspense fallback={null}>
               <RelatedBooks
+                bookId={book.dbId ?? null}
                 currentSlug={book.slug}
                 department={book.department}
                 category={book.category}
                 authors={bookAuthors}
                 language={book.language}
                 tags={book.tags ?? []}
-                subjectLink={subjectCrumb ? { label: hubLinkLabel(subjectCrumb, locale), href: subjectCrumb.href } : null}
               />
             </Suspense>
           </div>
@@ -1052,38 +1031,28 @@ async function ActionButtons({
   );
 }
 
-async function ReaderSection({
-  book,
-  fileSrc,
-}: {
-  book: BookWithSource;
-  fileSrc: string;
-}) {
-  const [user, savedProgress] = await Promise.all([
-    getSessionUser(),
-    getProgressOnce(book.dbId!),
-  ]);
-  const work = bookToCitationWork(book);
-
+async function LookInsideSection({ book, fileSrc, pages }: { book: BookWithSource; fileSrc: string; pages: number | null }) {
+  const [{ user, access }, locale] = await Promise.all([getViewerAccess(book), getLocale()]);
+  const back = `${locale === "km" ? "/km" : ""}/books/${book.slug}`;
   return (
-    <PDFReaderLauncher
-      citation={hasCitableMetadata(work) ? { work, verified: !!book.verifiedAt } : null}
-      title={book.title}
-      pdfUrl={fileSrc}
-      bookId={book.dbId!}
-      totalPages={book.pages}
-      initialProgressPct={savedProgress?.progressPct ?? 0}
-      initialMaxProgressPct={savedProgress?.maxProgressPct ?? 0}
-      initialProgressAt={savedProgress?.lastReadAt ?? null}
-      // Library policy (0131). The refusal that matters is the server's, in
-      // /api/books/[slug]/download; this stops the viewer offering an action
-      // that would be refused.
-      allowDownload={book.allowDownload !== false}
-      isLoggedIn={!!user}
-      accountId={user?.id ?? null}
-      requireAuthToView
-      reportEmail={(await getSiteConfig()).email}
-      fullReaderHref={`/books/${book.slug}/read`}
+    <LookInside
+      slug={book.slug}
+      fileSrc={fileSrc}
+      totalPages={pages}
+      canSeePages={!!user && access.canReadOnline}
+      signInHref={user ? null : `/auth/login?callbackUrl=${encodeURIComponent(back)}`}
+      cover={
+        <SmartBookCover
+          coverUrl={book.coverUrl || null}
+          title={book.title}
+          author={book.author}
+          category={book.department}
+          seed={book.slug}
+          variant="card"
+          alt=""
+          sizes="(max-width: 1023px) 200px, 232px"
+        />
+      }
     />
   );
 }

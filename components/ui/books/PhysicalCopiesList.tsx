@@ -18,14 +18,14 @@ export default async function PhysicalCopiesList({
   /** The book page's section class. */
   className: string;
 }) {
-  const t = await getTranslations('physical');
+  const [t, tBook] = await Promise.all([getTranslations('physical'), getTranslations('bookDetail')]);
 
   if (!copies || copies.length === 0) return null;
 
   const STATUS_LABELS: Record<string, string> = {
-    available:   t('available'),
-    checked_out: t('checkedOut'),
-    on_loan:     t('checkedOut'),
+    available:   tBook('onTheShelf'),
+    checked_out: tBook('borrowed'),
+    on_loan:     tBook('borrowed'),
     lost:        t('lost'),
     damaged:     t('damaged'),
     on_order:    t('onOrder'),
@@ -33,7 +33,8 @@ export default async function PhysicalCopiesList({
 
   return (
     <section id="copies" aria-labelledby="copies-heading" className={className}>
-      <h2 id="copies-heading">{t('physicalCopies', { count: copies.length })}</h2>
+      <h2 id="copies-heading">{tBook('inTheLibrary')}</h2>
+      <p>{tBook('printedCopies', { count: copies.length })}</p>
 
       <ul className="bkp-copies">
         {copies.map((copy) => {

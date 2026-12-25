@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { getPublicBookMetrics, getPublicMetricsBook } from "@/lib/metrics/public-book";
 import { PUBLIC_MIN_VIEWS } from "@/lib/metrics/public";
+import { monotoneAreaPath, monotonePath } from "@/components/admin/dashboard/analytics/chart-math";
 import { buildBuckets } from "@/lib/metrics/series";
 
 /** Views over time as one small line, with the way to the Metrics page. Only
@@ -19,7 +20,7 @@ export default async function ReadingTeaser({ slug }: { slug: string }) {
   const { totals, days, since, today } = metrics;
   const sums = buildBuckets(days, { from: since, to: today }, today).map((bucket) => bucket.views);
   const top = Math.max(1, ...sums);
-  const line = sums.map((n, i) => `${((i / Math.max(1, sums.length - 1)) * 300).toFixed(1)},${(60 - (n / top) * 56).toFixed(1)}`).join(" ");
+  const points = sums.map((n, i) => ({ x: (i / Math.max(1, sums.length - 1)) * 300, y: 60 - (n / top) * 56 }));
 
   return (
     <section aria-labelledby="book-reading" className="bkp-section bkp-teaser">
@@ -29,7 +30,8 @@ export default async function ReadingTeaser({ slug }: { slug: string }) {
       </div>
       {sums.length > 1 && (
         <svg viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
-          <polyline points={line} />
+          <path d={monotoneAreaPath(points, 64)} />
+          <path d={monotonePath(points)} />
         </svg>
       )}
       <Link href={`/books/${slug}/metrics`} prefetch={false} className="bkp-link">
