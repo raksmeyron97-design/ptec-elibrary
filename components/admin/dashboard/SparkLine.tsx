@@ -1,7 +1,25 @@
 import { useId } from "react";
 import type { TrendPoint } from "@/lib/admin/dashboard";
-import type { KpiAccent } from "./KpiCard";
 import { monotonePath } from "./analytics/chart-math";
+
+/** Metric colour identity — drives the icon tile tint + top accent strip.
+ *  "ok" / "warn" / "crit" / "unknown" are THRESHOLD accents (good / attention
+ *  / bad / no-data), for a KPI whose colour communicates a state rather than
+ *  a fixed metric identity — e.g. search-insights' zero-result-rate card,
+ *  which must read as "bad" when it rises, unlike the four engagement
+ *  measures where "up" is always good news. */
+export type KpiAccent =
+  | "visitors"
+  | "views"
+  | "reader"
+  | "downloads"
+  | "brand"
+  | "gold"
+  | "emerald"
+  | "ok"
+  | "warn"
+  | "crit"
+  | "unknown";
 
 /** The shared, validated series palette (app/admin.css). A card's spark line
  *  is the same hue as that metric's line in the graph below it. */
@@ -13,9 +31,6 @@ const ACCENT_COLOR: Record<KpiAccent, string> = {
   brand: "var(--ptec-brand)",
   gold: "var(--ptec-series-downloads-ink)",
   emerald: "var(--ptec-success)",
-  // Threshold accents — same tokens as the .dash-ico--{ok,warn,crit,unknown}
-  // tile tints in app/admin.css, so a spark line on one of these cards would
-  // match its icon rather than introducing a fifth, unrelated hue.
   ok: "var(--ptec-success)",
   warn: "var(--ptec-amber)",
   crit: "var(--ptec-danger)",
