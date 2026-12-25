@@ -1,42 +1,39 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { CheckCircle2, Pencil, X } from "lucide-react";
+import { Pencil } from "lucide-react";
 import Pagination from "@/components/ui/core/Pagination";
+import DashCover from "@/components/admin/dashboard/DashCover";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import { Nothing } from "@/components/admin/insights/parts";
+import UrlFilters from "@/components/admin/insights/UrlFilters";
+import { TIER_ORDER, type FieldImpact, type QualityRecordType, type ScoredRecord } from "@/lib/admin/metadata-quality-report";
 import type { MetadataQualityTier } from "@/lib/admin/thesis-metadata-quality";
-import type { QualityRecordType, ScoredRecord } from "@/lib/admin/metadata-quality-report";
+import { TIER_COLOR } from "./MetadataAnalysis";
 
-/** Severity of a record's own score — the meter fill and the badge share it,
- *  so the number and the bar can never tell different stories. */
-function severity(pct: number): { color: string; badge: string } {
-  if (pct >= 90) return { color: "var(--ptec-success)", badge: "border-success-line bg-success-soft text-success-text" };
-  if (pct >= 70) return { color: "var(--ptec-series-views)", badge: "border-info-line bg-info-soft text-info-text" };
-  if (pct >= 40) return { color: "var(--ptec-amber)", badge: "border-warning-line bg-warning-soft text-warning-text" };
-  return { color: "var(--ptec-danger)", badge: "border-danger-line bg-danger-soft text-danger-text" };
+/** The state of a record in one number, with the bar that repeats it. */
+export function Score({ value, tier, label }: { value: number; tier: MetadataQualityTier; label?: string }) {
+  return (
+    <span className="ains-score">
+      <b>{label ?? `${value}%`}</b>
+      <span className="ains-bar" aria-hidden="true">
+        <i style={{ width: `${value}%`, background: TIER_COLOR[tier] }} />
+      </span>
+    </span>
+  );
 }
 
-const TYPE_FILTERS: (QualityRecordType | "all")[] = ["all", "book", "research"];
-
 /**
- * The repair queue: every published record with a metadata gap, worst first.
- *
- * It is PAGINATED, which is the point. The queue was previously a hard
- * `slice(0, 30)` with a "Showing 30 of 112" chip and no next page — the other
- * 82 records were unreachable from this screen, which is precisely the set a
- * librarian working through the backlog needs on their second visit.
- *
- * Filters live in the URL (type, tier, field), so a filtered queue is a link
- * an administrator can send to a colleague, and the analysis charts above can
- * drive it by doing nothing more exotic than pointing at one.
+ * Every published record with a metadata gap, worst first. The filters live in
+ * the URL, so a filtered queue is a link to send to a colleague, and the
+ * analysis links straight into it.
  */
 export default async function RepairQueue({
   gaps,
   totalGaps,
   page,
   pageSize,
-  activeType,
-  activeTier,
-  activeField,
-  activeFieldLabel,
+  filters,
+  fields,
   basePath,
   searchParams,
 }: {
@@ -46,184 +43,121 @@ export default async function RepairQueue({
   totalGaps: number;
   page: number;
   pageSize: number;
-  activeType: QualityRecordType | "all";
-  activeTier: MetadataQualityTier | "all";
-  activeField?: string;
-  activeFieldLabel?: string;
+  filters: { type: QualityRecordType | "all"; tier: MetadataQualityTier | "all"; field: string; query: string };
+  fields: FieldImpact[];
   basePath: string;
   searchParams: Record<string, string | undefined>;
 }) {
-  const t = await getTranslations("adminDataQuality");
+  const [t, locale] = await Promise.all([getTranslations("adminDataQuality"), getLocale()]);
+  const nf = numberFormat(locale);
   const totalPages = Math.max(1, Math.ceil(totalGaps / pageSize));
-  const filtered = activeType !== "all" || activeTier !== "all" || Boolean(activeField);
-
-  /** Swap one facet, drop the page — a filter change always lands on page 1. */
-  const facetHref = (key: string, value?: string): string => {
-    const params = new URLSearchParams();
-    for (const [name, current] of Object.entries(searchParams)) {
-      if (current && name !== "page" && name !== key) params.set(name, current);
-    }
-    if (value) params.set(key, value);
-    const qs = params.toString();
-    return qs ? `${basePath}?${qs}` : basePath;
-  };
-
+  const filtered = filters.type !== "all" || filters.tier !== "all" || filters.field !== "all" || filters.query !== "";
   const fieldLabel = (field: { key: string; label: string }) =>
     t.has(`fields.${field.key}`) ? t(`fields.${field.key}`) : field.label;
+  const typeLabel = (type: QualityRecordType) => t(type === "book" ? "gaps.typeBook" : "gaps.typeThesis");
 
   return (
-    <section aria-labelledby="metadata-gaps-title" className="rounded-2xl border border-divider bg-bg-surface shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-divider p-5">
-        <div className="min-w-0">
-          <h2 id="metadata-gaps-title" className="text-[15px] font-bold text-text-heading">{t("gaps.title")}</h2>
-          <p className="mt-1 text-[12px] text-text-muted">{t("gaps.subtitle")}</p>
-        </div>
-        {totalGaps > 0 && (
-          <span className="rounded-full bg-paper px-2.5 py-1 text-[11px] font-semibold tabular-nums text-text-muted">
-            {t("gaps.countLabel", { count: totalGaps })}
-          </span>
-        )}
-      </div>
-
-      {/* ── Filter row ─────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-divider px-5 py-3">
-        <div className="dash-seg" role="group" aria-label={t("gaps.filterType")}>
-          {TYPE_FILTERS.map((type) => (
-            <Link
-              key={type}
-              href={facetHref("type", type === "all" ? undefined : type)}
-              aria-current={activeType === type ? "true" : undefined}
-              data-active={activeType === type}
-              className="dash-seg-btn"
-            >
-              {type === "all" ? t("gaps.typeAll") : type === "book" ? t("gaps.typeBook") : t("gaps.typeThesis")}
-            </Link>
-          ))}
-        </div>
-
-        {activeField && (
-          <Link
-            href={facetHref("field")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand/[0.06] px-2.5 py-1 text-[11.5px] font-semibold text-brand transition hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            {t("gaps.missingField", { field: activeFieldLabel ?? activeField })}
-            <X className="h-3 w-3" aria-hidden="true" />
-            <span className="sr-only">{t("analysis.clearFilters")}</span>
-          </Link>
-        )}
-
-        {activeTier !== "all" && (
-          <Link
-            href={facetHref("tier")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand/[0.06] px-2.5 py-1 text-[11.5px] font-semibold text-brand transition hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            {t(`tier.${activeTier}`)}
-            <X className="h-3 w-3" aria-hidden="true" />
-            <span className="sr-only">{t("analysis.clearFilters")}</span>
-          </Link>
-        )}
-
+    <section aria-label={t("gaps.title")}>
+      <UrlFilters
+        search={{ param: "q", value: filters.query, placeholder: t("gaps.search") }}
+        pageParam="page"
+        keep={{ view: "queue" }}
+        texts={{ find: t("gaps.find"), none: t("gaps.none") }}
+        picks={[
+          {
+            param: "type",
+            label: t("gaps.filterType"),
+            value: filters.type,
+            fallback: "all",
+            options: [
+              { value: "all", label: t("gaps.typeAll") },
+              { value: "book", label: typeLabel("book") },
+              { value: "research", label: typeLabel("research") },
+            ],
+          },
+          {
+            param: "tier",
+            label: t("analysis.tiersTitle"),
+            value: filters.tier,
+            fallback: "all",
+            options: [
+              { value: "all", label: t("gaps.tierAll") },
+              ...TIER_ORDER.map((tier) => ({ value: tier, label: `${t(`tier.${tier}`)}, ${t(`tierRange.${tier}`)}` })),
+            ],
+          },
+          {
+            param: "field",
+            label: t("gaps.fieldLabel"),
+            value: filters.field,
+            fallback: "all",
+            options: [
+              { value: "all", label: t("gaps.fieldAll") },
+              ...fields.map((field) => ({ value: field.key, label: t("gaps.missingField", { field: fieldLabel(field) }) })),
+            ],
+          },
+        ]}
+      />
+      <p className="ains-status">
+        {t("gaps.countLabel", { count: nf.format(totalGaps) })}
         {filtered && (
-          <Link
-            href={basePath}
-            className="ms-auto text-[11.5px] font-semibold text-text-muted underline-offset-2 transition hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
+          <Link href={`${basePath}?view=queue`} className="adm-link" scroll={false}>
             {t("analysis.clearFilters")}
           </Link>
         )}
-      </div>
+      </p>
 
       {gaps.length === 0 ? (
-        <div className="px-5 py-14 text-center">
-          <CheckCircle2 className="mx-auto h-7 w-7 text-success" aria-hidden="true" />
-          <p className="mt-3 text-[14px] font-semibold text-text-heading">
-            {filtered ? t("gaps.noMatchTitle") : t("gaps.completeTitle")}
-          </p>
-          <p className="mt-1 text-[12px] text-text-muted">
-            {filtered ? t("gaps.noMatchBody") : t("gaps.completeBody")}
-          </p>
-          {filtered && (
-            <Link
-              href={basePath}
-              className="mt-3 inline-block text-[12px] font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              {t("analysis.clearFilters")}
-            </Link>
-          )}
-        </div>
+        <Nothing title={filtered ? t("gaps.noMatchTitle") : t("gaps.completeTitle")}>
+          {filtered ? t("gaps.noMatchBody") : t("gaps.completeBody")}
+        </Nothing>
       ) : (
-        <ol className="divide-y divide-divider">
-          {gaps.map((gap) => {
-            const tone = severity(gap.completeness);
-            return (
-              <li key={`${gap.type}-${gap.id}`} className="group p-4 transition hover:bg-paper/60 sm:p-5">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 w-[52px] shrink-0">
-                    <span
-                      className={`block rounded-lg border px-2 py-1 text-center text-[11px] font-bold tabular-nums ${tone.badge}`}
-                    >
-                      {gap.completeness}%
-                    </span>
-                    {/* Meter: the fill carries severity, the track is the same
-                        hue at low alpha, so the state reads across the whole
-                        bar rather than only where it is filled. */}
-                    <span
-                      className="mt-1 block h-1 overflow-hidden rounded-full"
-                      style={{ background: `color-mix(in srgb, ${tone.color} 18%, transparent)` }}
-                      aria-hidden="true"
-                    >
-                      <span
-                        className="block h-full rounded-full"
-                        style={{ width: `${gap.completeness}%`, background: tone.color }}
-                      />
-                    </span>
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="min-w-0 truncate text-[13.5px] font-semibold text-text-heading" dir="auto">
-                        {gap.title}
-                      </p>
-                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-text-muted">
-                        {gap.type === "book" ? t("gaps.typeBook") : t("gaps.typeThesis")}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {gap.missing.map((field) => {
-                        const isActive = activeField === field.key;
-                        return (
-                          <Link
-                            key={field.key}
-                            href={facetHref("field", isActive ? undefined : field.key)}
-                            className={`rounded-md px-2 py-1 text-[11px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                              isActive
-                                ? "bg-brand/10 font-semibold text-brand"
-                                : "bg-paper text-text-muted hover:bg-brand/[0.07] hover:text-brand"
-                            }`}
-                          >
-                            {fieldLabel(field)}
-                          </Link>
-                        );
-                      })}
-                    </div>
+        <table className="adm-table ains-table">
+          <caption className="sr-only">{t("gaps.title")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("gaps.colRecord")}</th>
+              <th scope="col">{t("gaps.colType")}</th>
+              <th scope="col">{t("gaps.colComplete")}</th>
+              <th scope="col">{t("gaps.colMissing")}</th>
+              <th scope="col">
+                <span className="sr-only">{t("gaps.edit")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {gaps.map((gap) => (
+              <tr key={`${gap.type}-${gap.id}`}>
+                <td>
+                  <div className="flex items-start gap-4">
+                    <DashCover coverUrl={gap.coverUrl ?? null} seed={gap.id} />
+                    <p className="adm-title" dir="auto">
+                      {gap.title}
+                    </p>
                   </div>
-
+                </td>
+                <td className="whitespace-nowrap" data-label={t("gaps.colType")}>{typeLabel(gap.type)}</td>
+                <td>
+                  <Score value={gap.completeness} tier={gap.tier} label={`${nf.format(gap.completeness)}%`} />
+                </td>
+                <td data-label={t("gaps.colMissing")}>{gap.missing.map(fieldLabel).join(", ")}</td>
+                <td>
                   <Link
                     href={gap.editUrl}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-divider bg-bg-surface px-3 py-1.5 text-[12px] font-semibold text-text-body transition hover:border-brand/40 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    className="adm-act"
+                    title={t("gaps.edit")}
                     aria-label={t("gaps.editAria", { title: gap.title })}
                   >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> {t("gaps.edit")}
+                    <Pencil aria-hidden="true" />
                   </Link>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
 
-      {totalPages > 1 && (
-        <div className="border-t border-divider px-5 py-4">
+      {totalGaps > 15 && (
+        <div className="ains-pager">
           <Pagination
             currentPage={page}
             totalPages={totalPages}

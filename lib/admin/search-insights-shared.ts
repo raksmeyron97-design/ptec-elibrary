@@ -171,6 +171,39 @@ export function parseSearchInsightsFilters(
   };
 }
 
+/** The page's three tabs. */
+export const SEARCH_VIEWS = ["overview", "zero", "log"] as const;
+export type SearchView = (typeof SEARCH_VIEWS)[number];
+
+const ZERO_KEYS = ["q", "lang", "status", "sort", "page", "size"] as const;
+const LOG_KEYS = ["aq", "alang", "astatus", "atype", "apage", "asize"] as const;
+
+/**
+ * Which tab a URL opens. `view` says it; an address saved before the page had
+ * tabs names no view, so the table whose filters it carries decides.
+ */
+export function searchViewOf(params: Record<string, string | undefined>): SearchView {
+  if (params.view) return oneOf(SEARCH_VIEWS, params.view, "overview");
+  if (LOG_KEYS.some((key) => params[key])) return "log";
+  if (ZERO_KEYS.some((key) => params[key])) return "zero";
+  return "overview";
+}
+
+/** The address of a tab. Dates and comparison always come along; a table's
+ *  filters come along only to its own tab. */
+export function searchViewQuery(
+  params: Record<string, string | undefined>,
+  view: SearchView,
+  extra: Record<string, string> = {},
+): string {
+  const next = new URLSearchParams();
+  const keep = ["range", "from", "to", "compare", ...(view === "zero" ? ZERO_KEYS : view === "log" ? LOG_KEYS : [])];
+  for (const key of keep) if (params[key]) next.set(key, params[key]);
+  if (view !== "overview") next.set("view", view);
+  for (const [key, value] of Object.entries(extra)) next.set(key, value);
+  return next.toString();
+}
+
 /** Filters → query string, omitting anything already at its default. */
 export function serializeSearchInsightsFilters(filters: SearchInsightsFilters): string {
   const params = new URLSearchParams();

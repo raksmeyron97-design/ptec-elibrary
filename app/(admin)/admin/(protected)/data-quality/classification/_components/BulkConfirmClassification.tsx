@@ -36,7 +36,7 @@ export default function BulkConfirmClassification({ setKey, label, count }: { se
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="focus-field inline-flex items-center rounded-lg border border-divider bg-bg-surface px-3 py-1.5 text-sm font-semibold text-text-body transition hover:bg-paper"
+        className="adm-link"
       >
         {t("actions.bulkConfirm", { count })}
       </button>

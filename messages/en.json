@@ -4698,6 +4698,9 @@
       "bulkTrashed": "{count} files moved to Trash.",
       "bulkTrashFailed": "Could not move {count} files to Trash.",
       "bulkTrashPartial": "{done} files moved to Trash, {failed} could not be moved."
+    },
+    "dialog": {
+      "close": "Close"
     }
   },
   "adminBookRequests": {
@@ -6010,45 +6013,31 @@
     }
   },
   "adminDataQuality": {
-    "title": "Data quality",
+    "title": "Data Quality",
     "description": "Inspect published records, repair missing metadata, and resolve files that readers cannot open.",
-    "urgent": "{count} urgent repairs",
-    "noUrgent": "No urgent repairs",
     "alert": {
       "title": "Metadata quality could not be calculated",
       "body": "Check the database connection and schema before treating this dashboard as a clean result."
     },
-    "health": {
-      "eyebrow": "Collection health",
-      "completeness": "{percent}% metadata completeness",
-      "barLabel": "{percent}% average metadata completeness",
-      "needMeta": "{count} of {total} records need metadata",
-      "complete": "{count} complete"
-    },
     "sweep": {
-      "eyebrow": "File sweep",
-      "checked": "{count} links checked",
+      "eyebrow": "Links to files",
+      "checked": "{count} links to PDFs and covers, last checked {time}.",
       "unavailable": "Health checks unavailable",
-      "barLabel": "{healthy} healthy, {unknown} unknown, {broken} broken file links",
-      "healthy": "{count} healthy",
-      "unknown": "{count} unknown",
-      "broken": "{count} broken",
+      "healthy": "Working",
+      "unknown": "Not known",
+      "broken": "Broken",
       "noBaseline": "No file links have been checked yet. Run a sweep to establish a baseline.",
-      "applyMigration": "Apply the file-health migration before running a link sweep."
+      "applyMigration": "Apply the file-health migration before running a link sweep.",
+      "view": "View broken files"
     },
     "metrics": {
       "aria": "Quality metrics",
-      "books": "Books",
+      "books": "E-books",
       "theses": "Theses",
-      "metadataQueue": "Metadata queue",
-      "brokenLinks": "Broken links",
-      "publishedRecords": "{count} published records",
-      "needingEdits": "Published records needing edits",
-      "lastSweep": "Last sweep {time}"
+      "lastSweep": "last checked {time}"
     },
     "gaps": {
-      "title": "Metadata repair queue",
-      "subtitle": "Lowest completeness first, so high-impact edits stay at the top.",
+      "title": "Records to complete",
       "completeTitle": "Published metadata is complete",
       "completeBody": "New gaps will appear here automatically.",
       "typeBook": "E-book",
@@ -6060,21 +6049,34 @@
       "typeAll": "All types",
       "missingField": "Missing: {field}",
       "noMatchTitle": "No records match these filters",
-      "noMatchBody": "Clear one of the filters to widen the queue."
+      "noMatchBody": "Clear one of the filters to see more records.",
+      "search": "Search by title",
+      "find": "Find",
+      "none": "Nothing matches.",
+      "tierAll": "Any completeness",
+      "fieldLabel": "Missing field",
+      "fieldAll": "Any missing field",
+      "colRecord": "Record",
+      "colType": "Type",
+      "colComplete": "Complete",
+      "colMissing": "Missing"
     },
     "files": {
-      "title": "File repairs",
-      "subtitle": "Links confirmed broken in the latest recorded checks.",
-      "noneTitle": "No broken links recorded",
+      "title": "Broken files",
+      "noneTitle": "No broken files",
       "noneBody": "Last checked {time}.",
-      "noBaselineTitle": "No health baseline",
-      "noBaselineBody": "Run the checker before treating this as a clean result.",
+      "noBaselineTitle": "Not checked yet",
+      "noBaselineBody": "Run the check below before you rely on this list.",
       "pdf": "PDF file",
       "cover": "Cover image",
-      "unreachable": "Unreachable",
+      "unreachable": "no answer",
       "deleted": "Deleted record",
-      "repair": "Repair record",
-      "refresh": "Refresh the sweep"
+      "repair": "Edit record",
+      "refresh": "Check every link again",
+      "status": "error {status}",
+      "refreshNote": "The technical team runs this command.",
+      "copy": "Copy the command",
+      "copied": "Copied"
     },
     "time": {
       "never": "never",
@@ -6084,33 +6086,44 @@
       "daysAgo": "{count} days ago"
     },
     "backfill": {
-      "title": "Canonical backfill integrity",
-      "subtitle": "Legacy vs canonical counts per domain (migrations 0104–0109). Any gap is a row the backfill missed.",
-      "healthy": "Fully reconciled",
-      "drift": "{count} with drift",
-      "unavailable": "Apply the canonical-resource migrations (0104–0109) to enable this check.",
-      "colDomain": "Domain",
-      "colLegacy": "Legacy",
-      "colCanonical": "Canonical",
-      "colGap": "Gap",
-      "footnote": "Gap = legacy source rows minus canonical rows produced. It must be 0 for every domain."
+      "title": "Move to the new database",
+      "subtitle": "Old and new rows compared",
+      "healthy": "Nothing lost",
+      "drift": "{count} parts differ",
+      "unavailable": "This check needs migrations 0104 to 0109.",
+      "colDomain": "Part",
+      "colLegacy": "Before",
+      "colCanonical": "After",
+      "colGap": "Missing",
+      "footnote": "Rows in the old tables against rows in the new ones. Every difference must be 0.",
+      "unknown": "Not known",
+      "domain": {
+        "book_authors": "Book authors",
+        "publication_authorships": "Article authors",
+        "thesis_with_authors": "Thesis authors",
+        "book_files": "Book files",
+        "publication_files": "Article files",
+        "thesis_pdf": "Thesis PDFs",
+        "book_categories": "Book subjects",
+        "publications_with_refs": "Article references"
+      }
     },
     "seo": {
-      "title": "SEO health",
-      "subtitle": "Checked {resources} published resources ({scholarly} scholarly).",
-      "high": "{count} high",
-      "medium": "{count} medium",
-      "healthyTitle": "SEO metadata looks healthy",
-      "healthyBody": "No duplicate titles, missing social images, or Scholar gaps in published resources.",
-      "showing": "Showing {shown} of {total} issues",
+      "title": "How pages look on Google",
+      "subtitle": "Titles, pictures and details for Google Scholar on {resources} pages ({scholarly} scholarly)",
+      "high": "{count} are important.",
+      "medium": "{count} are less important.",
+      "healthyTitle": "All fine",
+      "healthyBody": "No repeated titles, missing pictures or missing Google Scholar details.",
+      "showing": "Showing {shown} of {total}.",
       "edit": "Edit",
       "editAria": "Edit {title}",
       "issue": {
-        "duplicateTitle": "Duplicate title (not unique)",
-        "missingSocialImage": "No social image — Open Graph falls back to the site logo",
-        "scholarMissingAuthor": "Scholar: missing author",
-        "scholarMissingDate": "Scholar: missing publication date",
-        "scholarMissingAbstract": "Scholar: missing abstract"
+        "duplicateTitle": "another page has the same title",
+        "missingSocialImage": "no picture for sharing, so the site logo is used",
+        "scholarMissingAuthor": "Google Scholar needs an author",
+        "scholarMissingDate": "Google Scholar needs a publication date",
+        "scholarMissingAbstract": "Google Scholar needs an abstract"
       },
       "type": {
         "book": "E-book",
@@ -6119,23 +6132,26 @@
         "learningPath": "Learning path",
         "catalog": "Catalog",
         "post": "Post"
-      }
+      },
+      "toFix": "{count} to fix",
+      "levelHigh": "Important",
+      "levelMedium": "Less important"
     },
     "contributors": {
       "title": "Contributor names",
-      "subtitle": "Checked {checked} names in the author directory.",
-      "suppressed": "{count} withdrawn",
+      "subtitle": "Names in the author list that are not people, out of {checked}",
+      "suppressed": "{count} hidden",
       "flagged": "{count} to review",
-      "healthyTitle": "Every contributor name identifies somebody",
-      "healthyBody": "No operating-system accounts, software names, placeholders or telephone numbers in the author directory.",
-      "worksAffected": "{count} published works currently credit a name the library cannot stand behind. Their catalogue records are unchanged — only the public author page, the directory listing and the sitemap entry are withdrawn.",
-      "showing": "Showing {shown} of {total} names",
+      "healthyTitle": "All fine",
+      "healthyBody": "Every name in the author list is a person.",
+      "worksAffected": "{count} published works name one of them. Their records are unchanged; only the author page is hidden.",
+      "showing": "Showing {shown} of {total} names.",
       "works": "{count} works",
-      "open": "Open",
+      "open": "Open the author page",
       "openAria": "Open the author page for {name}",
       "state": {
-        "invalid": "Withdrawn from the public directory",
-        "suspicious": "Listed as usual — flagged for review"
+        "invalid": "Hidden from the public list",
+        "suspicious": "To review"
       },
       "reason": {
         "software_default": "An operating-system or office-suite default document author",
@@ -6150,35 +6166,24 @@
         "single_token_handle": "A single lowercase word — possibly a username",
         "role_not_name": "A job title standing where a name belongs"
       },
-      "note": "Nothing here is deleted or edited automatically. Retiring or merging a contributor is a cataloguing decision with URL consequences, so this panel ranks the work and leaves it to you."
-    },
-    "zones": {
-      "stateLabel": "State of the collection",
-      "stateHint": "What the published records look like right now",
-      "repairLabel": "Queued work",
-      "repairHint": "Records and files waiting on an edit",
-      "integrityLabel": "Integrity checks",
-      "integrityHint": "Do the stored totals still reconcile with the records?"
+      "note": "These names came from inside the files and are probably not people. Nothing is deleted or merged by itself."
     },
     "analysis": {
-      "title": "Where the gaps are",
-      "subtitle": "Ranked by effect on average completeness rather than by how often a field is missing — a 3-point field missing from 90 records matters less than a 15-point one missing from 25. Select a bar to scope the repair queue below.",
       "fieldsTitle": "Missing fields by impact",
-      "fieldsHint": "Bar and bold figure: points of average completeness at stake. Grey: records missing the field.",
+      "fieldsHint": "How much the average completeness would rise if a field were filled in everywhere. Choose a field to see its records.",
       "fieldsEmpty": "Every scored field is present on every published record.",
       "fieldsMore": "{count} more fields account for {records} further gaps.",
-      "impactPoints": "+{points} pts",
-      "topFix": "Filling {field} everywhere would lift average completeness from {percent}% to about {target}% — more than any other single field.",
+      "impactPoints": "+{points} points",
+      "topFix": "Filling in {field} everywhere would do the most: from {percent}% to {target}%.",
       "tiersTitle": "Completeness distribution",
-      "tiersHint": "{count} published records scored",
-      "tierAria": "{label}: {count} records",
       "recordCount": "{count} records",
-      "clearFilters": "Clear filters"
+      "clearFilters": "Clear filters",
+      "typesTitle": "By type"
     },
     "tier": {
       "complete": "Complete",
       "good": "Good",
-      "needs_review": "Needs review",
+      "needs_review": "Needs work",
       "incomplete": "Incomplete"
     },
     "fields": {
@@ -6191,7 +6196,7 @@
       "year": "Year",
       "language": "Language",
       "description": "Description",
-      "tags": "Keywords/tags",
+      "tags": "Keywords",
       "cover": "Cover image",
       "pdf": "PDF file",
       "license": "License",
@@ -6206,16 +6211,16 @@
       "references": "References"
     },
     "reconcile": {
-      "title": "Resource count reconciliation",
-      "description": "Public totals are recalculated from canonical records — never stored and never edited by hand. “Digital resources” is published e-books + theses + publications; the physical catalog and learning paths are counted separately and are not part of that total.",
-      "recalculate": "Recalculate and verify",
-      "recalculating": "Recalculating…",
-      "recalculateFailed": "Recalculation failed",
-      "viewUnavailable": "The canonical statistics view could not be read. Public surfaces are omitting their resource figures rather than showing a wrong one.",
-      "cacheMatches": "Cache matches the database on every metric.",
-      "driftCount": "{count, plural, =1 {1 metric differs} other {# metrics differ}} from the cached value",
-      "driftRow": "{metric}: cache {cached} → database {actual}",
-      "driftHint": "Use “Recalculate and verify” to drop the cache; the next public render will recount.",
+      "title": "Public totals",
+      "description": "Public totals are counted from the records and never typed in by hand. Digital resources are published e-books, theses and journal articles; printed books and learning paths are counted apart.",
+      "recalculate": "Count again",
+      "recalculating": "Counting…",
+      "recalculateFailed": "The count failed. Try again.",
+      "viewUnavailable": "The totals could not be read, so the public site leaves them out.",
+      "cacheMatches": "All match",
+      "driftCount": "{count, plural, =1 {1 number differs} other {# numbers differ}}",
+      "driftRow": "{metric}: the site shows {cached}, the database has {actual}",
+      "driftHint": "Use “Count again” to refresh the numbers on the site.",
       "figures": {
         "digital": "Digital resources",
         "books": "E-books",
@@ -6243,74 +6248,88 @@
         "physical_catalog": "Physical catalog"
       },
       "search": {
-        "title": "Search index",
+        "title": "Search by meaning",
         "unavailable": "Search-health view unavailable (migration 0103 not applied yet).",
-        "hint": "Published records carrying a semantic-search embedding. Records without one are still reachable through keyword search; run <command>npx tsx scripts/embed-library.ts</command> to close the gap.",
-        "chip": "{type}: {embedded} / {published} indexed",
+        "hint": "Records that search can find by meaning. The others are still found by their words. The technical team runs <command>npx tsx scripts/embed-library.ts</command> to fill the gap.",
+        "chip": "{type}: {embedded} of {published} ready",
         "chipMissing": "{count} missing",
-        "searchable": "Searchable digital resources: {searchable} of {total}. This is reported separately and is never shown publicly as the resource total."
+        "searchable": "{searchable} of {total} digital resources can be searched this way."
       },
       "fullText": {
-        "title": "Full-text index",
+        "title": "Text of the PDFs",
         "unavailable": "Index-health view unavailable (migration 0133 not applied yet).",
-        "hint": "Pages extracted from each PDF. This is what “found inside” search matches and what an AI answer cites by page — a record can carry a semantic embedding and still hold no extracted text. Run <command>npx tsx scripts/extract-pdf-text.ts</command> to close the gap.",
-        "chip": "{type}: {indexed} / {published} indexed",
-        "chipPages": "{pages} pages · {chunks} passages",
-        "chipNever": "{count} never attempted",
+        "hint": "Text taken from each PDF. Readers find passages with it, and AI answers name a page from it. The technical team runs <command>npx tsx scripts/extract-pdf-text.ts</command> to fill the gap.",
+        "chip": "{type}: {indexed} of {published} can be searched",
+        "chipPages": "{pages} pages in {chunks} passages",
+        "chipNever": "{count} not looked at yet",
         "chipFailed": "{count} failed",
-        "chipScanned": "{count} scanned (no text layer)",
-        "chipUnfetchable": "{count} unfetchable",
-        "failedHint": "A failed record is a bug or an outage on our side, never a property of the document — check the server log for [pdf-index] entries.",
-        "neverHint": "Never attempted means the background indexer has not run over these records. New uploads index themselves; existing records need the backfill command above.",
-        "chipStale": "{count} stale (PDF replaced)",
+        "chipScanned": "{count} scanned, without text",
+        "chipUnfetchable": "{count} could not be downloaded",
+        "failedHint": "“Failed” is an error on our side, not a fault of the document. The server log lists it under [pdf-index].",
+        "neverHint": "New uploads are read by themselves. Older records need the command above.",
+        "chipStale": "{count} out of date (PDF replaced)",
         "chipRunning": "{count} in progress",
-        "chipConfig": "{count} blocked by configuration",
-        "staleHint": "A stale record was indexed from a PDF that has since been replaced — search can still quote text the current file does not contain. The hourly reconciliation job re-indexes these first.",
-        "configHint": "A configuration failure says nothing about the document: a runner could not reach the files at all (usually a backfill started with the wrong storage settings). It never overwrites a good result, and clears itself once a correctly configured run reaches the record.",
-        "permanentHint": "{count} permanently failed — retrying will not help. These need a person, or OCR."
+        "chipConfig": "{count} stopped by a wrong setting",
+        "staleHint": "“Out of date” means the PDF was replaced later, so search may still quote the old file. The hourly job reads these first.",
+        "configHint": "“Wrong setting” says nothing about the document. It clears by itself after the next correct run.",
+        "permanentHint": "{count} will not work by trying again. They need a person, or text recognition (OCR)."
       },
       "duplicates": {
-        "title": "Possible duplicate records ({count})",
-        "hint": "Published records sharing a title within the same type. They are each counted once (counts are per row, with no joins), so these do not inflate any total — but two editions of the same work may be worth merging or distinguishing.",
-        "row": "{count, plural, =1 {1 record} other {# records}} ({type})"
+        "title": "Same title twice",
+        "hint": "Published records of one type with the same title. Two editions of one book may be correct. Each record is counted once in the totals.",
+        "row": "{count, plural, =1 {1 record} other {# records}} ({type})",
+        "note": "Records that may be the same book",
+        "none": "None",
+        "groups": "{count} groups"
       },
-      "lastReconciled": "Last reconciled {time} UTC",
+      "lastReconciled": "Last counted {time}",
       "semantic": {
-        "title": "Semantic coverage",
-        "unavailable": "Unavailable — migration 0137 has not been applied to this database yet.",
-        "hint": "Which published resources proved at least one catalogue topic from their own body text. Rebuild with <command>npx tsx scripts/build-semantic-insights.ts</command>.",
-        "chip": "{type}: {withTopics}/{published} with topics",
+        "title": "Topics found in the text",
+        "unavailable": "This check needs migration 0137.",
+        "hint": "Records whose own text confirms at least one of their topics. The technical team runs <command>npx tsx scripts/build-semantic-insights.ts</command> to look again.",
+        "chip": "{type}: {withTopics} of {published} with topics",
         "chipTopics": "{count} topics",
-        "chipDamaged": "{count} damaged text",
-        "chipNoText": "{count} no text",
-        "chipUnsupported": "{count} nothing proven",
-        "chipNever": "{count} never computed",
-        "damagedHint": "{count} resources hold text that extraction produced but that is not the document's text — broken Khmer encoding from legacy non-Unicode fonts. Those documents are not searchable by their contents, cannot be cited by page, and are excluded from every public claim. Fixing them is an extraction-toolchain change (OCR or a font remap), not a cataloguing task.",
-        "unsupportedHint": "These resources extracted cleanly, but none of their catalogue tags appear in the body text. Usually that means the tags describe the document's context rather than its contents — worth a cataloguer's eye, not a defect."
+        "chipDamaged": "{count} with damaged text",
+        "chipNoText": "{count} without text",
+        "chipUnsupported": "{count} with no topic found",
+        "chipNever": "{count} not looked at yet",
+        "damagedHint": "{count} files hold broken Khmer text from old fonts, so their contents cannot be searched. They need text recognition (OCR), not cataloguing.",
+        "unsupportedHint": "“No topic found” means none of the keywords appear in the text. The keywords may be worth a look."
+      },
+      "note": "The numbers on the site and in the database",
+      "inside": {
+        "title": "Search inside files",
+        "note": "Which PDFs readers can search by their text",
+        "ok": "All fine",
+        "unknown": "Not known",
+        "look": "To look at",
+        "bad": "{count} not searchable"
       }
     },
     "catalogueText": {
       "title": "Catalogue text",
-      "subtitle": "Descriptions and titles across {examined} published books",
-      "templatedBadge": "{percent}% templated",
+      "subtitle": "Repeated descriptions and cut titles in {examined} published books",
+      "templatedBadge": "{percent}% repeated",
       "truncatedBadge": "{count, plural, =1 {1 cut title} other {# cut titles}}",
-      "healthyTitle": "Every description is its own",
-      "healthyBody": "No shared description shapes, and no title sitting on a truncation length.",
-      "templatesLead": "{templated} of {described} descriptions share one of {groups} shapes once the title, the subject and the digits are masked out.",
-      "moreTemplates": "{count, plural, =1 {1 more shape} other {# more shapes}} not shown.",
-      "truncatedLead": "{count, plural, =1 {1 title is} other {# titles are}} exactly {length} characters long — the fingerprint of a cut made before this catalogue. {colliding, plural, =0 {None collide with another record.} =1 {1 of them now shares a title with another book.} other {# of them now share a title with another book.}}",
-      "sharedWith": "Shares this title with {count, plural, =1 {1 other book} other {# other books}}",
-      "retitle": "Retitle",
+      "healthyTitle": "All fine",
+      "healthyBody": "Every description is its own and no title was cut.",
+      "templatesLead": "{templated} of {described} descriptions use one of {groups} ready-made texts with only the title or subject changed.",
+      "moreTemplates": "{count, plural, =1 {1 more text is} other {# more texts are}} not shown.",
+      "truncatedLead": "{count, plural, =1 {1 title is} other {# titles are}} exactly {length} characters long, so the end was probably cut when it was imported. {colliding, plural, =0 {None has the same title as another book.} =1 {1 now has the same title as another book.} other {# now have the same title as another book.}}",
+      "sharedWith": "Same title as {count, plural, =1 {1 other book} other {# other books}}",
+      "retitle": "Edit title",
       "retitleAria": "Edit the title of {title}",
-      "moreTitles": "{count, plural, =1 {1 more title} other {# more titles}} not shown.",
-      "note": "Reported only. A cut title must be retitled from the book's own title page, never retired — archiving one would redirect a real textbook's URL onto a different book. A shared description must be rewritten by someone who has read the book."
+      "moreTitles": "{count, plural, =1 {1 more title is} other {# more titles are}} not shown.",
+      "note": "Copy the full title from the book itself. Do not archive a book because its title was cut: its address would then lead to another book. A repeated description should be rewritten by someone who has read the book.",
+      "templatesTitle": "Repeated descriptions",
+      "truncatedTitle": "Cut titles",
+      "booksCount": "{count} books"
     },
     "descriptions": {
       "title": "Book descriptions",
       "subtitle": "Books whose description is missing or repeats a template, most-viewed first. Write a better description as a draft; approving it replaces the public description in the book's own language.",
-      "link": "Review book descriptions",
       "tabDrafts": "Drafts",
-      "tabTemplated": "Templated",
+      "tabTemplated": "To rewrite",
       "tabAll": "All books",
       "views": "{count, plural, =1 {# view} other {# views}}",
       "template": "{count, plural, =0 {Unique text} =1 {Same text as 1 other book} other {Same text as # other books}}",
@@ -6327,29 +6346,28 @@
       "saved": "Draft saved",
       "approved": "Published",
       "discarded": "Draft discarded",
-      "openBook": "Open book",
+      "openBook": "Open the public page",
       "empty": "Nothing to review in this view.",
       "errorForbidden": "You do not have permission to change descriptions.",
-      "errorRateLimited": "Too many changes — try again in a minute.",
+      "errorRateLimited": "Too many changes. Try again in a minute.",
       "errorNoDraft": "Write a draft in the book's own language first.",
       "errorNeedsReview": "A draft still carries a review marker (TODO or needs_review). Check the wording, remove the marker and save before approving.",
-      "sourceExtracted": "Rule-built from the book's contents page — check every sentence",
-      "sourceClaude": "Written by Claude from the book's metadata and pages — check every fact before approving",
+      "sourceExtracted": "Made from the book's contents page: check every sentence",
+      "sourceClaude": "Written by Claude from the book's details and pages: check every fact before you approve",
       "errorNotFound": "This book no longer exists.",
       "errorFailed": "Could not save. Try again."
     },
     "rights": {
-      "link": "Rights basis",
       "title": "Rights basis",
       "subtitle": "Record the basis on which the library may share each book. A rule drafts; a librarian confirms.",
       "privateNote": "This page is private. Nothing here is shown on the public site, written to the activity log, or changes what readers can do. A missing, unreviewed or “Unknown” basis is always treated as commercial.",
       "errorFailed": "Part of this page could not be loaded, so the lists may be incomplete. Reload to try again.",
       "viewsLabel": "Review views",
       "view": {
-        "unreviewed": "To review ({count})",
-        "reviewed": "Confirmed ({count})"
+        "unreviewed": "To review",
+        "reviewed": "Confirmed"
       },
-      "setsTitle": "Drafted sets",
+      "setsTitle": "Confirm a whole group",
       "filtered": "{count, plural, one {# book matches this set.} other {# books match this set.}}",
       "clearFilter": "Show all",
       "pagination": "Pages",
@@ -6411,24 +6429,23 @@
       }
     },
     "classification": {
-      "link": "Type, grade & part",
       "title": "Type, grade and part",
       "subtitle": "What each book is, and which grade and part, as data a librarian confirms. A rule reads the title into a private draft; only a confirmation is saved to the book.",
       "errorFailed": "Part of this page could not be loaded, so the lists may be incomplete. Reload to try again.",
       "viewsLabel": "Review views",
       "view": {
-        "drafts": "Drafts ({count})",
-        "confirmed": "Confirmed ({count})"
+        "drafts": "Drafts",
+        "confirmed": "Confirmed"
       },
-      "setsTitle": "Identical drafts",
+      "setsTitle": "Confirm a whole group",
       "filtered": "{count, plural, one {# book has this draft.} other {# books have this draft.}}",
       "clearFilter": "Show all",
       "pagination": "Pages",
       "draftLabel": "Draft",
       "confirmedLabel": "Confirmed",
-      "ruleLabel": "Read from the title: {rule}",
+      "ruleLabel": "Read from the title",
       "typeLabel": "Type",
-      "typeNone": "— Not set",
+      "typeNone": "Not set",
       "gradeFromLabel": "Grade from",
       "gradeToLabel": "Grade to",
       "partLabel": "Part",
@@ -6480,20 +6497,48 @@
         "confirmed": "Nothing confirmed yet",
         "undrafted": "{count, plural, one {# book hasn't} other {# books haven't}} been read yet. Use “Read titles” to start."
       }
+    },
+    "fixNext": "Fix the next record",
+    "viewAll": "View all",
+    "tabs": {
+      "label": "Parts of data quality",
+      "overview": "Overview",
+      "queue": "To complete",
+      "files": "Broken files",
+      "checks": "Checks"
+    },
+    "figures": {
+      "average": "Average completeness",
+      "averageNote": "{count} have everything",
+      "gaps": "Records to complete",
+      "gapsNote": "of {count} published",
+      "half": "Less than half complete",
+      "halfNote": "fix these first",
+      "halfNone": "nothing urgent",
+      "files": "Broken files",
+      "filesNote": "readers cannot open them"
+    },
+    "first": {
+      "title": "Fix these first",
+      "note": "The records with the most missing."
+    },
+    "reviews": {
+      "title": "Text to review",
+      "descriptions": "Missing, or the same text on many books",
+      "classification": "Type, grade and part suggested for each book",
+      "rights": "Who allows the library to share each file"
+    },
+    "tierRange": {
+      "complete": "90% and over",
+      "good": "70–89%",
+      "needs_review": "40–69%",
+      "incomplete": "under 40%"
     }
   },
   "adminSearchInsights": {
-    "title": "Search Intelligence",
+    "title": "Search Insights",
     "description": "Understand what readers search for, what they cannot find, and where the library can improve discovery.",
     "aggregatesPending": "Showing a capped sample: apply migration 0121 to aggregate these figures in the database. Totals above 5,000 searches in the window are under-reported until then.",
-    "zones": {
-      "activityLabel": "Search activity",
-      "activityHint": "How much readers search, and how well it works",
-      "zeroLabel": "Zero-result intelligence",
-      "zeroHint": "Failed searches, and what was done about them",
-      "logLabel": "Detailed search activity",
-      "logHint": "The raw log, for the question a chart cannot answer"
-    },
     "toolbar": {
       "rangeLabel": "Time range",
       "range": {
@@ -6507,27 +6552,31 @@
       "compare": "Compare",
       "refresh": "Refresh",
       "justNow": "Updated just now",
-      "minutesAgo": "Updated {count} min ago"
+      "minutesAgo": "Updated {count} min ago",
+      "custom": {
+        "title": "Choose the dates",
+        "from": "From",
+        "to": "To",
+        "show": "Show these dates",
+        "order": "The first date must be before the last one.",
+        "limit": "Choose dates up to today, at most {count} days."
+      }
     },
     "kpi": {
       "aria": "Search key figures",
       "searches": "Searches",
-      "searchesHint": "Logged global-search requests",
       "successRate": "Success rate",
-      "successHint": "Searches that returned at least one result",
       "zeroRate": "Zero-result rate",
-      "zeroHint": "Searches that returned nothing",
       "clickRate": "Click rate",
-      "clickHint": "Recorded result clicks per search — a search can produce several",
       "perDay": "Searches / day",
-      "perDayHint": "Average across {days} days",
-      "vsPrevious": "vs previous {days} days",
       "selectedPeriod": "Selected period",
-      "unmeasured": "{count} searches predate result logging and are excluded"
+      "unmeasured": "{count} searches predate result logging and are excluded",
+      "was": "was {value}",
+      "changeFrom": "{change} from {count}",
+      "overDays": "over {days} days"
     },
     "chart": {
       "title": "Search activity",
-      "subtitle": "Searches, failures and result clicks over the selected window.",
       "chartLabel": "Search activity over time",
       "legend": "Chart series",
       "series": {
@@ -6543,42 +6592,30 @@
       "showTable": "Show data table",
       "hideTable": "Hide data table",
       "tableCaption": "Search activity per bucket",
-      "colDate": "Date"
-    },
-    "quality": {
-      "title": "Search quality",
-      "subtitle": "How often a search works, and how often it leads somewhere.",
-      "successLabel": "Search success",
-      "successHint": "Share of measurable searches that returned results",
-      "zeroLabel": "Zero-result rate",
-      "zeroHint": "Share of measurable searches that returned nothing",
-      "clickLabel": "Click rate",
-      "clickHint": "Result clicks per search; can exceed 100%",
-      "unmeasuredNote": "{count} searches were logged before result counts existed and are excluded from both rates."
+      "colDate": "Date",
+      "before": "Searches, period before"
     },
     "language": {
       "title": "Language distribution",
-      "subtitle": "Which language readers search in.",
       "km": "Khmer",
       "en": "English",
       "other": "Other",
-      "empty": "No searches recorded in this period.",
-      "aria": "{language}: {pct}%"
+      "empty": "No searches recorded in this period."
     },
     "popular": {
       "topTitle": "Popular searches",
       "topSubtitle": "Most-searched terms that returned results.",
       "zeroTitle": "Most-failed searches",
-      "zeroSubtitle": "Most-searched terms that returned nothing.",
+      "zeroSubtitle": "Most-searched terms that returned nothing and still wait for an answer.",
       "viewAll": "View all",
       "emptyTitle": "No search activity yet",
       "emptyBody": "There are no search events in the selected period. Try a wider date range.",
       "lastSearched": "last searched {when}",
-      "share": "{pct}% of searches"
+      "share": "{pct}% of searches",
+      "zeroNone": "Every failed search is taken care of."
     },
     "zero": {
       "title": "Zero-result searches",
-      "subtitle": "Queries readers searched for but could not find. Resolve each one: map a synonym, pin a curated result, raise an acquisition request, or dismiss it as noise.",
       "needsReviewCount": "{count} need review",
       "total": "{count} terms",
       "truncated": "Only the most-searched terms in this window are shown. Narrow the date range to reach the rest.",
@@ -6588,8 +6625,6 @@
       "noMatchTitle": "No terms match these filters",
       "noMatchBody": "Clear a filter to widen the list.",
       "searchPlaceholder": "Search terms…",
-      "searchLabel": "Filter zero-result terms",
-      "clearSearch": "Clear search",
       "statusLabel": "Status",
       "languageLabel": "Language",
       "sortLabel": "Sort",
@@ -6597,13 +6632,12 @@
       "rowsPerPage": "{count} / page",
       "spellings": "{count} spellings",
       "filtersUsed": "filters were active",
-      "closePanel": "Close panel",
       "col": {
         "query": "Query",
         "searches": "Searches",
         "lastSearched": "Last searched",
         "language": "Language",
-        "suggested": "Suggested match",
+        "suggested": "Close match",
         "status": "Status",
         "actions": "Actions"
       },
@@ -6611,9 +6645,9 @@
         "all": "All statuses",
         "needsReview": "Needs review",
         "reviewed": "Reviewed",
-        "acquisition": "Acquisition",
-        "synonym": "Synonym",
-        "curated": "Curated",
+        "acquisition": "To buy",
+        "synonym": "Same meaning",
+        "curated": "Record shown",
         "ignored": "Ignored"
       },
       "language": {
@@ -6628,46 +6662,52 @@
         "term": "A–Z"
       },
       "actions": {
-        "review": "Review",
-        "more": "More actions for {term}",
-        "menuLabel": "Term actions",
-        "synonym": "Add synonym",
-        "curate": "Curate result",
-        "acquire": "Create acquisition request",
         "reviewed": "Mark reviewed",
-        "spam": "Ignore as spam"
+        "spam": "Ignore"
       },
       "synonymPanel": {
-        "aria": "Synonyms for {term}",
         "placeholder": "Search this instead (comma-separate alternatives)",
-        "save": "Save synonym",
         "note": "Applied only when “{term}” finds zero results — normal ranking never changes."
       },
       "curatedPanel": {
-        "ariaTitle": "Curated result title for {term}",
-        "ariaUrl": "Curated result URL for {term}",
         "titlePlaceholder": "Result title",
-        "urlPlaceholder": "/books/slug or /theses/slug",
-        "pin": "Pin result"
+        "urlPlaceholder": "/books/slug or /theses/slug"
       },
       "toasts": {
         "reviewed": "Marked as reviewed.",
-        "ignored": "Dismissed as spam.",
-        "acquisition": "Acquisition request created.",
-        "synonym": "Synonym saved.",
-        "curated": "Curated result pinned.",
+        "ignored": "Search ignored.",
+        "acquisition": "Added to Book Requests.",
+        "synonym": "Saved. This word now also searches the other one.",
+        "curated": "Readers will now see this record.",
         "failed": "Action failed."
+      },
+      "fix": "Fix",
+      "fixFor": "Fix “{term}”",
+      "fixNote": "Searched {count} times without a result",
+      "noSuggestion": "No close match",
+      "way": {
+        "label": "How to fix it",
+        "curated": "Show a record",
+        "synonym": "Same meaning",
+        "acquisition": "Ask to buy",
+        "curatedSave": "Show this record",
+        "synonymSave": "Save the words",
+        "acquisitionSave": "Add to Book Requests",
+        "search": "Search books and theses by title",
+        "none": "No book or thesis has this title.",
+        "other": "Show another page of the site",
+        "address": "Address",
+        "instead": "Search for this instead",
+        "buyNote": "“{term}” is added to Book Requests, where the team can approve it."
       }
     },
     "activity": {
       "title": "Detailed search activity",
-      "subtitle": "Every logged search in the selected window, newest first.",
       "count": "{count} searches",
       "caption": "Logged search requests",
       "emptyTitle": "No searches match",
       "emptyBody": "No logged search in this window matches the current filters.",
       "searchPlaceholder": "Filter by term…",
-      "searchLabel": "Filter search log by term",
       "statusLabel": "Result status",
       "languageLabel": "Language",
       "typeLabel": "Resource type",
@@ -6703,12 +6743,30 @@
     "clicked": {
       "title": "Most clicked results",
       "subtitle": "Which results readers actually opened from search.",
-      "caption": "Most clicked search results",
-      "colResult": "Result",
-      "colType": "Type",
-      "colClicks": "Clicks",
       "emptyTitle": "No result clicks recorded",
-      "emptyBody": "Clicks appear once readers open results from the search page."
+      "emptyBody": "Clicks appear once readers open results from the search page.",
+      "count": "{count} clicks"
+    },
+    "tabs": {
+      "label": "Parts of search insights",
+      "overview": "Overview",
+      "zero": "Found nothing",
+      "log": "Search log"
+    },
+    "pick": {
+      "find": "Find",
+      "none": "Nothing matches."
+    },
+    "kind": {
+      "title": "Where they search",
+      "all": "Everything",
+      "book": "E-books",
+      "catalog": "Printed books",
+      "research": "Theses",
+      "thesis": "Theses",
+      "publication": "Articles",
+      "post": "Posts",
+      "page": "Pages"
     }
   },
   "adminUsers": {

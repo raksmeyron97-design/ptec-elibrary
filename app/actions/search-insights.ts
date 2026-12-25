@@ -54,8 +54,12 @@ export interface SearchInsightsOverview {
   bucketDays: number;
   topTerms: SearchAnalyticsTerm[];
   zeroResultTerms: SearchAnalyticsTerm[];
-  clickedResults: Array<SearchAnalyticsTerm & { url: string; type: string }>;
+  clickedResults: Array<SearchAnalyticsTerm & { url: string; type: string; coverUrl: string | null }>;
   languageUsage: { km: number; en: number; other: number };
+  /** The same buckets one window earlier, in order, or null when comparison is off. */
+  previousTrend: SearchTrendPoint[] | null;
+  /** Searches per part of the library; "all" is a search of everything. */
+  typeUsage: Array<{ type: string; count: number }>;
   /** Window actually used, so the UI can state the period it is describing. */
   window: { since: string; until: string; days: number };
   generatedAt: string;
@@ -263,6 +267,67 @@ async function clickedResultsFor(
   return [];
 }
 
+/** The failed searches that still wait for an answer, most searched first. */
+async function openFailuresFor(supabase: Supabase, since: string, until: string, limit: number): Promise<SearchAnalyticsTerm[]> {
+  const terms = await topTermsFor(supabase, since, until, true, 50);
+  if (terms.length === 0) return terms;
+  const { data } = await supabase
+    .from("search_term_actions")
+    .select("normalized_term")
+    .in("normalized_term", terms.map((item) => normalizeSearchTerm(item.term)));
+  const handled = new Set(((data ?? []) as Array<{ normalized_term: string }>).map((row) => row.normalized_term));
+  return terms.filter((item) => !handled.has(normalizeSearchTerm(item.term))).slice(0, limit);
+}
+
+/** Covers for the clicked books, by slug: the click log keeps only the address. */
+async function withCovers<T extends { url: string }>(
+  supabase: Supabase,
+  results: T[],
+): Promise<Array<T & { coverUrl: string | null }>> {
+  const slugOf = (url: string) => {
+    const slug = /^\/books\/([^/?#]+)/.exec(url)?.[1];
+    if (!slug) return null;
+    try {
+      return decodeURIComponent(slug);
+    } catch {
+      return slug;
+    }
+  };
+  const slugs = results.map((row) => slugOf(row.url)).filter((slug): slug is string => slug !== null);
+  const covers = new Map<string, string | null>();
+  if (slugs.length > 0) {
+    const { data } = await supabase.from("books").select("slug, cover_url").in("slug", slugs);
+    for (const row of (data ?? []) as Array<{ slug: string; cover_url: string | null }>) covers.set(row.slug, row.cover_url);
+  }
+  return results.map((row) => ({ ...row, coverUrl: covers.get(slugOf(row.url) ?? "") ?? null }));
+}
+
+/** Where readers search. Counted in the database, one exact count per part. */
+const SEARCH_TYPES = ["book", "catalog", "research", "publication", "post"] as const;
+
+async function typeUsageFor(
+  supabase: Supabase,
+  since: string,
+  until: string,
+  total: number,
+): Promise<Array<{ type: string; count: number }>> {
+  const counts = await Promise.all(
+    SEARCH_TYPES.map(async (type) => {
+      const { count } = await supabase
+        .from("search_queries")
+        .select("id", { count: "exact", head: true })
+        .eq("resource_type", type)
+        .gte("searched_at", since)
+        .lt("searched_at", until);
+      return { type: type as string, count: count ?? 0 };
+    }),
+  );
+  const scoped = counts.reduce((sum, row) => sum + row.count, 0);
+  return [{ type: "all", count: Math.max(0, total - scoped) }, ...counts]
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
 /**
  * Everything above the tables: KPIs, the comparison window, the activity
  * trend, the ranked term lists and the language split.
@@ -278,15 +343,22 @@ export async function getSearchInsightsOverview(
   const { supabase } = await requirePermission("books", "read");
   const window = resolveRangeWindow(filters);
 
-  const [current, trend, topTerms, zeroResultTerms, clickedResults, previous] = await Promise.all([
+  const [current, trend, topTerms, zeroResultTerms, clicked, previous, previousTrend] = await Promise.all([
     summaryFor(supabase, window.since, window.until),
     trendFor(supabase, window.since, window.until, window.bucketDays),
-    topTermsFor(supabase, window.since, window.until, false, 10),
-    topTermsFor(supabase, window.since, window.until, true, 10),
-    clickedResultsFor(supabase, window.since, window.until, 10),
+    topTermsFor(supabase, window.since, window.until, false, 8),
+    openFailuresFor(supabase, window.since, window.until, 8),
+    clickedResultsFor(supabase, window.since, window.until, 6),
     filters.compare
       ? summaryFor(supabase, window.previousSince, window.previousUntil)
       : Promise.resolve(null),
+    filters.compare
+      ? trendFor(supabase, window.previousSince, window.previousUntil, window.bucketDays)
+      : Promise.resolve(null),
+  ]);
+  const [clickedResults, typeUsage] = await Promise.all([
+    withCovers(supabase, clicked),
+    typeUsageFor(supabase, window.since, window.until, current.counts.totalSearches),
   ]);
 
   return {
@@ -297,6 +369,8 @@ export async function getSearchInsightsOverview(
     topTerms,
     zeroResultTerms,
     clickedResults,
+    previousTrend,
+    typeUsage,
     languageUsage: { km: current.counts.km, en: current.counts.en, other: current.counts.other },
     window: { since: window.since, until: window.until, days: window.days },
     generatedAt: new Date().toISOString(),
@@ -759,6 +833,28 @@ export async function addSearchSynonym(
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Action failed" };
   }
+}
+
+export interface PinnableRecord {
+  title: string;
+  url: string;
+  coverUrl: string | null;
+}
+
+/** Published books and theses to choose from when pinning a result, by title. */
+export async function searchRecordsToPin(query: string): Promise<PinnableRecord[]> {
+  const { supabase } = await requireAction("insights.searchCurate");
+  // No wildcards from the box, as in the log filter above.
+  const pattern = `%${query.slice(0, 120).replace(/[%_\\]/g, " ").trim()}%`;
+  const columns = "slug, title, cover_url";
+  const [books, theses] = await Promise.all([
+    supabase.from("books").select(columns).eq("is_published", true).ilike("title", pattern).order("title").limit(5),
+    supabase.from("research_reports").select(columns).eq("is_published", true).ilike("title", pattern).order("title").limit(3),
+  ]);
+  type Row = { slug: string | null; title: string; cover_url: string | null };
+  const list = (rows: Row[] | null, base: string): PinnableRecord[] =>
+    (rows ?? []).flatMap((row) => (row.slug ? [{ title: row.title, url: `${base}/${row.slug}`, coverUrl: row.cover_url }] : []));
+  return [...list(books.data as Row[] | null, "/books"), ...list(theses.data as Row[] | null, "/theses")];
 }
 
 /** Pin a curated result for a term (shown ahead of organic results). */
