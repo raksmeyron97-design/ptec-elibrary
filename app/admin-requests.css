@@ -1,0 +1,122 @@
+/* Admin Requests: what only this page needs. Shared parts are in admin-work.css. */
+
+/* The page is one white sheet, as the tabs above it are. */
+.adm-main:has(.req-region, .req-wait-rows) { background: #fff; }
+
+.req-kind { flex: none; width: 240px; }
+.req-kind button[aria-haspopup] { height: 40px; border-color: #C9D1DF; font-size: 16px; }
+.req-kind:lang(km), .adm-page:lang(km) .req-kind { width: 280px; }
+.req-region:focus { outline: none; }
+.req-range { padding-block: 12px; }
+
+/* The table needs room for five columns; below that each request is a block.
+   Measured on the list itself, because the sidebar can be folded. */
+.req-list { container-type: inline-size; }
+.req-table { display: none; table-layout: fixed; }
+.req-table th:nth-child(2) { width: 31%; }
+.req-table th:nth-child(3) { width: 138px; }
+.req-table th:nth-child(4) { width: 118px; }
+.req-table th:nth-child(5) { width: 196px; }
+.adm-page:lang(km) .req-table th:nth-child(3) { width: 156px; }
+.adm-page:lang(km) .req-table th:nth-child(4) { width: 126px; }
+@container (min-width: 860px) {
+  .req-table { display: table; }
+  .req-blocks { display: none; }
+}
+
+.req-title { display: block; max-width: 100%; text-align: start; cursor: pointer; }
+.req-title:hover { color: var(--adm-navy); text-decoration: underline; text-underline-offset: 3px; }
+.req-author { color: var(--adm-ink-2); }
+.req-facts { display: flex; flex-wrap: wrap; gap: 0 14px; font-variant-numeric: tabular-nums; }
+.req-deposit { color: var(--ptec-accent-text); font-weight: 700; }
+.req-source { font-size: 15px; }
+.req-source > svg { width: 15px; height: 15px; }
+.req-reason { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--adm-ink-2); overflow-wrap: anywhere; }
+.req-reason--none { color: var(--adm-ink-3); }
+.req-date { color: var(--adm-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Only what still waits for someone is bold. */
+.req-word:not(.adm-word--wait) { font-weight: 400; }
+.req-word--off { color: var(--adm-ink-3); }
+
+.req-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.req-table .req-actions { margin-block: -6px; }
+.req-approve { margin-inline-end: 4px; font-weight: 700; }
+
+.req-blocks { border-top: 1px solid #D6DAE0; }
+.req-blocks > li { padding: 14px 0 6px; border-bottom: 1px solid var(--adm-line); }
+.req-block-top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 15px; }
+.req-block-top .req-date { color: var(--adm-ink-3); }
+.req-blocks .req-reason { margin-top: 6px; }
+.req-blocks .req-actions { justify-content: flex-start; gap: 18px; margin-top: 4px; }
+.req-blocks .req-actions > .adm-act:first-child { margin-inline-start: -10px; }
+
+/* ── Details and note ───────────────────────────────────────────────────── */
+.req-layer { position: fixed; inset: 0; z-index: 100; }
+.req-layer[data-state="closed"] { pointer-events: none; }
+.req-dim { position: absolute; inset: 0; }
+.req-panel { position: absolute; top: var(--req-top, 68px); left: var(--req-left, 16px); display: flex; flex-direction: column; width: 560px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 76px); overflow: hidden; border-radius: 12px; background: #fff; box-shadow: var(--adm-shadow); }
+.req-panel:focus { outline: none; }
+.adm-page:lang(km) .req-panel { width: 620px; }
+.req-panel-head { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 14px 12px 24px; border-bottom: 1px solid var(--adm-line); }
+.req-panel-head > div { min-width: 0; }
+.req-panel-head h2 { color: var(--adm-navy); font-size: 19px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.adm-page:lang(km) .req-panel-head h2 { line-height: 1.7; }
+.req-panel-body { flex: 1; min-height: 0; padding: 6px 24px 8px; overflow-y: auto; overscroll-behavior: contain; }
+.req-detail > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 16px; padding-block: 5px; border-bottom: 1px solid var(--adm-line); }
+.req-detail dt { color: var(--adm-ink-3); }
+.req-detail dd { overflow-wrap: anywhere; }
+.req-full { white-space: pre-line; }
+.req-note { margin-top: 10px; }
+.req-note > label { display: block; font-weight: 700; }
+.req-note > textarea { display: block; width: 100%; margin-top: 6px; padding: 9px 12px; border: 1px solid #C9D1DF; border-radius: 8px; background: #fff; color: var(--adm-ink); font-size: 16px; line-height: 1.6; resize: none; }
+.req-note > textarea::placeholder { color: var(--adm-ink-3); }
+.req-note > .adm-link { min-height: 36px; margin-top: 4px; font-weight: 700; }
+.req-panel-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 24px; border-top: 1px solid var(--adm-line); }
+.req-delete { color: var(--ptec-danger-text); }
+.req-steps { display: flex; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; }
+.req-steps > .adm-btn { padding-inline: 14px; }
+
+/* ── While the list loads ───────────────────────────────────────────────── */
+.adm-head:has(+ [role="status"] > .req-wait-tabs) { margin-bottom: 0; }
+.req-wait-tabs { display: flex; align-items: center; gap: 32px; height: 50px; margin-inline: calc(-1 * var(--adm-pad-x)); padding-inline: var(--adm-pad-x); overflow: hidden; border-bottom: 1px solid var(--adm-line); }
+.req-wait-tabs > span { flex: none; width: 82px; height: 18px; border-radius: 4px; }
+.req-wait-field { flex: 0 1 420px; height: 40px; border-radius: 8px; }
+.req-kind.skeleton { height: 40px; border-radius: 8px; }
+.req-wait-rows { border-top: 1px solid #D6DAE0; }
+.req-wait-rows > div { display: grid; gap: 10px; padding-block: 16px; border-bottom: 1px solid var(--adm-line); }
+.req-wait-rows span { width: min(380px, 80%); height: 18px; border-radius: 4px; }
+.req-wait-rows span + span { width: min(220px, 50%); height: 14px; }
+
+@media (max-width: 767px) {
+  .req-kind, .adm-page:lang(km) .req-kind { flex: 1 1 100%; width: 100%; }
+  .req-kind button[aria-haspopup] { height: 44px; }
+  .req-wait-field { flex: 1 1 100%; height: 44px; }
+  .req-title { display: flex; align-items: center; width: 100%; min-height: 44px; }
+  .req-dim { background: rgba(11, 21, 48, .45); touch-action: none; }
+  .req-panel, .adm-page:lang(km) .req-panel { top: auto; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: 90dvh; border-radius: 14px 14px 0 0; }
+  .req-panel-head { padding: 14px 8px 10px 16px; }
+  .req-panel-body { padding: 6px 16px 12px; }
+  .req-detail > div { grid-template-columns: 104px minmax(0, 1fr); padding-block: 7px; }
+  .req-note > .adm-link { min-height: 44px; }
+  .req-panel-foot { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .req-steps { width: 100%; }
+  .req-steps > .adm-btn { flex: 1 1 auto; }
+  .req-delete { order: 1; }
+}
+
+/* `forwards` is safe here: these are the panels, and they unmount after it. */
+@media (prefers-reduced-motion: no-preference) {
+  .req-dim { animation: adm-in .22s; }
+  .req-panel { animation: adm-menu-in .22s var(--adm-ease); }
+  .req-layer[data-state="closed"] > .req-dim { animation: adm-out .16s forwards; }
+  .req-layer[data-state="closed"] > .req-panel { animation: adm-menu-out .16s var(--adm-ease-out) forwards; }
+  @media (max-width: 767px) {
+    .req-panel { animation: req-sheet-in .32s var(--adm-ease); }
+    .req-layer[data-state="closed"] > .req-panel { animation: req-sheet-out .16s var(--adm-ease-out) forwards; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .req-layer[data-state="closed"] { visibility: hidden; }
+}
+@keyframes req-sheet-in { from { translate: 0 100%; } }
+@keyframes req-sheet-out { to { translate: 0 100%; } }

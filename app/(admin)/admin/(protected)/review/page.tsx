@@ -1,8 +1,8 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getReviewQueues, getReviewerOptions, type ReviewItem } from "@/app/actions/review";
 import { ADMIN_ROLES } from "@/lib/types/roles";
-import { PageHeader, StatusBadge } from "@/components/admin/kit";
-import Pagination from "@/components/ui/core/Pagination";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import { PageHeader, PageTabs } from "@/components/admin/kit";
 import type { CanonicalStatus } from "@/lib/content-status";
 import {
   defaultQueueTab,
@@ -11,15 +11,17 @@ import {
   parseQueueTab,
   queueCounts,
   selectPendingView,
+  REVIEW_QUEUE_TABS,
   type QueueTab,
 } from "@/lib/review/queues";
 import ReviewQueueClient from "./_components/ReviewQueueClient";
+import { REVIEW_PAGE_SIZES } from "./_components/page-sizes";
+import { queueHref } from "./_components/queue-url";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50];
-const DEFAULT_PAGE_SIZE = 10;
+const DEFAULT_PAGE_SIZE = REVIEW_PAGE_SIZES[0];
 
 type SP = { tab?: string; status?: string; page?: string; size?: string };
 
@@ -33,7 +35,7 @@ type SP = { tab?: string; status?: string; page?: string; size?: string };
  * and is remounted per view (see the `key` below) so its optimistic removals
  * never outlive the list they were made against.
  *
- * Five of the six tabs are VIEWS over the two queues this page already
+ * Four of the five tabs are VIEWS over the two queues this page already
  * fetches (lib/review/queues.ts) — "My queue" is a question asked of the same
  * rows, never a second fetch, so a reviewer's personal backlog and the shared
  * one cannot disagree about a record.
@@ -48,8 +50,9 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   const { userId, role, can } = await requireRouteAccess("books.review");
 
   const sp = await searchParams;
-  const [t, queues, reviewers] = await Promise.all([
+  const [t, locale, queues, reviewers] = await Promise.all([
     getTranslations("adminReview"),
+    getLocale(),
     getReviewQueues(),
     /* Only fetched when it can be used: the assign dropdown is a write action,
        and listing colleagues to a read-only viewer is a needless disclosure.
@@ -90,52 +93,59 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   const filtered = statusFilter === "all" ? source : source.filter((i) => i.status === statusFilter);
 
   const requestedSize = Number(sp.size);
-  const pageSize = PAGE_SIZE_OPTIONS.includes(requestedSize) ? requestedSize : DEFAULT_PAGE_SIZE;
+  const pageSize = REVIEW_PAGE_SIZES.includes(requestedSize) ? requestedSize : DEFAULT_PAGE_SIZE;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const page = Math.min(Math.max(1, Number(sp.page ?? "1") || 1), totalPages);
+  const size = REVIEW_PAGE_SIZES.includes(requestedSize) ? String(requestedSize) : undefined;
+  const nf = numberFormat(locale);
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="adm-page rev">
       <PageHeader
         title={t("title")}
-        description={t("description")}
-        actions={
-          actionable > 0 ? (
-            <StatusBadge tone="warning" className="px-2.5 py-1 text-xs">
-              {t("waiting", { count: actionable })}
-            </StatusBadge>
-          ) : undefined
+        description={
+          <>
+            {t("description")}
+            {actionable > 0 && <div className="adm-head-count">{t("waiting", { count: nf.format(actionable) })}</div>}
+          </>
         }
       />
+      <PageTabs
+        label={t("tabs.label")}
+        active={tab}
+        format={(n) => nf.format(n)}
+        tabs={REVIEW_QUEUE_TABS.map((key) => ({
+          key,
+          label: t(`tabs.${key}`),
+          count: counts[key],
+          href: queueHref({ tab: key, size }),
+        }))}
+      />
+      {tab === "unverifiedLive" && (
+        <p className="rev-hint">
+          {t("unverifiedLiveHint")}
+          {queues.unverifiedLiveCapped && ` ${t("unverifiedLiveCapped")}`}
+        </p>
+      )}
       <ReviewQueueClient
         key={`${tab}-${statusFilter}-${page}-${pageSize}`}
         items={visible}
-        tab={tab}
-        statusFilter={statusFilter}
+        view={{ tab, status: statusFilter, page, totalPages, pageSize, size, total: filtered.length }}
         statusCounts={statusCounts}
-        tabCounts={counts}
-        size={PAGE_SIZE_OPTIONS.includes(requestedSize) ? String(requestedSize) : undefined}
-        unverifiedLiveCapped={queues.unverifiedLiveCapped}
         reviewers={reviewers}
-        viewerId={userId}
-        canRestore={ADMIN_ROLES.includes(role)}
-        /* Per collection, not per page: the queue mixes books and theses, and
-           `books: write` says nothing about a thesis. A viewer with one and not
-           the other gets action buttons on exactly the half they own. */
-        canWriteBooks={can("books.review.approve")}
-        canWriteResearch={can("research.review.approve")}
-        canAssignBooks={can("books.review.assign")}
-        canAssignResearch={can("research.review.assign")}
-      />
-      <Pagination
-        currentPage={page}
-        totalPages={totalPages}
-        totalItems={filtered.length}
-        pageSize={pageSize}
-        searchParams={sp as Record<string, string | undefined>}
-        basePath="/admin/review"
-        pageSizeOptions={PAGE_SIZE_OPTIONS}
+        viewer={{
+          id: userId,
+          role,
+          canRestore: ADMIN_ROLES.includes(role),
+          /* Per collection, not per page: the queue mixes books and theses, and
+             `books: write` says nothing about a thesis. A viewer with one and not
+             the other gets action buttons on exactly the half they own. */
+          can: {
+            book: { write: can("books.review.approve"), assign: can("books.review.assign") },
+            research: { write: can("research.review.approve"), assign: can("research.review.assign") },
+          },
+        }}
       />
     </div>
   );

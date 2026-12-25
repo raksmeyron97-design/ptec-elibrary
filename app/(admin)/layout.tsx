@@ -7,6 +7,10 @@ import { kohSantepheap, tinos } from "./fonts";
 import "@/app/admin.css";
 import "@/app/admin-shell.css";
 import "@/app/admin-dashboard.css";
+import "@/app/admin-work.css";
+import "@/app/admin-inbox.css";
+import "@/app/admin-requests.css";
+import "@/app/admin-review.css";
 
 // The admin panel is a private surface: never indexable, in any environment
 // (the /admin/login page is publicly reachable and would otherwise inherit

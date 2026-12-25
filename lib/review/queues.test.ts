@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { queueHref } from "@/app/(admin)/admin/(protected)/review/_components/queue-url";
 import { join } from "node:path";
 
 import {
@@ -242,9 +243,16 @@ describe("the page and the client read one definition", () => {
     }
   });
 
-  it("the client builds its links from queueTabParam rather than hard-coded strings", () => {
-    expect(client).toContain("queueTabParam");
-    expect(client).not.toMatch(/params\.set\("tab", "unverified"\)/);
+  it("every tab's link opens that tab, and a new view starts on page 1", () => {
+    for (const tab of REVIEW_QUEUE_TABS) {
+      const params = new URL(queueHref({ tab, size: "25" }), "http://x").searchParams;
+      // Named even for "All submitted": the bare address opens "My queue"
+      // for a reviewer who has one.
+      expect(parseQueueTab(params.get("tab")), tab).toBe(tab);
+      expect(params.get("size")).toBe("25");
+      expect(params.has("page")).toBe(false);
+    }
+    expect(queueHref({ tab: "unverifiedLive", page: 3 })).toBe("/admin/review?tab=unverified&page=3");
   });
 
   it("neither side runs a query for a view", () => {
