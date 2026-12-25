@@ -12,11 +12,11 @@ const SEVEN = [
 
 let comeNear: () => void = () => {};
 
-function show(parts: typeof SEVEN, total: number, since: string | null = "2026-10-25") {
+function show(parts: typeof SEVEN, total: number, since: string | null = "2026-10-25", other?: number) {
   const recorded = parts.reduce((sum, p) => sum + p.count, 0);
   return render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <CountryMap countries={{ parts, recorded, since }} total={total} locale="en" />
+      <CountryMap countries={{ parts, recorded, since, other }} total={total} locale="en" />
     </NextIntlClientProvider>,
   );
 }
@@ -44,11 +44,26 @@ describe("CountryMap", () => {
     expect(screen.getAllByTitle("Show on the map")).toHaveLength(5);
   });
 
-  it("shows a sentence and names no country below five recorded views", () => {
-    const { container } = show([part("KH", "Cambodia", 3), part("FR", "France", 1)], 30, null);
+  it("shows the public a sentence and names no country below five recorded views", () => {
+    const { container } = show([part("KH", "Cambodia", 3), part("FR", "France", 1)], 30, null, 26);
     expect(screen.getByText(/after 5 views with a country\. So far there are 4\./)).toBeTruthy();
-    expect(screen.getByText("26 views have no country.")).toBeTruthy();
+    expect(screen.getByText(/^26 views come from countries with too few/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/Cambodia|France/);
+  });
+
+  it("draws the admin's map from the first view, and before it", async () => {
+    const { container, unmount } = show([part("KH", "Cambodia", 3)], 45);
+    await act(async () => comeNear());
+    await vi.waitFor(() => expect(container.querySelector('path[data-c="KH"]')).not.toBeNull());
+    expect(screen.getByText(/42 views have no country\./)).toBeTruthy();
+    expect(screen.getAllByTitle("Show on the map")).toHaveLength(1);
+    unmount();
+
+    const empty = show([], 7, null);
+    await act(async () => comeNear());
+    await vi.waitFor(() => expect(empty.container.querySelector("path[data-c]")).not.toBeNull());
+    expect(empty.container.querySelector(".cmm-live")!.textContent).toBe("No view with a country yet. ");
+    expect(empty.container.textContent).not.toContain("0 views with a country");
   });
 
   it("draws the map once it is near, and names what is chosen on it", async () => {

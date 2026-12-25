@@ -88,7 +88,8 @@ describe("the review queue", () => {
     expect(heading()).toHaveTextContent("Book a");
     press("Approve & publish");
     await waitFor(() => expect(heading()).toHaveTextContent("Book b"));
-    expect(document.activeElement).toBe(heading());
+    // The focus follows in an effect of its own, after the text.
+    await waitFor(() => expect(document.activeElement).toBe(heading()));
     expect(screen.getByText("1 record left in this view.")).toBeInTheDocument();
     press("Approve & publish");
     expect(transitionContent).toHaveBeenCalledTimes(1);

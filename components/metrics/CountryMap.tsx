@@ -9,7 +9,11 @@ import { loadWorld, type WorldShapes } from "./country-map/shapes";
 
 const TOP = 5;
 
-/** Which countries the views came from: a map, and the first five by name. */
+/**
+ * Which countries the views came from: a map, and the first five by name. The
+ * admin page draws it from the first view, and empty before that. A public
+ * page has had its small groups folded already, and waits for MIN_GROUP.
+ */
 export default function CountryMap({
   countries,
   total,
@@ -25,7 +29,7 @@ export default function CountryMap({
   const { recorded, since, other } = countries;
   const missing = other ?? Math.max(0, total - recorded);
 
-  const enough = recorded >= MIN_GROUP;
+  const enough = other === undefined || recorded >= MIN_GROUP;
   const noCountry = missing > 0 && t(other === undefined ? "missing" : "other", { count: missing, n: fmt(missing) });
   const started =
     since && t("since", { date: dateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(middayOf(since)) });
@@ -37,7 +41,7 @@ export default function CountryMap({
       ) : (
         <p className="cmm-few">{t("few", { min: fmt(MIN_GROUP), count: recorded, n: fmt(recorded) })}</p>
       )}
-      <p className="cmm-note">{[enough && t(other === undefined ? "base" : "baseShown", { n: fmt(recorded) }), noCountry, started].filter(Boolean).join(" ")}</p>
+      <p className="cmm-note">{[recorded > 0 && enough && t(other === undefined ? "base" : "baseShown", { n: fmt(recorded) }), noCountry, started].filter(Boolean).join(" ")}</p>
     </div>
   );
 }
@@ -104,7 +108,9 @@ function Places({ countries, locale }: { countries: ContentMetrics["countries"];
   const active = pointed ?? listed ?? picked;
   const line = active
     ? describe(active)
-    : { name: t("countries", { count: places.length, n: fmt(places.length) }), detail: t("hint") };
+    : places.length === 0
+      ? { name: t("noneYet"), detail: "" }
+      : { name: t("countries", { count: places.length, n: fmt(places.length) }), detail: t("hint") };
 
   return (
     <div className="cmm-columns" ref={root}>
@@ -158,7 +164,7 @@ function Places({ countries, locale }: { countries: ContentMetrics["countries"];
       </div>
 
       <div>
-        <h3>{others.length ? t("top", { n: fmt(TOP) }) : t("all")}</h3>
+        {places.length > 0 && <h3>{others.length ? t("top", { n: fmt(TOP) }) : t("all")}</h3>}
         <ol className="cmm-list">
           {top.map((p) => (
             <li key={p.code}>

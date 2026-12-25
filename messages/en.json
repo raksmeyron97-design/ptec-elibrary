@@ -13174,7 +13174,6 @@
       "reach": "How far readers get",
       "fewReaders": "Not enough signed-in readers yet. This part appears from {min} readers up.",
       "placesTitle": "Where readers are",
-      "noCountries": "No country has been recorded for this {kind, select, thesis {thesis} article {article} journal {journal} other {book}} yet.",
       "readersTitle": "How they arrive, and on what",
       "relatedTitle": "{kind, select, thesis {Readers of this thesis also opened} article {Readers of this article also opened} journal {Readers of this journal also opened} other {Readers of this book also opened}}",
       "relatedNote": "Choose one to see its figures.",
@@ -13258,7 +13257,8 @@
       "all": "Countries",
       "fewViews": "Fewer than {min} views",
       "baseShown": "Shares are of the {n} views shown here.",
-      "other": "{count, plural, one {{n} view comes} other {{n} views come}} from countries with too few views to show, or no country was recorded."
+      "other": "{count, plural, one {{n} view comes} other {{n} views come}} from countries with too few views to show, or no country was recorded.",
+      "noneYet": "No view with a country yet."
     },
     "chart": {
       "title": "Views over time",

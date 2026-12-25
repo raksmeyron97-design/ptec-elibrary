@@ -50,12 +50,18 @@ describe("MetricsSections", () => {
     expect(screen.getByText(/Not enough signed-in readers yet/)).toBeInTheDocument();
   });
 
-  it("says what was not recorded, hides small groups, and never rounds a part to 0%", () => {
+  it("says what was not recorded, and never rounds a part to 0%", () => {
     show();
     const part = (title: string) => within(screen.getByRole("heading", { name: title }).parentElement!);
     expect(part("What they read on").getByText("194 views have no device recorded.")).toBeInTheDocument();
-    expect(part("Language of the site").getByText(/Not enough recorded yet/)).toBeInTheDocument();
+    expect(part("Language of the site").getByText("Khmer")).toBeInTheDocument();
     expect(part("How they found it").getByText("<1%")).toBeInTheDocument();
+  });
+
+  it("hides small groups on a public page", () => {
+    show({ locale: { parts: [], recorded: 0, other: 3 }, countries: { parts: [], recorded: 0, since: null, other: 3 } });
+    expect(screen.getByText(/Not enough recorded yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No country has 5 views yet/)).toBeInTheDocument();
   });
 
   it("links a related book through the address the page gives", () => {
