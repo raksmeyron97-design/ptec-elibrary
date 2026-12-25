@@ -2,28 +2,32 @@
 
 import { useEffect, useRef, useTransition } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { ArrowLeft } from "lucide-react";
+import PageHeader from "../PageHeader";
+import "./styles";
 import { useWideContext } from "./use-wide-context";
 
 /**
- * The Split-Context Card: a centred 840px form card, with a 380px sticky
- * context sidebar beside it once the viewport can afford one.
+ * The frame of an admin form: the navy band with the way back and the title,
+ * the tabs, then the form with its save bar and, once there is room, a side
+ * column.
  *
- * The shell owns the `<form>` element rather than sitting outside it. That is
- * the whole reason this contract has slots instead of just `children`: the
+ * The shell owns the `<form>` element rather than sitting outside it: the
  * action bar's buttons are real `type="submit"` buttons, so they must be inside
- * the form — while the context sidebar must be *outside* the 840px card, beside
- * it. Only a component that renders both can put each in the right place, and
- * it can only render the context panel once (see `useWideContext` for why once
- * matters).
+ * the form, while the context column must be *outside* it — a button there is
+ * not a submit. Only a component that renders both can put each in the right
+ * place, and it can only render the context panel once (see `useWideContext`
+ * for why once matters).
  *
- * Below 1440px the context panel inlines at the end of the tab panel, where it
+ * Below 1280px the context panel inlines at the end of the tab panel, where it
  * reads as the last thing in the section rather than a stranded aside.
  */
 export default function FormShell({
   backHref,
   backLabel,
   title,
+  twoTone = false,
   description,
   headerActions,
   tabs,
@@ -39,17 +43,19 @@ export default function FormShell({
   backHref: string;
   backLabel: string;
   title: React.ReactNode;
+  /** Last word in gold, for a page's own short name ("New Post"), never a record's title. */
+  twoTone?: boolean;
   description?: string;
-  /** Right-aligned affordances on the card's header row. */
+  /** Links and buttons in the band. Outside the form, so never a submit. */
   headerActions?: React.ReactNode;
-  /** The tab row. Rendered flush to the card edges so its rule spans them. */
+  /** The tab row (a `FormTabs`), directly under the band. */
   tabs?: React.ReactNode;
   /**
    * Contextual panel for the active tab — SEO preview, validation status, a
-   * live card preview. Sidebar at ≥1440px, inline below the fields otherwise.
+   * live card preview. Side column at ≥1280px, inline below the fields otherwise.
    */
   context?: React.ReactNode;
-  /** The floating action bar (a `StickyActionBar`), rendered at the card foot. */
+  /** The action bar (a `StickyActionBar`), pinned under the fields. */
   actions?: React.ReactNode;
   /**
    * The active tab's key. Changing it replays the panel's entrance animation.
@@ -63,7 +69,7 @@ export default function FormShell({
    */
   contentKey?: string;
   /**
-   * When either `onSubmit` or `action` is given, the card *is* a `<form>`, so
+   * When either `onSubmit` or `action` is given, the column *is* a `<form>`, so
    * submit buttons in `actions` work. `action` is for the server-action forms
    * (the catalog wizards); `onSubmit` for the client-handled ones.
    */
@@ -74,6 +80,7 @@ export default function FormShell({
   formRef?: React.Ref<HTMLFormElement>;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("adminForm");
   const wide = useWideContext();
   const panelRef = useRef<HTMLDivElement>(null);
   const [, startTransition] = useTransition();
@@ -113,9 +120,6 @@ export default function FormShell({
     el.classList.add("tab-panel-in");
   }, [contentKey]);
 
-  const CARD_CLASS =
-    "w-full min-w-0 flex-1 border-y border-divider bg-bg-surface sm:rounded-xl sm:border";
-
   const isForm = Boolean(onSubmit || action);
 
   /*
@@ -126,20 +130,10 @@ export default function FormShell({
   */
   const inner = (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-6 sm:px-8">
-        <div className="min-w-0">
-          <h1 className="text-[28px] font-bold leading-tight text-text-heading">{title}</h1>
-          {description && <p className="mt-1 text-base text-text-muted">{description}</p>}
-        </div>
-        {headerActions && <div className="flex shrink-0 items-center gap-2">{headerActions}</div>}
-      </div>
-
-      {tabs}
-
-      <div ref={panelRef} className="tab-panel-in px-5 py-6 sm:px-8">
+      <div ref={panelRef} className="af-panel tab-panel-in adm-panel">
         {children}
         {/* Inline context, below the fields it describes. */}
-        {context && !wide && <div className="mt-8 border-t border-divider pt-6">{context}</div>}
+        {context && !wide && <div className="af-inline-aside">{context}</div>}
       </div>
 
       {actions}
@@ -147,36 +141,41 @@ export default function FormShell({
   );
 
   return (
-    <div className="w-full pb-4">
-      {/* Breadcrumb sits outside the card: it is navigation away from this page,
-          not part of the record being edited. Plain next/link — /admin is
-          outside the locale scheme and i18n/navigation would add a /km prefix. */}
-      <Link
-        href={backHref}
-        className="focus-field mb-4 ml-4 inline-flex items-center gap-2 rounded text-sm font-medium text-text-muted transition hover:text-text-heading sm:ml-0"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        {backLabel}
-      </Link>
+    <div className="adm-page af-shell">
+      {/* Plain next/link — /admin is outside the locale scheme and
+          i18n/navigation would add a /km prefix. */}
+      <PageHeader
+        breadcrumb={
+          <Link href={backHref} className="inline-flex items-center gap-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {backLabel}
+          </Link>
+        }
+        title={twoTone ? title : <>{title}</>}
+        description={description}
+        actions={headerActions}
+      />
 
-      <div className="flex flex-col items-start gap-6 xl:flex-row">
+      {tabs}
+
+      <div className="af-cols" data-aside={context && wide ? "" : undefined}>
         {isForm ? (
           <form
             ref={formRef}
             {...(onSubmit ? { onSubmit } : submitAction ? { onSubmit: submitAction } : {})}
             onChange={onFormChange}
             noValidate
-            className={CARD_CLASS}
+            className="af-main"
           >
             {inner}
           </form>
         ) : (
-          <div className={CARD_CLASS}>{inner}</div>
+          <div className="af-main">{inner}</div>
         )}
 
         {context && wide && (
-          <aside className="sticky top-6 w-full shrink-0 xl:w-[380px]" aria-label="Context for the current section">
-            {context}
+          <aside className="af-aside" aria-label={t("aside")}>
+            <div className="af-stick">{context}</div>
           </aside>
         )}
       </div>

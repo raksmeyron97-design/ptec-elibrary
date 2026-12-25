@@ -6,11 +6,12 @@ import { useTranslations } from "next-intl";
 import { useToast } from "@/components/admin/kit";
 import BulkEbookActionBar from "@/components/admin/ebooks/BulkEbookActionBar";
 import EbooksTable from "@/components/admin/ebooks/EbooksTable";
-import EbookMobileCard from "@/components/admin/ebooks/EbookMobileCard";
-import DeleteEbookDialog, { type DeleteTarget } from "@/components/admin/ebooks/DeleteEbookDialog";
+import EbookBlocks from "@/components/admin/ebooks/EbookBlocks";
+import DeleteEbookDialog from "@/components/admin/ebooks/DeleteEbookDialog";
 import FeatureBookDialog, { type FeatureTarget } from "@/components/admin/ebooks/FeatureBookDialog";
-import ArchiveEbookDialog, { type ArchiveTarget } from "@/components/admin/ebooks/ArchiveEbookDialog";
+import ArchiveEbookDialog, { type BookTarget } from "@/components/admin/ebooks/ArchiveEbookDialog";
 import { EbookEmptyState, EbookNoResultsState } from "@/components/admin/ebooks/states/EbookEmptyState";
+import type { EbookRowActions } from "@/components/admin/ebooks/EbookRowParts";
 import type { EbookListClientRow, EbookOption } from "@/lib/admin/ebooks-shared";
 import {
   publishEbook,
@@ -63,6 +64,7 @@ export default function EbooksListClient({
   canUpload = false,
   canWrite = false,
   featuredCount = 0,
+  showing,
 }: {
   rows: EbookListClientRow[];
   departments: EbookOption[];
@@ -80,28 +82,32 @@ export default function EbooksListClient({
   canWrite?: boolean;
   /** How many books are on the public Featured shelf in total (0149). */
   featuredCount?: number;
+  /** The "Showing 12 e-books" line. The bulk bar takes its place while books
+   *  are ticked. */
+  showing?: React.ReactNode;
 }) {
   const router = useRouter();
   const t = useTranslations("adminEbooks.toasts");
   const toast = useToast();
   const [, startTransition] = useTransition();
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [ticked, setSelectedIds] = useState<Set<string>>(new Set());
+  // Only what is on this page: a filter or a page change can take a ticked
+  // book out of sight, and nothing may happen to a book nobody can see.
+  const selectedIds = new Set(rows.filter((row) => ticked.has(row.id)).map((row) => row.id));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BookTarget | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<BookTarget | null>(null);
   const [featureTarget, setFeatureTarget] = useState<FeatureTarget | null>(null);
 
   function toggleSelect(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
+    const next = new Set(selectedIds);
+    if (!next.delete(id)) next.add(id);
+    setSelectedIds(next);
   }
 
   function toggleSelectAll() {
-    setSelectedIds((prev) => (prev.size === rows.length ? new Set() : new Set(rows.map((r) => r.id))));
+    setSelectedIds(selectedIds.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)));
   }
 
   async function runRowAction(
@@ -174,8 +180,8 @@ export default function EbooksListClient({
         if (!result.success) throw new Error(result.error ?? t("deleteFailed"));
       } else {
         const result = await bulkUpdateEbooks(deleteTarget.ids, "delete");
-        if (result.error) toast.error(result.error);
         setSelectedIds(new Set());
+        if (result.error) throw new Error(result.error);
       }
       setDeleteTarget(null);
       toast.success(t("deleted"));
@@ -196,8 +202,8 @@ export default function EbooksListClient({
         if (!result.success) throw new Error(result.error ?? t("archiveFailed"));
       } else {
         const result = await bulkUpdateEbooks(archiveTarget.ids, "archive");
-        if (result.error) toast.error(result.error);
         setSelectedIds(new Set());
+        if (result.error) throw new Error(result.error);
       }
       setArchiveTarget(null);
       toast.success(t("archived"));
@@ -210,15 +216,22 @@ export default function EbooksListClient({
   }
 
   if (rows.length === 0) {
-    return hasAnyEbooksAtAll ? <EbookNoResultsState /> : <EbookEmptyState canUpload={canUpload} />;
+    return hasAnyEbooksAtAll ? (
+      <>
+        {showing}
+        <EbookNoResultsState />
+      </>
+    ) : (
+      <EbookEmptyState canUpload={canUpload} />
+    );
   }
 
-  const rowActions = {
+  const actions: EbookRowActions = {
     onPublish: (id: string) => runRowAction(id, () => publishEbook(id)),
     onUnpublish: (id: string) => runRowAction(id, () => unpublishEbook(id)),
     onArchive: (id: string) => {
       const book = rows.find((r) => r.id === id);
-      setArchiveTarget({ kind: "single", id, title: book?.title ?? "this e-book" });
+      if (book) setArchiveTarget({ kind: "single", id, title: book.title });
     },
     onRestore: (id: string) => runRowAction(id, () => restoreEbook(id)),
     onSubmitForReview: (id: string) =>
@@ -258,69 +271,36 @@ export default function EbooksListClient({
 
   const selectedRows = rows.filter((r) => selectedIds.has(r.id));
 
+  const list = { rows, selectedIds, busyId, canWrite, actions, onToggleSelect: toggleSelect };
+
   return (
-    <div className="space-y-4">
-      <EbooksTable
-        rows={rows}
-        selectedIds={selectedIds}
-        allSelected={selectedIds.size > 0 && selectedIds.size === rows.length}
-        busyId={busyId}
-        onToggleSelect={toggleSelect}
-        onToggleSelectAll={toggleSelectAll}
-        canWrite={canWrite}
-        {...rowActions}
-      />
-      <EbookMobileCard
-        rows={rows}
-        selectedIds={selectedIds}
-        busyId={busyId}
-        onToggleSelect={toggleSelect}
-        canWrite={canWrite}
-        {...rowActions}
-      />
-
-      {/* After the list, so `sticky bottom` floats it over the rows instead of
-          reserving a band above them that shifts the table on first tick. */}
-      {canWrite && (
-      <BulkEbookActionBar
-        count={selectedIds.size}
-        busy={bulkBusy}
-        departments={departments}
-        onPublish={() => runBulkAction("publish")}
-        onUnpublish={() => runBulkAction("unpublish")}
-        onChangeDepartment={(departmentId) => runBulkAction("department", { departmentId })}
-        onAddTag={(tag) => runBulkAction("addTag", { tag })}
-        onArchive={() => setArchiveTarget({ kind: "bulk", ids: Array.from(selectedIds) })}
-        onDelete={() => setDeleteTarget({ kind: "bulk", ids: Array.from(selectedIds) })}
-        onExportCsv={() => exportCsv(selectedRows.length ? selectedRows : rows)}
-        onClear={() => setSelectedIds(new Set())}
-      />
-      )}
-
-      {deleteTarget && (
-        <DeleteEbookDialog
-          target={deleteTarget}
+    <>
+      {selectedIds.size > 0 ? (
+        <BulkEbookActionBar
+          count={selectedIds.size}
           busy={bulkBusy}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={confirmDelete}
+          departments={departments}
+          onPublish={() => runBulkAction("publish")}
+          onUnpublish={() => runBulkAction("unpublish")}
+          onChangeDepartment={(departmentId) => runBulkAction("department", { departmentId })}
+          onAddTag={(tag) => runBulkAction("addTag", { tag })}
+          onArchive={() => setArchiveTarget({ kind: "bulk", ids: [...selectedIds] })}
+          onDelete={() => setDeleteTarget({ kind: "bulk", ids: [...selectedIds] })}
+          onExportCsv={() => exportCsv(selectedRows)}
+          onClear={() => setSelectedIds(new Set())}
         />
+      ) : (
+        showing
       )}
 
-      <FeatureBookDialog
-        target={featureTarget}
-        busy={busyId !== null}
-        onCancel={() => setFeatureTarget(null)}
-        onConfirm={confirmFeature}
-      />
+      <div className="ebk-list">
+        <EbooksTable {...list} onToggleSelectAll={toggleSelectAll} />
+        <EbookBlocks {...list} />
+      </div>
 
-      {archiveTarget && (
-        <ArchiveEbookDialog
-          target={archiveTarget}
-          busy={bulkBusy}
-          onCancel={() => setArchiveTarget(null)}
-          onConfirm={confirmArchive}
-        />
-      )}
-    </div>
+      <DeleteEbookDialog target={deleteTarget} busy={bulkBusy} onCancel={() => setDeleteTarget(null)} onConfirm={confirmDelete} />
+      <FeatureBookDialog target={featureTarget} busy={busyId !== null} onCancel={() => setFeatureTarget(null)} onConfirm={confirmFeature} />
+      <ArchiveEbookDialog target={archiveTarget} busy={bulkBusy} onCancel={() => setArchiveTarget(null)} onConfirm={confirmArchive} />
+    </>
   );
 }

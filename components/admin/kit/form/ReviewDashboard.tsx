@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
+import "./styles";
 
 export type ReviewTone = "blocking" | "warning" | "recommendation";
 
@@ -14,49 +15,18 @@ export type ReviewFinding = {
   navigateLabel?: string;
 };
 
-const TONE: Record<ReviewTone, {
-  title: string;
-  intro: string;
-  icon: LucideIcon;
-  ring: string;
-  chipBg: string;
-  countText: string;
-  iconColor: string;
-}> = {
-  blocking: {
-    title: "Blocking",
-    intro: "Must be fixed before this can be published.",
-    icon: AlertCircle,
-    ring: "border-danger-line",
-    chipBg: "bg-danger-soft",
-    countText: "text-danger-text",
-    iconColor: "text-danger",
-  },
-  warning: {
-    title: "Warnings",
-    intro: "Publishing is possible, but these look like mistakes.",
-    icon: AlertTriangle,
-    ring: "border-warning-line",
-    chipBg: "bg-warning-soft",
-    countText: "text-warning-text",
-    iconColor: "text-warning",
-  },
-  recommendation: {
-    title: "Recommendations",
-    intro: "Optional improvements for discovery and readers.",
-    icon: Info,
-    ring: "border-info-line",
-    chipBg: "bg-info-soft",
-    countText: "text-info-text",
-    iconColor: "text-info",
-  },
+/** Colour of the rule and the words. The heading says which is which. */
+const NOTE: Record<ReviewTone, string> = {
+  blocking: "af-note--bad",
+  warning: "af-note--wait",
+  recommendation: "",
 };
 
 const ORDER: ReviewTone[] = ["blocking", "warning", "recommendation"];
 
 /**
- * Mission control for a Review tab: one verdict, three panels, every finding a
- * link to the field that resolves it.
+ * Mission control for a Review tab: one verdict, up to three lists, every finding
+ * with a link to the field that resolves it.
  *
  * Shared across forms because the shape of the question is identical everywhere
  * — "can this go live, and if not, what exactly is in the way" — while the rules
@@ -81,111 +51,48 @@ export default function ReviewDashboard({
   readyTitle: string;
   readyBody: string;
   blockedTitle: string;
-  /** Publish controls, rendered under the panels. */
+  /** Publish controls, rendered under the lists. */
   children?: React.ReactNode;
 }) {
-  const counts = ORDER.map((tone) => findings[tone].length);
-  const [blocking] = counts;
-  const total = counts.reduce((a, b) => a + b, 0);
+  const t = useTranslations("adminForm.review");
+  const total = ORDER.reduce((sum, tone) => sum + findings[tone].length, 0);
 
   return (
-    <div className="space-y-5">
-      {/* ── Verdict ─────────────────────────────────────────────────────── */}
+    <div className="af-fields">
       <div
         role="status"
         aria-live="polite"
-        className={`flex flex-wrap items-start gap-3 rounded-xl border p-4 ${
-          verdictReady ? "border-success-line bg-success-soft" : "border-danger-line bg-danger-soft"
-        }`}
+        className={`af-note ${verdictReady ? "af-note--ok" : "af-note--bad"}`}
       >
-        {verdictReady ? (
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
-        ) : (
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className={`text-sm font-bold ${verdictReady ? "text-success-text" : "text-danger-text"}`}>
-            {verdictReady ? readyTitle : blockedTitle}
-          </p>
-          <p className={`mt-0.5 text-xs ${verdictReady ? "text-success-text/80" : "text-danger-text/80"}`}>
-            {verdictReady
-              ? readyBody
-              : `${blocking} ${blocking === 1 ? "item" : "items"} must be resolved first.`}
-          </p>
-        </div>
-
-        {/* Scoreboard. Present even at zero, so the three numbers stay in the
-            same place run to run and the reader compares position, not labels. */}
-        <div className="flex shrink-0 items-center gap-2">
-          {ORDER.map((tone, i) => {
-            const t = TONE[tone];
-            return (
-              <span
-                key={tone}
-                className={`inline-flex min-w-[3.25rem] flex-col items-center rounded-lg border px-2 py-1 ${t.ring} ${t.chipBg}`}
-              >
-                <span className={`text-base font-bold tabular-nums leading-none ${t.countText}`}>
-                  {counts[i]}
-                </span>
-                <span className={`mt-0.5 text-[10px] font-semibold uppercase tracking-wide ${t.countText}/80`}>
-                  {t.title}
-                </span>
-              </span>
-            );
-          })}
-        </div>
+        <p className="af-note-title">{verdictReady ? readyTitle : blockedTitle}</p>
+        <p>{verdictReady ? readyBody : t("blockedCount", { count: findings.blocking.length })}</p>
       </div>
 
-      {/* ── Panels ──────────────────────────────────────────────────────── */}
       {total === 0 ? (
-        <p className="rounded-xl border border-dashed border-divider px-4 py-8 text-center text-sm text-text-muted">
-          Nothing outstanding. Every check passed.
-        </p>
+        <p className="adm-meta">{t("clear")}</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          {ORDER.map((tone) => {
-            const items = findings[tone];
-            if (items.length === 0) return null;
-            const t = TONE[tone];
-            return (
-              <section key={tone} className={`rounded-xl border ${t.ring} bg-bg-surface`}>
-                <div className={`flex items-start gap-2 rounded-t-xl border-b px-4 py-2.5 ${t.ring} ${t.chipBg}`}>
-                  <t.icon className={`mt-0.5 h-4 w-4 shrink-0 ${t.iconColor}`} aria-hidden="true" />
-                  <div className="min-w-0">
-                    <h3 className={`text-sm font-bold ${t.countText}`}>
-                      {t.title} · {items.length}
-                    </h3>
-                    <p className={`text-xs ${t.countText}/80`}>{t.intro}</p>
-                  </div>
-                </div>
-                <ul className="divide-y divide-divider">
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      {item.onNavigate ? (
-                        <button
-                          type="button"
-                          onClick={item.onNavigate}
-                          className="focus-field flex w-full items-start justify-between gap-3 px-4 py-2.5 text-left transition hover:bg-paper"
-                        >
-                          <span className="min-w-0 text-[13px] leading-[1.6] text-text-body">
-                            {item.message}
-                          </span>
-                          {item.navigateLabel && (
-                            <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-admin-accent-text">
-                              {item.navigateLabel} →
-                            </span>
-                          )}
-                        </button>
-                      ) : (
-                        <p className="px-4 py-2.5 text-[13px] leading-[1.6] text-text-body">{item.message}</p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        ORDER.map((tone) =>
+          findings[tone].length === 0 ? null : (
+            <section key={tone}>
+              <h3 className="af-h">
+                {t(`${tone}.title`)} · {findings[tone].length}
+              </h3>
+              <p className="af-sub">{t(`${tone}.intro`)}</p>
+              <ul className={`af-note mt-3 ${NOTE[tone]}`}>
+                {findings[tone].map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-6 py-1.5">
+                    <span className="min-w-0">{item.message}</span>
+                    {item.onNavigate && (
+                      <button type="button" onClick={item.onNavigate} className="adm-link">
+                        {item.navigateLabel ?? t("open")}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
+        )
       )}
 
       {children}

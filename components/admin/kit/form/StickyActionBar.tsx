@@ -4,22 +4,15 @@ import { useSyncExternalStore } from "react";
 import { AlertCircle, Check, Loader2 } from "lucide-react";
 
 /**
- * The floating action bar: the save cluster, detached and pinned near the bottom
- * of the viewport.
- *
- * It floats rather than sitting flush to the card's bottom edge. Flush, it read
- * as the end of the document — so on a long section an author scrolled past it
- * looking for the "real" save button. Inset and shadowed, it reads as chrome
- * layered over the form, which is what it is: always available, never the end of
- * anything.
- *
- * It lives inside the card, so it is already the width of the form column and
- * needs no max-width of its own — the primary button lands under the form's
- * right edge rather than a 27" screen's.
+ * The one bar with Save: pinned to the bottom of the screen, as wide as the
+ * form it belongs to, with a hairline above it.
  *
  * `status` is the left slot: "Unsaved changes", "3 blocking", "Saved 2 minutes
  * ago". The bar is the one element always on screen, so it is the honest place
  * for save state; a banner at the top of a seven-section form is not.
+ *
+ * `sticky` and the `bottom-` utility are looked up by SearchableSelect and
+ * TagInput, which leave room for the bar when they decide where to open.
  */
 export default function StickyActionBar({
   status,
@@ -30,10 +23,10 @@ export default function StickyActionBar({
   children: React.ReactNode;
 }) {
   return (
-    <div className="sticky bottom-4 z-30 mx-3 mb-4 rounded-xl border border-divider bg-bg-surface/95 px-4 py-3 shadow-lg backdrop-blur sm:mx-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">{status}</div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+    <div className="af-bar sticky -bottom-6 z-30">
+      <div className="af-bar-row">
+        {status && <div className="af-bar-status">{status}</div>}
+        <div className="af-bar-actions">{children}</div>
       </div>
     </div>
   );
@@ -49,7 +42,7 @@ export function ButtonBusy({ label }: { label: string }) {
   );
 }
 
-/* ── Save-state pills for the bar's status slot ─────────────────────────── */
+/* ── Save-state words for the bar's status slot ─────────────────────────── */
 
 /**
  * The save lifecycle, as one component.
@@ -118,7 +111,7 @@ export function UnsavedPill({ label }: { label: string }) {
 
 export function BlockingPill({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-danger-line bg-danger-soft px-2 py-0.5 font-semibold text-danger-text">
+    <span className="font-bold text-danger-text">
       {label}
     </span>
   );
@@ -126,7 +119,7 @@ export function BlockingPill({ label }: { label: string }) {
 
 export function WarningPill({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-warning-line bg-warning-soft px-2 py-0.5 font-semibold text-warning-text">
+    <span className="font-bold text-warning-text">
       {label}
     </span>
   );

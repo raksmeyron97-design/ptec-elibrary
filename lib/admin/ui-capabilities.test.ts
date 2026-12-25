@@ -156,7 +156,12 @@ const GATED_SURFACES: { file: string; label: string; ids: string[] }[] = [
   {
     label: "url redirect table",
     file: `${ADMIN_ROOT}/books/retired-urls/_components/RedirectsTable.tsx`,
-    ids: ["books.retiredUrls.deleteRedirect", "books.retiredUrls.addRedirect"],
+    ids: ["books.retiredUrls.deleteRedirect"],
+  },
+  {
+    label: "add a redirect form",
+    file: `${ADMIN_ROOT}/books/retired-urls/_components/AddRedirectForm.tsx`,
+    ids: ["books.retiredUrls.addRedirect"],
   },
   {
     label: "PTEC memberships",

@@ -5,9 +5,12 @@ import { isMissingColumn } from "@/lib/db/missing-column";
 import { toBookFileAccess } from "@/lib/books/access";
 import { readBookAudience } from "@/lib/books/audience";
 import { institutionalAccessEnabled } from "@/lib/institutional/flag";
+import { normalizeBookLanguage } from "@/lib/books/language";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import EditForm from "./_components/EditForm";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
+import "@/app/admin-bookform.css";
 
 export default async function EditBookPage({
   params,
@@ -85,7 +88,8 @@ export default async function EditBookPage({
     author:     ((book.authors as any)?.name as string) ?? "",
     category:   ((book.categories as any)?.name as string) ?? "",
     department: ((book.departments as any)?.name as string) ?? (book.department as string) ?? "Research",
-    language:   (book.language as string) ?? "English",
+    // Shown as the list words it ("en" is English); a save stores the same.
+    language:   normalizeBookLanguage(book.language as string | null) ?? "English",
     isbn:       (book.isbn as string) ?? "",
     publisher:  (book.publisher as string) ?? "",
     year:       book.published_at
@@ -134,14 +138,16 @@ export default async function EditBookPage({
     the Title field to confirm which record they had opened. It is the real
     heading now, and it names the book.
   */
+  const t = await getTranslations("adminEbooks.edit");
+
   return (
     <EditForm
       initial={initial}
       departments={departments}
       categories={categories}
       institutionalAccess={institutionalAccessEnabled()}
-      pageTitle={initial.title.trim() || "Untitled e-book"}
-      pageDescription="Metadata, cover image and PDF file for this e-book."
+      pageTitle={initial.title.trim() || t("untitled")}
+      pageDescription={t("description")}
     />
   );
 }

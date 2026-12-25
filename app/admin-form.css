@@ -1,0 +1,167 @@
+/* ══ Admin forms ═════════════════════════════════════════════════════════
+   The look of every admin form: fields, buttons, sections, the page frame and
+   the action bar. Imported by components/admin/kit/form/styles.ts, so it is on
+   a page as soon as the page uses a form part. Tokens: admin-shell.css.
+
+   Everything sits in the components layer, so a utility class a form adds
+   ("ps-9", "resize-none") still wins over the shared look. */
+
+@layer components {
+  /* ── Fields ───────────────────────────────────────────────────────────── */
+  .af-input {
+    width: 100%;
+    height: 44px;
+    padding-inline: 14px;
+    border: 1px solid #C9D1DF;
+    border-radius: 8px;
+    background-color: #fff;
+    color: var(--adm-ink);
+    font-size: 16px;
+  }
+  .af-input::placeholder { color: var(--adm-ink-3); opacity: .85; }
+  .af-input:hover:not(:disabled) { border-color: #97A3B8; }
+  .af-input:disabled { background-color: var(--adm-side-bg); color: var(--adm-ink-3); cursor: not-allowed; }
+  .af-input[aria-invalid="true"], .af-input--bad { border-color: var(--ptec-danger); }
+  textarea.af-input { height: auto; min-height: 88px; padding-block: 11px; line-height: 1.6; }
+  /* A native list still in a form gets the arrow of the searchable one. */
+  select.af-input {
+    appearance: none;
+    padding-inline-end: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 13px center;
+    background-size: 17px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+  }
+  .af-label { display: block; margin-bottom: 6px; color: var(--adm-ink-2); font-size: 15px; font-weight: 400; line-height: 1.5; }
+  .af-req { margin-inline-start: 3px; color: var(--ptec-danger); }
+  .af-hint { margin-top: 5px; color: var(--adm-ink-3); font-size: 15px; line-height: 1.5; }
+  .af-error { margin-top: 5px; color: var(--ptec-danger-text); font-size: 15px; line-height: 1.5; }
+  .af-code { font-size: 14px; }
+
+  /* Fields under each other; two related ones side by side. */
+  .af-fields { display: grid; gap: 20px; min-width: 0; }
+  .af-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 28px; }
+  .af-pair > * { min-width: 0; }
+
+  /* A choice with its explanation: a radio or a checkbox. */
+  .af-choice { display: flex; align-items: flex-start; gap: 12px; padding-block: 6px; border-radius: 6px; color: var(--adm-ink); font-size: 16px; line-height: 1.5; cursor: pointer; }
+  .af-choice > input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--adm-navy); }
+  .af-choice b { font-weight: 700; }
+  .af-choice small { display: block; color: var(--adm-ink-3); font-size: 15px; }
+
+  /* ── Buttons ──────────────────────────────────────────────────────────── */
+  .af-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 42px; padding-inline: 18px; border: 1px solid transparent; border-radius: 8px; font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .af-btn > svg { flex: none; }
+  .af-btn--main { background: var(--adm-navy); color: #fff; }
+  .af-btn--main:hover { background: var(--ptec-brand-hover); }
+  .af-btn--line { background: #fff; color: var(--adm-navy); }
+  .af-btn--line:hover { background: #F1F4FC; }
+  .af-btn--quiet { padding-inline: 12px; color: var(--adm-ink-2); font-weight: 400; }
+  .af-btn--quiet:hover { color: var(--adm-navy); text-decoration: underline; text-underline-offset: 3px; }
+  .af-btn--danger { color: var(--ptec-danger-text); }
+  .af-btn--danger:hover { background: var(--ptec-danger-soft); }
+  .af-btn--danger-solid { background: var(--ptec-danger); color: #fff; }
+  .af-btn--danger-solid:hover { background: var(--ptec-danger-text); }
+  .af-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ── Sections: a heading at the side, the fields beside it, a hairline ── */
+  .af-section { min-width: 0; padding-block: 28px; border-bottom: 1px solid var(--adm-line); }
+  .af-section:first-child { padding-top: 4px; }
+  .af-section:last-child { border-bottom: 0; }
+  .af-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .af-section-head > div { min-width: 0; }
+  .af-h { color: var(--adm-navy); font-size: 21px; font-weight: 700; line-height: 1.4; }
+  .af-h:lang(km) { font-size: 19px; line-height: 1.7; }
+  .af-sub { margin-top: 2px; color: var(--adm-ink-3); font-size: 15px; line-height: 1.5; }
+  .af-section-body { min-width: 0; }
+  .af-section-body > * + * { margin-top: 20px; }
+
+  /* ── Page frame: band, tabs, then the form and its side column ───────── */
+  .af-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 56px; }
+  .af-main { display: flex; flex-direction: column; min-width: 0; }
+  .af-panel { flex: 1; min-width: 0; padding-block: 4px 28px; }
+  .adm-tabs + .af-cols { padding-top: 24px; }
+  .af-aside { min-width: 0; padding-top: 4px; }
+  .af-aside > .af-side + .af-side, .af-panel .af-side + .af-side, .af-aside > * > .af-side + .af-side { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--adm-line); }
+  .af-inline-aside { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--adm-line); }
+  .af-side-body { margin-top: 12px; }
+
+  /* The one bar with Save. It keeps the width of the form. */
+  .af-bar { margin-top: auto; border-top: 1px solid #D6DAE0; background: #fff; padding-block: 12px; }
+  .af-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  .af-bar-status { display: flex; flex: 1 1 200px; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; color: var(--adm-ink-2); font-size: 15px; line-height: 1.5; }
+  .af-bar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; margin-inline-start: auto; }
+
+  /* ── Small parts ──────────────────────────────────────────────────────── */
+  /* A message inside a form: a coloured rule at the side and plain text. */
+  .af-note { padding: 3px 0 3px 16px; box-shadow: inset 3px 0 0 var(--af-tone, var(--adm-navy)); color: var(--adm-ink-2); font-size: 16px; line-height: 1.55; }
+  .af-note > b, .af-note-title { color: var(--af-tone, var(--adm-navy)); font-weight: 700; }
+  .af-note--bad { --af-tone: var(--ptec-danger-text); }
+  .af-note--wait { --af-tone: #7A3E0C; }
+  .af-note--ok { --af-tone: var(--ptec-success-text); }
+  /* Lines of facts or files, one hairline between them. */
+  .af-rows > * { padding-block: 14px; border-bottom: 1px solid var(--adm-line); }
+  .af-rows > :first-child { padding-top: 0; }
+  .af-rows > :last-child { padding-bottom: 0; border-bottom: 0; }
+  .af-empty { padding: 28px 20px; border: 1px dashed #C3CCDB; border-radius: 8px; text-align: center; color: var(--adm-ink-3); font-size: 15px; line-height: 1.55; }
+  .af-empty b { display: block; color: var(--adm-ink); font-size: 16px; }
+  /* A drop area for a file. The input stands before it, unseen. */
+  .af-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 148px; padding: 20px; border: 1px dashed #97A3B8; border-radius: 8px; color: var(--adm-ink-3); font-size: 15px; line-height: 1.5; text-align: center; cursor: pointer; }
+  .af-drop > svg { width: 24px; height: 24px; margin-bottom: 6px; color: var(--adm-navy); }
+  .af-drop b { color: var(--adm-ink); font-size: 16px; }
+  .af-drop:is(:hover, [data-over]) { border-color: var(--adm-navy); background: #F7F9FE; }
+  .af-file:focus-visible ~ .af-drop { outline: 2px solid var(--adm-navy); outline-offset: 2px; }
+  .af-drop[data-busy] { opacity: .6; pointer-events: none; }
+
+  @media (min-width: 640px) {
+    .af-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .af-wide { grid-column: 1 / -1; }
+  }
+  @media (min-width: 1100px) {
+    :is(.af-shell, .af-split) .af-section { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 40px; }
+    :is(.af-shell, .af-split) .af-section-head { flex-direction: column; justify-content: flex-start; margin-bottom: 0; }
+    /* A section inside another one has no room for a second side heading. */
+    .af-section .af-section.af-section { display: block; }
+    .af-section .af-section .af-section-head { flex-direction: row; justify-content: space-between; margin-bottom: 14px; }
+  }
+  @media (min-width: 1280px) {
+    .af-cols[data-aside] { grid-template-columns: minmax(0, 1fr) 312px; }
+    .af-cols[data-aside] > .af-aside > .af-stick { position: sticky; top: calc(73px - var(--adm-pad-y, 24px)); max-height: calc(100dvh - var(--adm-bar-h) - 90px); overflow-y: auto; scrollbar-width: thin; }
+  }
+  /* With the side column open a 1280 screen leaves the form about 610px. */
+  @media (min-width: 1280px) and (max-width: 1399px) {
+    .af-cols[data-aside] .af-section { display: block; }
+    .af-cols[data-aside] .af-section-head { flex-direction: row; justify-content: space-between; margin-bottom: 18px; }
+    .af-cols[data-aside] { gap: 0 40px; }
+  }
+  @media (max-width: 767px) {
+    .af-btn { height: 44px; }
+    .af-bar { margin-inline: calc(-1 * var(--adm-pad-x, 16px)); padding-inline: var(--adm-pad-x, 16px); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .af-bar-actions { flex: 1 1 100%; }
+    .af-bar-actions > .af-btn--main { flex: 1 1 auto; }
+    .af-section { padding-block: 24px; }
+  }
+}
+
+/* ── Outside the layer: these answer to rules that are outside it too ──── */
+.adm-main:has(.af-shell, .af-split) { background: #fff; }
+/* The searchable list and the tag box carry utilities of their own. */
+:is(.af-shell, .af-select) button[aria-haspopup="listbox"].border-divider { border-color: #C9D1DF; padding-inline: 14px; font-size: 16px; }
+.af-select[data-invalid="true"] button[aria-haspopup="listbox"] { border-color: var(--ptec-danger); }
+.af-shell .focus-shell.border-divider { border-color: #C9D1DF; border-radius: 8px; }
+/* In the navy band .adm-head-actions draws the outline itself. */
+.af-btn--line:not(.adm-head-actions *) { border-color: var(--adm-navy); }
+.af-btn--line:not(.adm-head-actions *):disabled { border-color: #97A3B8; }
+.adm-head h1 .adm-status { color: #DCE4F7; font-size: 16px; font-weight: 400; }
+.af-shell .adm-head-actions span.rounded-full { font-size: 15px; font-weight: 400; }
+.adm-tab[role="tab"][aria-selected="true"] { color: var(--adm-navy); font-weight: 700; }
+.adm-tab[role="tab"][aria-selected="true"]::after { transform: none; }
+.af-tab-state { width: 7px; height: 7px; border-radius: 50%; background: var(--af-tone); }
+.af-tab-state[data-state="error"] { --af-tone: var(--ptec-danger); }
+.af-tab-state[data-state="warning"] { --af-tone: var(--adm-gold); }
+.af-tab-state[data-state="complete"] { --af-tone: var(--ptec-success); }
+.af-tab-state[data-state="todo"] { background: none; box-shadow: inset 0 0 0 1.5px #97A3B8; }
+@media (prefers-reduced-motion: no-preference) {
+  .af-input, .af-btn, .af-drop { transition: border-color .15s, background-color .15s, color .15s, box-shadow .15s; }
+}

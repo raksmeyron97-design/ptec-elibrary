@@ -1,6 +1,7 @@
 export { default as Field } from "./Field";
 export type { FieldControlProps } from "./Field";
 export { default as FormSection } from "./FormSection";
+export { default as FormSelect } from "./FormSelect";
 export { focusFirstInvalid, focusFirstInvalidAfterPaint } from "./focus-first-invalid";
 export {
   INPUT_CLASS,
@@ -13,6 +14,9 @@ export {
   BTN_PRIMARY,
   BTN_SECONDARY,
   BTN_DANGER,
+  BTN_QUIET,
+  FIELD_GRID_CLASS,
+  FIELD_FULL_CLASS,
 } from "./styles";
 export { default as FormShell } from "./FormShell";
 export { default as FormTabs } from "./FormTabs";

@@ -57,7 +57,7 @@ describe("Books section shape", () => {
     // workspace. Its route is unchanged and every other entry point still
     // points at it — only the sidebar entry is gone.
     expect(BOOKS_NAV.map(hrefFor)).not.toContain(EBOOKS_UPLOAD_PATH);
-    expect(read("components/admin/ebooks/EbookToolbar.tsx")).toContain("EBOOKS_UPLOAD_PATH");
+    expect(read("app/(admin)/admin/(protected)/books/page.tsx")).toContain("href={EBOOKS_UPLOAD_PATH}");
     expect(read("components/admin/ebooks/BooksWorkspaceNav.tsx")).toContain("EBOOKS_UPLOAD_PATH");
   });
 

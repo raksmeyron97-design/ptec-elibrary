@@ -1,16 +1,11 @@
+import "@/app/admin-form.css";
+
 /**
- * Canonical control styling for admin forms.
- *
- * These values are the ones `theses/_components/form-styles.ts` has always
- * shipped — they moved here so the field layer and its fourteen existing
- * importers read from one place instead of two. `form-styles.ts` now re-exports
- * from this module, so nothing had to be touched to adopt it and nothing
- * changed visually.
+ * Canonical control styling for admin forms. The look itself is in
+ * app/admin-form.css (`af-*` classes), which this import puts on the page.
  *
  * Do not add a ninth label variant. If a form needs a different control size,
- * add a documented modifier here rather than a local class string — the panel
- * currently carries eight label styles and three input bases, and that drift is
- * exactly what this module exists to stop.
+ * add a documented modifier here rather than a local class string.
  */
 
 /**
@@ -23,21 +18,17 @@
  * click too, which is exactly the distinction the focus system exists to draw.
  * `.focus-field` is modality-aware: a border change on click, the halo on Tab.
  * (Flagged as a known deviation when the kit landed in 57df2b7; this is it.)
- *
- * `border-divider` at full strength rather than `/60`: at 60% the resting
- * border was 1.3:1 against white, so an empty field had no visible edge.
  */
-export const INPUT_CLASS =
-  "focus-field h-11 w-full rounded-lg border border-divider bg-bg-surface px-3.5 text-[15px] transition-colors duration-200 placeholder:text-text-muted/60 hover:border-border-strong disabled:cursor-not-allowed disabled:bg-paper disabled:opacity-60";
+export const INPUT_CLASS = "af-input focus-field";
 
 /** Field label styling. */
-export const LABEL_CLASS = "block text-[15px] font-semibold text-text-heading mb-1.5";
+export const LABEL_CLASS = "af-label";
 
-/** Multi-line variant: the base is a fixed-height control. */
-export const TEXTAREA_CLASS = `${INPUT_CLASS} h-auto py-3 leading-relaxed`;
+/** Multi-line variant. The stylesheet gives a <textarea> its own height. */
+export const TEXTAREA_CLASS = INPUT_CLASS;
 
 /** Identifier-shaped values — slugs, DOIs, ISBNs — read better monospaced. */
-export const MONO_INPUT_CLASS = `${INPUT_CLASS} font-mono text-xs`;
+export const MONO_INPUT_CLASS = `${INPUT_CLASS} af-code font-mono`;
 
 /**
  * Applied on top of the base when a control is reporting an error.
@@ -47,28 +38,27 @@ export const MONO_INPUT_CLASS = `${INPUT_CLASS} font-mono text-xs`;
  * `Field` triggers for free, since it sets `aria-invalid` whenever it renders
  * an error. Restating it here would give red two owners.
  */
-export const INPUT_INVALID_CLASS = "border-danger hover:border-danger";
+export const INPUT_INVALID_CLASS = "af-input--bad";
 
 /** Hint and error share one slot, so correcting an error never shifts layout. */
-export const HINT_CLASS = "mt-1.5 text-sm text-text-muted";
-export const ERROR_CLASS = "mt-1.5 text-sm font-medium text-danger";
+export const HINT_CLASS = "af-hint";
+export const ERROR_CLASS = "af-error";
 
 /**
  * Section heading inside a tab panel. Related fields are grouped by space and
  * a heading rather than by a nested box — a card inside a card inside a tab
  * gives three borders to look past before reaching a label.
  */
-export const SECTION_TITLE_CLASS = "text-lg font-bold text-text-heading";
+export const SECTION_TITLE_CLASS = "af-h";
 
 /** Two-column field grid. Collapses to one below `sm`. */
-export const FIELD_GRID_CLASS = "grid grid-cols-1 gap-6 sm:grid-cols-2";
+export const FIELD_GRID_CLASS = "af-pair";
 
 /** Put on a child of FIELD_GRID_CLASS that must span the full measure. */
-export const FIELD_FULL_CLASS = "sm:col-span-2";
+export const FIELD_FULL_CLASS = "af-wide";
 
 /** Dashed dropzone frame, shared by cover, avatar, logo and favicon pickers. */
-export const DROPZONE_CLASS =
-  "focus-field flex w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-divider bg-paper/40 p-8 text-center transition-all duration-200 hover:border-admin-accent/50 hover:bg-admin-accent-soft/40";
+export const DROPZONE_CLASS = "af-drop focus-field w-full";
 
 /* ── Button recipes ─────────────────────────────────────────────────────────
    Exported as class strings rather than components so a caller can put them on
@@ -76,17 +66,20 @@ export const DROPZONE_CLASS =
    to model every element. They live in this file, which has no "use client",
    so a server page can use them too. All three carry .focus-field: the admin panel's
    focus ring comes from the token system (docs/ACCESSIBILITY-FOCUS.md), never
-   from a hand-written ring utility. */
+   from a hand-written ring utility.
 
-export const BTN_PRIMARY =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-admin-accent px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-admin-accent-hover disabled:cursor-not-allowed disabled:opacity-60";
+   `bg-admin-accent` and `border-divider` stay on them because the navy page
+   band (.adm-head-actions) recognises its main and its outlined buttons by
+   those two classes. */
 
-export const BTN_SECONDARY =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-divider bg-bg-surface px-5 text-[15px] font-semibold text-text-body transition-colors duration-200 hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60";
+export const BTN_PRIMARY = "af-btn af-btn--main focus-field bg-admin-accent";
 
-export const BTN_DANGER =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-[15px] font-semibold text-danger transition-colors duration-200 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-60";
+export const BTN_SECONDARY = "af-btn af-btn--line focus-field border-divider";
+
+export const BTN_DANGER = "af-btn af-btn--danger focus-field";
+
+/** An action that should not compete: Cancel, Back. */
+export const BTN_QUIET = "af-btn af-btn--quiet focus-field";
 
 /** The confirming button of a destructive dialog: the one place red is filled. */
-export const BTN_DANGER_SOLID =
-  "focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-danger px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-60";
+export const BTN_DANGER_SOLID = "af-btn af-btn--danger-solid focus-field";

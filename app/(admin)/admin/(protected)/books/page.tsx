@@ -1,16 +1,21 @@
+import "@/app/admin-ebooks.css";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/admin/kit";
 import Pagination from "@/components/ui/core/Pagination";
-import EbookStats from "@/components/admin/ebooks/EbookStats";
+import EbookActiveFilters from "@/components/admin/ebooks/EbookActiveFilters";
+import EbookFigures from "@/components/admin/ebooks/EbookFigures";
+import EbookFilters from "@/components/admin/ebooks/EbookFilters";
+import EbookQueues from "@/components/admin/ebooks/EbookQueues";
 import EbookToolbar from "@/components/admin/ebooks/EbookToolbar";
-import EbookFilters, { EbookFilterChips } from "@/components/admin/ebooks/EbookFilters";
 import EbooksListClient from "@/components/admin/ebooks/EbooksListClient";
 import EbookErrorState from "@/components/admin/ebooks/states/EbookErrorState";
 import BooksBreadcrumb from "@/components/admin/ebooks/BooksBreadcrumb";
 import BooksWorkspaceNav from "@/components/admin/ebooks/BooksWorkspaceNav";
 import { getEbooks, getEbooksSummary, getEbookFilterOptions } from "@/lib/admin/ebooks";
 import { toEbookListClientRow } from "@/lib/admin/ebooks-shared";
-import { EBOOKS_BASE_PATH } from "@/lib/admin/ebooks-url";
+import { EBOOKS_BASE_PATH, EBOOKS_UPLOAD_PATH } from "@/lib/admin/ebooks-url";
 
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
@@ -33,13 +38,8 @@ type SP = {
 };
 
 /**
- * The collection workspace — the hub of Book Management.
- *
- * Four reading zones, in the order a librarian uses them: who/where (header +
- * workspace nav), how the collection is doing (KPIs), how to narrow it
- * (command bar), and the records themselves. Upload and Duplicate review are
- * siblings reachable from the nav strip rather than separate destinations you
- * have to find in the sidebar.
+ * The collection: the band with its one action, the four numbers, the section
+ * tabs, the queues, then the filters and the books themselves.
  */
 export default async function BooksPage({
   searchParams,
@@ -83,10 +83,6 @@ export default async function BooksPage({
   ]);
 
   const totalPages = Math.max(1, Math.ceil(ebooksResult.total / PAGE_SIZE));
-  const hasActiveFilters = Boolean(
-    sp.q || sp.status || sp.dept || sp.category || sp.year || sp.language || sp.fileStatus || sp.coverStatus || sp.quality || sp.verification || sp.featured,
-  );
-
   const filtersValue = {
     status: sp.status ?? "",
     dept: sp.dept ?? "",
@@ -102,78 +98,58 @@ export default async function BooksPage({
   };
 
   return (
-    <div className="w-full space-y-6">
-      {/* Zone 1 — identity. */}
+    <div className="adm-page ebk">
       <PageHeader
         breadcrumb={<BooksBreadcrumb />}
         title={t("title")}
         description={t("description")}
+        actions={
+          canWrite && (
+            <Link href={EBOOKS_UPLOAD_PATH} className="adm-btn bg-brand">
+              <Plus aria-hidden="true" />
+              {t("toolbar.upload")}
+            </Link>
+          )
+        }
       />
-
-      {/* Zone 2 — the three workspaces, always in the same place on all three
-          pages, so Upload and Duplicates are one click from the collection. */}
+      <EbookFigures summary={summary} />
       <BooksWorkspaceNav current="manage" featuredCount={summary.featured} />
+      <EbookQueues summary={summary} params={sp} />
+      <EbookToolbar>
+        <EbookFilters value={filtersValue} options={filterOptions} />
+      </EbookToolbar>
 
-      {/* Zone 3 — the numbers. */}
-      <EbookStats summary={summary} />
-
-      {/* Zone 4 — search, filters, primary action. */}
-      <EbookToolbar
-        totalItems={ebooksResult.total}
-        canUpload={canWrite}
-        filters={
-          <EbookFilters
-            value={filtersValue}
-            departments={filterOptions.departments}
-            categories={filterOptions.categories}
-            languages={filterOptions.languages}
-            years={filterOptions.years}
-            hasActiveFilters={hasActiveFilters}
-          />
-        }
-        chips={
-          <EbookFilterChips
-            value={filtersValue}
-            departments={filterOptions.departments}
-            categories={filterOptions.categories}
-          />
-        }
-      />
-
-      {/* Zone 5 — the list. Three distinct outcomes: a load failure, an empty
-          collection, and a filtered-to-nothing result — EbooksListClient owns
-          the last two. */}
+      {/* A failed read, an empty collection and "nothing matches" are three
+          different answers. EbooksListClient gives the last two. */}
       {ebooksResult.error ? (
         <EbookErrorState />
       ) : (
         <EbooksListClient
-          // `fileUrl` is the raw book_files.file_url — a credential-free,
-          // permanent, unlogged link to the PDF (see
-          // lib/books/storage-url-exposure.test.ts). The list needs it
-          // server-side for the file-status filters, and the client needs it
-          // for nothing at all, so it is stripped at the boundary rather
-          // than serialised into the page for every row.
+          // `fileUrl` is a permanent, unlogged link to the PDF (see
+          // lib/books/storage-url-exposure.test.ts). The server needs it for
+          // the file filters and the browser for nothing, so it is stripped.
           rows={ebooksResult.rows.map(toEbookListClientRow)}
           departments={filterOptions.departments}
           hasAnyEbooksAtAll={summary.total > 0}
           canUpload={canWrite}
           canWrite={canWrite}
-          /* The whole shelf, not the featured rows on this page: the
-             confirmation dialog tells the librarian which position the book
-             will take, and counting the current result set answered "1" for a
-             book that was about to land at 3. */
+          // The whole shelf, not the featured rows on this page: the dialog
+          // tells the librarian which position the book will take.
           featuredCount={summary.featured}
+          showing={<EbookActiveFilters total={ebooksResult.total} value={filtersValue} options={filterOptions} />}
         />
       )}
 
-      <Pagination
-        currentPage={page}
-        totalPages={totalPages}
-        totalItems={ebooksResult.total}
-        pageSize={PAGE_SIZE}
-        searchParams={sp as Record<string, string | undefined>}
-        basePath={EBOOKS_BASE_PATH}
-      />
+      <div className="ebk-pages">
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalItems={ebooksResult.total}
+          pageSize={PAGE_SIZE}
+          searchParams={sp as Record<string, string | undefined>}
+          basePath={EBOOKS_BASE_PATH}
+        />
+      </div>
     </div>
   );
 }

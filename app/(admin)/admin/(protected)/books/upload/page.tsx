@@ -5,7 +5,9 @@ import { PageHeader } from "@/components/admin/kit";
 import BooksBreadcrumb from "@/components/admin/ebooks/BooksBreadcrumb";
 import BooksWorkspaceNav from "@/components/admin/ebooks/BooksWorkspaceNav";
 import UploadPageClient from "./_components/UploadPageClient";
+import type { RecentBook } from "./_components/single/UploadAside";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
+import "@/app/admin-bookform.css";
 
 /**
  * The creation workflow.
@@ -32,7 +34,7 @@ export default async function BooksUploadPage({
   const [{ data: recentBooks }, t] = await Promise.all([
     supabase
       .from("books")
-      .select(`id, title, slug, published_at, created_at, authors(name), book_files(file_size_kb)`)
+      .select(`id, title, slug, cover_url, published_at, created_at, authors(name), book_files(file_size_kb)`)
       // Most recently *uploaded* — published_at is NULL for undated imports.
       .order("created_at", { ascending: false })
       .limit(5),
@@ -40,7 +42,7 @@ export default async function BooksUploadPage({
   ]);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="adm-page af-shell">
       <PageHeader
         breadcrumb={<BooksBreadcrumb current={t("title")} />}
         title={t("title")}
@@ -49,7 +51,7 @@ export default async function BooksUploadPage({
 
       <BooksWorkspaceNav current="upload" />
 
-      <UploadPageClient recentBooks={recentBooks || []} initialTitle={initialTitle} />
+      <UploadPageClient recentBooks={(recentBooks ?? []) as unknown as RecentBook[]} initialTitle={initialTitle} />
     </div>
   );
 }

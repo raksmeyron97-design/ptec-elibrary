@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { AlertTriangle, CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { AlertTriangle, Check, Loader2, X } from "lucide-react";
+import { ContextPanel } from "@/components/admin/kit/form";
 import type { PreflightReport, PreflightTone } from "@/lib/books/upload-preflight";
 
 /**
@@ -13,27 +14,14 @@ import type { PreflightReport, PreflightTone } from "@/lib/books/upload-prefligh
  * the save, and an amber line names something they may knowingly accept.
  */
 
-const TONE_ICON: Record<PreflightTone, typeof CheckCircle2> = {
-  pass: CheckCircle2,
+const TONE_ICON: Record<PreflightTone, typeof Check> = {
+  pass: Check,
   warn: AlertTriangle,
-  fail: XCircle,
+  fail: X,
   pending: Loader2,
 };
 
-const TONE_COLOR: Record<PreflightTone, string> = {
-  pass: "text-success",
-  warn: "text-warning",
-  fail: "text-danger",
-  pending: "text-text-muted",
-};
-
-export default function PreflightPanel({
-  report,
-  className = "",
-}: {
-  report: PreflightReport;
-  className?: string;
-}) {
+export default function PreflightPanel({ report }: { report: PreflightReport }) {
   const t = useTranslations("adminUpload.preflight");
 
   const heading = report.blocked
@@ -43,42 +31,25 @@ export default function PreflightPanel({
       : t("heading.pending");
 
   return (
-    <section
-      aria-labelledby="upload-preflight-heading"
-      className={`overflow-hidden rounded-2xl border border-divider bg-bg-surface ${className}`}
+    <ContextPanel
+      title={heading}
+      hint={report.warnings > 0 ? t("subWithWarnings", { count: report.warnings }) : t("sub")}
     >
-      <div className="border-b border-divider bg-paper px-5 py-3.5">
-        <h3 id="upload-preflight-heading" className="text-sm font-semibold text-text-heading">
-          {heading}
-        </h3>
-        <p className="mt-0.5 text-xs text-text-muted">
-          {report.warnings > 0 ? t("subWithWarnings", { count: report.warnings }) : t("sub")}
-        </p>
-      </div>
-
-      <ul className="divide-y divide-divider">
+      <ul className="bkf-checks">
         {report.checks.map((check) => {
-          const Icon = check.tone === "pending" ? Loader2 : TONE_ICON[check.tone];
+          const Icon = TONE_ICON[check.tone];
           return (
-            <li key={`${check.id}-${check.messageKey}`} className="flex items-start gap-2.5 px-5 py-2.5">
-              {check.tone === "pending" ? (
-                <Loader2
-                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none ${TONE_COLOR.pending}`}
-                  aria-hidden="true"
-                />
-              ) : (
-                <Icon
-                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${TONE_COLOR[check.tone]}`}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="min-w-0 text-xs leading-5 text-text-body">
-                {t(`check.${check.messageKey}` as "check.pdf.ready", check.values)}
-              </span>
+            <li key={`${check.id}-${check.messageKey}`} data-tone={check.tone}>
+              <Icon
+                strokeWidth={2.5}
+                className={check.tone === "pending" ? "animate-spin motion-reduce:animate-none" : undefined}
+                aria-hidden="true"
+              />
+              <span>{t(`check.${check.messageKey}` as "check.pdf.ready", check.values)}</span>
             </li>
           );
         })}
       </ul>
-    </section>
+    </ContextPanel>
   );
 }

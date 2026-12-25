@@ -1,279 +1,255 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
-  MoreVertical,
-  Eye,
-  Pencil,
-  UploadCloud,
-  ImageUp,
-  Link2,
-  Download,
-  Star,
-  StarOff,
-  CheckCircle2,
-  XCircle,
   Archive,
   ArchiveRestore,
+  ChartLine,
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  Eye,
+  ImageUp,
+  Link2,
+  MoreVertical,
+  Pencil,
   ShieldCheck,
   ShieldOff,
-  ClipboardCheck,
+  Star,
+  StarOff,
   Trash2,
+  UploadCloud,
+  XCircle,
+  type LucideIcon,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import type { EbookRowActions } from "@/components/admin/ebooks/EbookRowParts";
+import { useToast } from "@/components/admin/kit";
+import { usePresence } from "@/components/admin/shell/usePresence";
 import type { EbookListClientRow } from "@/lib/admin/ebooks-shared";
 import { assessFeatureEligibility } from "@/lib/books/featured";
 
+type Item = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  href?: string;
+  newTab?: boolean;
+  download?: boolean;
+  run?: () => void;
+  /** Shown but not usable; the label says why. */
+  off?: boolean;
+  danger?: boolean;
+};
+
+const WIDTH = 272;
+const EDGE = 8;
+
 /**
- * Keyboard-accessible row action menu — same pattern as
- * components/admin/theses/ThesisActionsMenu.tsx (no generic dropdown
- * primitive exists yet in this codebase).
+ * Everything that can be done with one book. In a portal and `fixed`, so the
+ * table never cuts it off; it follows its button while the page scrolls.
  */
-export default function EbookActionsMenu({
-  book,
-  busy,
-  onPublish,
-  onUnpublish,
-  onArchive,
-  onRestore,
-  onSubmitForReview,
-  onVerify,
-  onUnverify,
-  onFeature,
-  onUnfeature,
-  onDeleteRequest,
-}: {
-  book: EbookListClientRow;
-  busy: boolean;
-  onPublish: () => void;
-  onUnpublish: () => void;
-  onArchive: () => void;
-  onRestore: () => void;
-  onSubmitForReview: () => void;
-  onVerify: () => void;
-  onUnverify: () => void;
-  onFeature: () => void;
-  onUnfeature: () => void;
-  onDeleteRequest: (id: string, title: string) => void;
-}) {
+export default function EbookActionsMenu({ book, busy, actions }: { book: EbookListClientRow; busy: boolean; actions: EbookRowActions }) {
   const t = useTranslations("adminEbooks.actions");
+  const toast = useToast();
+  const id = useId();
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [menuPosition, setMenuPosition] = useState<React.CSSProperties | null>(null);
+  const { mounted, state } = usePresence(open);
+  const [place, setPlace] = useState<React.CSSProperties>({});
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    const menuWidth = 256;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const dropUp = spaceBelow < 340 && spaceAbove > spaceBelow;
-
-    setMenuPosition({
-      position: "fixed",
-      zIndex: 60,
-      width: `${menuWidth}px`,
-      top: dropUp ? undefined : `${rect.bottom + 4}px`,
-      bottom: dropUp ? `${window.innerHeight - rect.top + 4}px` : undefined,
-      left: `${Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth))}px`,
+  const measure = () => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const below = window.innerHeight - rect.bottom - EDGE;
+    const above = rect.top - EDGE;
+    const up = below < 420 && above > below;
+    setPlace({
+      left: Math.max(EDGE, Math.min(document.documentElement.clientWidth - WIDTH - EDGE, rect.right - WIDTH)),
+      ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      maxHeight: (up ? above : below) - 4,
+      transformOrigin: up ? "100% 100%" : "100% 0",
     });
-  }, []);
+  };
 
   useEffect(() => {
     if (!open) return;
-    updatePosition();
-    function onClick(e: MouseEvent) {
-      if (menuRef.current?.contains(e.target as Node) || buttonRef.current?.contains(e.target as Node)) return;
-      setOpen(false);
+    const items = () => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const timer = window.setTimeout(() => items()[0]?.focus({ preventScroll: true }), 0);
+
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node;
+      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false);
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
+      if (e.key === "Escape" || e.key === "Tab") {
+        if (e.key === "Escape") e.preventDefault();
+        setOpen(false);
+        buttonRef.current?.focus();
+        return;
+      }
+      const list = items();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      list.at(to % list.length)?.focus();
     }
-    const handleScrollOrResize = () => updatePosition();
-    document.addEventListener("mousedown", onClick);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure);
     return () => {
-      document.removeEventListener("mousedown", onClick);
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("resize", measure);
     };
-  }, [open, updatePosition]);
+  }, [open]);
 
-  function run(fn: () => void) {
+  // Focus goes back to the button first, so a dialog the action opens returns
+  // it there when it closes.
+  function choose(run?: () => void) {
     setOpen(false);
-    fn();
+    buttonRef.current?.focus();
+    run?.();
   }
 
-  const itemClass =
-    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50";
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/books/${book.slug}`);
+      toast.success(t("linkCopied"));
+    } catch {
+      toast.error(t("linkCopyFailed"));
+    }
+  }
 
-  const publicPath = `/books/${book.slug}`;
-  const isPublished = book.status === "published";
-  const isArchived = book.status === "archived";
-  const hasPdf = book.hasFile;
-  const isVerified = Boolean(book.verifiedAt);
-  const inReviewQueue = book.status === "pending_review";
-  const isFeatured = Boolean(book.featuredAt);
-  // Eligibility from the same pure rule the Server Action re-runs against the
-  // live row, so the menu never offers a click the server will refuse.
-  const canFeature = assessFeatureEligibility({
-    status: book.status,
-    verifiedAt: book.verifiedAt,
-  }).eligible;
+  const editPath = `/admin/edit/${book.id}`;
+  const published = book.status === "published";
+  const verified = Boolean(book.verifiedAt);
+  // The rule the server applies again to the live row, so the menu never
+  // offers what the server would refuse.
+  const canFeature = assessFeatureEligibility({ status: book.status, verifiedAt: book.verifiedAt }).eligible;
+
+  const groups: Item[][] = [
+    [
+      published
+        ? { key: "view", label: t("viewPublic"), icon: Eye, href: `/books/${book.slug}`, newTab: true }
+        : { key: "view", label: t("notPublished"), icon: Eye, off: true },
+      { key: "analytics", label: t("viewAnalytics"), icon: ChartLine, href: `/admin/books/${book.id}/analytics` },
+      { key: "edit", label: t("editMetadata"), icon: Pencil, href: editPath },
+      { key: "pdf", label: t("replacePdf"), icon: UploadCloud, href: `${editPath}#replace-pdf` },
+      { key: "cover", label: book.coverUrl ? t("replaceCover") : t("uploadCover"), icon: ImageUp, href: `${editPath}#cover` },
+      { key: "copy", label: t("copyLink"), icon: Link2, run: copyLink },
+      ...(book.hasFile
+        ? [{ key: "download", label: t("downloadPdf"), icon: Download, href: `/api/books/${book.slug}/download`, download: true }]
+        : []),
+    ],
+    [
+      book.featuredAt
+        ? { key: "feature", label: t("unfeatureBook"), icon: StarOff, run: () => actions.onUnfeature(book.id) }
+        : canFeature
+          ? { key: "feature", label: t("featureBook"), icon: Star, run: () => actions.onFeature(book.id) }
+          : { key: "feature", label: t("featureNeedsVerified"), icon: Star, off: true },
+      // Checked and published are separate: a book can be live and unchecked,
+      // or checked and still a draft.
+      verified
+        ? { key: "verify", label: t("unverifyMetadata"), icon: ShieldOff, run: () => actions.onUnverify(book.id) }
+        : { key: "verify", label: t("verifyMetadata"), icon: ShieldCheck, run: () => actions.onVerify(book.id) },
+      ...(!verified && book.status !== "pending_review"
+        ? [{ key: "review", label: t("submitForReview"), icon: ClipboardCheck, run: () => actions.onSubmitForReview(book.id) }]
+        : []),
+    ],
+    [
+      published
+        ? { key: "publish", label: t("unpublish"), icon: XCircle, run: () => actions.onUnpublish(book.id) }
+        : { key: "publish", label: t("publish"), icon: CheckCircle2, run: () => actions.onPublish(book.id) },
+      book.status === "archived"
+        ? { key: "archive", label: t("restore"), icon: ArchiveRestore, run: () => actions.onRestore(book.id) }
+        : { key: "archive", label: t("archive"), icon: Archive, run: () => actions.onArchive(book.id) },
+    ],
+    [{ key: "delete", label: t("delete"), icon: Trash2, danger: true, run: () => actions.onDeleteRequest(book.id, book.title) }],
+  ];
 
   return (
-    <div className="relative inline-block text-left">
+    <>
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => {
-          if (!open) updatePosition();
-          setOpen((v) => !v);
-        }}
+        className="adm-act"
         disabled={busy}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? id : undefined}
         aria-label={t("menuFor", { title: book.title })}
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-paper hover:text-text-heading disabled:opacity-50"
+        title={t("more")}
+        onClick={() => {
+          measure();
+          setOpen((v) => !v);
+        }}
       >
-        <MoreVertical className="h-4 w-4" />
+        <MoreVertical aria-hidden="true" />
       </button>
-
-      {open && mounted && menuPosition && createPortal(
-        <div
-          ref={menuRef}
-          role="menu"
-          style={menuPosition}
-          aria-label={t("menuFor", { title: book.title })}
-          className="rounded-xl border border-divider bg-bg-surface p-1.5 shadow-xl"
-        >
-          {isPublished ? (
-            <Link href={publicPath} target="_blank" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-              <Eye className="h-4 w-4 text-text-muted" /> {t("viewPublic")}
-            </Link>
-          ) : (
-            <span className={`${itemClass} cursor-not-allowed opacity-50`} aria-disabled="true">
-              <Eye className="h-4 w-4 text-text-muted" /> {t("notPublished")}
-            </span>
-          )}
-          <Link href={`/admin/edit/${book.id}`} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-            <Pencil className="h-4 w-4 text-text-muted" /> {t("editMetadata")}
-          </Link>
-          <Link href={`/admin/edit/${book.id}#replace-pdf`} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-            <UploadCloud className="h-4 w-4 text-text-muted" /> {t("replacePdf")}
-          </Link>
-          <Link href={`/admin/edit/${book.id}#cover`} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-            <ImageUp className="h-4 w-4 text-text-muted" /> {book.coverUrl ? t("replaceCover") : t("uploadCover")}
-          </Link>
-          <button
-            type="button"
-            role="menuitem"
-            className={itemClass}
-            onClick={() => run(() => {
-              navigator.clipboard?.writeText(`${window.location.origin}${publicPath}`);
-            })}
+      {mounted &&
+        createPortal(
+          <div
+            ref={menuRef}
+            id={id}
+            role="menu"
+            aria-label={t("menuFor", { title: book.title })}
+            className="ebk-menu"
+            data-state={state}
+            inert={!open}
+            style={{ width: WIDTH, ...place }}
           >
-            <Link2 className="h-4 w-4 text-text-muted" /> {t("copyLink")}
-          </button>
-          {hasPdf && (
-            <a
-              href={`/api/books/${book.slug}/download`}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-            >
-              <Download className="h-4 w-4 text-text-muted" /> {t("downloadPdf")}
-            </a>
-          )}
+            {groups.map((group, i) => (
+              <div key={i} role="group">
+                {group.map((item) => (
+                  <MenuItem key={item.key} item={item} onChoose={choose} />
+                ))}
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
 
-          <div className="my-1 h-px bg-divider" />
-
-          {/* Curation — the public "Featured by PTEC Library" shelf (0149).
-              Unfeaturing is always offered; featuring is offered only when the
-              book is published AND verified, and the reason is stated rather
-              than left as a greyed-out row with no explanation. */}
-          {isFeatured ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onUnfeature)}>
-              <StarOff className="h-4 w-4 text-text-muted" /> {t("unfeatureBook")}
-            </button>
-          ) : canFeature ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onFeature)}>
-              <Star className="h-4 w-4 text-text-muted" /> {t("featureBook")}
-            </button>
-          ) : (
-            <span
-              className={`${itemClass} cursor-not-allowed opacity-50`}
-              aria-disabled="true"
-              title={t("featureNeedsVerified")}
-            >
-              <Star className="h-4 w-4 text-text-muted" /> {t("featureNeedsVerified")}
-            </span>
-          )}
-
-          {/* Verification is a separate axis from publication: a book can be
-              live-but-unverified (everything predating the review workflow) or
-              verified-but-still-draft. Both actions therefore sit alongside
-              publish/unpublish rather than replacing it. */}
-          {isVerified ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onUnverify)}>
-              <ShieldOff className="h-4 w-4 text-text-muted" /> {t("unverifyMetadata")}
-            </button>
-          ) : (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onVerify)}>
-              <ShieldCheck className="h-4 w-4 text-text-muted" /> {t("verifyMetadata")}
-            </button>
-          )}
-          {!isVerified && !inReviewQueue && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onSubmitForReview)}>
-              <ClipboardCheck className="h-4 w-4 text-text-muted" /> {t("submitForReview")}
-            </button>
-          )}
-
-          <div className="my-1 h-px bg-divider" />
-
-          {isPublished ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onUnpublish)}>
-              <XCircle className="h-4 w-4 text-text-muted" /> {t("unpublish")}
-            </button>
-          ) : (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onPublish)}>
-              <CheckCircle2 className="h-4 w-4 text-text-muted" /> {t("publish")}
-            </button>
-          )}
-          {isArchived ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onRestore)}>
-              <ArchiveRestore className="h-4 w-4 text-text-muted" /> {t("restore")}
-            </button>
-          ) : (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onArchive)}>
-              <Archive className="h-4 w-4 text-text-muted" /> {t("archive")}
-            </button>
-          )}
-
-          <div className="my-1 h-px bg-divider" />
-
-          <button
-            type="button"
-            role="menuitem"
-            className={`${itemClass} text-red-600 hover:bg-red-50`}
-            onClick={() => run(() => onDeleteRequest(book.id, book.title))}
-          >
-            <Trash2 className="h-4 w-4" /> {t("delete")}
-          </button>
-        </div>,
-        document.body
-      )}
-    </div>
+function MenuItem({ item, onChoose }: { item: Item; onChoose: (run?: () => void) => void }) {
+  const Icon = item.icon;
+  const props = {
+    role: "menuitem",
+    tabIndex: -1,
+    className: `ebk-menu-row${item.danger ? " ebk-menu-row--danger" : ""}`,
+  };
+  const body = (
+    <>
+      <Icon aria-hidden="true" />
+      {item.label}
+    </>
+  );
+  if (item.download) {
+    return (
+      <a {...props} href={item.href} onClick={() => onChoose()}>
+        {body}
+      </a>
+    );
+  }
+  if (item.href) {
+    return (
+      <Link {...props} href={item.href} target={item.newTab ? "_blank" : undefined} onClick={() => onChoose()}>
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <button {...props} type="button" aria-disabled={item.off || undefined} onClick={() => !item.off && onChoose(item.run)}>
+      {body}
+    </button>
   );
 }

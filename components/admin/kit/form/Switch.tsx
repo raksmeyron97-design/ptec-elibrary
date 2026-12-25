@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import "./styles";
 
 /**
  * A labelled on/off switch for admin forms.
@@ -33,7 +34,6 @@ export default function Switch({
   offDescription,
   disabled = false,
   tone = "brand",
-  variant = "box",
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
@@ -51,38 +51,24 @@ export default function Switch({
    * expected state and "off" is a deliberate restriction worth seeing.
    */
   tone?: "brand" | "success";
-  /**
-   * `box` frames the setting; `row` draws no frame of its own, for a list of
-   * settings that already sits inside a panel.
-   */
+  /** Accepted for existing callers: the setting draws no frame either way. */
   variant?: "box" | "row";
 }) {
   const labelId = useId();
   const descId = useId();
 
   const onColor = tone === "success" ? "bg-success" : "bg-brand";
-  const activeShell =
-    tone === "success"
-      ? "border-success-line bg-success-soft"
-      : "border-brand/40 bg-brand/5";
-
   const stateDescription = checked ? onDescription : offDescription;
 
   return (
-    <div
-      className={
-        variant === "row"
-          ? ""
-          : `rounded-xl border px-4 py-3.5 transition-colors ${checked ? activeShell : "border-divider bg-paper"}`
-      }
-    >
-      <div className={`flex justify-between gap-4 ${variant === "row" && !description ? "items-center" : "items-start"}`}>
+    <div>
+      <div className={`flex max-w-[640px] justify-between gap-6 ${description ? "items-start" : "items-center"}`}>
         <div className="min-w-0">
-          <p id={labelId} className="text-sm font-semibold text-text-heading">
+          <p id={labelId} className="adm-title">
             {label}
           </p>
           {description && (
-            <p id={descId} className="mt-0.5 text-xs leading-5 text-text-muted">
+            <p id={descId} className="adm-meta">
               {description}
             </p>
           )}
@@ -104,7 +90,7 @@ export default function Switch({
           <span
             aria-hidden="true"
             className={`relative block h-5 w-9 rounded-full transition-colors duration-150 ${
-              checked ? onColor : variant === "row" ? "bg-text-muted" : "bg-divider"
+              checked ? onColor : "bg-text-muted"
             }`}
           >
             <span
@@ -117,7 +103,7 @@ export default function Switch({
       </div>
 
       {stateDescription && (
-        <div className="mt-3 border-t border-divider/70 pt-3 text-xs leading-6 text-text-body">
+        <div className="adm-meta mt-2">
           {stateDescription}
         </div>
       )}
