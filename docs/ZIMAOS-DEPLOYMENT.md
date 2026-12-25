@@ -39,6 +39,8 @@ push to main
   ▼
 .github/workflows/docker-publish.yml
   ├─ calls ci.yml first (typecheck, lint, unit, e2e) — a red build never ships
+  │  (skipped when the pull request already passed on the same bytes:
+  │   scripts/ci-already-tested.sh)
   └─ builds linux/amd64, pushes ghcr.io/raksmeyron97-design/ptec-elibrary
        ▼  (≤ 5 min later)
 ZimaOS: ptec-elibrary-deploy.timer → deploy/deploy.sh

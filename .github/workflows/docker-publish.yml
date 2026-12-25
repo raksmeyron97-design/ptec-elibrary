@@ -25,11 +25,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Merging a pull request that was up to date with main changes no file, so
+  # the suite that passed on it need not run again. Any doubt means "no", and
+  # the full suite runs. The rules are in the script.
+  already-tested:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-already-tested.sh >> "$GITHUB_OUTPUT"
+
   ci:
+    needs: already-tested
+    # A tag skips the job above, and an error in it must not stop a publish:
+    # both leave `tested` empty, and the full suite runs.
+    if: ${{ !cancelled() }}
     # Never publish an image that has not passed the full test suite. Before
     # this gate, docker-publish.yml ran on push:main independently of ci.yml,
     # so a red build still shipped to the box.
     uses: ./.github/workflows/ci.yml
+    with:
+      already-tested: ${{ needs.already-tested.outputs.tested == 'true' }}
     # Must be the UNION of what every job in ci.yml requests, not the minimum.
     # A called workflow cannot request more than its caller grants, so listing
     # only `contents: read` here made the whole run fail at startup —
@@ -43,6 +70,9 @@ jobs:
   build-and-push-image:
     name: Build and push to GHCR
     needs: ci
+    # Said outright, because the default condition also looks at the jobs before
+    # `ci`: on a tag, where `already-tested` is skipped, nothing would publish.
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
