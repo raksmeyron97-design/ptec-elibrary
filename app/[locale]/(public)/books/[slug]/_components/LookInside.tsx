@@ -1,7 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -10,8 +9,9 @@ import { Link } from "@/i18n/navigation";
 const FIRST_PAGE = 2;
 const PAGES_SHOWN = 5;
 
-// react-pdf touches DOMMatrix when its module loads, so: browser only.
-const LookInsidePages = dynamic(() => import("./LookInsidePages"), { ssr: false });
+// react-pdf touches DOMMatrix when its module loads, so it is asked for only
+// once the row is near, which never happens on the server.
+const LookInsidePages = lazy(() => import("./LookInsidePages"));
 
 /**
  * The first pages of the book in one sideways row: the cover, a few pages, and
@@ -88,6 +88,13 @@ export default function LookInside({
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
 
+  const blank = pages.map((page) => (
+    <li key={page}>
+      <div className="bkp-sheet" />
+      {t("pageLabel", { page })}
+    </li>
+  ));
+
   return (
     <>
       <div className="bkp-head">
@@ -111,17 +118,13 @@ export default function LookInside({
           <div className="bkp-sheet">{cover}</div>
           {t("cover")}
         </li>
-        {pages.length > 0 &&
-          (near ? (
+        {pages.length > 0 && near ? (
+          <Suspense fallback={blank}>
             <LookInsidePages slug={slug} fileSrc={fileSrc} pages={pages} onFail={() => setFailed(true)} />
-          ) : (
-            pages.map((page) => (
-              <li key={page}>
-                <div className="bkp-sheet" />
-                {t("pageLabel", { page })}
-              </li>
-            ))
-          ))}
+          </Suspense>
+        ) : (
+          blank
+        )}
         <li>
           <div className="bkp-sheet bkp-sheet--end">
             {rest > 0 && <span>{t("morePages", { count: rest })}</span>}

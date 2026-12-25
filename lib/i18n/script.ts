@@ -46,3 +46,9 @@ export function splitBilingual(value: string | null | undefined): BilingualParts
   if (km && en) return { km, en };
   return hasKhmer(parts[0]) ? { km: parts.join(" / "), en: null } : { km: null, en: parts.join(" / ") };
 }
+
+/** The page locale's half of a bilingual field, or the other half when that is all there is. */
+export function inLocale(value: string | null | undefined, locale: string): string | null {
+  const { km, en } = splitBilingual(value);
+  return locale === "km" ? (km ?? en) : (en ?? km);
+}
