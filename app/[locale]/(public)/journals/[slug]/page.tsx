@@ -38,6 +38,7 @@ import {
 import { journalIssns } from "@/lib/journals/issn";
 import { groupIssuesByYear } from "@/lib/journals/order";
 import { countryName, frequencyCode, indexServiceName, licenseName } from "@/lib/journals/vocab";
+import MetricsLink from "@/components/metrics/public/MetricsLink";
 import { issuePath, journalIssuesPath, journalPath, JOURNALS_PATH } from "@/lib/journals/urls";
 import { langFor } from "@/lib/i18n/script";
 import { normalizeIssn } from "@/lib/seo/identifiers";
@@ -295,6 +296,7 @@ export default async function JournalPage({ params }: PageProps) {
             {(frequency || issnLines.length > 0) && (
               <p className="mt-0.5 text-[15px] text-text-muted">{[frequency, ...issnLines].filter(Boolean).join(" · ")}</p>
             )}
+            <MetricsLink kind="journal" slug={journal.slug} />
             {journal.articleCount > 0 && <JournalSearchForm journalSlug={journal.slug} />}
           </header>
         }

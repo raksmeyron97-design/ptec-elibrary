@@ -18,10 +18,18 @@ export type SplitField = "by_entry" | "by_country" | "by_device" | "by_locale";
 /** An hour read from fewer views than this is chance. */
 export const MIN_HOUR_VIEWS = 50;
 
-/** Oldest day first. `viewers`, not `views`: one person counts once a day. */
+/** Oldest day first. `viewers`, not `views`: one person counts once a day.
+ *  Rows of several records on one day are added up. */
 export function daysOf(rows: DailyRow[]): MetricDay[] {
-  return rows
-    .map((r) => ({ date: r.date, views: r.viewers, opens: r.reader_opens, downloads: r.downloads }))
+  const byDate = new Map<string, MetricDay>();
+  for (const r of rows) {
+    const day = byDate.get(r.date) ?? { date: r.date, views: 0, opens: 0, downloads: 0 };
+    day.views += r.viewers;
+    day.opens += r.reader_opens;
+    day.downloads += r.downloads;
+    byDate.set(r.date, day);
+  }
+  return [...byDate.values()]
     .filter((d) => d.views || d.opens || d.downloads)
     .sort((a, b) => a.date.localeCompare(b.date));
 }

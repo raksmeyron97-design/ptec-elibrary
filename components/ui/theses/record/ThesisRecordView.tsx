@@ -45,6 +45,7 @@ export default function ThesisRecordView({
   locale,
   reportEmail,
   seo,
+  metricsLink,
   connections,
 }: {
   record: ThesisRecord;
@@ -53,6 +54,8 @@ export default function ThesisRecordView({
   reportEmail?: string | null;
   /** JSON-LD, rendered first inside the article. */
   seo?: ReactNode;
+  /** The way to the public figures, under the Overview. */
+  metricsLink?: ReactNode;
   /** Subject and author hubs, after the related theses. */
   connections?: ReactNode;
 }) {
@@ -114,6 +117,7 @@ export default function ThesisRecordView({
         <div className="mt-2 flex flex-col lg:mt-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-x-16">
           <div className="order-1 min-w-0 lg:col-start-2 lg:row-start-1">
             <ThesisTitleBlock record={record} />
+            {metricsLink}
           </div>
 
           <aside className="order-2 mt-6 min-w-0 lg:sticky lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]">

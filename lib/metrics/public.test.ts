@@ -64,7 +64,7 @@ const metrics = (more: Partial<ContentMetrics> = {}): ContentMetrics => ({
   },
   reading: null,
   busiestHour: 19,
-  related: [5, 4].map((readers) => ({ id: `r${readers}`, slug: `r${readers}`, title: "t", author: null, coverUrl: null, readers })),
+  related: [5, 4].map((readers) => ({ kind: "book" as const, id: `r${readers}`, slug: `r${readers}`, title: "t", author: null, coverUrl: null, readers })),
   ...more,
 });
 

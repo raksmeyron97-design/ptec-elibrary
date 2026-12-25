@@ -13,7 +13,7 @@ import {
   totalsOf,
   type DailyRow,
 } from "./aggregate";
-import type { ContentMetrics, MetricContentType, RelatedRecord } from "./types";
+import { KIND_OF_TYPE, type ContentMetrics, type MetricContentType, type RelatedRecord } from "./types";
 
 type Service = ReturnType<typeof createServiceClient>;
 
@@ -41,17 +41,39 @@ export async function getContentMetrics(
 ): Promise<ContentMetrics> {
   const db = createServiceClient();
   const [rows, furthest, busiestHour, related] = await Promise.all([
-    dailyRows(db, type, id),
+    dailyRows(db, type, [id]),
     type === "book" ? furthestReads(db, id) : [],
     withHour ? readBusiestHour(db, type, id) : null,
-    type === "book" ? relatedBooks(db, id) : [],
+    relatedRecords(db, type, id),
   ]);
+  return { ...figuresOf(rows, since, locale), reading: readingOf(furthest), busiestHour, related };
+}
 
+/**
+ * The figures of several records of one type added up, and those of each. One
+ * person who opened two of them counts in both: the sum is views, not people.
+ * Reading, the hour and related records do not add up, so they are left out.
+ */
+export async function getSummedMetrics(
+  type: MetricContentType,
+  ids: string[],
+  { since, locale }: { since: string; locale: string },
+): Promise<{ total: ContentMetrics; each: Map<string, ContentMetrics> }> {
+  const rows = await dailyRows(createServiceClient(), type, ids);
+  const byId = new Map<string, DailyRow[]>(ids.map((id) => [id, []]));
+  for (const row of rows) byId.get(row.content_id)?.push(row);
+  const alone = { reading: null, busiestHour: null, related: [] };
+  return {
+    total: { ...figuresOf(rows, since, locale), ...alone },
+    each: new Map([...byId].map(([id, own]) => [id, { ...figuresOf(own, since, locale), ...alone }])),
+  };
+}
+
+function figuresOf(rows: DailyRow[], since: string, locale: string): Omit<ContentMetrics, "reading" | "busiestHour" | "related"> {
   const today = phnomPenhDay(new Date().toISOString())!;
   const days = daysOf(rows);
   const countries = splitOf(rows, "by_country");
   const names = new Intl.DisplayNames([intlLocale(locale)], { type: "region" });
-
   return {
     since: startDay(since, days, today),
     today,
@@ -65,22 +87,27 @@ export async function getContentMetrics(
       recorded: countries.recorded,
       since: firstRecordedDay(rows, "by_country"),
     },
-    reading: readingOf(furthest),
-    busiestHour,
-    related,
   };
 }
 
-function dailyRows(db: Service, type: MetricContentType, id: string): Promise<DailyRow[]> {
-  return fetchAllRows<DailyRow>((from, to) =>
-    db
-      .from("content_daily_metrics")
-      .select("date, viewers, reader_opens, downloads, by_entry, by_country, by_device, by_locale")
-      .eq("content_type", type)
-      .eq("content_id", id)
-      .order("date", { ascending: true })
-      .range(from, to),
-  );
+/** The ids travel in the address of the request, so not too many at once. */
+const IDS_AT_ONCE = 100;
+
+async function dailyRows(db: Service, type: MetricContentType, ids: string[]): Promise<(DailyRow & { content_id: string })[]> {
+  const groups = Array.from({ length: Math.ceil(ids.length / IDS_AT_ONCE) }, (_, i) => ids.slice(i * IDS_AT_ONCE, (i + 1) * IDS_AT_ONCE));
+  const rows = await Promise.all(groups.map((group) =>
+    fetchAllRows<DailyRow & { content_id: string }>((from, to) =>
+      db
+        .from("content_daily_metrics")
+        .select("content_id, date, viewers, reader_opens, downloads, by_entry, by_country, by_device, by_locale")
+        .eq("content_type", type)
+        .in("content_id", group)
+        .order("date", { ascending: true })
+        .order("content_id", { ascending: true })
+        .range(from, to),
+    ),
+  ));
+  return rows.flat();
 }
 
 async function furthestReads(db: Service, bookId: string): Promise<number[]> {
@@ -110,31 +137,55 @@ async function readBusiestHour(db: Service, type: MetricContentType, id: string)
   return busiestHourOf(data.map((r) => r.viewed_at as string));
 }
 
-/** content_co_readers does not know what is still published, so ask `books`. */
-async function relatedBooks(db: Service, bookId: string): Promise<RelatedRecord[]> {
+const RECORDS = {
+  book: { table: "books", select: "id, slug, title, cover_url, authors(name)" },
+  research_report: { table: "research_reports", select: "id, slug, title, cover_url, author_names" },
+  publication: { table: "publications", select: "id, slug, title, cover_url" },
+} as const;
+
+type RecordRow = {
+  id: string;
+  slug: string;
+  title: string;
+  cover_url: string | null;
+  author_names?: string | null;
+  authors?: { name: string | null } | { name: string | null }[] | null;
+};
+
+/** What the same readers opened. A book's page is about books; a thesis or an
+ *  article has few of its own kind beside it, so theirs may name any record.
+ *  content_co_readers does not know what is still published, so ask. */
+async function relatedRecords(db: Service, type: MetricContentType, id: string): Promise<RelatedRecord[]> {
+  const wanted: MetricContentType[] = type === "book" ? ["book"] : ["book", "research_report", "publication"];
   const pairs = await db
     .from("content_co_readers")
-    .select("other_id, readers")
-    .eq("content_type", "book")
-    .eq("content_id", bookId)
-    .eq("other_type", "book")
+    .select("other_type, other_id, readers")
+    .eq("content_type", type)
+    .eq("content_id", id)
+    .in("other_type", wanted)
     .order("readers", { ascending: false })
     .order("other_id", { ascending: true });
   if (pairs.error) throw new Error(`Content metrics: related records failed: ${pairs.error.message}`);
-  if (pairs.data.length === 0) return [];
 
-  const books = await db
-    .from("books")
-    .select("id, slug, title, cover_url, authors(name)")
-    .in("id", pairs.data.map((p) => p.other_id))
-    .eq("is_published", true);
-  if (books.error) throw new Error(`Content metrics: related books failed: ${books.error.message}`);
-
-  const byId = new Map(books.data.map((b) => [b.id as string, b]));
-  return pairs.data.flatMap((pair) => {
-    const book = byId.get(pair.other_id);
-    if (!book) return [];
-    const author = Array.isArray(book.authors) ? book.authors[0] : (book.authors as { name: string | null } | null);
-    return [{ id: book.id, slug: book.slug, title: book.title, author: author?.name ?? null, coverUrl: book.cover_url, readers: pair.readers }];
-  }).slice(0, RELATED_SHOWN);
+  const found = new Map<string, RelatedRecord>();
+  await Promise.all(wanted.map(async (other) => {
+    const near = pairs.data.filter((p) => p.other_type === other);
+    if (near.length === 0) return;
+    const { table, select } = RECORDS[other];
+    const { data, error } = await db.from(table).select(select).in("id", near.map((p) => p.other_id)).eq("is_published", true);
+    if (error) throw new Error(`Content metrics: related ${table} failed: ${error.message}`);
+    for (const row of data as unknown as RecordRow[]) {
+      const author = Array.isArray(row.authors) ? row.authors[0] : row.authors;
+      found.set(row.id, {
+        kind: KIND_OF_TYPE[other],
+        id: row.id,
+        slug: row.slug,
+        title: row.title,
+        author: author?.name ?? row.author_names ?? null,
+        coverUrl: row.cover_url,
+        readers: near.find((p) => p.other_id === row.id)!.readers,
+      });
+    }
+  }));
+  return pairs.data.flatMap((pair) => found.get(pair.other_id) ?? []).slice(0, RELATED_SHOWN);
 }

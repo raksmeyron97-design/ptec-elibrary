@@ -8,7 +8,7 @@ import {
   MIN_WINDOW, availablePeriods, bucketUnit, buildBuckets, busiestDay, busiestWeekday, daysIn, fitWindow, moveWindow,
   periodRange, sameRange, sumDays, windowShare, zoomWindow, type Bucket, type DayRange, type Period,
 } from "@/lib/metrics/series";
-import type { ContentMetrics } from "@/lib/metrics/types";
+import { MEASURES, type ContentMetrics, type Measure } from "@/lib/metrics/types";
 import MetricPlot from "./MetricPlot";
 import WindowBar from "./WindowBar";
 import { axisDay, axisIndexes, fullDay, hourText, rangeEnds, weekdayText } from "./chart-text";
@@ -20,9 +20,11 @@ const SERIES = [
 ] as const;
 type SeriesId = (typeof SERIES)[number]["id"];
 
-export default function ViewsChart({ metrics, locale }: {
+export default function ViewsChart({ metrics, locale, measures = MEASURES.book }: {
   metrics: Pick<ContentMetrics, "since" | "today" | "days" | "totals" | "busiestHour">;
   locale: string;
+  /** The lines that were counted. One line needs no buttons to hide it. */
+  measures?: readonly Measure[];
 }) {
   const t = useTranslations("contentMetrics.chart");
   const nf = numberFormat(locale);
@@ -43,7 +45,8 @@ export default function ViewsChart({ metrics, locale }: {
   const { from, to } = range;
   const buckets = useMemo(() => buildBuckets(days, { from, to }, today), [days, from, to, today]);
   const totals = sumDays(days, range);
-  const shown = SERIES.filter((item) => !off.includes(item.id));
+  const lines = SERIES.filter((item) => measures.includes(item.id));
+  const shown = lines.filter((item) => !off.includes(item.id));
   const unit = bucketUnit(range);
 
   const between = (part: DayRange) => (part.from === part.to ? fullDay(locale, part.from) : t("span", rangeEnds(locale, part)));
@@ -118,8 +121,10 @@ export default function ViewsChart({ metrics, locale }: {
       </div>
 
       <div className="cmc-legend">
-        <div role="group" aria-label={t("lines")}>
-          {SERIES.map((item) => {
+        {lines.length === 1 ? (
+          <p className="cmc-one"><i style={{ background: lines[0].color }} aria-hidden="true" />{t(lines[0].id)} <b>{nf.format(totals[lines[0].id])}</b></p>
+        ) : <div role="group" aria-label={t("lines")}>
+          {lines.map((item) => {
             const on = !off.includes(item.id);
             const only = on && shown.length === 1;
             return (
@@ -137,7 +142,7 @@ export default function ViewsChart({ metrics, locale }: {
               </button>
             );
           })}
-        </div>
+        </div>}
         <button type="button" className="cmc-flip" onClick={() => setTable(!table)}>{table ? t("asGraph") : t("asTable")}</button>
       </div>
 
@@ -178,7 +183,7 @@ export default function ViewsChart({ metrics, locale }: {
               {note(buckets[index]) && <em>{note(buckets[index])}</em>}
             </>
           )}
-          label={t("label", { views: nf.format(totals.views), opens: nf.format(totals.opens), downloads: nf.format(totals.downloads) })}
+          label={t(lines.length === 1 ? "labelViews" : "label", { views: nf.format(totals.views), opens: nf.format(totals.opens), downloads: nf.format(totals.downloads) })}
           hint={t("keys")}
           valueText={(index) => [between(buckets[index]), cells(buckets[index]), note(buckets[index])].filter(Boolean).join(". ")}
           dashedEnd={last.unfinished && buckets.length > 1}

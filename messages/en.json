@@ -13180,9 +13180,9 @@
       "reach": "How far readers get",
       "fewReaders": "Not enough signed-in readers yet. This part appears from {min} readers up.",
       "placesTitle": "Where readers are",
-      "noCountries": "No country has been recorded for this book yet.",
+      "noCountries": "No country has been recorded for this {kind, select, thesis {thesis} article {article} journal {journal} other {book}} yet.",
       "readersTitle": "How they arrive, and on what",
-      "relatedTitle": "Readers of this book also opened",
+      "relatedTitle": "{kind, select, thesis {Readers of this thesis also opened} article {Readers of this article also opened} journal {Readers of this journal also opened} other {Readers of this book also opened}}",
       "relatedNote": "Choose one to see its figures.",
       "noRelated": "No other book shares enough readers with this one yet.",
       "inCommon": "{count, plural, one {{shown} reader} other {{shown} readers}} in common",
@@ -13197,7 +13197,8 @@
         "finished": "Read to the end"
       },
       "fewCountries": "No country has {min} views yet, so none is shown.",
-      "funnelShares": "How many go on to each step, one person counted once a day. The last two are estimated from signed-in readers."
+      "funnelShares": "How many go on to each step, one person counted once a day. The last two are estimated from signed-in readers.",
+      "relatedShort": "{kind, select, book {Related books} other {Also opened}}"
     },
     "split": {
       "nothing": "Nothing recorded yet.",
@@ -13305,7 +13306,8 @@
       "bestHours": "Busiest hours",
       "bestWeekday": "Busiest weekday",
       "weekday": "{day}",
-      "empty": "No views have been recorded yet. The graph starts with the first one."
+      "empty": "No views have been recorded yet. The graph starts with the first one.",
+      "labelViews": "Views over time: {views} views"
     },
     "reach": {
       "title": "How far readers get",
@@ -14613,38 +14615,47 @@
     },
     "sev": "Sev {n}"
   },
-  "bookMetrics": {
+  "publicMetrics": {
     "metaTitle": "Metrics: {title}",
-    "metaDescription": "How often {title} is viewed, read online and downloaded in the PTEC Library, and where its readers are.",
-    "parts": "Parts of this book",
-    "book": "Book",
+    "metaDescription": "{kind, select, thesis {How often {title} is viewed, read online and downloaded in the PTEC Library, and where its readers are.} article {How often {title} is viewed in the PTEC Library, and where its readers are.} journal {How often the articles of {title} are viewed in the PTEC Library, and where their readers are.} other {How often {title} is viewed, read online and downloaded in the PTEC Library, and where its readers are.}}",
+    "parts": "Parts of this {kind, select, thesis {thesis} article {article} journal {journal} other {book}}",
     "tab": "Metrics",
     "rankFirst": "Most viewed book in {subject}",
     "rank": "Number {rank} of {peers} most viewed books in {subject}",
     "summary": {
       "title": "Summary",
-      "since": "Since the book was added on {date}",
+      "since": "{kind, select, thesis {Since the thesis was added on {date}} article {Since the article was added on {date}} journal {The articles of this journal, since {date}} other {Since the book was added on {date}}}",
       "views": "Views",
       "opens": "Opened to read",
       "downloads": "Downloads",
       "countries": "Countries",
       "countriesNote": "where readers are",
       "monthly": "about {n} a month",
-      "ofViews": "{percent}% of views"
+      "ofViews": "{percent}% of views",
+      "articles": "Articles",
+      "articlesNote": "in the library"
     },
     "few": {
       "title": "Not enough readers yet",
-      "text": "The graph, the map and the other figures appear once this book has {min} views."
+      "text": "The graph, the map and the other figures appear once this {kind, select, thesis {thesis} article {article} journal {journal} other {book}} has {min} views."
     },
     "about": {
       "title": "About these figures",
       "views": "One view a day",
-      "viewsText": "The same person counts once a day for a book. Known search robots are left out.",
+      "viewsText": "{kind, select, thesis {The same person counts once a day for a thesis.} article {The same person counts once a day for an article.} other {The same person counts once a day for a book.}} Known search robots are left out.",
       "fresh": "Counted every night",
       "freshText": "The newest views appear the next day.",
       "privacy": "Your privacy",
       "privacyText": "No reader is ever named. Countries, sources and devices with fewer than {min} views are not shown. We keep a country, never an address or a city.",
-      "readingText": "How far readers get comes from the furthest page of signed-in readers."
+      "readingText": "How far readers get comes from the furthest page of signed-in readers.",
+      "sum": "The sum of its articles",
+      "sumText": "These figures add up the views of the journal’s published articles. They are not different people: someone who opens two articles on one day counts twice. Views of the journal’s own page are not included. Known search robots are left out."
+    },
+    "record": "{kind, select, thesis {Thesis} article {Article} journal {Journal} other {Book}}",
+    "articles": {
+      "title": "Most viewed articles",
+      "note": "Choose one to see its figures.",
+      "views": "{count, plural, one {{shown} view} other {{shown} views}}"
     }
   }
 }

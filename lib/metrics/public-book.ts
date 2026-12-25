@@ -4,8 +4,9 @@ import { unstable_cache } from "next/cache";
 import { resolveBookAccess } from "@/lib/books/audience";
 import { bookFileExists, type BookFilePresence } from "@/lib/books/file-presence";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getContentMetrics } from "./content-metrics";
-import { toPublicMetrics, worthRanking } from "./public";
+import { worthRanking } from "./public";
+
+export { getPublicBookMetrics } from "./public-read";
 
 // Cached the way the book page caches its shell (tag "books", one hour). The
 // daily table changes once a night. A failed read throws, and is not cached.
@@ -61,15 +62,6 @@ export const getPublicMetricsBook = unstable_cache(
     };
   },
   ["public-metrics-book-v1"],
-  CACHE,
-);
-
-/** Small groups are folded before anything is stored, so neither the cache nor
- *  the page ever holds them. */
-export const getPublicBookMetrics = unstable_cache(
-  async (id: string, since: string, locale: string) =>
-    toPublicMetrics(await getContentMetrics("book", id, { since, locale, withHour: false })),
-  ["public-book-metrics-v1"],
   CACHE,
 );
 

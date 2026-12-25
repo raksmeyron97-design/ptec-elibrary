@@ -18,6 +18,7 @@ import {
 } from "@/lib/resources/contributor-view";
 import { citationNames } from "@/lib/resources/contributor-identity";
 import { getKeywords, getReferences, getDoi, getDepartment, getLanguageLabel } from "@/lib/theses/report-fields";
+import MetricsLink from "@/components/metrics/public/MetricsLink";
 import { SITE_URL } from "@/lib/seo/site";
 import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import { breadcrumbSchema } from "@/lib/seo/schema";
@@ -250,6 +251,7 @@ export default async function ThesisDetailPage({ params }: PageProps) {
     <ThesisRecordView
       record={record}
       related={related}
+      metricsLink={<MetricsLink kind="thesis" slug={record.slug} />}
       locale={locale}
       reportEmail={siteConfig.email}
       seo={
