@@ -31,7 +31,7 @@ export default async function BookLearningPaths({
    *  a page must not have to assert an id it may not hold. */
   bookId: string | null | undefined;
   locale: string;
-  className?: string;
+  className: string;
 }) {
   const [paths, t] = await Promise.all([
     learningPathsForBook(bookId),
@@ -43,21 +43,19 @@ export default async function BookLearningPaths({
   return (
     <section
       aria-labelledby="book-learning-paths"
-      className={className ?? "mt-10 border-t border-divider pt-8"}
+      className={className}
     >
       <h2
         id="book-learning-paths"
-        className="text-[18px] font-semibold text-text-heading"
       >
         {t("partOfHeading")}
       </h2>
-      <p className="mt-1.5 text-[14px] leading-relaxed text-text-muted">{t("partOfIntro")}</p>
-      <ul className="mt-4 flex flex-wrap gap-2">
+      <p>{t("partOfIntro")}</p>
+      <ul className="bkp-links">
         {paths.map((p) => (
           <li key={p.id}>
             <Link
               href={`/paths/${p.slug}`}
-              className="focus-field inline-flex min-h-9 items-center rounded-full bg-brand/8 px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/15"
             >
               {pathTitle(p, locale)}
             </Link>

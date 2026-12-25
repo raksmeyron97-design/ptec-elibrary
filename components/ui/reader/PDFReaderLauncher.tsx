@@ -93,11 +93,11 @@ export default function PDFReaderLauncher({
   // The book page's section header carries "Open full-screen reader", so the
   // panel holds one action: open the reader here, or sign in to.
   return (
-    <div className="flex min-h-[240px] flex-col items-center justify-center rounded-lg border border-divider bg-bg-surface px-6 py-10 text-center">
-      <h3 className="text-[16px] font-semibold text-text-heading">
+    <div className="bkp-launcher">
+      <h3>
         {gated ? t("signInToRead") : t("readOnline")}
       </h3>
-      <p className="mx-auto mt-2 max-w-[400px] text-[14px] leading-relaxed text-text-muted">
+      <p>
         {gated
           ? t("signInToReadHint")
           : initialProgressPct > 0
@@ -107,7 +107,7 @@ export default function PDFReaderLauncher({
       {gated ? (
         <a
           href={`/auth/login?callbackUrl=${encodeURIComponent(pathname)}`}
-          className="focus-field mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover"
+          className="bkp-primary"
         >
           {t("signInToRead")}
         </a>
@@ -116,9 +116,9 @@ export default function PDFReaderLauncher({
           type="button"
           onClick={openReader}
           disabled={!pdfUrl}
-          className="focus-field mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="bkp-primary"
         >
-          {pdfUrl ? <BookOpen className="h-4 w-4" aria-hidden="true" /> : <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {pdfUrl ? <BookOpen aria-hidden="true" /> : <Loader2 className="animate-spin" aria-hidden="true" />}
           {t("openReader")}
         </button>
       )}

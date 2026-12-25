@@ -48,64 +48,42 @@ export default function CiteBook({ book }: { book: Book }) {
   const extension = bookCitationFile(format, book).name.split(".").pop();
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="text-[18px] font-semibold text-text-heading">{t("citeBook")}</h2>
-        {/* Format tabs — small, segmented, on the heading's line. */}
-        <div className="flex items-center gap-1 text-[13px]">
-          {FORMATS.map((f) => {
-            const active = f.id === format;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFormat(f.id)}
-                aria-pressed={active}
-                className={`focus-field min-h-11 cursor-pointer rounded-md px-3 lg:min-h-8 lg:px-2.5 transition-colors ${
-                  active
-                    ? "bg-brand/8 font-semibold text-brand"
-                    : "text-text-muted hover:text-text-heading"
-                }`}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
+    <div className="bkp-cite">
+      <h2>{t("citeBook")}</h2>
+      <div className="bkp-seg" role="group" aria-label={t("cite")}>
+        {FORMATS.map((f) => (
+          <button key={f.id} type="button" onClick={() => setFormat(f.id)} aria-pressed={f.id === format}>
+            {f.label}
+          </button>
+        ))}
       </div>
 
-      {/* Citation text. APA is prose; BibTeX and RIS are records, so they
-          keep a monospaced face. */}
-      <pre
-        className={`mt-3 max-h-52 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-divider bg-bg-surface px-4 py-3.5 text-text-body ${
-          format === "apa" ? "font-sans text-[14px] leading-[1.8]" : "font-mono text-[12px] leading-relaxed"
-        }`}
-      >
-        {text}
-      </pre>
+      {/* APA is prose; BibTeX and RIS are records, so they keep a monospaced
+          face. */}
+      <pre data-code={format === "apa" ? undefined : ""}>{text}</pre>
 
       {/* Records a librarian hasn't verified may carry imported/placeholder
           metadata — warn instead of presenting the citation as authoritative. */}
       {!book.verifiedAt && (
-        <p className="mt-2 text-[13px] leading-relaxed text-text-muted">{t("unverifiedNote")}</p>
+        <p className="bkp-small">{t("unverifiedNote")}</p>
       )}
 
       {/* Actions, as text links. */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 text-[13px] font-medium">
+      <div className="bkp-cite-do">
         <button
           type="button"
           onClick={copy}
-          className="focus-field inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 text-brand hover:underline"
+          className="bkp-link"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           {copied ? t("copied") : t("copy")}
         </button>
         <button
           type="button"
           onClick={download}
-          className="focus-field inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 text-brand hover:underline"
+          className="bkp-link"
         >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          <Download aria-hidden="true" />
           {t("download")} .{extension}
         </button>
         {/* Route readers who spot bad metadata to the contact form with the
@@ -115,7 +93,7 @@ export default function CiteBook({ book }: { book: Book }) {
             pathname: "/contact",
             query: { subject: `Incorrect record details: ${book.title}`.slice(0, 200), category: "other" },
           }}
-          className="focus-field inline-flex min-h-11 lg:min-h-9 items-center text-text-muted hover:text-brand hover:underline"
+          className="bkp-link bkp-link--quiet"
         >
           {t("reportMetadata")}
         </Link>

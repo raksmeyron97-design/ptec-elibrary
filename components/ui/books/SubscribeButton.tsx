@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { Bell } from "lucide-react";
 import { toggleSubscription, type SubscriptionFilterType } from "@/app/actions/subscriptions";
 
@@ -17,10 +18,11 @@ type Props = {
 
 export default function SubscribeButton({
   filterType, filterValue, displayLabel, initialSubscribed,
-  tooltipSubscribed = "ឈប់ទទួលការជូនដំណឹងពីផ្នែកនេះ",
-  tooltipUnsubscribed = "ទទួលបានការជូនដំណឹងពេលមានសៀវភៅថ្មីៗក្នុងផ្នែកនេះ",
+  tooltipSubscribed,
+  tooltipUnsubscribed,
   className,
 }: Props) {
+  const t = useTranslations("bookDetail.subscribe");
   const [subscribed, setSubscribed] = useState(initialSubscribed);
   const [flash, setFlash]           = useState<string | null>(null);
   const [pending, start]            = useTransition();
@@ -29,7 +31,7 @@ export default function SubscribeButton({
     start(async () => {
       const { subscribed: next } = await toggleSubscription(filterType, filterValue, displayLabel);
       setSubscribed(next);
-      setFlash(next ? `Subscribed to ${displayLabel}` : `Unsubscribed`);
+      setFlash(next ? t("doneOn", { name: displayLabel }) : t("doneOff"));
       setTimeout(() => setFlash(null), 2500);
     });
   };
@@ -50,12 +52,12 @@ export default function SubscribeButton({
         }`}
       >
         <Bell className={`h-3 w-3 ${subscribed ? "fill-current" : ""}`} />
-        {subscribed ? "Subscribed" : "Subscribe"}
+        {subscribed ? t("on") : t("off")}
       </button>
 
       {!flash && (
         <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 w-max max-w-[220px] whitespace-normal rounded-[8px] bg-gray-900 px-3 py-2 text-center text-[11.5px] leading-[1.4] font-medium text-white shadow-xl opacity-0 transition-opacity duration-150 pointer-events-none group-hover:opacity-100 dark:bg-gray-800">
-          {subscribed ? tooltipSubscribed : tooltipUnsubscribed}
+          {subscribed ? (tooltipSubscribed ?? t("tipOn")) : (tooltipUnsubscribed ?? t("tipOff"))}
           <div className="absolute -top-[4px] left-1/2 -translate-x-1/2 border-[5px] border-transparent border-b-gray-900 dark:border-b-gray-800"></div>
         </div>
       )}

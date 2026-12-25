@@ -39,12 +39,16 @@ export default function BookOnThisPage({
   const items: Item[] =
     variant === "rail"
       ? [
-          { id: "details", label: t("overview") },
           { id: "about", label: t("aboutThisBook") },
           { id: "book-details", label: t("details") },
           ...(hasPdf ? [{ id: "reader", label: t("preview") }] : []),
           ...(hasCopies ? [{ id: "copies", label: t("physicalCopies") }] : []),
-          ...(hasReviews ? [{ id: "reviews", label: t("reviews") }] : []),
+          ...(hasReviews
+            ? [
+                { id: "reviews", label: t("reviews") },
+                { id: "cite", label: t("citeAndNotes") },
+              ]
+            : []),
           { id: "related", label: t("relatedBooks") },
         ]
       : [
@@ -105,27 +109,16 @@ export default function BookOnThisPage({
 
   if (variant === "rail") {
     return (
-      <nav aria-label={t("onThisPage")} className="flex flex-col border-t border-divider pt-4 text-[14px]">
-        <p className="mb-2 text-[12px] font-semibold text-text-muted">{t("onThisPage")}</p>
-        <ul className="flex flex-col">
-          {shown.map((item) => {
-            const isActive = item.id === active;
-            return (
-              <li key={item.id}>
-                <a
-                  href={`#${item.id}`}
-                  aria-current={isActive ? "location" : undefined}
-                  className={`block py-[7px] pl-3 leading-snug transition-colors hover:text-brand ${
-                    isActive
-                      ? "font-semibold text-brand shadow-[inset_2px_0_0_var(--ptec-brand)]"
-                      : "text-text-body shadow-[inset_1px_0_0_var(--ptec-divider)]"
-                  }`}
-                >
-                  {item.label}
-                </a>
-              </li>
-            );
-          })}
+      <nav aria-label={t("onThisPage")} className="bkp-nav">
+        <p>{t("onThisPage")}</p>
+        <ul>
+          {shown.map((item) => (
+            <li key={item.id}>
+              <a href={`#${item.id}`} aria-current={item.id === active ? "location" : undefined}>
+                {item.label}
+              </a>
+            </li>
+          ))}
         </ul>
       </nav>
     );
@@ -134,9 +127,9 @@ export default function BookOnThisPage({
   return (
     <nav
       aria-label={t("onThisPage")}
-      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mt-6 border-y border-divider bg-bg-body lg:hidden"
+      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] bkp-tabs border-b border-border-strong bg-bg-body lg:hidden"
     >
-      <ul className="flex overflow-x-auto px-[var(--page-gutter)] text-[14px] font-medium [scrollbar-width:none]">
+      <ul className="flex overflow-x-auto px-[var(--page-gutter)] text-[15px] [scrollbar-width:none]">
         {shown.map((item) => {
           const isActive = item.id === active;
           return (
@@ -146,8 +139,8 @@ export default function BookOnThisPage({
                 aria-current={isActive ? "location" : undefined}
                 className={`flex min-h-12 items-center justify-center whitespace-nowrap px-3 transition-colors ${
                   isActive
-                    ? "text-brand shadow-[inset_0_-2px_0_var(--ptec-brand)]"
-                    : "text-text-muted hover:text-text-heading"
+                    ? "font-semibold text-brand shadow-[inset_0_-3px_0_var(--ptec-accent-line)]"
+                    : "text-text-body hover:text-brand"
                 }`}
               >
                 {item.label}
