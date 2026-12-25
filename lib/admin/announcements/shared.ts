@@ -50,51 +50,31 @@ export const SORT_OPTIONS = [
 ] as const;
 export type AnnouncementSort = (typeof SORT_OPTIONS)[number];
 
-export const STATUS_LABELS: Record<AnnouncementStatus, string> = {
-  draft: "Draft",
-  awaiting_approval: "Awaiting approval",
-  scheduled: "Scheduled",
-  publishing: "Publishing",
-  active: "Active",
-  partially_delivered: "Partially delivered",
-  completed: "Completed",
-  expired: "Expired",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  archived: "Archived",
-};
+/** The tabs of the list. A tab is one status, or several that mean the same to
+ *  the person reading it. */
+export const STATUS_TABS = {
+  awaiting_approval: ["awaiting_approval"],
+  draft: ["draft"],
+  scheduled: ["scheduled"],
+  showing: ["publishing", "active", "partially_delivered"],
+  finished: ["completed", "expired", "failed", "cancelled"],
+  archived: ["archived"],
+} as const satisfies Record<string, readonly AnnouncementStatus[]>;
+export type StatusTab = keyof typeof STATUS_TABS;
 
-export type StatusTone = "success" | "warning" | "danger" | "info" | "brand" | "neutral";
+/** The statuses behind a `status` filter: a tab, or one status by its name. */
+export function statusesFor(filter: string): readonly AnnouncementStatus[] | null {
+  if (!filter || filter === "all") return null;
+  return filter in STATUS_TABS ? STATUS_TABS[filter as StatusTab] : [normalizeStatus(filter)];
+}
 
-export const STATUS_TONES: Record<AnnouncementStatus, StatusTone> = {
-  draft: "neutral",
-  awaiting_approval: "warning",
-  scheduled: "info",
-  publishing: "info",
-  active: "success",
-  partially_delivered: "warning",
-  completed: "success",
-  expired: "neutral",
-  failed: "danger",
-  cancelled: "neutral",
-  archived: "neutral",
-};
-
-export const PRIORITY_TONES: Record<Priority, StatusTone> = {
-  normal: "neutral",
-  important: "info",
-  urgent: "danger",
-};
-
-export const TYPE_LABELS: Record<AnnouncementType, string> = {
-  general: "General information",
-  new_resource: "New resource",
-  event: "Event",
-  maintenance: "Maintenance",
-  emergency: "Emergency",
-  policy_update: "Policy update",
-  other: "Other",
-};
+/** The tab that holds a `status` filter. */
+export function tabFor(filter: string): StatusTab | "all" {
+  const statuses = statusesFor(filter);
+  if (!statuses) return "all";
+  const tabs = Object.keys(STATUS_TABS) as StatusTab[];
+  return tabs.find((tab) => (STATUS_TABS[tab] as readonly string[]).includes(statuses[0])) ?? "all";
+}
 
 /** Statuses considered "live history" that a table row can still act on. */
 export const EDITABLE_STATUSES: AnnouncementStatus[] = ["draft", "awaiting_approval", "scheduled"];

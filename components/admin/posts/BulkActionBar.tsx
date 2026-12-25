@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, XCircle, Tag, Archive, Trash2, X } from "lucide-react";
+import { Archive, CheckCircle2, Tag, Trash2, XCircle } from "lucide-react";
+import BulkBar from "@/components/admin/content/BulkBar";
+import Pick from "@/components/admin/content/Pick";
 import { CATEGORIES } from "@/lib/admin/posts-shared";
 
 export default function BulkActionBar({
@@ -25,79 +27,56 @@ export default function BulkActionBar({
   onClear: () => void;
 }) {
   const t = useTranslations("adminPosts.bulk");
-  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
-
-  if (count === 0) return null;
-
-  const btn =
-    "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50";
+  const tCategory = useTranslations("adminPosts.categories");
+  const [picking, setPicking] = useState(false);
+  const [category, setCategory] = useState<string>(CATEGORIES[0]);
 
   return (
-    <div
-      role="toolbar"
-      aria-label={t("toolbarLabel")}
-      className="sticky top-[64px] z-20 flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand/5 px-4 py-2.5 shadow-sm"
-    >
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label={t("clearSelection")}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-brand hover:bg-brand/10"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
-      <span className="text-[13.5px] font-bold text-brand">
-        {t("selected", { count })}
-      </span>
-
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        <button type="button" disabled={busy} onClick={onPublish} className={btn}>
-          <CheckCircle2 className="h-3.5 w-3.5" /> {t("publish")}
-        </button>
-        <button type="button" disabled={busy} onClick={onUnpublish} className={btn}>
-          <XCircle className="h-3.5 w-3.5" /> {t("unpublish")}
-        </button>
-
-        <div className="relative">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setCategoryPickerOpen((v) => !v)}
-            aria-haspopup="menu"
-            aria-expanded={categoryPickerOpen}
-            className={btn}
+    <BulkBar
+      label={t("toolbarLabel")}
+      selected={t("selected", { count })}
+      clearLabel={t("clearSelection")}
+      onClear={onClear}
+      extra={
+        picking && (
+          <form
+            className="ct-bulk-pick"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPicking(false);
+              onChangeCategory(category);
+            }}
           >
-            <Tag className="h-3.5 w-3.5" /> {t("changeCategory")}
-          </button>
-          {categoryPickerOpen && (
-            <div role="menu" className="absolute right-0 z-30 mt-1 w-44 rounded-xl border border-divider bg-bg-surface p-1.5 shadow-xl">
-              {CATEGORIES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => { setCategoryPickerOpen(false); onChangeCategory(c); }}
-                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-text-body hover:bg-paper"
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <button type="button" disabled={busy} onClick={onArchive} className={btn}>
-          <Archive className="h-3.5 w-3.5" /> {t("archive")}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onDelete}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Trash2 className="h-3.5 w-3.5" /> {t("delete")}
-        </button>
-      </div>
-    </div>
+            <span>{t("moveTo")}</span>
+            <Pick
+              name="bulk-category"
+              label={t("moveTo")}
+              value={category}
+              onChange={setCategory}
+              options={CATEGORIES.map((c) => ({ value: c, label: tCategory(c) }))}
+            />
+            <button type="submit" className="adm-btn adm-btn--main" disabled={busy}>
+              {t("applyTo", { count })}
+            </button>
+          </form>
+        )
+      }
+    >
+      <button type="button" className="adm-link" disabled={busy} onClick={onPublish}>
+        <CheckCircle2 aria-hidden="true" /> {t("publish")}
+      </button>
+      <button type="button" className="adm-link" disabled={busy} onClick={onUnpublish}>
+        <XCircle aria-hidden="true" /> {t("unpublish")}
+      </button>
+      <button type="button" className="adm-link" disabled={busy} aria-expanded={picking} onClick={() => setPicking((v) => !v)}>
+        <Tag aria-hidden="true" /> {t("changeCategory")}
+      </button>
+      <button type="button" className="adm-link" disabled={busy} onClick={onArchive}>
+        <Archive aria-hidden="true" /> {t("archive")}
+      </button>
+      <button type="button" className="adm-link ct-red" disabled={busy} onClick={onDelete}>
+        <Trash2 aria-hidden="true" /> {t("delete")}
+      </button>
+    </BulkBar>
   );
 }

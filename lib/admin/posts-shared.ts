@@ -49,28 +49,6 @@ export const SORT_OPTIONS = [
 ] as const;
 export type PostSort = (typeof SORT_OPTIONS)[number];
 
-export const CATEGORY_BADGE_STYLES: Record<string, string> = {
-  Research: "bg-cyan-50 text-cyan-700 border border-cyan-200",
-  Announcement: "bg-violet-50 text-violet-700 border border-violet-200",
-  Event: "bg-orange-50 text-orange-700 border border-orange-200",
-  Journal: "bg-brand/5 text-brand border border-brand/20",
-  Other: "bg-paper text-text-body border border-divider",
-};
-
-export const STATUS_BADGE_STYLES: Record<PostStatus, string> = {
-  published: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  draft: "bg-paper text-text-muted border border-divider",
-  scheduled: "bg-violet-50 text-violet-700 border border-violet-200",
-  archived: "bg-amber-50 text-amber-700 border border-amber-200",
-};
-
-export const STATUS_LABELS: Record<PostStatus, string> = {
-  published: "Live",
-  draft: "Draft",
-  scheduled: "Scheduled",
-  archived: "Archived",
-};
-
 export function normalizeCategory(raw: string | null | undefined): PostCategory {
   return (CATEGORIES as readonly string[]).includes(raw ?? "") ? (raw as PostCategory) : "Other";
 }
@@ -115,6 +93,7 @@ export type PostListRow = {
   createdAt: string | null;
   updatedAt: string | null;
   scheduledAt: string | null;
+  coverUrl: string | null;
 };
 
 export type PostsSummary = {
@@ -124,6 +103,10 @@ export type PostsSummary = {
   scheduled: number;
   archived: number;
   totalViews: number;
+  /** When the next scheduled post goes out. */
+  nextScheduledAt: string | null;
+  /** Views of the most read post. */
+  topViews: number;
 };
 
 export type PostAuthorOption = { id: string; name: string };

@@ -1,25 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Eye, Check, Loader2, AlertCircle } from "lucide-react";
+import { Eye } from "lucide-react";
+import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY, ButtonBusy, SaveStatus, StickyActionBar } from "@/components/admin/kit/form";
+import type { AutosaveStatus } from "@/components/admin/posts/usePostAutosave";
 import type { PostStatus } from "@/lib/admin/posts-shared";
 
-type AutosaveStatus = "idle" | "unsaved" | "saving" | "saved" | "error";
-
-const AUTOSAVE_DISPLAY: Record<Exclude<AutosaveStatus, "idle">, { key: string; className: string; icon: React.ReactNode }> = {
-  unsaved: { key: "unsaved", className: "text-text-muted", icon: null },
-  saving: { key: "saving", className: "text-text-muted", icon: <Loader2 className="h-3 w-3 animate-spin" /> },
-  saved: { key: "saved", className: "text-emerald-600", icon: <Check className="h-3 w-3" /> },
-  error: { key: "error", className: "text-red-600", icon: <AlertCircle className="h-3 w-3" /> },
-};
-
 /**
- * Sticky publish bar. Buttons are real submit buttons distinguished by
- * `name="intent"` so PostForm's onSubmit can read `event.nativeEvent.submitter`
- * and override the selected status before building the payload — e.g.
- * "Save as Draft" always saves as a draft regardless of what's selected in
- * the publish panel, while the primary button follows whatever status is
- * currently selected there (Publish / Schedule Post / Save Changes).
+ * The bar with Save. The save buttons are real submit buttons told apart by
+ * `name="intent"`: "Save as Draft" always saves a draft, whatever is chosen
+ * beside the form, and the main button follows that choice.
  */
 export default function PostFormStickyActions({
   isEdit,
@@ -27,70 +18,64 @@ export default function PostFormStickyActions({
   scheduledAtSet,
   wasPublished,
   submitting,
+  progress,
   onPreview,
   autosaveStatus,
+  idleText,
 }: {
   isEdit: boolean;
   status: PostStatus;
   scheduledAtSet: boolean;
   wasPublished: boolean;
   submitting: boolean;
+  /** "Uploading image 2 of 4…" while the post is being saved. */
+  progress: string;
   onPreview: () => void;
-  autosaveStatus?: AutosaveStatus;
+  autosaveStatus: AutosaveStatus;
+  idleText: string;
 }) {
   const t = useTranslations("adminPostForm.actions");
-  const primaryLabel =
+  const primary =
     status === "published"
-      ? t("publish")
-      : status === "scheduled"
-        ? t("schedule")
-        : isEdit
-          ? t("saveChanges")
-          : t("saveDraft");
-
-  const primaryDisabled = submitting || (status === "scheduled" && !scheduledAtSet);
-  const showDraftShortcut = status !== "draft";
-  const autosaveDisplay = autosaveStatus && autosaveStatus !== "idle" ? AUTOSAVE_DISPLAY[autosaveStatus] : null;
+      ? wasPublished ? t("update") : t("publish")
+      : status === "scheduled" ? t("schedule") : isEdit ? t("saveChanges") : t("saveDraft");
 
   return (
-    <div className="sticky top-[64px] z-20 flex flex-wrap items-center gap-2.5 rounded-xl border border-divider bg-bg-surface/95 p-3 shadow-md backdrop-blur">
-      {autosaveDisplay && (
-        <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${autosaveDisplay.className}`} aria-live="polite">
-          {autosaveDisplay.icon}
-          {t(`autosave.${autosaveDisplay.key}`)}
-        </span>
-      )}
-
-      {showDraftShortcut && (
-        <button
-          type="submit"
-          name="intent"
-          value="draft"
-          disabled={submitting}
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-divider px-4 text-sm font-semibold text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50"
-        >
+    <StickyActionBar
+      status={
+        submitting ? (
+          <span role="status">{progress}</span>
+        ) : autosaveStatus === "saved" ? (
+          <span role="status">{t("autosave.saved")}</span>
+        ) : (
+          <SaveStatus
+            state={autosaveStatus === "unsaved" ? "dirty" : autosaveStatus === "error" ? "error" : autosaveStatus === "saving" ? "saving" : "idle"}
+            labels={{
+              idle: idleText,
+              dirty: t("autosave.unsaved"),
+              saving: t("autosave.saving"),
+              error: t("autosave.error"),
+              savedAgo: () => t("autosave.saved"),
+            }}
+          />
+        )
+      }
+    >
+      <Link href="/admin/posts" className={`${BTN_QUIET} max-sm:hidden`}>
+        {t("cancel")}
+      </Link>
+      {status !== "draft" && (
+        <button type="submit" name="intent" value="draft" disabled={submitting} className={BTN_SECONDARY}>
           {isEdit && wasPublished ? t("unpublish") : t("saveAsDraft")}
         </button>
       )}
-
-      <button
-        type="button"
-        onClick={onPreview}
-        disabled={submitting}
-        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-divider px-4 text-sm font-semibold text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <Eye className="h-4 w-4" /> {t("preview")}
+      <button type="button" onClick={onPreview} disabled={submitting} className={BTN_SECONDARY} title={t("preview")}>
+        <Eye className="h-4 w-4" aria-hidden="true" />
+        <span className="max-sm:sr-only">{t("preview")}</span>
       </button>
-
-      <button
-        type="submit"
-        name="intent"
-        value="submit"
-        disabled={primaryDisabled}
-        className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-6 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {submitting ? t("saving") : primaryLabel}
+      <button type="submit" name="intent" value="submit" disabled={submitting || (status === "scheduled" && !scheduledAtSet)} className={BTN_PRIMARY}>
+        {submitting ? <ButtonBusy label={t("saving")} /> : primary}
       </button>
-    </div>
+    </StickyActionBar>
   );
 }

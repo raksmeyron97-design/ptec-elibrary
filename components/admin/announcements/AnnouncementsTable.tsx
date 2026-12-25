@@ -1,138 +1,145 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { Bell, MonitorSmartphone, MessageSquare, Pin } from "lucide-react";
-import { StatusBadge } from "@/components/admin/kit";
-import AnnouncementActionsMenu, { type AnnouncementRowHandlers } from "./AnnouncementActionsMenu";
-import { STATUS_TONES, PRIORITY_TONES, type AnnouncementListRow } from "@/lib/admin/announcements/shared";
-import { CanDo } from "@/components/admin/access/AdminCapabilities";
+import { useLocale, useTranslations } from "next-intl";
+import { Pencil, Pin } from "lucide-react";
+import { day, dayTime } from "@/components/admin/content/dates";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import { EDITABLE_STATUSES, type AnnouncementListRow } from "@/lib/admin/announcements/shared";
+import AnnouncementActionsMenu, { type AnnouncementRowActions } from "./AnnouncementActionsMenu";
+import { PushBar } from "./AnnouncementReport";
+import PlaceIcons from "./PlaceIcons";
+import { PRIORITY_WORD, STATUS_WORD } from "./words";
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
+/** The announcements. On a narrow screen the row folds into a block. */
 export default function AnnouncementsTable({
   rows,
-  rowNumberOffset,
   selectedIds,
-  allSelected,
   busyId,
+  canEdit,
   onToggleSelect,
   onToggleSelectAll,
-  ...handlers
-}: AnnouncementRowHandlers & {
+  actions,
+}: {
   rows: AnnouncementListRow[];
-  rowNumberOffset: number;
   selectedIds: Set<string>;
-  allSelected: boolean;
   busyId: string | null;
+  canEdit: boolean;
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
+  actions: AnnouncementRowActions;
 }) {
   const t = useTranslations("adminAnnouncements.table");
+  const tAct = useTranslations("adminAnnouncements.actions");
   const tStatus = useTranslations("adminAnnouncements.status");
   const tType = useTranslations("adminAnnouncements.type");
   const tAudience = useTranslations("adminAnnouncements.filters.audience");
+  const tRole = useTranslations("adminAnnouncements.role");
+  const locale = useLocale();
+  const nf = numberFormat(locale);
+
+  function when(row: AnnouncementListRow): string {
+    if (row.status === "scheduled") return dayTime(row.scheduledAt, locale);
+    if ((row.status === "active" || row.status === "partially_delivered") && row.expiresAt) return t("until", { date: dayTime(row.expiresAt, locale) });
+    if (row.publishedAt) return day(row.publishedAt, locale);
+    return t("created", { date: day(row.createdAt, locale) });
+  }
 
   return (
-    <div className="hidden rounded-xl border border-divider bg-bg-surface shadow-sm md:block">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <caption className="sr-only">{t("caption")}</caption>
-          <thead>
-            <tr className="border-b border-divider bg-paper text-left text-xs font-bold uppercase tracking-wide text-text-muted [&>th:first-child]:rounded-tl-xl [&>th:last-child]:rounded-tr-xl">
-              {/* Selection drives the bulk bar, which is publish/schedule/archive/delete */}
-              <CanDo action="announcements.edit">
-                <th scope="col" className="w-10 px-4 py-3">
-                  <label className="sr-only" htmlFor="select-all-announcements">{t("selectAll")}</label>
-                  <input id="select-all-announcements" type="checkbox" checked={allSelected} onChange={onToggleSelectAll} className="h-4 w-4 rounded border-divider text-brand focus:ring-focus-ring/30" />
-                </th>
-              </CanDo>
-              <th scope="col" className="px-4 py-3">#</th>
-              <th scope="col" className="px-4 py-3">{t("announcement")}</th>
-              <th scope="col" className="hidden px-4 py-3 lg:table-cell">{t("audience")}</th>
-              <th scope="col" className="hidden px-4 py-3 md:table-cell">{t("channels")}</th>
-              <th scope="col" className="px-4 py-3 text-center">{t("status")}</th>
-              <th scope="col" className="hidden px-4 py-3 lg:table-cell">{t("scheduleCol")}</th>
-              <th scope="col" className="hidden px-4 py-3 xl:table-cell">{t("delivery")}</th>
-              <th scope="col" className="hidden px-4 py-3 xl:table-cell">{t("creator")}</th>
-              <th scope="col" className="px-4 py-3 text-right">{t("actionsCol")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-divider">
-            {rows.map((row, idx) => {
-              const isSelected = selectedIds.has(row.id);
-              const isBusy = busyId === row.id;
-              return (
-                <tr key={row.id} className={`transition-colors hover:bg-paper/80 ${isBusy ? "opacity-50" : ""} ${isSelected ? "bg-brand/5" : ""}`}>
-                  <CanDo action="announcements.edit">
-                    <td className="px-4 py-3">
-                      <label className="sr-only" htmlFor={`select-ann-${row.id}`}>{t("selectOne", { name: row.internalName })}</label>
-                      <input id={`select-ann-${row.id}`} type="checkbox" checked={isSelected} onChange={() => onToggleSelect(row.id)} className="h-4 w-4 rounded border-divider text-brand focus:ring-focus-ring/30" />
-                    </td>
-                  </CanDo>
-                  <td className="px-4 py-3 text-xs tabular-nums text-text-muted">{rowNumberOffset + idx + 1}</td>
-                  <td className="max-w-[320px] px-4 py-3">
-                    <div className="flex items-start gap-1.5">
-                      {row.pinned && <Pin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-label={t("pinned")} />}
-                      <div className="min-w-0">
-                        <Link href={`/admin/announcements/${row.id}`} title={row.internalName} className="font-semibold leading-relaxed text-text-heading hover:text-brand line-clamp-2">
-                          {row.titleEn}
-                        </Link>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-text-muted">{row.internalName}</p>
-                        <p className="mt-0.5 text-xs">
-                          <StatusBadge tone={PRIORITY_TONES[row.priority]}>{t(`priorityShort.${row.priority}`)}</StatusBadge>
-                          <span className="ml-1.5 text-text-muted">{tType(row.type)}</span>
-                          {!row.titleKm && <span className="ml-1.5 text-warning">{t("enOnly")}</span>}
-                        </p>
-                      </div>
-                    </div>
+    <div className="ct-list">
+      <table className="adm-table ct-table">
+        <caption className="sr-only">{t("caption")}</caption>
+        <thead>
+          <tr>
+            {canEdit && (
+              <th scope="col" className="ct-col-check">
+                <label className="ct-check">
+                  <input type="checkbox" checked={selectedIds.size === rows.length} onChange={onToggleSelectAll} />
+                  <span className="sr-only">{t("selectAll")}</span>
+                </label>
+              </th>
+            )}
+            <th scope="col">{t("announcement")}</th>
+            <th scope="col" style={{ width: 178 }}>{t("status")}</th>
+            <th scope="col" style={{ width: 112 }}>{t("channels")}</th>
+            <th scope="col" style={{ width: 146 }}>{t("audience")}</th>
+            <th scope="col" style={{ width: 160 }}>{t("delivery")}</th>
+            {canEdit && (
+              <th scope="col" style={{ width: 82 }}>
+                <span className="sr-only">{t("actionsCol")}</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const busy = busyId === row.id;
+            const title = (locale === "km" && row.titleKm?.trim()) || row.titleEn;
+            return (
+              <tr key={row.id} data-selected={selectedIds.has(row.id) || undefined} aria-busy={busy || undefined}>
+                {canEdit && (
+                  <td className="ct-c-check">
+                    <label className="ct-check">
+                      <input type="checkbox" checked={selectedIds.has(row.id)} onChange={() => onToggleSelect(row.id)} />
+                      <span className="sr-only">{t("selectOne", { name: row.internalName })}</span>
+                    </label>
                   </td>
-                  <td className="hidden px-4 py-3 text-xs text-text-body lg:table-cell">
-                    {row.audienceType === "role" && row.audienceRoles.length > 0
-                      ? row.audienceRoles.join(", ")
-                      : tAudience(row.audienceType)}
-                  </td>
-                  <td className="hidden px-4 py-3 md:table-cell">
-                    <div className="flex items-center gap-2 text-text-muted">
-                      {row.channelInApp && <Bell className="h-3.5 w-3.5" aria-label={t("channelInApp")} />}
-                      {row.channelBanner && <MessageSquare className="h-3.5 w-3.5" aria-label={t("channelBanner")} />}
-                      {row.channelPush && <MonitorSmartphone className="h-3.5 w-3.5" aria-label={t("channelPush")} />}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <StatusBadge tone={STATUS_TONES[row.status]}>{tStatus(row.status)}</StatusBadge>
-                  </td>
-                  <td className="hidden px-4 py-3 text-xs tabular-nums text-text-muted lg:table-cell">
-                    {formatDate(row.scheduledAt ?? row.publishedAt)}
-                  </td>
-                  <td className="hidden px-4 py-3 text-xs tabular-nums text-text-muted xl:table-cell">
-                    {row.delivery ? (
-                      <span>
-                        <span className="font-semibold text-success">{row.delivery.sent}</span>
-                        {row.delivery.failed > 0 && <span className="text-danger"> / {row.delivery.failed} {t("failedShort")}</span>}
-                        <span className="text-text-muted"> / {row.delivery.total}</span>
+                )}
+                <td className="ct-c-main">
+                  <button type="button" className="adm-title text-start" dir="auto" onClick={() => actions.onPreview(row)}>
+                    {title}
+                  </button>
+                  <div className="ct-tags">
+                    {row.priority !== "normal" && <span className={PRIORITY_WORD[row.priority]}>{t(`priorityShort.${row.priority}`)}</span>}
+                    <span>{tType(row.type)}</span>
+                    {row.pinned && (
+                      <span className="ct-gold">
+                        <Pin aria-hidden="true" /> {t("pinned")}
                       </span>
-                    ) : row.channelPush ? (
-                      t("pending")
-                    ) : (
-                      "—"
                     )}
+                    {!row.titleKm?.trim() && <span className="ct-warn">{t("enOnly")}</span>}
+                  </div>
+                </td>
+                <td className="ct-c-line">
+                  <span className={`ct-stack ${STATUS_WORD[row.status]} whitespace-normal`}>{tStatus(row.status)}</span>
+                  <span className="ct-stack adm-meta">{when(row)}</span>
+                </td>
+                <td className="ct-c-line">
+                  <PlaceIcons on={{ inApp: row.channelInApp, banner: row.channelBanner, push: row.channelPush }} />
+                </td>
+                <td className="ct-c-line ct-soft">
+                  {row.audienceType === "role" && row.audienceRoles.length > 0
+                    ? row.audienceRoles.map((role) => (tRole.has(role) ? tRole(role) : role)).join(", ")
+                    : tAudience(row.audienceType)}
+                </td>
+                <td className="ct-c-line ct-soft ct-num">
+                  {row.delivery ? (
+                    <>
+                      <span className="ct-stack">{t("sentOf", { sent: nf.format(row.delivery.sent), total: nf.format(row.delivery.total) })}</span>
+                      <PushBar sent={row.delivery.sent} failed={row.delivery.failed} total={row.delivery.total} />
+                      {row.delivery.failed > 0 && <span className="ct-stack ct-red">{t("failedCount", { count: row.delivery.failed })}</span>}
+                    </>
+                  ) : (
+                    t(row.channelPush ? "pending" : "noPush")
+                  )}
+                </td>
+                {canEdit && (
+                  <td className="ct-c-acts">
+                    <div className="ct-acts">
+                      {EDITABLE_STATUSES.includes(row.status) && (
+                        <Link href={`/admin/announcements/${row.id}/edit`} className="adm-act ct-wide" aria-label={tAct("editFor", { name: row.internalName })} title={tAct("edit")}>
+                          <Pencil aria-hidden="true" />
+                        </Link>
+                      )}
+                      <AnnouncementActionsMenu row={row} busy={busy} actions={actions} />
+                    </div>
                   </td>
-                  <td className="hidden max-w-[140px] truncate px-4 py-3 text-text-body xl:table-cell">{row.createdByName ?? "—"}</td>
-                  <td className="px-4 py-3 text-right">
-                    <CanDo action="announcements.edit">
-                      <AnnouncementActionsMenu row={row} busy={isBusy} {...handlers} />
-                    </CanDo>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Star, Upload, Undo2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, Undo2 } from "lucide-react";
+import { Field } from "@/components/admin/kit/form";
 
 export const MAX_IMAGES = 30;
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -12,6 +13,11 @@ export type CoverItem =
   | { kind: "existing"; url: string; markedForRemoval: boolean; alt: string; isHero: boolean }
   | { kind: "new"; file: File; objectUrl: string; alt: string; isHero: boolean };
 
+const srcOf = (item: CoverItem) => (item.kind === "existing" ? item.url : item.objectUrl);
+const isRemoved = (item: CoverItem) => item.kind === "existing" && item.markedForRemoval;
+
+/** The photos of a post: one large, with its description and actions, and the
+ *  row of small ones below to choose from. */
 export default function PostCoverUploader({
   items,
   onItemsChange,
@@ -26,180 +32,170 @@ export default function PostCoverUploader({
   onError: (message: string | null) => void;
 }) {
   const t = useTranslations("adminPostForm.cover");
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const dragIdx = useRef<number | null>(null);
+  const [picked, setPicked] = useState(0);
+  const [over, setOver] = useState(false);
+  const dragged = useRef<number | null>(null);
 
-  const activeCount = items.filter((it) => !(it.kind === "existing" && it.markedForRemoval)).length;
+  const activeCount = items.filter((it) => !isRemoved(it)).length;
+  const full = activeCount >= MAX_IMAGES;
+  const index = Math.min(picked, items.length - 1);
+  const current = items[index];
 
-  function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
+  function add(files: File[]) {
     if (!files.length) return;
-
-    const newItems: CoverItem[] = [];
+    const added: CoverItem[] = [];
     const errors: string[] = [];
-
     for (const file of files) {
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        errors.push(t("errBadType", { name: file.name }));
-        continue;
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        errors.push(t("errTooLarge", { name: file.name }));
-        continue;
-      }
-      if (activeCount + newItems.length >= MAX_IMAGES) {
+      if (!ALLOWED_TYPES.includes(file.type)) errors.push(t("errBadType", { name: file.name }));
+      else if (file.size > MAX_FILE_SIZE) errors.push(t("errTooLarge", { name: file.name }));
+      else if (activeCount + added.length >= MAX_IMAGES) {
         errors.push(t("errMaxImages", { max: MAX_IMAGES }));
         break;
-      }
-      newItems.push({
-        kind: "new",
-        file,
-        objectUrl: URL.createObjectURL(file),
-        alt: "",
-        isHero: items.length === 0 && newItems.length === 0,
-      });
+      } else added.push({ kind: "new", file, objectUrl: URL.createObjectURL(file), alt: "", isHero: items.length === 0 && added.length === 0 });
     }
-
     onError(errors.length ? errors.join(" · ") : null);
-    onItemsChange([...items, ...newItems]);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (added.length) {
+      onItemsChange([...items, ...added]);
+      setPicked(items.length);
+    }
   }
 
-  function updateItem(idx: number, patch: Partial<CoverItem>) {
-    onItemsChange(items.map((it, i) => (i === idx ? ({ ...it, ...patch } as CoverItem) : it)));
+  const patch = (at: number, next: Partial<CoverItem>) =>
+    onItemsChange(items.map((it, i) => (i === at ? ({ ...it, ...next } as CoverItem) : it)));
+
+  function move(from: number, to: number) {
+    if (from === to || to < 0 || to >= items.length) return;
+    const next = [...items];
+    next.splice(to, 0, ...next.splice(from, 1));
+    onItemsChange(next);
+    setPicked(to);
   }
 
-  function setHero(idx: number) {
-    onItemsChange(items.map((it, i) => ({ ...it, isHero: i === idx })));
+  function remove(at: number) {
+    const item = items[at];
+    if (item.kind === "existing") return patch(at, { markedForRemoval: !item.markedForRemoval });
+    URL.revokeObjectURL(item.objectUrl);
+    onItemsChange(items.filter((_, i) => i !== at));
   }
 
-  function toggleRemoveExisting(idx: number) {
-    onItemsChange(
-      items.map((it, i) => (i === idx && it.kind === "existing" ? { ...it, markedForRemoval: !it.markedForRemoval } : it)),
-    );
-  }
-
-  function removeNew(idx: number) {
-    const item = items[idx];
-    if (item?.kind === "new") URL.revokeObjectURL(item.objectUrl);
-    onItemsChange(items.filter((_, i) => i !== idx));
-  }
-
-  function onDragStart(idx: number) { dragIdx.current = idx; }
-  function onDrop(idx: number) {
-    if (dragIdx.current === null || dragIdx.current === idx) return;
-    const arr = [...items];
-    const [moved] = arr.splice(dragIdx.current, 1);
-    arr.splice(idx, 0, moved);
-    onItemsChange(arr);
-    dragIdx.current = null;
-  }
+  const drop = {
+    "data-over": over || undefined,
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => {
+      if (!e.dataTransfer.files.length) return;
+      e.preventDefault();
+      setOver(false);
+      if (!disabled && !full) add(Array.from(e.dataTransfer.files));
+    },
+  };
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <span className="text-sm font-semibold text-text-body">
-          {t("label")}{" "}
-          <span className="font-normal text-text-muted">{t("hint", { max: MAX_IMAGES })}</span>
-        </span>
-        {activeCount > 0 && (
-          <span className="rounded-full bg-paper px-2.5 py-0.5 text-xs font-semibold text-text-body">{activeCount} / {MAX_IMAGES}</span>
-        )}
-      </div>
+    <div role="group" aria-label={t("label")} data-need="photo">
+      <input
+        type="file"
+        id="cover-file-input"
+        aria-label={t("uploadLabel")}
+        accept={ALLOWED_TYPES.join(",")}
+        multiple
+        disabled={disabled || full}
+        className="af-file sr-only"
+        onChange={(e) => {
+          add(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+      {!current ? (
+        <label htmlFor="cover-file-input" className="af-drop ct-drop" {...drop}>
+          <ImagePlus aria-hidden="true" />
+          <b>{t("chooseOrDrop")}</b>
+          <span>{t("hint", { max: MAX_IMAGES })}</span>
+        </label>
+      ) : (
+        <div className="ct-photos">
+          <figure className="ct-photo" data-removed={isRemoved(current) || undefined}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={srcOf(current)} alt={current.alt || t("coverImageN", { n: index + 1 })} />
+            {isRemoved(current) && <figcaption>{t("removed")}</figcaption>}
+          </figure>
 
-      {items.length > 0 && (
-        <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {items.map((item, idx) => {
-            const src = item.kind === "existing" ? item.url : item.objectUrl;
-            const removed = item.kind === "existing" && item.markedForRemoval;
-            return (
-              <div
-                key={idx}
-                draggable
-                onDragStart={() => onDragStart(idx)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => onDrop(idx)}
-                className={`group relative cursor-grab overflow-hidden rounded-lg border-2 transition ${removed ? "border-red-300 opacity-40" : item.isHero ? "border-amber-400" : "border-divider hover:border-brand"}`}
+          <div className="ct-photo-row">
+            {items.map((item, i) => (
+              <button
+                key={srcOf(item)}
+                type="button"
+                className="ct-photo-small"
+                aria-pressed={i === index}
+                aria-label={item.isHero ? t("isHeroN", { n: i + 1 }) : t("coverImageN", { n: i + 1 })}
+                data-removed={isRemoved(item) || undefined}
+                draggable={!disabled}
+                onDragStart={() => { dragged.current = i; }}
+                onDragOver={(e) => { if (dragged.current !== null) e.preventDefault(); }}
+                onDrop={(e) => {
+                  if (dragged.current === null) return;
+                  e.preventDefault();
+                  move(dragged.current, i);
+                  dragged.current = null;
+                }}
+                onClick={() => setPicked(i)}
               >
-                <div className="relative" style={{ aspectRatio: "4/3" }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt={item.alt || t("coverImageN", { n: idx + 1 })} className="h-full w-full object-cover" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={srcOf(item)} alt="" draggable={false} />
+                {item.isHero && <Star fill="currentColor" aria-hidden="true" />}
+              </button>
+            ))}
+            {!full && (
+              <label htmlFor="cover-file-input" className="ct-photo-small ct-photo-add" title={t("addMore")} {...drop}>
+                <ImagePlus aria-hidden="true" />
+                <span className="sr-only">{t("addMore")}</span>
+              </label>
+            )}
+          </div>
 
-                  <span className="absolute left-1.5 top-1.5 rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] font-bold text-white">{idx + 1}</span>
+          <div className="ct-photo-acts">
+            {!isRemoved(current) && (
+              <button type="button" className="adm-link" disabled={disabled || current.isHero} onClick={() => onItemsChange(items.map((it, i) => ({ ...it, isHero: i === index })))}>
+                <Star aria-hidden="true" fill={current.isHero ? "currentColor" : "none"} />
+                {current.isHero ? t("heroCover") : t("setHero")}
+              </button>
+            )}
+            <button type="button" className="adm-link" disabled={disabled} onClick={() => remove(index)}>
+              {isRemoved(current) ? <Undo2 aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+              {isRemoved(current) ? t("undoRemove") : t("remove")}
+            </button>
+            {items.length > 1 && (
+              <span className="ct-photo-move">
+                <button type="button" className="adm-act" disabled={disabled || index === 0} aria-label={t("moveEarlier")} title={t("moveEarlier")} onClick={() => move(index, index - 1)}>
+                  <ArrowLeft aria-hidden="true" />
+                </button>
+                <button type="button" className="adm-act" disabled={disabled || index === items.length - 1} aria-label={t("moveLater")} title={t("moveLater")} onClick={() => move(index, index + 1)}>
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              </span>
+            )}
+          </div>
 
-                  {!removed && (
-                    <button
-                      type="button"
-                      onClick={() => setHero(idx)}
-                      title={item.isHero ? t("heroCover") : t("setHero")}
-                      aria-label={item.isHero ? t("isHeroN", { n: idx + 1 }) : t("setHeroN", { n: idx + 1 })}
-                      aria-pressed={item.isHero}
-                      className={`absolute right-1 top-1 rounded-full p-1 transition ${item.isHero ? "bg-amber-400 text-white" : "bg-black/50 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
-                    >
-                      <Star className="h-3.5 w-3.5" fill={item.isHero ? "currentColor" : "none"} />
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => (item.kind === "existing" ? toggleRemoveExisting(idx) : removeNew(idx))}
-                    title={removed ? t("undoRemove") : t("remove")}
-                    aria-label={removed ? t("undoRemoveN", { n: idx + 1 }) : t("removeN", { n: idx + 1 })}
-                    className="absolute bottom-1 right-1 rounded-full bg-black/50 p-1 text-white opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed"
-                  >
-                    {removed ? <Undo2 className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                  </button>
-
-                  {removed && (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">{t("removed")}</span>
-                    </div>
-                  )}
-                </div>
-                {!removed && (
-                  <input
-                    type="text"
-                    value={item.alt}
-                    onChange={(e) => updateItem(idx, { alt: e.target.value })}
-                    placeholder={t("altPlaceholder")}
-                    aria-label={t("altLabelN", { n: idx + 1 })}
-                    disabled={disabled}
-                    // `focus-inset` because the tile clips overflow — an outset halo would be
-                    // sliced off on three sides and read as a broken rectangle.
-                    className="focus-field focus-inset w-full border-t border-divider bg-bg-surface px-2 py-1.5 text-[11px] placeholder:text-text-muted/70 disabled:opacity-60"
-                  />
-                )}
-              </div>
-            );
-          })}
+          {!isRemoved(current) && (
+            <Field label={t("altPlaceholder")}>
+              {(p) => (
+                <input
+                  {...p}
+                  type="text"
+                  value={current.alt}
+                  onChange={(e) => patch(index, { alt: e.target.value })}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                  disabled={disabled}
+                />
+              )}
+            </Field>
+          )}
         </div>
       )}
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/avif"
-        multiple
-        disabled={disabled || activeCount >= MAX_IMAGES}
-        onChange={handleFilePick}
-        className="hidden"
-        id="cover-file-input"
-      />
-      <label htmlFor="cover-file-input" className="sr-only">{t("uploadLabel")}</label>
-      <button
-        type="button"
-        disabled={disabled || activeCount >= MAX_IMAGES}
-        onClick={() => fileInputRef.current?.click()}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-divider bg-paper py-4 text-sm font-semibold text-text-body transition hover:border-brand hover:bg-cyan-50/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <Upload className="h-5 w-5" />
-        {activeCount === 0 ? t("chooseOrDrop") : t("addMore")}
-      </button>
-      <p className="mt-1.5 text-xs text-text-muted">
-        {t("reorderHint")}
-      </p>
-      {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
+      {error && <p className="af-error" role="alert">{error}</p>}
     </div>
   );
 }

@@ -75,20 +75,16 @@ export default async function EditPostPage({
 
   const authClient = await createClient();
   const { data: { user } } = await authClient.auth.getUser();
-  let authorName = "You";
+  let authorName = "";
   if (user) {
     const { data: profile } = await supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle();
-    authorName = profile?.full_name ?? profile?.email ?? "You";
+    authorName = profile?.full_name ?? profile?.email ?? "";
   }
 
   return (
     <PostForm
       initial={initial}
       authorName={authorName}
-      /* Named, because "Edit post" over a list of similar headlines told the
-         editor nothing about which record they had opened. */
-      pageTitle={initial.title?.trim() || "Untitled post"}
-      pageDescription="Update this post."
     />
   );
 }

@@ -1,29 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
+import Pick from "@/components/admin/content/Pick";
+import Popup from "@/components/admin/content/Popup";
+import { useUrlSearch } from "@/components/admin/ebooks/useUrlSearch";
+import { SearchField } from "@/components/admin/kit";
+import { BTN_PRIMARY, BTN_QUIET, FIELD_FULL_CLASS, FIELD_GRID_CLASS, Field, FormSelect } from "@/components/admin/kit/form";
 import { withUpdatedParams } from "@/lib/admin/posts-url";
-import SearchableSelect from "@/components/ui/search/SearchableSelect";
-import { CATEGORIES, SORT_OPTIONS, STATUSES, type PostAuthorOption } from "@/lib/admin/posts-shared";
+import { CATEGORIES, SORT_OPTIONS, type PostAuthorOption } from "@/lib/admin/posts-shared";
 
-const selectClass =
-  "h-10 rounded-xl border border-divider bg-bg-surface px-3 text-[13.5px] text-text-body outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-focus-ring/30 cursor-pointer";
-
-const compactSelectWrapper = "w-[168px] shrink-0 [&_button]:h-10";
-
-const DATE_RANGE_LABELS: Record<string, string> = {
-  all: "All time",
-  today: "Today",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
-  custom: "Custom range",
-};
+const DATE_RANGES = ["all", "today", "7d", "30d", "custom"] as const;
+const FORM_ID = "post-more-filters";
 
 export type PostFiltersValue = {
+  q: string;
   category: string;
-  status: string;
   dateRange: string;
   dateFrom: string;
   dateTo: string;
@@ -33,280 +27,130 @@ export type PostFiltersValue = {
   sort: string;
 };
 
-export default function PostFilters({
-  value,
-  authors,
-  hasActiveFilters,
-}: {
-  value: PostFiltersValue;
-  authors: PostAuthorOption[];
-  hasActiveFilters: boolean;
-}) {
+/** Search, category, time and order apply at once; the rest is in a popup. */
+export default function PostFilters({ value, authors }: { value: PostFiltersValue; authors: PostAuthorOption[] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("adminPosts.filters");
-  const tStatus = useTranslations("adminPosts.status");
+  const tTools = useTranslations("adminPosts.toolbar");
+  const tCategory = useTranslations("adminPosts.categories");
   const tSort = useTranslations("adminPosts.sort");
   const tDate = useTranslations("adminPosts.dateRange");
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const setParam = (key: string, v: string) => {
-    router.push(withUpdatedParams(searchParams, { [key]: v === "all" || v === "" ? null : v }));
-  };
+  const go = (updates: Record<string, string | null>) => router.push(withUpdatedParams(searchParams, updates), { scroll: false });
+  const [query, setQuery] = useUrlSearch(value.q, (q) => go({ q: q || null }));
+  const set = (key: string, next: string) => go({ [key]: next === "all" ? null : next });
+  const extra = [value.authorId, value.minViews, value.maxViews, value.dateRange === "custom" ? "x" : ""].filter(Boolean).length;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {/* Always-visible primary controls (desktop horizontal toolbar; wraps on mobile) */}
-      <div className={compactSelectWrapper}>
-        <SearchableSelect
-          name="category-filter"
-          ariaLabel={t("byCategory")}
-          value={value.category || "All"}
-          onChange={(v) => setParam("category", v === "All" ? "" : v)}
-          options={[{ value: "All", label: t("allCategories") }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}
-        />
-      </div>
-
-      <div className={compactSelectWrapper}>
-        <SearchableSelect
-          name="status-filter"
-          ariaLabel={t("byStatus")}
-          value={value.status || "all"}
-          onChange={(v) => setParam("status", v)}
-          options={[{ value: "all", label: t("allStatuses") }, ...STATUSES.map((s) => ({ value: s, label: tStatus(s) }))]}
-        />
-      </div>
-
-      <div className={compactSelectWrapper}>
-        <SearchableSelect
-          name="date-filter"
-          ariaLabel={t("byDate")}
-          value={value.dateRange || "all"}
-          onChange={(v) => setParam("dateRange", v)}
-          options={Object.keys(DATE_RANGE_LABELS).map((k) => ({ value: k, label: tDate(k) }))}
-        />
-      </div>
-
-      <div className={compactSelectWrapper}>
-        <SearchableSelect
-          name="sort-filter"
-          ariaLabel={t("sortPosts")}
-          value={value.sort || "newest"}
-          onChange={(v) => setParam("sort", v)}
-          options={SORT_OPTIONS.map((s) => ({ value: s, label: tSort(s) }))}
-        />
-      </div>
-
-      <MoreFiltersButton
-        open={moreOpen}
-        onOpenChange={setMoreOpen}
-        value={value}
-        authors={authors}
+    <div className="adm-tools ct-tools">
+      <SearchField value={query} onChange={setQuery} placeholder={tTools("searchPlaceholder")} />
+      <Pick
+        name="category-filter"
+        label={t("byCategory")}
+        value={value.category || "all"}
+        onChange={(v) => set("category", v)}
+        options={[{ value: "all", label: t("allCategories") }, ...CATEGORIES.map((c) => ({ value: c, label: tCategory(c) }))]}
       />
-
-      {hasActiveFilters && (
-        <button
-          type="button"
-          onClick={() => router.push("/admin/posts")}
-          className="rounded-lg px-2 py-1 text-[13px] font-semibold text-text-muted transition hover:text-brand"
-        >
-          {t("clearFilters")}
-        </button>
-      )}
+      <Pick
+        name="date-filter"
+        label={t("byDate")}
+        value={value.dateRange || "all"}
+        onChange={(v) => (v === "custom" ? setMoreOpen(true) : go({ dateRange: v === "all" ? null : v, dateFrom: null, dateTo: null }))}
+        options={DATE_RANGES.map((k) => ({ value: k, label: tDate(k) }))}
+      />
+      <Pick
+        name="sort-filter"
+        label={t("sortPosts")}
+        value={value.sort || "newest"}
+        onChange={(v) => set("sort", v)}
+        options={SORT_OPTIONS.map((s) => ({ value: s, label: tSort(s) }))}
+      />
+      <button type="button" className="ct-more" data-on={extra || undefined} aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
+        <SlidersHorizontal aria-hidden="true" />
+        {extra ? t("moreFiltersCount", { count: extra }) : t("moreFilters")}
+      </button>
+      <Popup
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title={t("moreFilters")}
+        size="s"
+        foot={
+          <>
+            <button type="reset" form={FORM_ID} className={BTN_QUIET}>
+              {t("clearThese")}
+            </button>
+            <button type="submit" form={FORM_ID} className={BTN_PRIMARY}>
+              {t("apply")}
+            </button>
+          </>
+        }
+      >
+        <MoreFields
+          value={value}
+          authors={authors}
+          onApply={(updates) => {
+            setMoreOpen(false);
+            go(updates);
+          }}
+        />
+      </Popup>
     </div>
   );
 }
 
-/** Author + views-range + custom date — less common, tucked into a small dialog. */
-function MoreFiltersButton({
-  open,
-  onOpenChange,
-  value,
-  authors,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  value: PostFiltersValue;
-  authors: PostAuthorOption[];
-}) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+function MoreFields({ value, authors, onApply }: { value: PostFiltersValue; authors: PostAuthorOption[]; onApply: (updates: Record<string, string | null>) => void }) {
   const t = useTranslations("adminPosts.filters");
-  const headingId = "post-filters-heading";
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const firstFieldRef = useRef<HTMLButtonElement>(null);
-
-  const [authorId, setAuthorId] = useState(value.authorId);
-  const [dateFrom, setDateFrom] = useState(value.dateFrom);
-  const [dateTo, setDateTo] = useState(value.dateTo);
-  const [minViews, setMinViews] = useState(value.minViews);
-  const [maxViews, setMaxViews] = useState(value.maxViews);
-
-  useEffect(() => {
-    if (!open) return;
-    setAuthorId(value.authorId);
-    setDateFrom(value.dateFrom);
-    setDateTo(value.dateTo);
-    setMinViews(value.minViews);
-    setMaxViews(value.maxViews);
-    document.body.style.overflow = "hidden";
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onOpenChange(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    const focusTimer = window.setTimeout(() => firstFieldRef.current?.focus(), 0);
-    const trigger = triggerRef.current;
-
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", onKeyDown);
-      window.clearTimeout(focusTimer);
-      trigger?.focus();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  const activeExtra = [value.authorId, value.minViews, value.maxViews, value.dateRange === "custom" ? value.dateFrom : ""].some(Boolean);
+  const [draft, setDraft] = useState({
+    authorId: value.authorId,
+    dateFrom: value.dateFrom,
+    dateTo: value.dateTo,
+    minViews: value.minViews,
+    maxViews: value.maxViews,
+  });
+  const patch = (next: Partial<typeof draft>) => setDraft((prev) => ({ ...prev, ...next }));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const params: Record<string, string | null> = {
-      authorId: authorId || null,
-      minViews: minViews || null,
-      maxViews: maxViews || null,
-    };
-    if (value.dateRange === "custom") {
-      params.dateFrom = dateFrom || null;
-      params.dateTo = dateTo || null;
-    }
-    onOpenChange(false);
-    router.push(withUpdatedParams(searchParams, params));
+    const custom = Boolean(draft.dateFrom || draft.dateTo);
+    onApply({
+      authorId: draft.authorId || null,
+      minViews: draft.minViews || null,
+      maxViews: draft.maxViews || null,
+      dateFrom: draft.dateFrom || null,
+      dateTo: draft.dateTo || null,
+      // Dates count only as a custom range; without them that range means nothing.
+      ...(custom ? { dateRange: "custom" } : value.dateRange === "custom" ? { dateRange: null } : {}),
+    });
   }
 
   return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => onOpenChange(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-[13.5px] font-semibold transition ${
-          activeExtra
-            ? "border-brand bg-brand/5 text-brand"
-            : "border-divider bg-bg-surface text-text-body hover:bg-paper"
-        }`}
-      >
-        <SlidersHorizontal className="h-3.5 w-3.5" />
-        {t("moreFilters")}
-      </button>
-
-      {open && (
-        <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-          onClick={() => onOpenChange(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={headingId}
-        >
-          <form
-            onSubmit={submit}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-bg-surface p-6 shadow-2xl sm:rounded-2xl"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <h2 id={headingId} className="text-lg font-bold text-text-heading">{t("moreFilters")}</h2>
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                aria-label={t("close")}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-text-muted hover:bg-paper hover:text-text-heading"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("author")}</span>
-                <SearchableSelect
-                  ref={firstFieldRef}
-                  name="author-filter"
-                  ariaLabel={t("author")}
-                  value={authorId}
-                  onChange={setAuthorId}
-                  options={[{ value: "", label: t("anyAuthor") }, ...authors.map((a) => ({ value: a.id, label: a.name }))]}
-                />
-              </label>
-
-              {value.dateRange === "custom" && (
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("from")}</span>
-                    <input
-                      type="date"
-                      value={dateFrom}
-                      onChange={(e) => setDateFrom(e.target.value)}
-                      className={`${selectClass} w-full`}
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("to")}</span>
-                    <input
-                      type="date"
-                      value={dateTo}
-                      onChange={(e) => setDateTo(e.target.value)}
-                      className={`${selectClass} w-full`}
-                    />
-                  </label>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("minViews")}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={minViews}
-                    onChange={(e) => setMinViews(e.target.value)}
-                    placeholder="0"
-                    className={`${selectClass} w-full`}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("maxViews")}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={maxViews}
-                    onChange={(e) => setMaxViews(e.target.value)}
-                    placeholder={t("any")}
-                    className={`${selectClass} w-full`}
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="mt-6 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => { setAuthorId(""); setDateFrom(""); setDateTo(""); setMinViews(""); setMaxViews(""); }}
-                className="text-[13px] font-semibold text-text-muted hover:text-brand"
-              >
-                {t("clearThese")}
-              </button>
-              <button
-                type="submit"
-                className="ml-auto inline-flex items-center justify-center rounded-xl bg-brand px-6 py-2.5 text-sm font-bold text-white transition hover:bg-brand-hover"
-              >
-                {t("apply")}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-    </>
+    <form
+      id={FORM_ID}
+      onSubmit={submit}
+      onReset={(e) => {
+        e.preventDefault();
+        setDraft({ authorId: "", dateFrom: "", dateTo: "", minViews: "", maxViews: "" });
+      }}
+      className={FIELD_GRID_CLASS}
+    >
+      <FormSelect
+        name=""
+        label={t("author")}
+        className={FIELD_FULL_CLASS}
+        value={draft.authorId}
+        onChange={(authorId) => patch({ authorId })}
+        options={[{ value: "", label: t("anyAuthor") }, ...authors.map((a) => ({ value: a.id, label: a.name }))]}
+      />
+      <Field label={t("from")}>{(p) => <input {...p} type="date" value={draft.dateFrom} onChange={(e) => patch({ dateFrom: e.target.value })} />}</Field>
+      <Field label={t("to")}>{(p) => <input {...p} type="date" value={draft.dateTo} onChange={(e) => patch({ dateTo: e.target.value })} />}</Field>
+      <Field label={t("minViews")}>
+        {(p) => <input {...p} type="number" min={0} value={draft.minViews} placeholder="0" onChange={(e) => patch({ minViews: e.target.value })} />}
+      </Field>
+      <Field label={t("maxViews")}>
+        {(p) => <input {...p} type="number" min={0} value={draft.maxViews} placeholder={t("any")} onChange={(e) => patch({ maxViews: e.target.value })} />}
+      </Field>
+    </form>
   );
 }

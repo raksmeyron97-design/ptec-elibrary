@@ -1,10 +1,9 @@
-
 import { getTranslations } from "next-intl/server";
 
 import { getAdminIdentity } from "@/lib/auth/admin-identity";
 import { hasPermission } from "@/lib/permissions";
-import { PageHeader } from "@/components/admin/kit";
-import AnnouncementComposer, { EMPTY_INPUT } from "@/components/admin/announcements/composer/AnnouncementComposer";
+import AnnouncementComposer from "@/components/admin/announcements/composer/AnnouncementComposer";
+import { EMPTY_INPUT } from "@/components/admin/announcements/composer/composer-stage";
 import { getAnnouncementTemplate } from "@/lib/admin/announcements/templates";
 import type { AnnouncementInput } from "@/lib/admin/announcements/validation";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
@@ -36,10 +35,5 @@ export default async function NewAnnouncementPage({ searchParams }: { searchPara
     }
   }
 
-  return (
-    <div>
-      <PageHeader title={t("createTitle")} description={t("createDescription")} />
-      <AnnouncementComposer mode="create" initial={initial} canPush={canPush} />
-    </div>
-  );
+  return <AnnouncementComposer mode="create" initial={initial} canPush={canPush} description={t("createDescription")} />;
 }

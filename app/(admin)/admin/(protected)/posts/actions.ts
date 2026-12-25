@@ -32,6 +32,15 @@ export async function checkSlugAvailableAction(slug: string, ignoreId?: string):
   return checkSlugAvailable(slug, ignoreId);
 }
 
+export type PostPreview = { content: string; tags: string[] };
+
+/** What the list does not carry, read when a post is previewed there. */
+export async function getPostPreview(postId: string): Promise<PostPreview | null> {
+  const { supabase } = await requirePermission("posts", "read");
+  const { data } = await supabase.from("posts").select("content, tags").eq("id", postId).maybeSingle();
+  return data ? { content: data.content ?? "", tags: data.tags ?? [] } : null;
+}
+
 function requiredText(formData: FormData, key: string) {
   const value = formData.get(key);
   if (typeof value !== "string" || !value.trim()) throw new Error(`${key} is required`);

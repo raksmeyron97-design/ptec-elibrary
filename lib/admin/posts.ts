@@ -74,7 +74,7 @@ export async function getPosts(
     .from("posts")
     .select(
       `
-      id, title, slug, excerpt, category, status, views, created_at, updated_at, scheduled_at,
+      id, title, slug, excerpt, category, status, views, created_at, updated_at, scheduled_at, cover_url, cover_urls,
       author_id, author:profiles!author_id ( full_name, email )
     `,
       { count: "exact" },
@@ -167,6 +167,7 @@ export async function getPosts(
       createdAt: row.created_at ?? null,
       updatedAt: row.updated_at ?? null,
       scheduledAt: row.scheduled_at ?? null,
+      coverUrl: row.cover_url ?? row.cover_urls?.[0] ?? null,
     };
   });
 
@@ -176,12 +177,15 @@ export async function getPosts(
 export async function getPostsSummary(): Promise<PostsSummary> {
   const supabase = createServiceClient();
 
-  const [total, live, drafts, scheduled, archived] = await Promise.all([
+  const [total, live, drafts, scheduled, archived, next, top] = await Promise.all([
     supabase.from("posts").select("id", { count: "exact", head: true }),
     supabase.from("posts").select("id", { count: "exact", head: true }).eq("status", "published"),
     supabase.from("posts").select("id", { count: "exact", head: true }).eq("status", "draft"),
     supabase.from("posts").select("id", { count: "exact", head: true }).eq("status", "scheduled"),
     supabase.from("posts").select("id", { count: "exact", head: true }).eq("status", "archived"),
+    supabase.from("posts").select("scheduled_at").eq("status", "scheduled").not("scheduled_at", "is", null)
+      .order("scheduled_at", { ascending: true }).limit(1),
+    supabase.from("posts").select("views").order("views", { ascending: false }).limit(1),
   ]);
 
   let totalViews = 0;
@@ -202,6 +206,8 @@ export async function getPostsSummary(): Promise<PostsSummary> {
     scheduled: scheduled.count ?? 0,
     archived: archived.count ?? 0,
     totalViews,
+    nextScheduledAt: (next.data?.[0]?.scheduled_at as string | undefined) ?? null,
+    topViews: (top.data?.[0]?.views as number | null | undefined) ?? 0,
   };
 }
 
