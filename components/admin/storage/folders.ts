@@ -1,4 +1,4 @@
-import type { StorageCategorySummary, StorageFile } from "@/lib/types/storage";
+import type { StorageCategorySummary, StorageFile, StorageFolderEntry } from "@/lib/types/storage";
 import type { SortBy, SortOrder } from "./StorageToolbar";
 
 export type Space = { files: number; bytes: number };
@@ -19,6 +19,12 @@ export function spaceByShelf(categories: StorageCategorySummary[]): (Space & { f
     shelves.set(shelf, { files: sum.files + c.files, bytes: sum.bytes + c.bytes });
   }
   return [...shelves].map(([folder, sum]) => ({ folder, ...sum })).sort((a, b) => b.bytes - a.bytes);
+}
+
+/** The folders at the top, by name, as the summary knows them. */
+export function topFolders(categories: StorageCategorySummary[]): StorageFolderEntry[] {
+  const names = new Set(categories.map((c) => c.folder.split("/").filter(Boolean)[0]).filter(Boolean));
+  return [...names].sort().map((name) => ({ type: "folder", name, path: name }));
 }
 
 /** Everything under a folder, itself included. */
