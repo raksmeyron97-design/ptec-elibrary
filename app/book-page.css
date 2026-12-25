@@ -58,7 +58,7 @@
 /* ── Title, facts, actions ── */
 .bkp-title { overflow-wrap: anywhere; }
 .bkp-subject { color: var(--ptec-brand); font-weight: 600; }
-.bkp-title h1 { max-width: 28ch; margin-block: 6px 8px; color: var(--ptec-text-heading); font-family: var(--font-khmer-serif); font-size: 32px; font-weight: 700; line-height: 1.55; }
+.bkp-title h1 { margin-block: 6px 8px; color: var(--ptec-text-heading); font-family: var(--font-khmer-serif); font-size: 32px; font-weight: 700; line-height: 1.55; }
 .bkp-rank { display: flex; align-items: flex-start; gap: 9px; margin-top: 6px; color: var(--ptec-text-heading); }
 .bkp-rank svg { width: 18px; height: 1.65em; color: var(--ptec-accent-text); }
 
