@@ -11,6 +11,10 @@ import "@/app/admin-work.css";
 import "@/app/admin-inbox.css";
 import "@/app/admin-requests.css";
 import "@/app/admin-review.css";
+import "@/app/content-metrics.css";
+import "@/app/metrics-page.css";
+import "@/app/metrics-chart.css";
+import "@/app/metrics-map.css";
 
 // The admin panel is a private surface: never indexable, in any environment
 // (the /admin/login page is publicly reachable and would otherwise inherit

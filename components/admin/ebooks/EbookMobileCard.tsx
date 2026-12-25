@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { Eye, Download, Pencil } from "lucide-react";
+import { ChartLine, Eye, Download, Pencil } from "lucide-react";
 import { Badge } from "@/components/admin/kit";
 import EbookActionsMenu from "@/components/admin/ebooks/EbookActionsMenu";
 import EbookQualityBadge from "@/components/admin/ebooks/EbookQualityBadge";
@@ -119,6 +119,13 @@ export default function EbookMobileCard({
                   </span>
 
                   <div className="ml-auto flex items-center gap-0.5">
+                    <Link
+                      href={`/admin/books/${book.id}/analytics`}
+                      aria-label={t("analyticsFor", { title: book.title })}
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-text-muted transition-colors duration-150 hover:bg-paper hover:text-brand"
+                    >
+                      <ChartLine className="h-4 w-4" aria-hidden="true" />
+                    </Link>
                     {canWrite && (
                     <Link
                       href={`/admin/edit/${book.id}`}

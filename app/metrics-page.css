@@ -1,0 +1,104 @@
+/* ══ Metrics page: the sections (.cmp-*) and the admin page's head (.cma-*) ═
+   .cmp-* is drawn on public pages later too, so it uses only the --cm-* tokens
+   of app/content-metrics.css. */
+
+.cmp { color: var(--cm-ink); font-size: 16px; line-height: 1.5; }
+.cmp:lang(km) { line-height: 1.65; }
+.cmp-section { padding-block: 34px 36px; border-bottom: 1px solid var(--cm-line-2); }
+.cmp-section:last-child { border-bottom: 0; }
+.cmp h2 { font-size: 22px; font-weight: 700; line-height: 1.4; }
+.cmp h3 { font-size: 17px; font-weight: 700; line-height: 1.4; }
+.cmp:lang(km) :is(h2, h3) { line-height: 1.75; }
+.cmp-note { margin-top: 3px; max-width: 75ch; color: var(--cm-ink-2); }
+.cmp-section > h2 + .cmm { margin-top: 14px; }
+.cmp-quiet { margin-top: 14px; max-width: 65ch; color: var(--cm-ink-2); }
+.cmp-small { color: var(--cm-ink-3); font-size: 15px; }
+
+/* Columns share one hairline between them. */
+.cmp-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; }
+.cmp-cols--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cmp-cols > * { min-width: 0; }
+.cmp-cols > :not(:first-child) { padding-inline-start: 36px; border-inline-start: 1px solid var(--cm-line); }
+.cmp-cols > :not(:last-child) { padding-inline-end: 36px; }
+
+.cmp-bars { margin-top: 14px; }
+.cmp-bars > li { padding-block: 10px 12px; }
+.cmp-bar-text { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.cmp-bar-text > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+.cmp-bar-text small { margin-inline-start: 6px; color: var(--cm-ink-3); font-size: 15px; }
+.cmp-bar { display: block; height: 6px; margin-top: 7px; overflow: hidden; border-radius: 3px; background: var(--cm-line); }
+.cmp-bars--thin .cmp-bar { height: 4px; }
+.cmp-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--cm-navy); }
+.cmp-missing { margin-top: 8px; }
+
+.cmp-books { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 26px; margin-top: 22px; }
+.cmp-books a { display: block; border-radius: 2px; }
+.cmp-books a:focus-visible { outline-offset: 6px; }
+.cmp-cover { display: block; width: 100%; max-width: 132px; aspect-ratio: 5 / 7; overflow: hidden; border-radius: 2px; box-shadow: 0 1px 3px color-mix(in srgb, var(--cm-ink) 30%, transparent); }
+.cmp-books strong { display: -webkit-box; margin-top: 12px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.cmp-books strong:lang(km), .cmp:lang(km) .cmp-books strong { line-height: 1.75; }
+.cmp-books a:hover strong { color: var(--cm-navy); text-decoration: underline; text-underline-offset: 3px; }
+
+.cmp-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 36px; margin-top: 16px; color: var(--cm-ink-2); }
+.cmp-how dt { color: var(--cm-ink); font-weight: 700; }
+
+/* ── The admin page's head ──────────────────────────────────────────────── */
+.adm-main:has(> .cma, > * .cma) { background: #fff; }
+.cma > .adm-head { margin-bottom: 0; }
+.cma-all { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding-inline: 14px; border-radius: 8px; color: #fff; }
+.cma-all > svg { width: 17px; height: 17px; }
+.cma-all:hover { background: rgba(255, 255, 255, .1); }
+.adm-head-actions .cma-export { border-color: transparent; }
+
+.cma-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: calc(-1 * var(--adm-pad-x)); padding-inline: var(--adm-pad-x); border-bottom: 1px solid var(--adm-line); }
+.cma-figures > div { display: flex; flex-direction: column; padding: 14px 24px 18px 0; }
+.cma-figures > :not(:first-child) { padding-left: 24px; border-left: 1px solid var(--adm-line); }
+.cma-number { order: -1; color: var(--adm-navy); font-size: 29px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.cma-note { color: var(--adm-ink-3); font-size: 15px; }
+
+.cma-book { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(240px, 320px); gap: 0 24px; align-items: center; padding-block: 26px; border-bottom: 1px solid #D6DAE0; }
+.cma-cover { display: block; width: 84px; height: 118px; overflow: hidden; border-radius: 2px; box-shadow: 0 1px 3px rgba(11, 21, 48, .3); }
+.cma-about { color: var(--adm-ink-2); overflow-wrap: anywhere; }
+.cma-about h2 { color: var(--adm-ink); font-size: 24px; font-weight: 700; line-height: 1.4; }
+.cma-about h2:lang(km), .cma:lang(km) .cma-about h2 { font-size: 22px; line-height: 1.7; }
+.cma-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 8px; }
+.cma-pick > label { display: block; margin-bottom: 6px; font-weight: 700; }
+.cma-pick button[aria-haspopup] { font-size: 16px; }
+
+.cma-wait-number { display: block; width: 80px; height: 30px; margin-block: 4px 8px; }
+.cma-wait-line { display: block; width: min(220px, 80%); height: 16px; margin-block: 6px; }
+.cma-wait-tabs { height: 50px; margin-inline: calc(-1 * var(--adm-pad-x)); border-bottom: 1px solid var(--adm-line); }
+.cma-wait-graph { display: block; height: 300px; margin-top: 34px; }
+
+@media (max-width: 1100px) {
+  .cmp-cols > :not(:first-child) { padding-inline-start: 22px; }
+  .cmp-cols > :not(:last-child) { padding-inline-end: 22px; }
+  .cmp-books { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+}
+@media (max-width: 767px) {
+  .cmp-section { padding-block: 26px 28px; }
+  .cmp h2 { font-size: 20px; }
+  .cmp-cols, .cmp-cols--three { grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
+  .cmp-cols > :not(:last-child) { padding-inline-end: 0; }
+  .cmp-cols > :not(:first-child) { margin-top: 26px; padding: 26px 0 0; border-inline-start: 0; border-top: 1px solid var(--cm-line); }
+  .cmp-how { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  /* Covers slide sideways, one hand's reach each. */
+  .cmp-books { display: flex; gap: 16px; margin-inline: -16px; padding: 4px 16px 8px; overflow-x: auto; scrollbar-width: none; }
+  .cmp-books > li { flex: 0 0 120px; }
+
+  .cma .adm-head-actions { width: 100%; }
+  .cma-export { flex: 1; }
+  .cma-all { min-height: 44px; }
+  .cma-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cma-figures > div, .cma-figures > :not(:first-child) { padding: 12px 12px 14px 0; border-left: 0; }
+  .cma-figures > :nth-child(-n + 2) { border-bottom: 1px solid var(--adm-line); }
+  .cma-book { grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: start; padding-block: 20px; }
+  .cma-cover { width: 72px; height: 101px; }
+  .cma-about h2, .cma:lang(km) .cma-about h2 { font-size: 20px; }
+  .cma-pick { grid-column: 1 / -1; margin-top: 16px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cmp-cover { transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+  .cmp-books a:hover .cmp-cover { transform: translateY(-4px); }
+}

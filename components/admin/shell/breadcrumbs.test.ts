@@ -35,6 +35,7 @@ describe("buildCrumbs", () => {
   it("links the section below it, and names a new or edited record's form", () => {
     expect(trail("/admin/books/upload")).toBe("Books > [Manage E-books] > crumbNew");
     expect(trail(`/admin/books/edit/${UUID}`)).toBe("Books > [Manage E-books] > crumbEdit");
+    expect(trail(`/admin/books/${UUID}/analytics`)).toBe("Books > [Manage E-books] > crumbAnalytics");
     expect(trail(`/admin/books/${UUID}`)).toBe("Books > [Manage E-books]");
   });
 

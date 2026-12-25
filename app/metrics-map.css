@@ -1,0 +1,136 @@
+/* ══ The country map ═════════════════════════════════════════════════════
+   components/metrics/CountryMap.tsx. Only the --cm-* tokens, see
+   content-metrics.css. */
+.cmm {
+  /* One hue in five steps. Land without views is grey, never the first step. */
+  --cmm-0: color-mix(in srgb, var(--cm-line) 88%, white);
+  --cmm-1: color-mix(in oklab, var(--cm-navy) 22%, var(--cm-wash));
+  --cmm-2: color-mix(in oklab, var(--cm-navy) 42%, var(--cm-wash));
+  --cmm-3: color-mix(in oklab, var(--cm-navy) 62%, var(--cm-wash));
+  --cmm-4: color-mix(in oklab, var(--cm-navy) 81%, var(--cm-wash));
+  --cmm-5: var(--cm-navy);
+  color: var(--cm-ink);
+}
+.cmm p { margin: 0; }
+.cmm-few { padding: 6px 0 2px; color: var(--cm-ink-2); line-height: 1.7; }
+.cmm-note { padding-top: 18px; font-size: 14px; line-height: 1.7; color: var(--cm-ink-3); }
+.cmm-few + .cmm-note { padding-top: 4px; }
+
+.cmm-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+.cmm-columns > div { min-width: 0; }
+.cmm-columns > :first-child { padding-inline-end: 36px; }
+.cmm-columns > :last-child { padding-inline-start: 36px; border-inline-start: 1px solid var(--cm-line); }
+.cmm h3 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.6; }
+
+/* ── Above the map ── */
+.cmm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.cmm-live { min-height: 54px; line-height: 1.6; }
+.cmm-live strong { display: block; font-size: 18px; font-weight: 700; }
+.cmm-live span { color: var(--cm-ink-2); font-variant-numeric: tabular-nums; }
+.cmm-seg { flex: none; display: flex; padding: 3px; border-radius: 9px; background: var(--cm-wash); }
+.cmm-seg button {
+  min-height: 36px; padding: 0 14px; border-radius: 7px; font-size: 14px; white-space: nowrap;
+  color: var(--cm-ink-2); cursor: pointer; transition: background-color .2s, color .2s;
+}
+.cmm-seg button:hover { color: var(--cm-ink); }
+.cmm-seg button[aria-pressed="true"] {
+  background: white; color: var(--cm-ink); font-weight: 700;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--cm-ink) 20%, transparent);
+}
+
+/* ── The map ── */
+.cmm-map {
+  position: relative; overflow: hidden; margin-top: 14px; aspect-ratio: 1000 / 437; border-radius: 4px;
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  /* One finger scrolls the page, two reach the map. */
+  touch-action: pan-y;
+}
+.cmm-map[data-zoomed] { cursor: grab; touch-action: none; }
+.cmm-map[data-dragging] { cursor: grabbing; }
+.cmm-map svg { display: block; width: 100%; height: 100%; }
+.cmm-map path { vector-effect: non-scaling-stroke; stroke: white; stroke-width: .7; stroke-linejoin: round; }
+.cmm [data-shade="0"] { --shade: var(--cmm-0); }
+.cmm [data-shade="1"] { --shade: var(--cmm-1); }
+.cmm [data-shade="2"] { --shade: var(--cmm-2); }
+.cmm [data-shade="3"] { --shade: var(--cmm-3); }
+.cmm [data-shade="4"] { --shade: var(--cmm-4); }
+.cmm [data-shade="5"] { --shade: var(--cmm-5); }
+.cmm-map path[data-shade] { fill: var(--shade); }
+.cmm-map .cmm-dot path { fill: none; stroke: var(--shade); stroke-width: 7; stroke-linecap: round; }
+.cmm-map .cmm-dot .cmm-dot-edge { stroke: white; stroke-width: 9.5; }
+.cmm-dot[data-shade="0"] { visibility: hidden; }
+.cmm-map[data-close] .cmm-dot[data-shade="0"] { visibility: visible; --shade: var(--cm-line-2); }
+.cmm-map .cmm-active { fill: none; stroke: var(--cm-ink); stroke-width: 1.8; pointer-events: none; }
+.cmm-map .cmm-active-dot {
+  fill: none; stroke: var(--cm-ink); stroke-width: 13; stroke-linecap: round; opacity: .55; pointer-events: none;
+}
+.cmm-labels { pointer-events: none; }
+.cmm-labels text {
+  font-size: 13px; font-weight: 600; fill: var(--cm-ink); stroke: white; stroke-width: 3.5px;
+  stroke-linejoin: round; paint-order: stroke; opacity: 0;
+}
+.cmm-labels text[data-on] { opacity: 1; }
+.cmm-card {
+  position: absolute; inset-block-start: 0; left: 0; display: grid; width: max-content; max-width: 240px;
+  padding: 8px 12px; border: 1px solid var(--cm-line-2); border-radius: 6px; background: white;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--cm-ink) 12%, transparent);
+  font-size: 14px; line-height: 1.6; color: var(--cm-ink-2); font-variant-numeric: tabular-nums;
+  opacity: 0; pointer-events: none;
+}
+.cmm-card[data-on] { opacity: 1; }
+.cmm-card strong { font-weight: 700; color: var(--cm-ink); }
+.cmm-map[data-dragging] .cmm-card { opacity: 0; }
+
+.cmm-wait .cmm-map {
+  display: grid; place-items: center; padding: 16px; text-align: center; line-height: 1.7;
+  background: color-mix(in srgb, var(--cm-wash) 35%, transparent); color: var(--cm-ink-2);
+}
+
+/* ── Under the map ── */
+.cmm-under { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; margin-top: 10px; }
+.cmm-legend { display: flex; align-items: center; gap: 2px; font-size: 14px; color: var(--cm-ink-3); font-variant-numeric: tabular-nums; }
+.cmm-legend i { width: 26px; height: 8px; background: var(--shade); }
+.cmm-legend span:first-child { margin-inline-end: 6px; }
+.cmm-legend span:last-child:not(:first-child) { margin-inline-start: 6px; }
+.cmm-zoom { display: flex; gap: 2px; }
+.cmm-zoom button {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px; color: var(--cm-ink-2); cursor: pointer;
+}
+.cmm-zoom button:hover { background: var(--cm-wash); color: var(--cm-navy); }
+.cmm-zoom button[aria-disabled="true"] { background: none; color: var(--cm-ink-2); opacity: .4; cursor: default; }
+.cmm-zoom svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── The list ── */
+.cmm-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.cmm-list button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 3.2em; align-items: baseline; row-gap: 7px;
+  width: 100%; padding: 10px 0 12px; line-height: 1.6; text-align: start; cursor: pointer;
+}
+.cmm-list button:hover .cmm-name { color: var(--cm-navy); text-decoration: underline; text-underline-offset: 3px; }
+.cmm-list button[data-on] .cmm-name { font-weight: 700; }
+.cmm-list b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cmm-list small { font-size: 14px; text-align: end; color: var(--cm-ink-3); font-variant-numeric: tabular-nums; }
+.cmm-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; overflow: hidden; background: var(--cm-line); }
+.cmm-bar i { display: block; height: 100%; background: var(--cm-navy); transform-origin: left; }
+.cmm .cmm-others { margin-top: 10px; font-size: 14px; line-height: 1.7; color: var(--cm-ink-3); }
+
+.cmm button:focus-visible, .cmm-map:focus-visible { outline: 2px solid var(--cm-navy); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cmm-labels text { transition: opacity .25s; }
+  .cmm-card { transition: opacity .12s; }
+}
+
+@media (max-width: 1100px) {
+  .cmm-columns { grid-template-columns: minmax(0, 1fr); row-gap: 28px; }
+  .cmm-columns > :first-child { padding-inline-end: 0; }
+  .cmm-columns > :last-child { padding-inline-start: 0; border: 0; }
+}
+@media (max-width: 640px) {
+  .cmm-head { flex-direction: column-reverse; align-items: stretch; }
+  .cmm-seg button { flex: 1; min-height: 44px; }
+  .cmm-map { aspect-ratio: 1000 / 540; margin-top: 8px; }
+  .cmm-legend i { width: 18px; }
+  .cmm-zoom button { width: 44px; height: 44px; }
+  .cmm-labels text { font-size: 12px; }
+}

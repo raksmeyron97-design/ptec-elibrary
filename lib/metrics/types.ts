@@ -1,0 +1,67 @@
+/**
+ * What a metrics page shows about one record. Admin pages and, later, public
+ * pages draw from this same shape. Client-safe: types and constants only.
+ * How the numbers are counted: docs/CONTENT-METRICS.md.
+ */
+
+export type MetricContentType = "book" | "research_report" | "publication";
+
+/** One Phnom Penh day. Days with nothing on them are left out. */
+export type MetricDay = {
+  /** YYYY-MM-DD */
+  date: string;
+  /** People, once a day each. The pages call these "views". */
+  views: number;
+  opens: number;
+  downloads: number;
+};
+
+export type MetricTotals = { views: number; opens: number; downloads: number };
+
+/** One part of a whole. `key` is a stored value ("search", "KH", "phone", "km"). */
+export type MetricPart = { key: string; count: number };
+
+/** `recorded` is the sum of the parts. The rest of the views carry nothing. */
+export type MetricSplit = { parts: MetricPart[]; recorded: number };
+
+export type MetricCountry = MetricPart & {
+  /** In the language of the page. Browsers have no Khmer country names. */
+  name: string;
+};
+
+export type MetricReading = {
+  /** Signed-in readers with a saved position. */
+  readers: number;
+  /** Share of those readers, 0 to 100, who got at least this far. */
+  reach: { percent: number; share: number }[];
+  finished: number;
+};
+
+export type RelatedRecord = {
+  id: string;
+  title: string;
+  author: string | null;
+  coverUrl: string | null;
+  readers: number;
+};
+
+export type ContentMetrics = {
+  /** The first day that can be drawn: the day the record was added. */
+  since: string;
+  /** Today in Phnom Penh. */
+  today: string;
+  days: MetricDay[];
+  totals: MetricTotals;
+  entry: MetricSplit;
+  device: MetricSplit;
+  locale: MetricSplit;
+  countries: { parts: MetricCountry[]; recorded: number; since: string | null };
+  /** Null below MIN_GROUP readers. */
+  reading: MetricReading | null;
+  /** 0 to 23, Phnom Penh time. Null without enough views. */
+  busiestHour: number | null;
+  related: RelatedRecord[];
+};
+
+/** Below this many people a split says more about persons than about a book. */
+export const MIN_GROUP = 5;

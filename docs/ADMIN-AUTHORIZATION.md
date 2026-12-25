@@ -207,6 +207,7 @@ of them on `/admin/roles`.
 | `/admin/books` | `books.manage` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `books/page.tsx` |
 | `/admin/books/upload` | `books.upload` | `books` / **write** | — | ✅ | ✅ | ✅ | `books/upload/page.tsx` |
 | `/admin/books/duplicates` | `books.duplicates` | `books` / **write** | — | ✅ | ✅ | ✅ | `books/duplicates/page.tsx` |
+| `/admin/books/[id]/analytics` | `books.analytics` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `books/[id]/analytics/page.tsx` |
 | `/admin/edit/[id]` | `books.edit` | `books` / **write** | — | ✅ | ✅ | ✅ | `edit/[id]/page.tsx` |
 | `/admin/review` | `books.review` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `review/page.tsx` |
 | `/admin/book-requests` | `books.requests` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `book-requests/page.tsx` |

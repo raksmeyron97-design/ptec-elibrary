@@ -1,7 +1,8 @@
 # Content metrics: how one record is read
 
 Migration `0193_content_metrics.sql`. The data for the metrics pages in
-`docs/admin-redesign/PLAN.md` (steps B2 to B4). No page reads it yet.
+`docs/admin-redesign/PLAN.md` (steps B2 to B4). `lib/metrics/content-metrics.ts` reads it for
+`/admin/books/[id]/analytics`.
 
 ## What a view records
 
