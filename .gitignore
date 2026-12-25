@@ -97,3 +97,6 @@ infra/ocr/data/*
 
 # Claude-written description batches: unpublished page text (scripts/seo-cowork-descriptions.ts)
 content/drafts/cowork-*.json
+
+# Database archives the box writes here (docs/BACKUP-DR.md §3): personal data
+/ptec-backups/

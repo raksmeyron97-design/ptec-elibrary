@@ -86,6 +86,7 @@ install -m 644 "$SRC/deploy/ptec-security-digest.service" "$UNIT_DIR/"
 install -m 644 "$SRC/deploy/ptec-security-digest.timer"   "$UNIT_DIR/"
 chmod +x "$SRC/deploy/security-scan.sh"
 chmod +x "$SRC/deploy/deploy.sh"
+chmod +x "$SRC/deploy/run-node.sh"
 systemctl daemon-reload
 systemctl enable --now ptec-elibrary-deploy.timer
 echo "    deploy timer enabled"
@@ -106,7 +107,6 @@ fi
 # The nightly file backup only makes sense once its paths are configured —
 # enabling it unconfigured would fail every night at 02:00.
 if grep -qE '^STORAGE_BACKUP_SOURCE=.+' "$SRC/.env" && grep -qE '^STORAGE_BACKUP_TARGET=.+' "$SRC/.env"; then
-  command -v node >/dev/null || warn "node not found on the box — the storage-backup timer needs it"
   systemctl enable --now ptec-storage-backup.timer
   echo "    storage-backup timer enabled (nightly 02:00, docs/BACKUP-DR.md §files)"
 else
@@ -120,16 +120,10 @@ fi
 # enforced (Supabase URL + service key), so it is enabled unconditionally.
 # Leaving it off is what produced "Backups: Not configured" on the admin
 # dashboard: nothing else in this deployment writes a backup_db heartbeat.
-if command -v node >/dev/null; then
-  systemctl enable --now ptec-db-backup.timer
-  echo "    db-backup timer enabled (nightly 03:10, docs/BACKUP-DR.md §3)"
-  grep -qE '^BACKUP_PASSPHRASE=.+' "$SRC/.env" \
-    || warn "BACKUP_PASSPHRASE not set — DB archives will be written UNENCRYPTED"
-else
-  warn "node not found on the box — db-backup timer installed but NOT enabled."
-  warn "Without it there is no verified restore point for the database:"
-  warn "  install node, then sudo systemctl enable --now ptec-db-backup.timer"
-fi
+systemctl enable --now ptec-db-backup.timer
+echo "    db-backup timer enabled (nightly 03:10, docs/BACKUP-DR.md §3)"
+grep -qE '^BACKUP_PASSPHRASE=.+' "$SRC/.env" \
+  || warn "BACKUP_PASSPHRASE not set — DB archives will be written UNENCRYPTED"
 
 log "Starting the stack"
 cd "$SRC"

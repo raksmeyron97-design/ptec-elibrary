@@ -19,3 +19,5 @@ coverage
 # Local dev
 *.log
 supabase/.temp
+
+ptec-backups
