@@ -4,7 +4,7 @@
 // assessCatalogRecordHealth()'s; this component only words them.
 
 import { useTranslations } from "next-intl";
-import { AlertCircle, Check, ClipboardCheck, Info } from "lucide-react";
+import { AlertCircle, Check, Info } from "lucide-react";
 import { ContextPanel } from "@/components/admin/kit/form";
 import type { RecordHealthCheck } from "@/lib/catalogs/record-health";
 
@@ -30,18 +30,17 @@ export default function RecordHealthPanel({ checks }: { checks: RecordHealthChec
   );
 
   return (
-    <ContextPanel title={t("title")} icon={ClipboardCheck} hint={t("hint")}>
-      <p className={`mb-3 text-[13px] font-medium ${gaps ? "text-warning-text" : "text-success-text"}`}>
+    <ContextPanel title={t("title")} hint={t("hint")}>
+      <p className={gaps ? "ccf-wait" : "ccf-ok"}>
         {gaps ? t("summaryAction", { count: gaps }) : t("summaryOk")}
       </p>
-      <ul className="space-y-2 text-[13px]">
+      <ul className="ccf-checks">
         {ordered.map((c) => {
           const Icon = c.ok ? Check : c.tier === "action" ? AlertCircle : Info;
-          const tone = c.ok ? "text-success-text" : c.tier === "action" ? "text-warning-text" : "text-text-muted";
           return (
-            <li key={c.id} className="flex items-start gap-2">
-              <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${tone}`} aria-hidden="true" />
-              <span className={c.ok ? "text-text-muted" : "text-text-body"}>
+            <li key={c.id} data-tone={c.ok ? "ok" : c.tier === "action" ? "wait" : "info"}>
+              <Icon aria-hidden="true" />
+              <span>
                 {/* The icon is decorative; the words carry the verdict. */}
                 {!c.ok && <span className="sr-only">{c.tier === "action" ? t("tierAction") : t("tierInfo")}: </span>}
                 {t(messageKey(c))}

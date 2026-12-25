@@ -1,0 +1,133 @@
+/* ══ Add and edit a catalog record ═══════════════════════════════════════
+   /admin/catalogs/add, /admin/catalogs/edit/[id] and the editor inside the
+   review workspace. Fields, sections and the bar come from admin-form.css. */
+
+/* ── Words that carry a state ───────────────────────────────────────────── */
+.ccf-ok { color: var(--ptec-success-text); font-weight: 700; }
+.ccf-wait { color: #7A3E0C; font-weight: 700; }
+.ccf-bad { color: var(--ptec-danger-text); font-weight: 700; }
+.ccf-quiet { color: var(--adm-ink-3); }
+.ccf-listed { margin-inline-end: 8px; }
+
+/* ── Steps, in the band ─────────────────────────────────────────────────── */
+.ccf-steps { display: flex; align-items: center; gap: 12px; }
+.ccf-steps:focus { outline: none; }
+.ccf-steps li { display: flex; align-items: center; gap: 10px; color: #DCE4F7; font-size: 16px; white-space: nowrap; }
+.ccf-steps li + li::before { content: ""; width: 40px; height: 1px; margin-inline-end: 2px; background: rgba(255, 255, 255, .4); }
+.ccf-steps li > span { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 50%; font-size: 15px; font-weight: 700; line-height: 1; }
+.ccf-steps [aria-current] { color: #fff; font-weight: 700; }
+.ccf-steps [aria-current] > span { border-color: var(--adm-gold-fill); background: var(--adm-gold-fill); color: var(--adm-ink); }
+.ccf-steps [data-done] > span { border-color: #fff; color: #fff; }
+
+/* ── Finding the book ───────────────────────────────────────────────────── */
+.ccf-find { width: 100%; max-width: 920px; margin-inline: auto; padding-top: 12px; }
+.ccf-find > .af-note { margin-bottom: 28px; }
+.ccf-find-h { color: var(--adm-ink); font-size: 28px; font-weight: 700; line-height: 1.35; }
+.ccf-find-h:lang(km) { font-size: 25px; line-height: 1.7; }
+.ccf-scan { display: flex; align-items: center; gap: 14px; height: 64px; margin-top: 18px; padding-inline: 22px 8px; border: 1px solid #B9C4DA; border-radius: 12px; background: #fff; box-shadow: 0 8px 18px -8px rgba(11, 21, 48, .25); }
+.ccf-scan:focus-within { border-color: var(--adm-navy); outline: 2px solid var(--adm-navy); outline-offset: -1px; }
+.ccf-scan[data-bad] { border-color: var(--ptec-danger); }
+.ccf-scan > svg { flex: none; width: 25px; height: 25px; color: var(--adm-navy); }
+.ccf-scan > input { flex: 1; min-width: 0; height: 100%; background: transparent; color: var(--adm-ink); font-size: 23px; font-variant-numeric: tabular-nums; }
+/* The box around it shows the focus. */
+.ccf-scan > input:focus-visible { outline: none; box-shadow: none; }
+.ccf-scan > input::placeholder { color: var(--adm-ink-3); opacity: .75; }
+.ccf-scan > button { height: 48px; padding-inline: 24px; }
+.ccf-manual { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 14px; padding-bottom: 22px; border-bottom: 1px solid var(--adm-line); color: var(--adm-ink-2); }
+.ccf-manual > button { font-weight: 700; }
+.ccf-asking { padding-top: 22px; color: var(--adm-ink-3); }
+
+.ccf-recent { padding-top: 32px; }
+.ccf-recent ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; margin-top: 14px; }
+.ccf-recent a { display: block; border-radius: 4px; }
+.ccf-recent a:hover .adm-title { color: var(--adm-navy); text-decoration: underline; text-underline-offset: 3px; }
+.ccf-recent .cat-cover { width: 100%; height: auto; aspect-ratio: 5 / 7; margin-bottom: 10px; border-radius: 3px; }
+
+/* ── What the sources said ──────────────────────────────────────────────── */
+.ccf-sources { display: grid; gap: 4px 28px; font-size: 16px; line-height: 1.55; }
+.ccf-sources li > span:first-child { color: var(--adm-ink); }
+.ccf-sources li > span:last-child { color: var(--adm-ink-3); }
+.ccf-sources [data-tone="done"] > span:last-child { color: var(--ptec-success-text); }
+.ccf-sources [data-tone="running"] > span:last-child { color: var(--adm-navy); }
+.ccf-sources [data-tone="warn"] > span:last-child { color: #7A3E0C; }
+.ccf-sources [data-tone="error"] > span:last-child { color: var(--ptec-danger-text); }
+.ccf-sources--wide { padding-block: 18px; border-bottom: 1px solid var(--adm-line); }
+.ccf-sources--wide li { display: flex; justify-content: space-between; gap: 16px; }
+.ccf-sources--wide li > span:last-child { text-align: end; }
+
+.ccf-part { padding-block: 26px 8px; }
+/* A found book: cover, facts, then what to do with it. */
+.ccf-found { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 18px; }
+.ccf-found > div:not(.ccf-cover, .cat-cover, .ccf-acts) { flex: 1 1 220px; min-width: 0; }
+.ccf-found > .ccf-acts { margin-top: 0; }
+.ccf-more { margin-top: 4px; }
+.ccf-more > summary { width: fit-content; color: var(--adm-navy); cursor: pointer; }
+.ccf-more > p { max-width: 75ch; margin-top: 8px; color: var(--adm-ink-2); }
+
+/* ── Parts of the form ──────────────────────────────────────────────────── */
+.ccf-top { display: grid; justify-items: start; gap: 18px; padding-bottom: 26px; }
+.ccf-top > .af-note { max-width: 95ch; }
+.ccf-line { display: flex; align-items: flex-start; gap: 10px; }
+.ccf-line > :is(input, div) { flex: 1; min-width: 0; }
+.ccf-line > button { flex: none; height: 44px; }
+/* The button stands beside the box, below the label's line. */
+.ccf-line--field > button { margin-top: calc(15px * 1.5 + 6px); }
+.ccf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.ccf-links { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+.ccf-tool { display: grid; gap: 16px; margin-top: 6px; padding-inline-start: 16px; border-inline-start: 1px solid var(--adm-line); }
+.ccf-search { display: grid; gap: 14px; align-items: end; }
+.ccf-search > button { height: 44px; }
+.ccf-answers { display: grid; gap: 18px; min-width: 0; }
+.ccf-answers:empty { display: none; }
+.ccf-totals { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; padding-top: 16px; border-top: 1px solid var(--adm-line); }
+.ccf-totals small { display: block; color: var(--adm-ink-3); font-size: 15px; }
+
+/* ── Covers ─────────────────────────────────────────────────────────────── */
+.ccf-cover { position: relative; flex: none; width: 110px; height: 154px; overflow: hidden; border-radius: 3px; background: #EEF1F6; box-shadow: 0 6px 14px -4px rgba(11, 21, 48, .35), 0 0 0 1px rgba(11, 21, 48, .08); }
+.ccf-cover--small { width: 72px; height: 101px; }
+.ccf-cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.af-section-body > .ccf-modes { margin-top: 0; }
+.ccf-modes { display: flex; flex-wrap: wrap; gap: 2px 28px; min-width: 0; }
+.ccf-pick { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 22px; }
+.ccf-pick > div:last-child { flex: 1 1 240px; min-width: 0; }
+.ccf-pick .adm-title { overflow-wrap: anywhere; }
+
+/* ── Beside the form ────────────────────────────────────────────────────── */
+.ccf-preview { display: flex; gap: 18px; }
+.ccf-preview > div:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ccf-facts { display: grid; gap: 7px; margin-top: 18px; font-size: 16px; }
+.ccf-facts > div { display: flex; justify-content: space-between; gap: 16px; }
+.ccf-facts dt { flex: none; color: var(--adm-ink-3); }
+.ccf-facts dd { min-width: 0; text-align: end; overflow-wrap: anywhere; }
+.ccf-checks { display: grid; gap: 7px; margin-top: 10px; color: var(--adm-ink-2); font-size: 16px; line-height: 1.5; }
+.ccf-checks li { display: flex; align-items: flex-start; gap: 11px; }
+.ccf-checks svg { flex: none; width: 15px; height: 15px; margin-top: 5px; color: var(--adm-ink-3); }
+.ccf-checks [data-tone="ok"] svg { color: var(--ptec-success-text); }
+.ccf-checks [data-tone="wait"] svg { color: #7A3E0C; }
+
+@media (min-width: 640px) {
+  .ccf-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ccf-search { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+}
+@media (max-width: 767px) {
+  .ccf-steps { gap: 8px; }
+  .ccf-steps li { gap: 7px; font-size: 15px; }
+  .ccf-steps li + li::before { width: 18px; }
+  .ccf-steps li > span { width: 26px; height: 26px; }
+  .ccf-find { padding-top: 0; }
+  .ccf-find-h, .ccf-find-h:lang(km) { font-size: 23px; }
+  .ccf-scan { gap: 10px; height: 58px; padding-inline: 14px 6px; }
+  .ccf-scan > input { font-size: 18px; }
+  .ccf-scan > button { height: 44px; padding-inline: 16px; }
+  /* One row that slides, as many covers as fit. */
+  .ccf-recent ul { display: flex; gap: 16px; margin-inline: calc(-1 * var(--adm-pad-x)); padding: 4px var(--adm-pad-x) 10px; overflow-x: auto; scrollbar-width: none; }
+  .ccf-recent li { flex: none; width: 116px; }
+  .ccf-found > button, .ccf-found > .ccf-acts { width: 100%; }
+  .ccf-found > .ccf-acts > * { flex: 1; }
+  .ccf-more > summary { min-height: 44px; align-content: center; }
+}
+@media (max-width: 479px) {
+  .ccf-line { flex-wrap: wrap; }
+  .ccf-line > :is(input, div) { flex-basis: 100%; }
+  .ccf-line--field > button { margin-top: 0; }
+}

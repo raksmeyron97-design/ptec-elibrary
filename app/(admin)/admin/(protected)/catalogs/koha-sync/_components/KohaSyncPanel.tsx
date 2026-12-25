@@ -5,9 +5,11 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ConfirmDialog, StatusBadge, useToast } from "@/components/admin/kit";
+import { useLocale, useTranslations } from "next-intl";
+import { Eye, RefreshCw } from "lucide-react";
+import { ConfirmDialog, useToast } from "@/components/admin/kit";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
-import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/admin/kit/form";
 import { applyKohaSync, previewKohaSync, type KohaSyncActionResult } from "../actions";
 
 export interface PanelState {
@@ -19,91 +21,137 @@ export interface PanelState {
   counts: Record<string, number>;
 }
 
-const COUNT_LABELS: [string, string][] = [
-  ["createRecords", "records to create"],
-  ["linkRecords", "existing records to link"],
-  ["updateRecords", "records to update"],
-  ["unlistRecords", "records to unlist (deleted in Koha)"],
-  ["createCopies", "copies to create"],
-  ["linkCopies", "existing copies to link"],
-  ["updateCopies", "copies to update"],
-  ["retireCopies", "copies to withdraw (deleted in Koha)"],
-];
+const PLANNED = [
+  "createRecords", "linkRecords", "updateRecords", "unlistRecords", "createCopies", "linkCopies", "updateCopies", "retireCopies",
+] as const;
 
-export default function KohaSyncPanel({ state }: { state: PanelState }) {
+function useRun() {
+  const t = useTranslations("adminCatalog.kohaSync");
   const router = useRouter();
   const toast = useToast();
+  const [pending, startTransition] = useTransition();
+  const run = (action: () => Promise<KohaSyncActionResult>, after?: () => void) =>
+    startTransition(async () => {
+      const r = await action().catch(() => null);
+      if (!r) toast.error(t("answer.failed"));
+      else if (r.ok) toast.success(t(`answer.${r.code}`));
+      else toast.error(r.code ? t(`answer.${r.code}`) : r.error);
+      after?.();
+      router.refresh();
+    });
+  return { pending, run };
+}
+
+/** The everyday button, in the page's band. */
+export function SyncRecentButton({ state }: { state: PanelState }) {
+  const t = useTranslations("adminCatalog.kohaSync");
+  const canApply = useCan("catalog.koha-sync.apply");
+  const { pending, run } = useRun();
+  if (!canApply || !state.initialized) return null;
+  return (
+    <button
+      type="button"
+      className="adm-btn bg-brand"
+      disabled={pending || state.running || !state.configured}
+      onClick={() => run(() => applyKohaSync("incremental"))}
+    >
+      <RefreshCw aria-hidden="true" />
+      {t("syncRecent")}
+    </button>
+  );
+}
+
+/** The full sync, in the order it has to be done: preview, check, apply. */
+export default function KohaSyncPanel({ state }: { state: PanelState }) {
+  const t = useTranslations("adminCatalog.kohaSync");
+  const nf = numberFormat(useLocale());
+  const router = useRouter();
   const canPreview = useCan("catalog.koha-sync.preview");
   const canApply = useCan("catalog.koha-sync.apply");
-  const [pending, startTransition] = useTransition();
+  const { pending, run } = useRun();
   const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
     if (!state.running) return;
-    const t = setInterval(() => router.refresh(), 5000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(timer);
   }, [state.running, router]);
 
-  function run(action: () => Promise<KohaSyncActionResult>) {
-    startTransition(async () => {
-      const r = await action();
-      if (r.ok) toast.success(r.message);
-      else toast.error(r.error);
-      setConfirm(false);
-      router.refresh();
-    });
-  }
+  const running = state.running && (
+    <p role="status" className="cat-running">
+      <RefreshCw aria-hidden="true" />
+      {t("running")}
+    </p>
+  );
+  if (!canPreview && !canApply) return running || null;
 
-  if (!canPreview && !canApply) return null;
   const busy = pending || state.running || !state.configured;
-  const planned = COUNT_LABELS.filter(([k]) => (state.counts[k] ?? 0) > 0);
+  const planned = PLANNED.filter((k) => (state.counts[k] ?? 0) > 0);
+  const kind = state.initialized ? "full" : "first";
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {state.running && <StatusBadge tone="info">A sync is running…</StatusBadge>}
-      {canPreview && (
-        <button type="button" className={BTN_SECONDARY} disabled={busy} onClick={() => run(previewKohaSync)}>
-          Preview full sync
-        </button>
-      )}
-      {canApply && state.initialized && (
-        <button type="button" className={BTN_SECONDARY} disabled={busy} onClick={() => run(() => applyKohaSync("incremental"))}>
-          Sync recent changes now
-        </button>
-      )}
-      {canApply && (
-        <button
-          type="button"
-          className={BTN_PRIMARY}
-          disabled={busy || !state.previewReady}
-          title={state.previewReady ? undefined : "Run a full preview first; applying uses what it found."}
-          onClick={() => setConfirm(true)}
-        >
-          {state.initialized ? "Apply full sync" : "Build the Physical Library from Koha"}
-        </button>
-      )}
+    <section className="cat-part" aria-labelledby="koha-full-heading">
+      <h2 id="koha-full-heading">{t(`${kind}.title`)}</h2>
+      <p className="adm-meta">{t(`${kind}.note`)}</p>
+      {running}
+      <ol className="cat-steps">
+        <li aria-current={state.previewReady ? undefined : "step"}>
+          <h3>{t("step.preview")}</h3>
+          <p>{t("step.previewNote")}</p>
+          {canPreview && (
+            <button type="button" className="adm-btn" disabled={busy} onClick={() => run(previewKohaSync)}>
+              <Eye aria-hidden="true" />
+              {t("preview")}
+            </button>
+          )}
+        </li>
+        <li aria-current={state.previewReady ? "step" : undefined}>
+          <h3>{t("step.check")}</h3>
+          <p>{state.previewReady ? t("step.checkReady") : t("step.checkNote")}</p>
+          {state.previewReady && (
+            <a href="#koha-numbers" className="adm-link">
+              {t("seeNumbers")}
+            </a>
+          )}
+        </li>
+        <li aria-current={state.previewReady ? "step" : undefined}>
+          <h3>{t("step.apply")}</h3>
+          <p>{t("step.applyNote")}</p>
+          {canApply && (
+            <button type="button" className="adm-btn adm-btn--main" disabled={busy || !state.previewReady} onClick={() => setConfirm(true)}>
+              {t(`${kind}.button`)}
+            </button>
+          )}
+        </li>
+      </ol>
 
       <ConfirmDialog
         open={confirm}
         tone="brand"
-        title={state.initialized ? "Apply the full sync?" : "Build the Physical Library from Koha?"}
+        title={t(`${kind}.ask`)}
         description={
-          <div className="space-y-2">
-            <p>The e-Library&rsquo;s catalogue will follow Koha. From the preview:</p>
-            <ul className="list-disc pl-5">
-              {planned.length ? planned.map(([k, label]) => (
-                <li key={k}><span className="font-semibold tabular-nums">{(state.counts[k] ?? 0).toLocaleString()}</span> {label}</li>
-              )) : <li>nothing to change</li>}
+          <>
+            <p>{t("ask.from")}</p>
+            <ul className="cat-planned">
+              {planned.length ? (
+                planned.map((k) => (
+                  <li key={k}>
+                    <b>{nf.format(state.counts[k] ?? 0)}</b> {t(`planned.${k}`)}
+                  </li>
+                ))
+              ) : (
+                <li>{t("planned.nothing")}</li>
+              )}
             </ul>
-            <p>Nothing is deleted: a copy Koha no longer has is marked withdrawn, a record is unlisted. Nothing is written to Koha.</p>
-          </div>
+            <p>{t("nothingDeleted")}</p>
+          </>
         }
-        confirmLabel={state.initialized ? "Apply" : "Build it"}
-        busyLabel="Starting…"
+        confirmLabel={t(`${kind}.confirm`)}
+        busyLabel={t("starting")}
         busy={pending}
         onCancel={() => setConfirm(false)}
-        onConfirm={() => run(() => applyKohaSync("full"))}
+        onConfirm={() => run(() => applyKohaSync("full"), () => setConfirm(false))}
       />
-    </div>
+    </section>
   );
 }

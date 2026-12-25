@@ -18,12 +18,11 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, CheckCircle2, CircleDashed, CircleSlash, DownloadCloud, Loader2, XCircle } from "lucide-react";
-import { ButtonBusy, BTN_PRIMARY, BTN_SECONDARY } from "@/components/admin/kit/form";
+import { ButtonBusy, BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY } from "@/components/admin/kit/form";
 import { useToast } from "@/components/admin/kit";
 import { checkIsbnIdentity, lookupIsbnProviders, type IsbnIdentityResponse } from "../../../isbn-actions";
 import { parseIsbnInput } from "@/lib/isbn/identity";
-import { isAllowedCoverSource } from "@/lib/isbn/cover-source";
+import CandidateCover from "../../../_components/record/CandidateCover";
 import type { CurrentRecord, EnrichField, FillValue } from "@/lib/isbn/enrich";
 import {
   chosenValues,
@@ -48,16 +47,6 @@ type View =
   | { kind: "ended" };
 
 const STEP_ORDER: StepId[] = ["catalog", "koha", "open_library", "google_books"];
-
-function StepIcon({ state }: { state: StepState }) {
-  const cls = "h-3.5 w-3.5 shrink-0";
-  if (state === "running") return <Loader2 className={`${cls} animate-spin text-info-text motion-reduce:animate-none`} aria-hidden="true" />;
-  if (state === "done") return <CheckCircle2 className={`${cls} text-success-text`} aria-hidden="true" />;
-  if (state === "warn") return <AlertTriangle className={`${cls} text-warning-text`} aria-hidden="true" />;
-  if (state === "error") return <XCircle className={`${cls} text-danger-text`} aria-hidden="true" />;
-  if (state === "skipped") return <CircleSlash className={`${cls} text-text-muted`} aria-hidden="true" />;
-  return <CircleDashed className={`${cls} text-text-muted`} aria-hidden="true" />;
-}
 
 export default function FetchByIsbn({
   bookId,
@@ -197,45 +186,41 @@ export default function FetchByIsbn({
     setView({ kind: "ended" });
   }
 
+  const dismiss = () => setView({ kind: "ended" });
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <div className="min-w-0 flex-1">{field}</div>
+    <div className="af-fields">
+      <div className="ccf-line ccf-line--field">
+        <div>{field}</div>
         <button
           type="button"
           onClick={() => void run()}
           disabled={disabled || busy || !parsed.ok}
           title={parsed.ok ? undefined : t("needIsbn")}
-          className={`${BTN_SECONDARY} sm:mt-[1.625rem]`}
+          className={BTN_SECONDARY}
         >
-          {busy ? <ButtonBusy label={t("fetching")} /> : (<><DownloadCloud className="h-4 w-4" aria-hidden="true" />{t("fetchByIsbn")}</>)}
+          {busy ? <ButtonBusy label={t("fetching")} /> : t("fetchByIsbn")}
         </button>
       </div>
 
-      <div aria-live="polite" className="space-y-3">
+      <div aria-live="polite" className="ccf-answers">
         {steps && (
-          <ol className="space-y-1 rounded-xl border border-divider bg-paper/40 px-3 py-2 text-xs" aria-label={t("stepsLabel")}>
+          <ol className="ccf-sources" aria-label={t("stepsLabel")}>
             {STEP_ORDER.map((id) => (
-              <li key={id} className="flex items-start gap-2">
-                <span className="mt-0.5"><StepIcon state={steps[id].state} /></span>
-                <span className="min-w-0">
-                  <span className="font-semibold text-text-body">{t(`step.name.${id}`)}:</span>{" "}
-                  <span className={steps[id].state === "error" ? "text-danger-text" : steps[id].state === "warn" ? "text-warning-text" : "text-text-muted"}>
-                    {steps[id].text}
-                  </span>
-                </span>
+              <li key={id} data-tone={steps[id].state}>
+                <span>{t(`step.name.${id}`)}:</span> <span>{steps[id].text}</span>
               </li>
             ))}
           </ol>
         )}
 
         {duplicates.length > 0 && (
-          <div className="rounded-xl border border-warning-line bg-warning-soft px-3 py-2 text-xs text-warning-text">
-            <p className="font-semibold">{t("duplicate")}</p>
-            <ul className="mt-1 list-disc pl-5">
+          <div className="af-note af-note--wait">
+            <p className="af-note-title">{t("duplicate")}</p>
+            <ul>
               {duplicates.map((d) => (
                 <li key={d.id}>
-                  <Link href={`/admin/catalogs/edit/${d.id}`} className="underline underline-offset-2">{d.title}</Link>
+                  <Link href={`/admin/catalogs/edit/${d.id}`} target="_blank" className="adm-link">{d.title}</Link>
                   {d.author ? ` · ${d.author}` : ""}
                 </li>
               ))}
@@ -244,123 +229,96 @@ export default function FetchByIsbn({
         )}
 
         {view.kind === "mismatch" && (
-          <div role="alert" className="rounded-xl border border-warning-line bg-warning-soft p-3 text-xs leading-relaxed text-warning-text">
-            <p className="font-semibold">{t("mismatchTitle")}</p>
-            <p className="mt-1 flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t("titleMismatch", { found: view.foundTitle, source: providerName(view.provider) })}</span>
-            </p>
-            <p className="mt-1 text-text-body">{t("mismatchCurrent", { title: recordTitle })}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+          <div role="alert" className="af-note af-note--wait">
+            <p className="af-note-title">{t("mismatchTitle")}</p>
+            <p>{t("titleMismatch", { found: view.foundTitle, source: providerName(view.provider) })}</p>
+            <p>{t("mismatchCurrent", { title: recordTitle })}</p>
+            <div className="ccf-acts">
               {/* A deliberate override: it still goes to the preview, never straight into the form. */}
-              <button type="button" className={`${BTN_SECONDARY} px-3 text-xs`} onClick={() => {
+              <button type="button" className={BTN_SECONDARY} onClick={() => {
                 const groups = classifyLookup(view.foundTitle, view.candidates, []);
                 if (groups.kind === "ambiguous") setView({ kind: "editions", groups: groups.groups });
                 else openPreview(view.candidates, false);
               }}>
                 {t("useAnyway")}
               </button>
-              <button type="button" className={`${BTN_SECONDARY} px-3 text-xs`} onClick={() => setView({ kind: "ended" })}>
-                {t("dismiss")}
-              </button>
+              <button type="button" className={BTN_QUIET} onClick={dismiss}>{t("dismiss")}</button>
             </div>
           </div>
         )}
 
         {view.kind === "editions" && (
-          <fieldset className="rounded-xl border border-info-line bg-info-soft p-3 text-xs text-info-text">
-            <legend className="float-left w-full font-semibold">{t("editionsTitle")}</legend>
-            <p className="clear-both pt-1 text-text-body">{t("editionsBody")}</p>
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+          <section aria-labelledby="isbn-editions-heading">
+            <h3 id="isbn-editions-heading" className="adm-title">{t("editionsTitle")}</h3>
+            <p className="adm-meta">{t("editionsBody")}</p>
+            <ul className="af-rows mt-4">
               {view.groups.map((g) => {
                 const c = g.candidates[0];
                 return (
-                  <li key={g.key} className="flex gap-3 rounded-lg bg-bg-surface p-3 text-text-body">
-                    {isAllowedCoverSource(c.coverSource) ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={`/api/admin/catalogs/cover-preview?src=${encodeURIComponent(c.coverSource!)}`}
-                        alt={ti("coverAlt", { title: c.title })}
-                        className="h-20 w-14 shrink-0 rounded border border-divider object-cover"
-                      />
-                    ) : (
-                      <span aria-hidden="true" className="h-20 w-14 shrink-0 rounded border border-dashed border-divider" />
-                    )}
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="font-semibold">{c.subtitle ? `${c.title}: ${c.subtitle}` : c.title}</p>
-                      {c.authors.length > 0 && <p className="text-text-muted">{c.authors.join(", ")}</p>}
+                  <li key={g.key} className="ccf-found">
+                    <CandidateCover source={c.coverSource} title={c.title} alt={ti("coverAlt", { title: c.title })} />
+                    <div>
+                      <p className="adm-title">{c.subtitle ? `${c.title}: ${c.subtitle}` : c.title}</p>
+                      {c.authors.length > 0 && <p>{c.authors.join(", ")}</p>}
                       <p>{[g.publisher, g.year].filter(Boolean).join(" · ") || "—"}</p>
-                      <p className="text-text-muted">
+                      <p className="adm-meta">
                         {[...new Set(g.candidates.map((x) => providerName(x.provider)))].join(", ")} · {t("identityExact")}
                       </p>
-                      <button type="button" className={`${BTN_SECONDARY} mt-1 px-3 text-xs`} onClick={() => openPreview(g.candidates, false)}>
-                        {t("useEdition")}
-                      </button>
                     </div>
+                    <button type="button" className={BTN_SECONDARY} onClick={() => openPreview(g.candidates, false)}>
+                      {t("useEdition")}
+                    </button>
                   </li>
                 );
               })}
             </ul>
-            <button type="button" className={`${BTN_SECONDARY} mt-2 px-3 text-xs`} onClick={() => setView({ kind: "ended" })}>
-              {t("dismiss")}
-            </button>
-          </fieldset>
+            <button type="button" className={BTN_QUIET} onClick={dismiss}>{t("dismiss")}</button>
+          </section>
         )}
 
         {view.kind === "preview" && (
-          <section aria-labelledby="isbn-preview-heading" className="space-y-3 rounded-xl border border-divider bg-bg-surface p-3 text-xs">
-            <h3 id="isbn-preview-heading" className="text-sm font-semibold text-text-heading">{t("previewTitle")}</h3>
-            {view.partial && <p className="text-warning-text">{t("partialNote")}</p>}
+          <section aria-labelledby="isbn-preview-heading" className="ccf-tool">
+            <h3 id="isbn-preview-heading" className="adm-title">{t("previewTitle")}</h3>
+            {view.partial && <p className="ccf-wait">{t("partialNote")}</p>}
             {(["safe", "review"] as const).map((section) =>
               view.preview[section].length === 0 ? null : (
                 <fieldset key={section}>
-                  <legend className="font-bold uppercase tracking-wider text-text-muted">{t(`section.${section}`)}</legend>
-                  <ul className="mt-1.5 space-y-1.5">
-                    {view.preview[section].map((item) => (
-                      <li key={item.field}>
-                        <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-paper/50 px-3 py-2 text-text-body">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5 h-4 w-4"
-                            checked={view.chosen.has(item.field)}
-                            onChange={(e) => {
-                              const chosen = new Set(view.chosen);
-                              if (e.target.checked) chosen.add(item.field);
-                              else chosen.delete(item.field);
-                              setView({ ...view, chosen });
-                            }}
-                          />
-                          <span className="min-w-0 flex-1 space-y-0.5">
-                            <span className="block font-semibold">
-                              {fieldLabel(item.field)}
-                              <span className="font-normal text-text-muted"> · {t("found", { source: providerName(item.source) })}</span>
-                              {section === "review" && item.preselected && <span className="font-normal text-text-muted"> ({t("derived")})</span>}
-                            </span>
-                            {section === "review" && (
-                              <span className="block text-text-muted">{t("current")}: <span className="line-clamp-2">{show(item.field, item.current)}</span></span>
-                            )}
-                            <span className="block line-clamp-3">{show(item.field, item.found)}</span>
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
+                  <legend className={section === "review" ? "ccf-wait" : "ccf-ok"}>{t(`section.${section}`)}</legend>
+                  {view.preview[section].map((item) => (
+                    <label key={item.field} className="af-choice">
+                      <input
+                        type="checkbox"
+                        checked={view.chosen.has(item.field)}
+                        onChange={(e) => {
+                          const chosen = new Set(view.chosen);
+                          if (e.target.checked) chosen.add(item.field);
+                          else chosen.delete(item.field);
+                          setView({ ...view, chosen });
+                        }}
+                      />
+                      <span>
+                        <b>{fieldLabel(item.field)}</b>
+                        <span className="ccf-quiet"> · {t("found", { source: providerName(item.source) })}</span>
+                        {section === "review" && item.preselected && <span className="ccf-quiet"> ({t("derived")})</span>}
+                        {section === "review" && <small className="line-clamp-2">{t("current")}: {show(item.field, item.current)}</small>}
+                        <span className="line-clamp-3">{show(item.field, item.found)}</span>
+                      </span>
+                    </label>
+                  ))}
                 </fieldset>
               ),
             )}
             <div>
-              <p className="font-bold uppercase tracking-wider text-text-muted">{t("section.noTrusted")}</p>
-              <p className="mt-1 text-text-muted">
+              <p className="adm-title">{t("section.noTrusted")}</p>
+              <p className="adm-meta">
                 {view.preview.noTrusted.map((f) => t(`noTrustedField.${f}`)).join(", ")} — {t("noTrustedBody")}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="ccf-acts">
               <button type="button" className={BTN_PRIMARY} disabled={view.chosen.size === 0} onClick={() => apply(view)}>
                 {t("applySelected", { count: view.chosen.size })}
               </button>
-              <button type="button" className={BTN_SECONDARY} onClick={() => setView({ kind: "ended" })}>
-                {t("discard")}
-              </button>
+              <button type="button" className={BTN_QUIET} onClick={dismiss}>{t("discard")}</button>
             </div>
           </section>
         )}

@@ -37,14 +37,18 @@ describe("where a record's copies are comes from the copies", () => {
 });
 
 describe("/admin/catalogs no longer presents the book-level shelf as the shelf", () => {
-  const src = readFileSync(path.resolve(__dirname, "../../app/(admin)/admin/(protected)/catalogs/page.tsx"), "utf8");
+  const read = (file: string) =>
+    readFileSync(path.resolve(__dirname, "../../app/(admin)/admin/(protected)/catalogs", file), "utf8");
+  // The rows live in the table; the page and the title cell must not render the field either.
+  const src = read("_components/CatalogTable.tsx");
+  const all = [src, read("page.tsx"), read("_components/CatalogBookCell.tsx")].join("\n");
   it("the Location column reads the copies, and no cell renders book.shelf_location", () => {
     expect(src).toMatch(/copyLocations\(book\.catalog_copies\)/);
-    expect(src).not.toMatch(/\{book\.shelf_location/);
+    expect(all).not.toMatch(/\{book\.shelf_location/);
   });
   it("the column holding catalog_books.ddc is labelled as a call number", () => {
     expect(src).toMatch(/tl\("colCallNumber"\)/);
     // The old header array, which labelled the call number "DDC" and the book-level field "Shelf".
-    expect(src).not.toMatch(/"DDC", "Shelf"/);
+    expect(all).not.toMatch(/"DDC", "Shelf"/);
   });
 });

@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render as renderBare, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import kmMessages from "@/messages/km.json";
 import TagInput from "./TagInput";
+
+const render = (ui: React.ReactElement) =>
+  renderBare(
+    <NextIntlClientProvider locale="km" messages={kmMessages}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
 
 vi.mock("@/app/actions/tags", () => ({
   getAllTags: vi.fn().mockResolvedValue(["Algebra", "Geometry"]),

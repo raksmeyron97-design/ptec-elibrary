@@ -11,10 +11,9 @@
 // save path — and Fetch by ISBN, which fills it by name — are unchanged. The
 // link input has NO name: it is a tool, not a field, and never submits.
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Check, Link2 } from "lucide-react";
-import { Field, ButtonBusy, BTN_SECONDARY, INPUT_CLASS } from "@/components/admin/kit/form";
+import { Field, ButtonBusy, BTN_SECONDARY, INPUT_CLASS, LABEL_CLASS, TEXTAREA_CLASS } from "@/components/admin/kit/form";
 import { ConfirmDialog } from "@/components/admin/kit";
 import { fetchPublisherDescription, type PublisherDescriptionResult } from "@/app/(admin)/admin/(protected)/catalogs/publisher-actions";
 
@@ -28,7 +27,6 @@ export default function BookDescriptionField({
   disabled,
   onChanged,
   onFetchedApplied,
-  className = "",
 }: {
   defaultValue?: string | null;
   error?: string;
@@ -37,10 +35,10 @@ export default function BookDescriptionField({
   onChanged?: () => void;
   /** A fetched description was put in the field: where it came from (provenance; re-checked on the server). */
   onFetchedApplied?: (fetched: { description: string; source: "publisher" | "crossref"; host: string }) => void;
-  className?: string;
 }) {
   const t = useTranslations("adminCatalog.form");
   const tp = useTranslations("adminCatalog.publisherFetch");
+  const linkId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inFlight = useRef(false);
   const [link, setLink] = useState("");
@@ -80,70 +78,55 @@ export default function BookDescriptionField({
   }
 
   return (
-    <div className={className}>
+    <div className="af-fields">
       <Field label={t("aboutBook")} htmlFor="f-description" error={error} hint={t("aboutBookHint")}>
         {(p) => (
-          <div className="space-y-2">
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="relative min-w-0 flex-1">
-                <span className="sr-only">{tp("label")}</span>
-                <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-                <input
-                  type="url"
-                  inputMode="url"
-                  autoComplete="off"
-                  value={link}
-                  disabled={disabled || busy}
-                  onChange={(e) => setLink(e.target.value)}
-                  onKeyDown={(e) => {
-                    // Enter here means "fetch", never "save the whole form".
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void run();
-                    }
-                  }}
-                  placeholder={tp("placeholder")}
-                  className={`${INPUT_CLASS} pl-9`}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => void run()}
-                disabled={disabled || busy || !looksLikeLink(link)}
-                className={BTN_SECONDARY}
-              >
-                {busy ? <ButtonBusy label={tp("fetching")} /> : tp("fetch")}
-              </button>
-            </div>
-            <textarea
-              {...p}
-              ref={textareaRef}
-              className={`${p.className} h-auto resize-y py-3 leading-relaxed`}
-              name="description"
-              rows={7}
-              defaultValue={defaultValue ?? ""}
-              placeholder={t("aboutBookPlaceholder")}
-            />
-          </div>
+          <textarea
+            {...p}
+            ref={textareaRef}
+            className={`${TEXTAREA_CLASS} resize-y`}
+            name="description"
+            rows={7}
+            defaultValue={defaultValue ?? ""}
+            placeholder={t("aboutBookPlaceholder")}
+          />
         )}
       </Field>
 
-      <div aria-live="polite">
-        {status?.kind === "ok" && (
-          <p className="mt-2 flex items-start gap-1.5 text-xs text-success-text">
-            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {tp("fetched", { host: status.fetched.host, source: tp(`source.${status.fetched.source}`) })}
-              {status.fetched.truncated && <span className="block text-warning-text">{tp("truncated")}</span>}
-            </span>
-          </p>
-        )}
-        {status?.kind === "error" && (
-          <p role="alert" className="mt-2 flex items-start gap-1.5 text-xs text-warning-text">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{status.message}</span>
-          </p>
-        )}
+      <div>
+        <label htmlFor={linkId} className={LABEL_CLASS}>{tp("label")}</label>
+        <div className="ccf-line">
+          <input
+            id={linkId}
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            value={link}
+            disabled={disabled || busy}
+            onChange={(e) => setLink(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter here means "fetch", never "save the whole form".
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void run();
+              }
+            }}
+            placeholder={tp("placeholder")}
+            className={INPUT_CLASS}
+          />
+          <button type="button" onClick={() => void run()} disabled={disabled || busy || !looksLikeLink(link)} className={BTN_SECONDARY}>
+            {busy ? <ButtonBusy label={tp("fetching")} /> : tp("fetch")}
+          </button>
+        </div>
+        <div aria-live="polite">
+          {status?.kind === "ok" && (
+            <div className="af-note af-note--ok mt-3">
+              <p>{tp("fetched", { host: status.fetched.host, source: tp(`source.${status.fetched.source}`) })}</p>
+              {status.fetched.truncated && <p className="ccf-wait">{tp("truncated")}</p>}
+            </div>
+          )}
+          {status?.kind === "error" && <p role="alert" className="af-note af-note--wait mt-3">{status.message}</p>}
+        </div>
       </div>
 
       <ConfirmDialog
@@ -154,7 +137,7 @@ export default function BookDescriptionField({
           pending && (
             <span className="block space-y-2">
               <span className="block">{tp("replaceBody", { host: pending.host })}</span>
-              <span className="block max-h-40 overflow-y-auto whitespace-pre-line rounded-lg border border-divider bg-paper p-2 text-xs text-text-body">
+              <span className="block max-h-60 overflow-y-auto whitespace-pre-line border-s-2 border-divider ps-3 text-text-body">
                 {pending.description}
               </span>
             </span>

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, KeyboardEvent, useEffect, useLayoutEffect } from "react";
 import { Tag, ClipboardPaste, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { getAllTags } from "@/app/actions/tags";
 
 /**
@@ -15,6 +16,8 @@ import { getAllTags } from "@/app/actions/tags";
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 interface TagInputProps {
+  /** Id of the text box, so a `<label htmlFor>` can name it. */
+  id?: string;
   name: string;
   defaultTags?: string[];
   placeholder?: string;
@@ -29,9 +32,10 @@ interface TagInputProps {
 }
 
 export default function TagInput({
+  id,
   name,
   defaultTags = [],
-  placeholder = "Add a tag...",
+  placeholder,
   max = 20,
   disabled = false,
   label,
@@ -39,6 +43,7 @@ export default function TagInput({
   placement = "auto",
   onChange,
 }: TagInputProps) {
+  const t = useTranslations("adminForm.tags");
   const [tags, setTags] = useState<string[]>(defaultTags);
   const [mode, setMode] = useState<"single" | "paste">(defaultMode);
   const [inputValue, setInputValue] = useState("");
@@ -101,12 +106,12 @@ export default function TagInput({
   }, [isFocused, placement]);
 
   const filteredSuggestions = allTags.filter(
-    (t) =>
-      t.toLowerCase().includes(inputValue.toLowerCase()) &&
-      !tags.some((existing) => existing.toLowerCase() === t.toLowerCase())
+    (tag) =>
+      tag.toLowerCase().includes(inputValue.toLowerCase()) &&
+      !tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())
   ).slice(0, 50); // limit to 50 to avoid rendering huge lists
 
-  // Option 1 (ដូចមុន): Add single tag
+  // Add single tag
   const addSingleTag = (tag: string) => {
     const trimmed = tag.trim();
     if (!trimmed) return;
@@ -120,7 +125,7 @@ export default function TagInput({
     setInputValue("");
   };
 
-  // Option 2 (Paste ដូចយើងទើបតែធ្វើ): Add multiple tags from comma-separated string
+  // Add multiple tags from comma-separated string
   const addBulkTags = (input: string) => {
     const rawItems = input.split(/[,，\n\r]+/);
     const items = rawItems.map((t) => t.trim()).filter((t) => t.length > 0);
@@ -145,7 +150,7 @@ export default function TagInput({
     setTags(tags.filter((_, index) => index !== indexToRemove));
   };
 
-  // Option 1 (ដូចមុន): KeyDown handler
+  // KeyDown handler
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" || e.key === ",") {
       e.preventDefault();
@@ -156,7 +161,7 @@ export default function TagInput({
     }
   };
 
-  // Option 2 (Paste): Paste handler for comma-separated keywords
+  // Paste handler for comma-separated keywords
   const handleBulkPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const pastedText = e.clipboardData.getData("text");
     if (pastedText.includes(",") || pastedText.includes("，") || pastedText.includes("\n")) {
@@ -181,7 +186,7 @@ export default function TagInput({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
-          aria-label="Tag input mode"
+          aria-label={t("mode")}
           className="inline-flex rounded-lg border border-divider bg-paper/60 p-0.5 text-xs font-medium"
         >
           <button
@@ -199,7 +204,7 @@ export default function TagInput({
             }`}
           >
             <Tag className="h-3.5 w-3.5" />
-            <span>វាយម្តងមួយ (Manual)</span>
+            <span>{t("single")}</span>
           </button>
           <button
             type="button"
@@ -216,16 +221,16 @@ export default function TagInput({
             }`}
           >
             <ClipboardPaste className="h-3.5 w-3.5" />
-            <span>បិទភ្ជាប់ជាបណ្តុំ (Paste)</span>
+            <span>{t("paste")}</span>
           </button>
         </div>
 
         <span className="text-[11px] text-text-muted">
-          {tags.length}/{max} tags
+          {t("count", { count: tags.length, max })}
         </span>
       </div>
 
-      {/* Option 1: ដូចមុន (Single tag input with autocomplete) */}
+      {/* (Single tag input with autocomplete) */}
       {mode === "single" ? (
         <div
           className={`focus-shell flex flex-wrap gap-1.5 min-h-[44px] rounded-xl border border-divider bg-bg-surface p-2 hover:border-border-strong ${
@@ -247,6 +252,7 @@ export default function TagInput({
                   removeTag(index);
                 }}
                 disabled={disabled}
+                aria-label={t("remove", { tag })}
               >
                 ✕
               </button>
@@ -254,6 +260,7 @@ export default function TagInput({
           ))}
           <input
             ref={inputRef}
+            id={id}
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
@@ -266,13 +273,13 @@ export default function TagInput({
               addSingleTag(inputValue);
               setIsFocused(false);
             }}
-            placeholder={tags.length < max ? placeholder : ""}
+            placeholder={tags.length < max ? (placeholder ?? t("placeholder")) : ""}
             className="flex-1 min-w-[120px] border-none bg-transparent text-sm outline-none placeholder:text-text-muted disabled:cursor-not-allowed"
             disabled={disabled || tags.length >= max}
           />
         </div>
       ) : (
-        /* Option 2: Paste (Bulk comma-separated paste input) */
+        /* (Bulk comma-separated paste input) */
         <div className="space-y-2">
           {tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5 rounded-xl border border-divider bg-bg-surface p-2">
@@ -287,6 +294,7 @@ export default function TagInput({
                     className="ml-0.5 text-brand/60 hover:text-brand cursor-pointer leading-none"
                     onClick={() => removeTag(index)}
                     disabled={disabled}
+                    aria-label={t("remove", { tag })}
                   >
                     ✕
                   </button>
@@ -302,6 +310,7 @@ export default function TagInput({
           >
             <textarea
               ref={pasteTextareaRef}
+              id={id}
               rows={2}
               value={pasteValue}
               onChange={(e) => setPasteValue(e.target.value)}
@@ -312,13 +321,13 @@ export default function TagInput({
                   submitPasteTags();
                 }
               }}
-              placeholder="បិទភ្ជាប់ពាក្យគន្លឹះខណ្ឌដោយសញ្ញាក្បៀស (ឧ. Research Design, Qualitative Methods, Mixed Methods...)"
+              placeholder={t("pastePlaceholder")}
               className="w-full border-none bg-transparent text-sm outline-none placeholder:text-text-muted resize-none disabled:cursor-not-allowed"
               disabled={disabled || tags.length >= max}
             />
             <div className="flex items-center justify-between border-t border-divider/50 pt-2 mt-1">
               <span className="text-[11px] text-text-muted">
-                បំបែកតាមសញ្ញាក្បៀស (,) ឬ ចុះបន្ទាត់
+                {t("pasteHint")}
               </span>
               <button
                 type="button"
@@ -327,7 +336,7 @@ export default function TagInput({
                 className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1 text-xs font-medium text-white shadow-xs hover:bg-brand-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>បន្ថែម (Add)</span>
+                <span>{t("add")}</span>
               </button>
             </div>
           </div>

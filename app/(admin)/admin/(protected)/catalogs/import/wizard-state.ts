@@ -307,44 +307,48 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
 
 // ── Source parsing & file checks (pure helpers used by StepUpload) ───────────
 
-export type FileCheck = { ok: true } | { ok: false; error: string };
+/** `code` (and `n`) let the page say it in the reader's language. */
+export type SourceProblem =
+  | "notCsv" | "notText" | "empty" | "tooLarge" | "binary" | "notUtf8" | "unreadable" | "headerOnly" | "tooManyColumns" | "tooManyRows";
+type SourceRefusal = { ok: false; error: string; code: SourceProblem; n?: number };
+export type FileCheck = { ok: true } | SourceRefusal;
 
 export function checkCsvFile(file: File): FileCheck {
   const name = file.name.toLowerCase();
   const okExt = /\.(csv|tsv|txt)$/.test(name);
   const okMime = !file.type || /^(text\/|application\/(csv|vnd\.ms-excel)$)/.test(file.type);
   if (!okExt) {
-    return { ok: false, error: "Only .csv, .tsv or .txt files are supported. Excel files must be saved as CSV first (File → Save As → CSV UTF-8)." };
+    return { ok: false, error: "Only .csv, .tsv or .txt files are supported. Excel files must be saved as CSV first (File → Save As → CSV UTF-8).", code: "notCsv" };
   }
   if (!okMime) {
-    return { ok: false, error: `This file does not look like a text file (type "${file.type}").` };
+    return { ok: false, error: `This file does not look like a text file (type "${file.type}").`, code: "notText" };
   }
-  if (file.size === 0) return { ok: false, error: "The file is empty." };
+  if (file.size === 0) return { ok: false, error: "The file is empty.", code: "empty" };
   if (file.size > IMPORT_LIMITS.maxFileBytes) {
-    return { ok: false, error: `The file is larger than ${Math.round(IMPORT_LIMITS.maxFileBytes / (1024 * 1024))} MB. Split it into smaller files.` };
+    return { ok: false, error: `The file is larger than ${Math.round(IMPORT_LIMITS.maxFileBytes / (1024 * 1024))} MB. Split it into smaller files.`, code: "tooLarge", n: Math.round(IMPORT_LIMITS.maxFileBytes / (1024 * 1024)) };
   }
   return { ok: true };
 }
 
 export type ParseOutcome =
   | { ok: true; parsed: ParsedSource }
-  | { ok: false; error: string };
+  | SourceRefusal;
 
 /** Parse CSV text into headers + data rows with limits and friendly errors. */
 export function parseCsvSource(rawText: string): ParseOutcome {
   // Binary sniff — a NUL byte means this is not a text/CSV file.
   if (rawText.includes("\u0000")) {
-    return { ok: false, error: "The file contains binary data — it is not a CSV file. If it came from Excel, use File → Save As → CSV UTF-8." };
+    return { ok: false, error: "The file contains binary data — it is not a CSV file. If it came from Excel, use File → Save As → CSV UTF-8.", code: "binary" };
   }
   // Heavy replacement-character presence means the file was not UTF-8.
   const replacements = (rawText.match(/�/g) ?? []).length;
   if (replacements > 4) {
-    return { ok: false, error: "The file is not UTF-8 encoded — Khmer or accented characters would be destroyed. Re-save it as “CSV UTF-8”." };
+    return { ok: false, error: "The file is not UTF-8 encoded — Khmer or accented characters would be destroyed. Re-save it as “CSV UTF-8”.", code: "notUtf8" };
   }
 
   const hasBom = rawText.charCodeAt(0) === 0xfeff;
   const text = hasBom ? rawText.slice(1) : rawText;
-  if (!text.trim()) return { ok: false, error: "The CSV is empty." };
+  if (!text.trim()) return { ok: false, error: "The CSV is empty.", code: "empty" };
 
   const result = Papa.parse<string[]>(text.trim(), {
     skipEmptyLines: "greedy",
@@ -354,20 +358,20 @@ export function parseCsvSource(rawText: string): ParseOutcome {
   const fatal = result.errors.find((e) => e.type === "Quotes" || e.type === "Delimiter");
   if (fatal && result.data.length <= 1) {
     const near = typeof fatal.row === "number" ? ` near row ${fatal.row + 1}` : "";
-    return { ok: false, error: `The CSV structure could not be read${near}: ${fatal.message}. Check for an unclosed quotation mark.` };
+    return { ok: false, error: `The CSV structure could not be read${near}: ${fatal.message}. Check for an unclosed quotation mark.`, code: "unreadable" };
   }
 
   const data = result.data.filter((r) => r.length > 0 && r.some((c) => c.trim() !== ""));
-  if (data.length === 0) return { ok: false, error: "The CSV is empty." };
-  if (data.length === 1) return { ok: false, error: "The CSV only contains a header row — there are no book rows to import." };
+  if (data.length === 0) return { ok: false, error: "The CSV is empty.", code: "empty" };
+  if (data.length === 1) return { ok: false, error: "The CSV only contains a header row — there are no book rows to import.", code: "headerOnly" };
 
   const headers = data[0].map((h) => h.trim());
   if (headers.length > IMPORT_LIMITS.maxColumns) {
-    return { ok: false, error: `The CSV has ${headers.length} columns — at most ${IMPORT_LIMITS.maxColumns} are supported.` };
+    return { ok: false, error: `The CSV has ${headers.length} columns — at most ${IMPORT_LIMITS.maxColumns} are supported.`, code: "tooManyColumns", n: IMPORT_LIMITS.maxColumns };
   }
   const rows = data.slice(1);
   if (rows.length > IMPORT_LIMITS.maxRows) {
-    return { ok: false, error: `The CSV has ${rows.length.toLocaleString()} rows — at most ${IMPORT_LIMITS.maxRows.toLocaleString()} rows per import. Split the file and import in parts.` };
+    return { ok: false, error: `The CSV has ${rows.length.toLocaleString()} rows — at most ${IMPORT_LIMITS.maxRows.toLocaleString()} rows per import. Split the file and import in parts.`, code: "tooManyRows", n: IMPORT_LIMITS.maxRows };
   }
 
   return {
