@@ -7,7 +7,7 @@
    may start from .adm-page. */
 
 /* A white page: the lists have no card of their own. */
-.adm-main:has(.ct-list, .ct-figures, .ct-page) { background: #fff; }
+.adm-main:has(.ct-list, .ct-figures, .ct-page, .ct-tools) { background: #fff; }
 /* On a phone the menu of a row holds these. */
 @media (max-width: 767px) { .adm-act.ct-wide { display: none; } }
 
@@ -106,7 +106,8 @@ button.adm-title { cursor: pointer; }
   .ct-table > tbody > tr > :is(.ct-c-line, .ct-c-wide) { order: 2; }
   .ct-table .ct-item { align-items: flex-start; }
   .ct-table .ct-stack { display: inline; }
-  .ct-table .ct-stack + .ct-stack::before { content: "· "; }
+  .ct-table .ct-stack + .ct-stack::before { content: " · "; }
+  .ct-table .ct-c-line .adm-link { min-height: 0; }
   .ct-label { display: inline; color: var(--adm-ink-3); }
 }
 
@@ -460,3 +461,46 @@ button.adm-title { cursor: pointer; }
 }
 /* A wide child (the editor's toolbar) scrolls inside itself, not the form. */
 .ct-form-fields { grid-template-columns: minmax(0, 1fr); }
+
+/* ── Theses, articles and journals ──────────────────────────────────────── */
+/* How far the Khmer titles and contents have come: one line, not a card. */
+.ct-coverage { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 36px; margin-inline: calc(-1 * var(--adm-pad-x)); padding: 12px var(--adm-pad-x) 13px; border-bottom: 1px solid var(--adm-line); color: var(--adm-ink-2); font-size: 15px; }
+.ct-coverage > div { flex: 1 1 380px; min-width: 0; }
+.ct-coverage h2 { color: var(--adm-ink); font-size: 16px; font-weight: 700; }
+.ct-coverage dl { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.ct-coverage dt { color: var(--adm-ink-3); }
+.ct-coverage dd { color: var(--adm-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ct-item .ebk-cover--none { display: inline-grid; place-items: center; border: 1px solid #D6DAE0; background: none; color: var(--adm-icon); box-shadow: none; }
+.ct-item .ct-cover > svg { width: 18px; height: 18px; }
+.ct-access.ct-access { display: inline-flex; font-size: 15px; }
+.ct-access > svg { width: 15px; height: 15px; color: var(--adm-icon); }
+span.ct-access { color: var(--adm-ink-2); cursor: default; }
+span.ct-access:hover { text-decoration: none; }
+.ct-bulk-input { width: 190px; }
+.ct-abstract { margin-top: 10px; color: var(--adm-ink-2); white-space: pre-line; }
+.ct-choices { margin-top: 16px; border-top: 1px solid var(--adm-line); }
+.ct-choices > li { border-bottom: 1px solid var(--adm-line); }
+.ct-choices button { display: flex; gap: 14px; width: 100%; padding: 13px 8px; text-align: start; cursor: pointer; }
+.ct-choices button:hover { background: #F9FAFC; }
+.ct-choices svg { flex: none; width: 18px; height: 18px; margin-top: 4px; color: var(--adm-navy); visibility: hidden; }
+.ct-choices button[aria-pressed="true"] svg { visibility: visible; }
+.ct-choices button > span > * { display: block; }
+@media (max-width: 767px) { .ct-coverage .adm-link { min-height: 36px; } }
+.ct-count > button.ct-count-end { margin-left: auto; }
+.ct-blocked { margin-block: 4px 14px; padding: 12px 18px; border-left: 3px solid #C77700; background: #FFF8EC; }
+.ct-blocked h2 { font-size: 16px; font-weight: 700; }
+.ct-blocked li { padding-block: 4px; overflow-wrap: anywhere; }
+.ct-face { display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #EEF1F6; color: var(--adm-icon); object-fit: cover; }
+.ct-face > svg { width: 20px; height: 20px; }
+.ct-warn-link { cursor: pointer; }
+.ct-warn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ct-back { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; cursor: pointer; }
+.ct-back > svg { width: 15px; height: 15px; }
+.ct-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ct-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Journal names on articles that match no journal. */
+.ct-match > section { padding-top: 24px; }
+.ct-match h2 { color: var(--adm-navy); font-size: 20px; font-weight: 700; }
+.ct-match section > ul { margin-top: 14px; border-top: 1px solid var(--adm-line); }
+.ct-match section > ul > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 40px; padding-block: 16px; border-bottom: 1px solid var(--adm-line); }
+.ct-match section > ul > li > div { flex: 1 1 340px; min-width: 0; }

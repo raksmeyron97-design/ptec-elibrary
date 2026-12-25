@@ -18,7 +18,7 @@ import Thumb from "@/components/admin/content/Thumb";
 import { day, dayTime, fromTimeInput, toTimeInput } from "@/components/admin/content/dates";
 import { useLastTarget, useReturnFocus } from "@/components/admin/ebooks/useReturnFocus";
 import { useUrlSearch } from "@/components/admin/ebooks/useUrlSearch";
-import { ConfirmDialog, EmptyState, PageTabs, SearchField, useToast } from "@/components/admin/kit";
+import { ConfirmDialog, EmptyState, LongTitle, PageTabs, SearchField, useToast } from "@/components/admin/kit";
 import { BTN_PRIMARY, BTN_QUIET, Field } from "@/components/admin/kit/form";
 import Pagination from "@/components/ui/core/Pagination";
 import { inLocale } from "@/lib/i18n/script";
@@ -302,9 +302,11 @@ export default function PathsAdminClient({ paths: initial, canCreate }: { paths:
                       <div className="ct-item">
                         <Thumb url={row.cover_url} />
                         <div>
-                          <button type="button" className="adm-title" dir="auto" onClick={() => { setPreviewed(row); setPreviewOpen(true); }}>
-                            {row.title}
-                          </button>
+                          <LongTitle title={row.title}>
+                            <button type="button" className="adm-title" dir="auto" onClick={() => { setPreviewed(row); setPreviewOpen(true); }}>
+                              <span className="adm-clamp">{row.title}</span>
+                            </button>
+                          </LongTitle>
                           {about && <div className="adm-meta">{about}</div>}
                           {row.featured && <div className="ct-gold ct-soft">{t("featuredLabel")}</div>}
                         </div>

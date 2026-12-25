@@ -55,6 +55,16 @@
 /* ── Text and actions inside a row ──────────────────────────────────────── */
 .adm-title { color: var(--adm-ink); font-size: 16px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
 .adm-title:lang(km), .adm-page:lang(km) .adm-title { line-height: 1.7; }
+/* A title in a list, two lines at most (components/admin/kit/LongTitle.tsx).
+   The card with the whole title is drawn at the end of <body>. */
+.adm-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.adm-long-more { display: block; min-height: 26px; color: var(--adm-navy); font-size: 15px; cursor: pointer; }
+.adm-long-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.adm-long-card { position: fixed; z-index: 80; max-height: 60vh; overflow-y: auto; padding: 14px 18px 16px; border: 1px solid var(--adm-line); border-radius: 10px; background: #fff; box-shadow: var(--adm-shadow); }
+.adm-long-card > p:first-child { color: var(--adm-ink-3); font-size: 15px; }
+.adm-long-card > p:last-child { margin-top: 3px; color: var(--adm-ink); font-size: 17px; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
+.adm-long-card > p:last-child:lang(km) { line-height: 1.75; }
+.adm-long-card[data-state="closed"] { pointer-events: none; }
 .adm-meta { color: var(--adm-ink-3); font-size: 15px; line-height: 1.5; }
 .adm-link { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; color: var(--adm-navy); font-size: 16px; cursor: pointer; }
 .adm-link > svg { flex: none; width: 17px; height: 17px; }
@@ -96,6 +106,7 @@
 }
 /* On a phone the list and the record are two screens: the page shows one. */
 @media (max-width: 767px) {
+  .adm-long-more { min-height: 40px; }
   .adm-tabs { gap: 26px; }
   .adm-split { display: block; }
   .adm-split > .adm-pane { position: static; max-height: none; overflow: visible; border-right: 0; }
@@ -110,9 +121,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .adm-tab::after { transition: transform .28s var(--adm-ease); }
+  .adm-long-card { animation: adm-menu-in .2s var(--adm-ease); }
+  .adm-long-card[data-state="closed"] { animation: adm-menu-out .16s var(--adm-ease-out) forwards; }
   .adm-tab, .adm-act, .adm-btn, .adm-pane-row, .adm-table tr { transition: background-color .18s, color .18s; }
   /* No `forwards`: a finished animation that still applied would trap fixed
      panels inside this element. Put it on what was just opened or switched. */
   .adm-swap { animation: adm-swap .3s var(--adm-ease); }
 }
 @keyframes adm-swap { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .adm-long-card[data-state="closed"] { visibility: hidden; } }

@@ -6,7 +6,8 @@ import { useTranslations } from "next-intl";
 import { useToast } from "@/components/admin/kit";
 import BulkThesisActionBar from "@/components/admin/theses/BulkThesisActionBar";
 import ThesesTable from "@/components/admin/theses/ThesesTable";
-import ThesisMobileCard from "@/components/admin/theses/ThesisMobileCard";
+import ThesisDetails from "@/components/admin/theses/ThesisDetails";
+import type { ThesisRowActions } from "@/components/admin/theses/ThesisActionsMenu";
 import DeleteThesisDialog, { type DeleteTarget } from "@/components/admin/theses/DeleteThesisDialog";
 import { ThesisEmptyState, ThesisNoResultsState } from "@/components/admin/theses/states/ThesisEmptyState";
 import type { ThesisListRow, ThesisProgramOption } from "@/lib/admin/theses-shared";
@@ -22,7 +23,7 @@ import {
   bulkUpdateTheses,
   type BulkThesisAction,
 } from "@/app/actions/theses";
-import { CanDo } from "@/components/admin/access/AdminCapabilities";
+import { useCan } from "@/components/admin/access/AdminCapabilities";
 
 function toCsvValue(v: string | number | null | undefined): string {
   const s = String(v ?? "");
@@ -45,8 +46,9 @@ function exportCsv(rows: ThesisListRow[], programs: ThesisProgramOption[]) {
     r.publishedAt,
     r.createdAt,
   ].map(toCsvValue).join(","));
+  // The byte-order mark is what makes Excel read Khmer.
   const csv = [header.join(","), ...lines].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -59,36 +61,39 @@ export default function ThesesListClient({
   rows,
   programs,
   hasAnyThesesAtAll,
+  showing,
 }: {
   rows: ThesisListRow[];
   programs: ThesisProgramOption[];
   /** Distinguishes "zero theses ever uploaded" from "zero theses match the current filters". */
   hasAnyThesesAtAll: boolean;
+  /** The line with the number of theses; the bulk bar takes its place. */
+  showing: React.ReactNode;
 }) {
   const router = useRouter();
   const t = useTranslations("adminTheses.toasts");
   const toast = useToast();
   const [, startTransition] = useTransition();
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const canEdit = useCan("theses.edit");
+  const [ticked, setSelectedIds] = useState<Set<string>>(new Set());
+  // Only what is on this page: nothing may happen to a thesis nobody can see.
+  const selectedIds = new Set(rows.filter((row) => ticked.has(row.id)).map((row) => row.id));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailed, setDetailed] = useState<ThesisListRow | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+
+  const programLabel = (code: string | null) => programs.find((p) => p.code === code)?.label ?? code;
 
   function toggleSelect(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
+    const next = new Set(selectedIds);
+    if (!next.delete(id)) next.add(id);
+    setSelectedIds(next);
   }
 
   function toggleSelectAll() {
-    setSelectedIds((prev) => (prev.size === rows.length ? new Set() : new Set(rows.map((r) => r.id))));
-  }
-
-  function toggleExpand(id: string) {
-    setExpandedId((prev) => (prev === id ? null : id));
+    setSelectedIds(selectedIds.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)));
   }
 
   /*
@@ -154,71 +159,69 @@ export default function ThesesListClient({
   }
 
   if (rows.length === 0) {
-    return hasAnyThesesAtAll ? <ThesisNoResultsState /> : <ThesisEmptyState />;
+    return hasAnyThesesAtAll ? (
+      <>
+        {showing}
+        <ThesisNoResultsState />
+      </>
+    ) : (
+      <ThesisEmptyState />
+    );
   }
 
-  const rowActions = {
-    onPublish: (id: string) => runRowAction(id, () => toggleThesisPublishStatus(id, true)),
-    onUnpublish: (id: string) => runRowAction(id, () => toggleThesisPublishStatus(id, false)),
-    onArchive: (id: string) => runRowAction(id, () => archiveThesis(id)),
-    onUnarchive: (id: string) => runRowAction(id, () => unarchiveThesis(id)),
-    onDuplicate: (id: string) => runRowAction(id, () => duplicateThesis(id)),
-    onSubmitForReview: (id: string) =>
-      runRowAction(id, () => submitThesisForReview(id), t("submittedForReview")),
-    onVerify: (id: string) => runRowAction(id, () => verifyThesis(id), t("verified")),
-    onUnverify: (id: string) => runRowAction(id, () => unverifyThesis(id), t("unverified")),
-    onDeleteRequest: (id: string, title: string) => setDeleteTarget({ kind: "single", id, title }),
+  const actions: ThesisRowActions = {
+    onDetails: (thesis) => {
+      setDetailed(thesis);
+      setDetailsOpen(true);
+    },
+    onPublish: (id) => runRowAction(id, () => toggleThesisPublishStatus(id, true)),
+    onUnpublish: (id) => runRowAction(id, () => toggleThesisPublishStatus(id, false)),
+    onArchive: (id) => runRowAction(id, () => archiveThesis(id)),
+    onUnarchive: (id) => runRowAction(id, () => unarchiveThesis(id)),
+    onDuplicate: (id) => runRowAction(id, () => duplicateThesis(id)),
+    onSubmitForReview: (id) => runRowAction(id, () => submitThesisForReview(id), t("submittedForReview")),
+    onVerify: (id) => runRowAction(id, () => verifyThesis(id), t("verified")),
+    onUnverify: (id) => runRowAction(id, () => unverifyThesis(id), t("unverified")),
+    onDeleteRequest: (id, title) => setDeleteTarget({ kind: "single", id, title }),
   };
 
-  const selectedRows = rows.filter((r) => selectedIds.has(r.id));
-
   return (
-    <div className="space-y-4">
-      {/* Every control on the bulk bar is a mutation, so read-only viewers never get one */}
-      <CanDo action="theses.edit">
+    <>
+      {canEdit && selectedIds.size > 0 ? (
         <BulkThesisActionBar
           count={selectedIds.size}
           busy={bulkBusy}
           onPublish={() => runBulkAction("publish")}
           onUnpublish={() => runBulkAction("unpublish")}
-          onChangeCohort={(cohort) => runBulkAction("cohort", { cohort })}
-          onChangeAcademicYear={(academicYear) => runBulkAction("academicYear", { academicYear })}
+          onChange={(field, value) => runBulkAction(field, { [field]: value })}
           onArchive={() => runBulkAction("archive")}
           onDelete={() => setDeleteTarget({ kind: "bulk", ids: Array.from(selectedIds) })}
-          onExportCsv={() => exportCsv(selectedRows.length ? selectedRows : rows, programs)}
+          onExportCsv={() => exportCsv(rows.filter((r) => selectedIds.has(r.id)), programs)}
           onClear={() => setSelectedIds(new Set())}
         />
-      </CanDo>
+      ) : (
+        showing
+      )}
 
       <ThesesTable
         rows={rows}
-        programs={programs}
+        programLabel={programLabel}
         selectedIds={selectedIds}
-        allSelected={selectedIds.size > 0 && selectedIds.size === rows.length}
         busyId={busyId}
-        expandedId={expandedId}
+        canEdit={canEdit}
         onToggleSelect={toggleSelect}
         onToggleSelectAll={toggleSelectAll}
-        onToggleExpand={toggleExpand}
-        {...rowActions}
-      />
-      <ThesisMobileCard
-        rows={rows}
-        programs={programs}
-        selectedIds={selectedIds}
-        busyId={busyId}
-        onToggleSelect={toggleSelect}
-        {...rowActions}
+        actions={actions}
       />
 
-      {deleteTarget && (
-        <DeleteThesisDialog
-          target={deleteTarget}
-          busy={bulkBusy}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={confirmDelete}
-        />
-      )}
-    </div>
+      <ThesisDetails
+        open={detailsOpen}
+        thesis={detailed}
+        program={programLabel(detailed?.program ?? null)}
+        canEdit={canEdit}
+        onClose={() => setDetailsOpen(false)}
+      />
+      <DeleteThesisDialog target={deleteTarget} busy={bulkBusy} onCancel={() => setDeleteTarget(null)} onConfirm={confirmDelete} />
+    </>
   );
 }

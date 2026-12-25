@@ -1,16 +1,19 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { CheckCircle2, XCircle, FolderCog, Archive, Trash2, Download, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Archive, CalendarDays, CheckCircle2, Download, Trash2, Users, XCircle } from "lucide-react";
+import BulkBar from "@/components/admin/content/BulkBar";
+import { INPUT_CLASS } from "@/components/admin/kit/form";
+
+type Field = "cohort" | "academicYear";
 
 export default function BulkThesisActionBar({
   count,
   busy,
   onPublish,
   onUnpublish,
-  onChangeCohort,
-  onChangeAcademicYear,
+  onChange,
   onArchive,
   onDelete,
   onExportCsv,
@@ -20,133 +23,77 @@ export default function BulkThesisActionBar({
   busy: boolean;
   onPublish: () => void;
   onUnpublish: () => void;
-  onChangeCohort: (cohort: string) => void;
-  onChangeAcademicYear: (year: string) => void;
+  onChange: (field: Field, value: string) => void;
   onArchive: () => void;
   onDelete: () => void;
   onExportCsv: () => void;
   onClear: () => void;
 }) {
-  const [cohortPickerOpen, setCohortPickerOpen] = useState(false);
-  const [yearPickerOpen, setYearPickerOpen] = useState(false);
-  const [cohortValue, setCohortValue] = useState("");
-  const [yearValue, setYearValue] = useState("");
   const t = useTranslations("adminTheses.bulk");
+  const [field, setField] = useState<Field | null>(null);
+  const [value, setValue] = useState("");
 
-  if (count === 0) return null;
-
-  const btn =
-    "focus-field inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50";
+  const toggle = (next: Field) => {
+    setField(field === next ? null : next);
+    setValue("");
+  };
+  const label = field === "cohort" ? t("newCohort") : t("newYear");
 
   return (
-    <div
-      role="toolbar"
-      aria-label={t("toolbarLabel")}
-      className="sticky top-[64px] z-20 flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand/5 px-4 py-2.5 shadow-sm"
+    <BulkBar
+      label={t("toolbarLabel")}
+      selected={t("selected", { count })}
+      clearLabel={t("clearSelection")}
+      onClear={onClear}
+      extra={
+        field && (
+          <form
+            key={field}
+            className="ct-bulk-pick"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!value.trim()) return;
+              setField(null);
+              onChange(field, value.trim());
+            }}
+          >
+            <label htmlFor="bulk-thesis-value">{label}</label>
+            <input
+              id="bulk-thesis-value"
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={field === "cohort" ? "4" : "2023-2024"}
+              className={`${INPUT_CLASS} ct-bulk-input`}
+            />
+            <button type="submit" className="adm-btn adm-btn--main" disabled={busy || !value.trim()}>
+              {t("applyTo", { count })}
+            </button>
+          </form>
+        )
+      }
     >
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label={t("clearSelection")}
-        className="focus-field flex h-7 w-7 items-center justify-center rounded-full text-brand hover:bg-brand/10"
-      >
-        <X className="h-3.5 w-3.5" />
+      <button type="button" className="adm-link" disabled={busy} onClick={onPublish}>
+        <CheckCircle2 aria-hidden="true" /> {t("publish")}
       </button>
-      <span className="text-[13.5px] font-bold text-brand">
-        {t("selected", { count })}
-      </span>
-
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        <button type="button" disabled={busy} onClick={onPublish} className={btn}>
-          <CheckCircle2 className="h-3.5 w-3.5" /> {t("publish")}
-        </button>
-        <button type="button" disabled={busy} onClick={onUnpublish} className={btn}>
-          <XCircle className="h-3.5 w-3.5" /> {t("unpublish")}
-        </button>
-
-        <div className="relative">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => { setCohortPickerOpen((v) => !v); setYearPickerOpen(false); }}
-            aria-haspopup="dialog"
-            aria-expanded={cohortPickerOpen}
-            className={btn}
-          >
-            <FolderCog className="h-3.5 w-3.5" /> {t("changeCohort")}
-          </button>
-          {cohortPickerOpen && (
-            <div role="dialog" aria-label={t("changeCohort")} className="absolute right-0 z-30 mt-1 w-56 rounded-xl border border-divider bg-bg-surface p-3 shadow-xl">
-              <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-text-muted" htmlFor="bulk-cohort-value">{t("newCohort")}</label>
-              <input
-                id="bulk-cohort-value"
-                type="text"
-                value={cohortValue}
-                onChange={(e) => setCohortValue(e.target.value)}
-                placeholder="e.g. 4"
-                className="focus-field h-9 w-full rounded-lg border border-divider bg-bg-surface px-2.5 text-sm text-text-body"
-              />
-              <button
-                type="button"
-                disabled={!cohortValue.trim()}
-                onClick={() => { onChangeCohort(cohortValue.trim()); setCohortPickerOpen(false); setCohortValue(""); }}
-                className="mt-2 w-full rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
-              >
-                {t("applyTo", { count })}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="relative">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => { setYearPickerOpen((v) => !v); setCohortPickerOpen(false); }}
-            aria-haspopup="dialog"
-            aria-expanded={yearPickerOpen}
-            className={btn}
-          >
-            <FolderCog className="h-3.5 w-3.5" /> {t("changeYear")}
-          </button>
-          {yearPickerOpen && (
-            <div role="dialog" aria-label={t("changeYear")} className="absolute right-0 z-30 mt-1 w-56 rounded-xl border border-divider bg-bg-surface p-3 shadow-xl">
-              <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-text-muted" htmlFor="bulk-year-value">{t("newYear")}</label>
-              <input
-                id="bulk-year-value"
-                type="text"
-                value={yearValue}
-                onChange={(e) => setYearValue(e.target.value)}
-                placeholder="e.g. 2023-2024"
-                className="focus-field h-9 w-full rounded-lg border border-divider bg-bg-surface px-2.5 text-sm text-text-body"
-              />
-              <button
-                type="button"
-                disabled={!yearValue.trim()}
-                onClick={() => { onChangeAcademicYear(yearValue.trim()); setYearPickerOpen(false); setYearValue(""); }}
-                className="mt-2 w-full rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
-              >
-                {t("applyTo", { count })}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <button type="button" disabled={busy} onClick={onExportCsv} className={btn}>
-          <Download className="h-3.5 w-3.5" /> {t("exportCsv")}
-        </button>
-        <button type="button" disabled={busy} onClick={onArchive} className={btn}>
-          <Archive className="h-3.5 w-3.5" /> {t("archive")}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onDelete}
-          className="focus-field inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-danger transition hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Trash2 className="h-3.5 w-3.5" /> {t("delete")}
-        </button>
-      </div>
-    </div>
+      <button type="button" className="adm-link" disabled={busy} onClick={onUnpublish}>
+        <XCircle aria-hidden="true" /> {t("unpublish")}
+      </button>
+      <button type="button" className="adm-link" disabled={busy} aria-expanded={field === "cohort"} onClick={() => toggle("cohort")}>
+        <Users aria-hidden="true" /> {t("changeCohort")}
+      </button>
+      <button type="button" className="adm-link" disabled={busy} aria-expanded={field === "academicYear"} onClick={() => toggle("academicYear")}>
+        <CalendarDays aria-hidden="true" /> {t("changeYear")}
+      </button>
+      <button type="button" className="adm-link" disabled={busy} onClick={onArchive}>
+        <Archive aria-hidden="true" /> {t("archive")}
+      </button>
+      <button type="button" className="adm-link" onClick={onExportCsv}>
+        <Download aria-hidden="true" /> {t("exportCsv")}
+      </button>
+      <button type="button" className="adm-link ct-red" disabled={busy} onClick={onDelete}>
+        <Trash2 aria-hidden="true" /> {t("delete")}
+      </button>
+    </BulkBar>
   );
 }
