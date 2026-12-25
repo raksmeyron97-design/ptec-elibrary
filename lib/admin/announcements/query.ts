@@ -7,6 +7,9 @@ import {
   normalizePriority,
   normalizeStatus,
   normalizeType,
+  statusesFor,
+  STATUS_TABS,
+  type StatusTab,
   type AnnouncementFiltersValue,
   type AnnouncementListRow,
 } from "./shared";
@@ -42,6 +45,9 @@ export interface AnnouncementMetrics {
    *  null when there is no delivery data in range yet (never fabricated). */
   deliverySuccessRate: number | null;
   deliveryAttempts: number;
+  nextScheduledAt: string | null;
+  /** Announcements that did not reach every device. */
+  needResend: number;
 }
 
 export async function queryAnnouncements(
@@ -61,7 +67,8 @@ export async function queryAnnouncements(
       { count: "exact" },
     );
 
-  if (filters.status !== "all") query = query.eq("status", normalizeStatus(filters.status));
+  const statuses = statusesFor(filters.status);
+  if (statuses) query = query.in("status", statuses);
   if (filters.priority !== "all") query = query.eq("priority", normalizePriority(filters.priority));
   if (filters.audience !== "all") query = query.eq("audience_type", normalizeAudienceType(filters.audience));
   if (filters.creatorId) query = query.eq("created_by", filters.creatorId);
@@ -105,9 +112,8 @@ export async function queryAnnouncements(
   }
 
   const { data, error, count } = await query.range(from, to);
-  if (error) {
-    return { rows: [], total: 0, page, pageSize: size, totalPages: 1 };
-  }
+  // A failed read is not an empty list: the page offers to try again.
+  if (error) throw new Error(`Could not load announcements: ${error.message}`);
 
   const rows = (data ?? []) as any[];
   const ids = rows.map((r) => r.id);
@@ -240,22 +246,27 @@ export async function getAnnouncementDetail(id: string): Promise<AnnouncementDet
 export async function getAnnouncementMetrics(rangeStart: string, rangeEnd: string): Promise<AnnouncementMetrics> {
   const db = createServiceClient();
 
-  const [activeRes, scheduledRes, draftsRes, subsRes, deliveryRes] = await Promise.all([
+  // Counted by the database: reading the rows would stop at its row limit.
+  const deliveries = (statuses: string[]) =>
+    db
+      .from("announcement_push_deliveries")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", rangeStart)
+      .lte("created_at", rangeEnd)
+      .in("status", statuses);
+
+  const [activeRes, scheduledRes, draftsRes, subsRes, attemptsRes, sentRes, nextRes, resendRes] = await Promise.all([
     db.from("announcements").select("id", { count: "exact", head: true }).in("status", ["active", "partially_delivered"]),
     db.from("announcements").select("id", { count: "exact", head: true }).eq("status", "scheduled"),
     db.from("announcements").select("id", { count: "exact", head: true }).in("status", ["draft", "awaiting_approval"]),
     db.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("enabled", true),
-    db
-      .from("announcement_push_deliveries")
-      .select("status", { count: "exact" })
-      .gte("created_at", rangeStart)
-      .lte("created_at", rangeEnd)
-      .in("status", ["sent", "failed", "expired", "dead"]),
+    deliveries(["sent", "failed", "expired", "dead"]),
+    deliveries(["sent"]),
+    db.from("announcements").select("scheduled_at").eq("status", "scheduled").order("scheduled_at", { ascending: true }).limit(1).maybeSingle(),
+    db.from("announcements").select("id", { count: "exact", head: true }).eq("status", "partially_delivered"),
   ]);
-
-  const deliveryRows = (deliveryRes.data ?? []) as { status: string }[];
-  const attempts = deliveryRows.length;
-  const sent = deliveryRows.filter((r) => r.status === "sent").length;
+  const attempts = attemptsRes.count ?? 0;
+  const sent = sentRes.count ?? 0;
 
   return {
     active: activeRes.count ?? 0,
@@ -264,5 +275,21 @@ export async function getAnnouncementMetrics(rangeStart: string, rangeEnd: strin
     pushSubscribers: subsRes.count ?? 0,
     deliverySuccessRate: attempts > 0 ? sent / attempts : null,
     deliveryAttempts: attempts,
+    nextScheduledAt: nextRes.data?.scheduled_at ?? null,
+    needResend: resendRes.count ?? 0,
   };
+}
+
+/** How many announcements each tab of the list holds. */
+export async function getAnnouncementTabCounts(): Promise<Record<StatusTab | "all", number>> {
+  const db = createServiceClient();
+  const tabs = Object.keys(STATUS_TABS) as StatusTab[];
+  const counts = await Promise.all(
+    tabs.map(async (tab) => {
+      const { count } = await db.from("announcements").select("id", { count: "exact", head: true }).in("status", STATUS_TABS[tab]);
+      return [tab, count ?? 0] as const;
+    }),
+  );
+  const byTab = Object.fromEntries(counts) as Record<StatusTab, number>;
+  return { ...byTab, all: counts.reduce((sum, [, count]) => sum + count, 0) };
 }

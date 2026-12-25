@@ -3,9 +3,15 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Archive, Trash2 } from "lucide-react";
+import { useCan } from "@/components/admin/access/AdminCapabilities";
+import BulkBar from "@/components/admin/content/BulkBar";
+import { useLastTarget, useReturnFocus } from "@/components/admin/ebooks/useReturnFocus";
 import { useToast, ConfirmDialog } from "@/components/admin/kit";
+import type { AnnouncementDetail } from "@/lib/admin/announcements/query";
 import AnnouncementsTable from "./AnnouncementsTable";
-import AnnouncementMobileCard from "./AnnouncementMobileCard";
+import AnnouncementPreview from "./AnnouncementPreview";
+import type { AnnouncementRowActions } from "./AnnouncementActionsMenu";
 import { AnnouncementNoResultsState } from "./AnnouncementEmptyState";
 import type { AnnouncementListRow } from "@/lib/admin/announcements/shared";
 import {
@@ -17,30 +23,53 @@ import {
   resendFailedDeliveriesAction,
   deleteAnnouncement,
   bulkUpdateAnnouncements,
+  getAnnouncementPreview,
   type BulkAnnouncementAction,
 } from "@/app/(admin)/admin/(protected)/announcements/actions";
 
 type DeleteTarget = { kind: "single"; id: string; name: string } | { kind: "bulk"; ids: string[] };
 
-export default function AnnouncementsDashboardClient({ rows, rowNumberOffset }: { rows: AnnouncementListRow[]; rowNumberOffset: number }) {
+export default function AnnouncementsDashboardClient({
+  rows,
+  showing,
+}: {
+  rows: AnnouncementListRow[];
+  /** The line with the number of results; the bulk bar takes its place. */
+  showing: React.ReactNode;
+}) {
   const router = useRouter();
   const t = useTranslations("adminAnnouncements.toasts");
   const toast = useToast();
   const [, startTransition] = useTransition();
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const canEdit = useCan("announcements.edit");
+  const [ticked, setSelectedIds] = useState<Set<string>>(new Set());
+  // Only what is on this page: nothing may happen to a row nobody can see.
+  const selectedIds = new Set(rows.filter((row) => ticked.has(row.id)).map((row) => row.id));
+  const [previewed, setPreviewed] = useState<AnnouncementListRow | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [detail, setDetail] = useState<{ id: string; data: AnnouncementDetail | "failed" } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const deleteShown = useLastTarget(deleteTarget);
+  useReturnFocus(deleteTarget !== null);
+
+  function openPreview(row: AnnouncementListRow) {
+    setPreviewed(row);
+    setPreviewOpen(true);
+    setDetail(null);
+    getAnnouncementPreview(row.id)
+      .then((data) => setDetail({ id: row.id, data: data ?? "failed" }))
+      .catch(() => setDetail({ id: row.id, data: "failed" }));
+  }
 
   function toggleSelect(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
+    const next = new Set(selectedIds);
+    if (!next.delete(id)) next.add(id);
+    setSelectedIds(next);
   }
   function toggleSelectAll() {
-    setSelectedIds((prev) => (prev.size === rows.length ? new Set() : new Set(rows.map((r) => r.id))));
+    setSelectedIds(selectedIds.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)));
   }
 
   async function runRowAction(id: string, fn: () => Promise<unknown>) {
@@ -78,8 +107,14 @@ export default function AnnouncementsDashboardClient({ rows, rowNumberOffset }: 
       if (deleteTarget.kind === "single") {
         await deleteAnnouncement(deleteTarget.id);
       } else {
-        await bulkUpdateAnnouncements(deleteTarget.ids, "delete");
+        const result = await bulkUpdateAnnouncements(deleteTarget.ids, "delete");
         setSelectedIds(new Set());
+        if (result.failed > 0) {
+          setDeleteTarget(null);
+          toast.error(t("bulkPartial", { success: result.success, failed: result.failed }));
+          startTransition(() => router.refresh());
+          return;
+        }
       }
       setDeleteTarget(null);
       toast.success(t("deleted"));
@@ -91,9 +126,8 @@ export default function AnnouncementsDashboardClient({ rows, rowNumberOffset }: 
     }
   }
 
-  if (rows.length === 0) return <AnnouncementNoResultsState />;
-
-  const rowActions = {
+  const actions: AnnouncementRowActions = {
+    onPreview: openPreview,
     onRequestApproval: (id: string) => runRowAction(id, () => requestApproval(id)),
     onCancelSchedule: (id: string) => runRowAction(id, () => cancelScheduledAnnouncement(id)),
     onPause: (id: string) => runRowAction(id, () => pauseAnnouncement(id)),
@@ -109,51 +143,60 @@ export default function AnnouncementsDashboardClient({ rows, rowNumberOffset }: 
     onDeleteRequest: (id: string, name: string) => setDeleteTarget({ kind: "single", id, name }),
   };
 
+  if (rows.length === 0) {
+    return (
+      <>
+        {showing}
+        <AnnouncementNoResultsState />
+      </>
+    );
+  }
+
+  const one = deleteShown?.kind === "single";
   return (
-    <div className="space-y-4">
-      {selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand/5 px-4 py-2.5">
-          <span className="text-[13px] font-semibold text-text-heading">{t("selectedCount", { count: selectedIds.size })}</span>
-          <div className="ml-auto flex items-center gap-2">
-            <button type="button" disabled={bulkBusy} onClick={() => runBulkAction("archive")} className="rounded-lg border border-divider bg-bg-surface px-3 py-1.5 text-[13px] font-semibold text-text-body transition hover:bg-paper disabled:opacity-50">
-              {t("bulkArchive")}
-            </button>
-            <button type="button" disabled={bulkBusy} onClick={() => setDeleteTarget({ kind: "bulk", ids: Array.from(selectedIds) })} className="rounded-lg border border-danger/30 bg-bg-surface px-3 py-1.5 text-[13px] font-semibold text-danger transition hover:bg-danger/5 disabled:opacity-50">
-              {t("bulkDelete")}
-            </button>
-            <button type="button" onClick={() => setSelectedIds(new Set())} className="text-[13px] font-semibold text-text-muted hover:text-text-heading">
-              {t("clearSelection")}
-            </button>
-          </div>
-        </div>
+    <>
+      {canEdit && selectedIds.size > 0 ? (
+        <BulkBar label={t("bulkLabel")} selected={t("selectedCount", { count: selectedIds.size })} clearLabel={t("clearSelection")} onClear={() => setSelectedIds(new Set())}>
+          <button type="button" className="adm-link" disabled={bulkBusy} onClick={() => runBulkAction("archive")}>
+            <Archive aria-hidden="true" /> {t("bulkArchive")}
+          </button>
+          <button type="button" className="adm-link ct-red" disabled={bulkBusy} onClick={() => setDeleteTarget({ kind: "bulk", ids: Array.from(selectedIds) })}>
+            <Trash2 aria-hidden="true" /> {t("bulkDelete")}
+          </button>
+        </BulkBar>
+      ) : (
+        showing
       )}
 
       <AnnouncementsTable
         rows={rows}
-        rowNumberOffset={rowNumberOffset}
         selectedIds={selectedIds}
-        allSelected={selectedIds.size > 0 && selectedIds.size === rows.length}
         busyId={busyId}
+        canEdit={canEdit}
         onToggleSelect={toggleSelect}
         onToggleSelectAll={toggleSelectAll}
-        {...rowActions}
+        actions={actions}
       />
-      <AnnouncementMobileCard rows={rows} selectedIds={selectedIds} busyId={busyId} onToggleSelect={toggleSelect} {...rowActions} />
 
-      {deleteTarget && (
-        <ConfirmDialog
-          open
-          tone="danger"
-          title={deleteTarget.kind === "single" ? t("deleteTitleSingle") : t("deleteTitleBulk", { count: deleteTarget.ids.length })}
-          description={deleteTarget.kind === "single" ? t("deleteDescriptionSingle", { name: deleteTarget.name }) : t("deleteDescriptionBulk")}
-          hint={t("deleteHint")}
-          confirmLabel={t("deleteConfirm")}
-          busyLabel={t("deleting")}
-          busy={bulkBusy}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={confirmDelete}
-        />
-      )}
-    </div>
+      <AnnouncementPreview
+        open={previewOpen}
+        row={previewed}
+        detail={detail && detail.id === previewed?.id ? detail.data : null}
+        canEdit={canEdit}
+        onClose={() => setPreviewOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={one ? t("deleteTitleSingle") : t("deleteTitleBulk", { count: deleteShown?.kind === "bulk" ? deleteShown.ids.length : 0 })}
+        description={one ? t("deleteDescriptionSingle", { name: deleteShown.name }) : t("deleteDescriptionBulk")}
+        hint={t("deleteHint")}
+        confirmLabel={t("deleteConfirm")}
+        busyLabel={t("deleting")}
+        busy={bulkBusy}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
+    </>
   );
 }

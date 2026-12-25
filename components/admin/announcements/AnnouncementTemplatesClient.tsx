@@ -3,39 +3,55 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { Plus, Copy, Archive, Pencil, Send, X, Loader2 } from "lucide-react";
-import { useToast, EmptyState } from "@/components/admin/kit";
-import { ANNOUNCEMENT_TYPES, PRIORITIES } from "@/lib/admin/announcements/shared";
+import { useLocale, useTranslations } from "next-intl";
+import { Archive, Copy, Eye, LayoutTemplate, Pencil, Plus, SearchX } from "lucide-react";
+import ActionMenu from "@/components/admin/content/ActionMenu";
+import Figures from "@/components/admin/content/Figures";
+import Pick from "@/components/admin/content/Pick";
+import Popup from "@/components/admin/content/Popup";
+import { day } from "@/components/admin/content/dates";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import { EmptyState, PageHeader, SearchField, useToast } from "@/components/admin/kit";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/admin/kit/form";
+import { ANNOUNCEMENT_TYPES, normalizePriority, normalizeType } from "@/lib/admin/announcements/shared";
 import type { AnnouncementTemplateRow } from "@/lib/admin/announcements/templates";
-import {
-  createAnnouncementTemplate,
-  updateAnnouncementTemplate,
-  archiveAnnouncementTemplate,
-  duplicateAnnouncementTemplate,
-  type TemplateInput,
-} from "@/app/(admin)/admin/(protected)/announcements/templates-actions";
+import { archiveAnnouncementTemplate, duplicateAnnouncementTemplate } from "@/app/(admin)/admin/(protected)/announcements/templates-actions";
+import PlaceIcons from "./PlaceIcons";
+import ReaderPreview from "./ReaderPreview";
+import TemplateEditor from "./TemplateEditor";
+import { PRIORITY_WORD } from "./words";
 
-const EMPTY: TemplateInput = {
-  name: "", type: "general", priority: "normal",
-  titleEn: "", titleKm: "", summaryEn: "", summaryKm: "", bodyEn: "", bodyKm: "",
-  ctaLabelEn: "", ctaLabelKm: "", ctaUrl: "",
-  defaultChannels: { inApp: true, banner: false, push: false },
-};
+const placesOf = (tpl: AnnouncementTemplateRow) => ({ inApp: tpl.defaultChannels.in_app, banner: tpl.defaultChannels.banner, push: tpl.defaultChannels.push });
 
+/** The ready-made texts: a list, and beside it the chosen one as readers see it. */
 export default function AnnouncementTemplatesClient({ templates, canWrite }: { templates: AnnouncementTemplateRow[]; canWrite: boolean }) {
   const t = useTranslations("adminAnnouncements.templates");
+  const tType = useTranslations("adminAnnouncements.type");
+  const tPriority = useTranslations("adminAnnouncements.filters.priority");
+  const locale = useLocale();
+  const nf = numberFormat(locale);
   const router = useRouter();
   const toast = useToast();
   const [, startTransition] = useTransition();
-  const [editing, setEditing] = useState<AnnouncementTemplateRow | "new" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [editing, setEditing] = useState<{ template: AnnouncementTemplateRow | null } | null>(null);
 
-  async function handleArchive(id: string) {
+  const words = query.trim().toLowerCase();
+  const shown = templates.filter(
+    (tpl) => (kind === "all" || normalizeType(tpl.type) === kind) && (!words || [tpl.name, tpl.titleEn, tpl.titleKm].some((text) => text?.toLowerCase().includes(words))),
+  );
+  const current = shown.find((tpl) => tpl.id === openId) ?? shown[0] ?? null;
+  const bilingual = templates.filter((tpl) => tpl.titleKm?.trim()).length;
+
+  async function run(work: () => Promise<unknown>, done: string) {
     setBusy(true);
     try {
-      await archiveAnnouncementTemplate(id);
-      toast.success(t("toasts.archived"));
+      await work();
+      toast.success(t(`toasts.${done}`));
       startTransition(() => router.refresh());
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("toasts.failed"));
@@ -44,168 +60,158 @@ export default function AnnouncementTemplatesClient({ templates, canWrite }: { t
     }
   }
 
-  async function handleDuplicate(id: string) {
-    setBusy(true);
-    try {
-      await duplicateAnnouncementTemplate(id);
-      toast.success(t("toasts.duplicated"));
-      startTransition(() => router.refresh());
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("toasts.failed"));
-    } finally {
-      setBusy(false);
-    }
+  function open(id: string) {
+    setOpenId(id);
+    // Without room for the panel at the side, it opens as a popup.
+    if (!window.matchMedia("(min-width: 1200px)").matches) setPopupOpen(true);
   }
+  const use = (tpl: AnnouncementTemplateRow, className: string, label: string) =>
+    canWrite && (
+      <Link href={`/admin/announcements/new?template=${tpl.id}`} className={className} aria-label={`${label}: ${tpl.name}`}>
+        {label}
+      </Link>
+    );
 
   return (
-    <div>
-      {canWrite && (
-        <div className="mb-4 flex justify-end">
-          <button type="button" onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-hover">
-            <Plus className="h-4 w-4" /> {t("newTemplate")}
-          </button>
-        </div>
-      )}
+    <div className="adm-page">
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          canWrite && (
+            <button type="button" className="ct-add" onClick={() => setEditing({ template: null })}>
+              <Plus aria-hidden="true" /> {t("newTemplate")}
+            </button>
+          )
+        }
+      />
+      <Figures
+        figures={[
+          { key: "all", label: t("figures.all"), value: nf.format(templates.length), note: t("figures.allNote") },
+          { key: "both", label: t("figures.both"), value: nf.format(bilingual), note: t("figures.bothNote", { count: templates.length - bilingual }) },
+          { key: "push", label: t("figures.push"), value: nf.format(templates.filter((tpl) => tpl.defaultChannels.push).length), note: t("figures.pushNote") },
+        ]}
+      />
 
       {templates.length === 0 ? (
-        <EmptyState title={t("emptyTitle")} description={t("emptyDescription")} />
+        <EmptyState icon={<LayoutTemplate />} title={t("emptyTitle")} description={t("emptyDescription")} />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {templates.map((tpl) => (
-            <div key={tpl.id} className="rounded-xl border border-divider bg-bg-surface p-4">
-              <p className="font-semibold text-text-heading">{tpl.name}</p>
-              <p className="mt-0.5 line-clamp-2 text-xs text-text-muted">{tpl.titleEn}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Link href={`/admin/announcements/new?template=${tpl.id}`} className="inline-flex items-center gap-1 rounded-lg bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand/20">
-                  <Send className="h-3 w-3" /> {t("apply")}
-                </Link>
+        <div className="ct-split">
+          <div>
+            <div className="adm-tools ct-tools">
+              <SearchField value={query} onChange={setQuery} placeholder={t("search")} />
+              <Pick name="kind" label={t("typeField")} value={kind} onChange={setKind} options={[{ value: "all", label: t("allKinds") }, ...ANNOUNCEMENT_TYPES.map((type) => ({ value: type, label: tType(type) }))]} />
+            </div>
+            <p className="ct-count" role="status">{t("count", { count: shown.length })}</p>
+            {shown.length === 0 ? (
+              <EmptyState icon={<SearchX />} title={t("noMatch")} description={t("noMatchHint")} />
+            ) : (
+              <ul className="ct-templates">
+                {shown.map((tpl) => {
+                  const priority = normalizePriority(tpl.priority);
+                  return (
+                    <li key={tpl.id} data-current={tpl.id === current?.id || undefined}>
+                      <button type="button" className="ct-template" aria-current={tpl.id === current?.id || undefined} onClick={() => open(tpl.id)}>
+                        <b dir="auto">{tpl.name}</b>
+                        <span dir="auto">{(locale === "km" && tpl.titleKm) || tpl.titleEn}</span>
+                        <span className="ct-tags">
+                          {priority !== "normal" && <span className={PRIORITY_WORD[priority]}>{tPriority(priority)}</span>}
+                          <span>{tType(normalizeType(tpl.type))}</span>
+                          {!tpl.titleKm?.trim() && <span className="ct-warn">{t("noKhmer")}</span>}
+                        </span>
+                      </button>
+                      <PlaceIcons on={placesOf(tpl)} />
+                      {use(tpl, "adm-btn", t("apply"))}
+                      <ActionMenu
+                        label={t("menuFor", { name: tpl.name })}
+                        busy={busy}
+                        groups={[
+                          [
+                            { key: "preview", label: t("preview"), icon: Eye, run: () => open(tpl.id) },
+                            canWrite && { key: "edit", label: t("edit"), icon: Pencil, run: () => setEditing({ template: tpl }) },
+                            canWrite && { key: "copy", label: t("duplicate"), icon: Copy, run: () => run(() => duplicateAnnouncementTemplate(tpl.id), "duplicated") },
+                          ],
+                          [canWrite && { key: "archive", label: t("archive"), icon: Archive, run: () => run(() => archiveAnnouncementTemplate(tpl.id), "archived") }],
+                        ]}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          {current && (
+            <aside aria-label={current.name}>
+              <h2 className="af-h mb-4" dir="auto">{current.name}</h2>
+              <TemplateView key={current.id} template={current} />
+              <div className="ct-do mt-6">
+                {use(current, "adm-btn adm-btn--main", t("useThis"))}
                 {canWrite && (
-                  <>
-                    <button type="button" onClick={() => setEditing(tpl)} className="inline-flex items-center gap-1 rounded-lg border border-divider px-2.5 py-1 text-xs font-semibold text-text-body hover:bg-paper">
-                      <Pencil className="h-3 w-3" /> {t("edit")}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => handleDuplicate(tpl.id)} className="inline-flex items-center gap-1 rounded-lg border border-divider px-2.5 py-1 text-xs font-semibold text-text-body hover:bg-paper disabled:opacity-60">
-                      <Copy className="h-3 w-3" /> {t("duplicate")}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => handleArchive(tpl.id)} className="inline-flex items-center gap-1 rounded-lg border border-divider px-2.5 py-1 text-xs font-semibold text-text-muted hover:bg-paper disabled:opacity-60">
-                      <Archive className="h-3 w-3" /> {t("archive")}
-                    </button>
-                  </>
+                  <button type="button" className="adm-btn" onClick={() => setEditing({ template: current })}>
+                    <Pencil aria-hidden="true" /> {t("edit")}
+                  </button>
                 )}
               </div>
-            </div>
-          ))}
+            </aside>
+          )}
         </div>
       )}
 
-      {editing && (
-        <TemplateEditor
-          initial={editing === "new" ? EMPTY : templateToInput(editing)}
-          id={editing === "new" ? null : editing.id}
-          onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); startTransition(() => router.refresh()); }}
-        />
-      )}
+      <Popup
+        open={popupOpen && current !== null}
+        onClose={() => setPopupOpen(false)}
+        title={current?.name ?? ""}
+        size="s"
+        foot={
+          current && canWrite ? (
+            <>
+              <button type="button" className={BTN_SECONDARY} onClick={() => { setPopupOpen(false); setEditing({ template: current }); }}>{t("edit")}</button>
+              {use(current, BTN_PRIMARY, t("useThis"))}
+            </>
+          ) : undefined
+        }
+      >
+        {current && <TemplateView key={current.id} template={current} />}
+      </Popup>
+
+      <TemplateEditor
+        editing={editing}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          startTransition(() => router.refresh());
+        }}
+      />
     </div>
   );
 }
 
-function templateToInput(tpl: AnnouncementTemplateRow): TemplateInput {
-  return {
-    name: tpl.name, type: tpl.type, priority: tpl.priority,
-    titleEn: tpl.titleEn, titleKm: tpl.titleKm ?? "", summaryEn: tpl.summaryEn ?? "", summaryKm: tpl.summaryKm ?? "",
-    bodyEn: tpl.bodyEn ?? "", bodyKm: tpl.bodyKm ?? "", ctaLabelEn: tpl.ctaLabelEn ?? "", ctaLabelKm: tpl.ctaLabelKm ?? "",
-    ctaUrl: tpl.ctaUrl ?? "",
-    defaultChannels: { inApp: tpl.defaultChannels.in_app, banner: tpl.defaultChannels.banner, push: tpl.defaultChannels.push },
-  };
-}
-
-function TemplateEditor({ initial, id, onClose, onSaved }: { initial: TemplateInput; id: string | null; onClose: () => void; onSaved: () => void }) {
+function TemplateView({ template: tpl }: { template: AnnouncementTemplateRow }) {
   const t = useTranslations("adminAnnouncements.templates");
   const tType = useTranslations("adminAnnouncements.type");
-  const toast = useToast();
-  const [form, setForm] = useState<TemplateInput>(initial);
-  const [saving, setSaving] = useState(false);
-
-  function patch(fields: Partial<TemplateInput>) {
-    setForm((prev) => ({ ...prev, ...fields }));
-  }
-
-  async function save() {
-    setSaving(true);
-    try {
-      if (id) await updateAnnouncementTemplate(id, form);
-      else await createAnnouncementTemplate(form);
-      toast.success(t("toasts.saved"));
-      onSaved();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("toasts.failed"));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const inputClass = "h-10 w-full rounded-lg border border-divider bg-paper px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand/30";
-  const labelClass = "mb-1 block text-xs font-semibold text-text-muted";
-
+  const tPriority = useTranslations("adminAnnouncements.filters.priority");
+  const locale = useLocale();
+  const [lang, setLang] = useState<"en" | "km">(locale === "km" && tpl.titleKm ? "km" : "en");
+  const button = lang === "km" ? tpl.ctaLabelKm || tpl.ctaLabelEn : tpl.ctaLabelEn || tpl.ctaLabelKm;
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-bg-surface p-6 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-text-heading">{id ? t("editTemplate") : t("newTemplate")}</h2>
-          <button type="button" onClick={onClose} aria-label={t("close")} className="text-text-muted hover:text-text-heading"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="space-y-3">
-          <div>
-            <label className={labelClass} htmlFor="tpl-name">{t("nameField")}</label>
-            <input id="tpl-name" value={form.name} onChange={(e) => patch({ name: e.target.value })} className={inputClass} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelClass} htmlFor="tpl-type">{t("typeField")}</label>
-              <select id="tpl-type" value={form.type} onChange={(e) => patch({ type: e.target.value })} className={inputClass}>
-                {ANNOUNCEMENT_TYPES.map((ty) => <option key={ty} value={ty}>{tType(ty)}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="tpl-priority">{t("priorityField")}</label>
-              <select id="tpl-priority" value={form.priority} onChange={(e) => patch({ priority: e.target.value })} className={inputClass}>
-                {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="tpl-title-en">{t("titleEnField")}</label>
-            <input id="tpl-title-en" value={form.titleEn} onChange={(e) => patch({ titleEn: e.target.value })} className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="tpl-title-km">{t("titleKmField")}</label>
-            <input id="tpl-title-km" value={form.titleKm} onChange={(e) => patch({ titleKm: e.target.value })} className={`${inputClass} font-khmer`} />
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="tpl-summary-en">{t("summaryEnField")}</label>
-            <textarea id="tpl-summary-en" value={form.summaryEn} onChange={(e) => patch({ summaryEn: e.target.value })} rows={2} className="w-full rounded-lg border border-divider bg-paper px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/30" />
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="tpl-cta-url">{t("ctaUrlField")}</label>
-            <input id="tpl-cta-url" value={form.ctaUrl} onChange={(e) => patch({ ctaUrl: e.target.value })} className={inputClass} />
-          </div>
-          <div>
-            <span className={labelClass}>{t("defaultChannelsField")}</span>
-            <div className="flex gap-4 text-sm">
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.defaultChannels.inApp} onChange={(e) => patch({ defaultChannels: { ...form.defaultChannels, inApp: e.target.checked } })} /> {t("channelInApp")}</label>
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.defaultChannels.banner} onChange={(e) => patch({ defaultChannels: { ...form.defaultChannels, banner: e.target.checked } })} /> {t("channelBanner")}</label>
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.defaultChannels.push} onChange={(e) => patch({ defaultChannels: { ...form.defaultChannels, push: e.target.checked } })} /> {t("channelPush")}</label>
-            </div>
-          </div>
-        </div>
-        <div className="mt-5 flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="rounded-lg border border-divider px-4 py-2 text-sm font-semibold text-text-body hover:bg-paper">{t("cancel")}</button>
-          <button type="button" onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-60">
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />} {t("save")}
-          </button>
-        </div>
-      </div>
-    </div>
+    <>
+      <ReaderPreview
+        en={{ title: tpl.titleEn, summary: tpl.summaryEn ?? "", button: tpl.ctaLabelEn ?? "" }}
+        km={{ title: tpl.titleKm ?? "", summary: tpl.summaryKm ?? "", button: tpl.ctaLabelKm ?? "" }}
+        on={placesOf(tpl)}
+        lang={lang}
+        onLang={setLang}
+      />
+      <dl className="ct-facts mt-5">
+        <dt>{t("typeField")}</dt>
+        <dd>{tType(normalizeType(tpl.type))}</dd>
+        <dt>{t("priorityField")}</dt>
+        <dd>{tPriority(normalizePriority(tpl.priority))}</dd>
+        <dt>{t("buttonOpens")}</dt>
+        <dd>{tpl.ctaUrl ? [button, tpl.ctaUrl].filter(Boolean).join(" · ") : t("noButton")}</dd>
+        <dt>{t("changed")}</dt>
+        <dd>{day(tpl.updatedAt, locale)}</dd>
+      </dl>
+    </>
   );
 }

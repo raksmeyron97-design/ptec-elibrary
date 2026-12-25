@@ -1,9 +1,5 @@
-
-import { getTranslations } from "next-intl/server";
-
 import { getAdminIdentity } from "@/lib/auth/admin-identity";
 import { hasPermission } from "@/lib/permissions";
-import { PageHeader } from "@/components/admin/kit";
 import AnnouncementTemplatesClient from "@/components/admin/announcements/AnnouncementTemplatesClient";
 import { listAnnouncementTemplates } from "@/lib/admin/announcements/templates";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
@@ -13,17 +9,11 @@ export const metadata = { title: "Announcement Templates — PTEC Admin" };
 export default async function AnnouncementTemplatesPage() {
   await requireRouteAccess("announcements.templates");
 
-  const [t, identity, templates] = await Promise.all([
-    getTranslations("adminAnnouncements.templates"),
+  const [identity, templates] = await Promise.all([
     getAdminIdentity(),
     listAnnouncementTemplates(),
   ]);
   const canWrite = identity.isSuperAdmin || identity.role === "super_admin" || hasPermission(identity.perms, "announcements", "write");
 
-  return (
-    <div>
-      <PageHeader title={t("title")} description={t("description")} />
-      <AnnouncementTemplatesClient templates={templates} canWrite={canWrite} />
-    </div>
-  );
+  return <AnnouncementTemplatesClient templates={templates} canWrite={canWrite} />;
 }

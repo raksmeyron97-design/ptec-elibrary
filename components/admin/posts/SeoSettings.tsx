@@ -1,10 +1,11 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Field } from "@/components/admin/kit/form";
 
-const fieldClass =
-  "w-full rounded-lg border border-divider px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-focus-ring/15 disabled:bg-paper disabled:opacity-60";
-
+/** The words and the picture for search engines and shared links. Folded away:
+ *  empty fields use the post's own title, summary and main photo. */
 export default function SeoSettings({
   seoTitle,
   seoDescription,
@@ -17,6 +18,8 @@ export default function SeoSettings({
   fallbackImage,
   siteUrl,
   slug,
+  section = "posts",
+  onOgImageFile,
   disabled,
 }: {
   seoTitle: string;
@@ -30,83 +33,68 @@ export default function SeoSettings({
   fallbackImage: string | null;
   siteUrl: string;
   slug: string;
+  /** The part of the public address before the slug. */
+  section?: "posts" | "paths";
+  /** Offers a file for the shared picture beside its address. */
+  onOgImageFile?: (file: File | undefined) => void;
   disabled?: boolean;
 }) {
   const t = useTranslations("adminPostForm.seo");
-  const previewTitle = seoTitle || fallbackTitle || t("untitled");
-  const previewDescription = seoDescription || fallbackDescription || t("noDescription");
-  const previewImage = ogImage || fallbackImage;
+  const title = seoTitle || fallbackTitle || t("untitled");
+  const description = seoDescription || fallbackDescription || t("noDescription");
+  const image = ogImage || fallbackImage;
+  const host = siteUrl.replace(/^https?:\/\//, "");
+  const noEnter = (e: React.KeyboardEvent) => { if (e.key === "Enter") e.preventDefault(); };
 
   return (
-    <div className="space-y-4 rounded-xl border border-divider bg-bg-surface p-5 shadow-sm">
-      <h3 className="text-sm font-bold text-text-heading">{t("heading")}</h3>
-
-      <label className="block">
-        <span className="mb-1 flex items-center justify-between text-xs font-semibold text-text-body">
-          {t("seoTitle")}
-          <span className="font-normal text-text-muted">{seoTitle.length}/60</span>
+    <details className="ct-fold ct-rule">
+      <summary>
+        <span>
+          <span className="af-h">{t("heading")}</span>
+          <span className="af-sub block">{t("hint")}</span>
         </span>
-        <input
-          type="text"
-          value={seoTitle}
-          onChange={(e) => onSeoTitleChange(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-          disabled={disabled}
-          placeholder={fallbackTitle}
-          maxLength={70}
-          className={fieldClass}
-        />
-      </label>
-
-      <label className="block">
-        <span className="mb-1 flex items-center justify-between text-xs font-semibold text-text-body">
-          {t("seoDescription")}
-          <span className="font-normal text-text-muted">{seoDescription.length}/160</span>
-        </span>
-        <textarea
-          rows={2}
-          value={seoDescription}
-          onChange={(e) => onSeoDescriptionChange(e.target.value)}
-          disabled={disabled}
-          placeholder={fallbackDescription || t("descPlaceholder")}
-          maxLength={200}
-          className={`${fieldClass} resize-none`}
-        />
-      </label>
-
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold text-text-body">{t("ogImage")}</span>
-        <input
-          type="text"
-          value={ogImage}
-          onChange={(e) => onOgImageChange(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-          disabled={disabled}
-          placeholder={t("ogPlaceholder")}
-          className={fieldClass}
-        />
-      </label>
-
-      {/* Google-style preview */}
-      <div className="rounded-lg border border-divider p-3">
-        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-text-muted">{t("searchPreview")}</p>
-        <p className="truncate text-[13px] text-emerald-800">{siteUrl}/posts/{slug || "…"}</p>
-        <p className="truncate text-[18px] text-blue-800 hover:underline">{previewTitle}</p>
-        <p className="line-clamp-2 text-[13px] text-text-body">{previewDescription}</p>
-      </div>
-
-      {/* Social preview */}
-      <div className="overflow-hidden rounded-lg border border-divider">
-        {previewImage && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={previewImage} alt="" className="h-32 w-full object-cover" />
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div className="af-fields pt-5">
+        <Field label={t("seoTitle")} labelSuffix={<Counter length={seoTitle.length} max={60} />}>
+          {(p) => <input {...p} type="text" value={seoTitle} maxLength={70} disabled={disabled} placeholder={fallbackTitle} onKeyDown={noEnter} onChange={(e) => onSeoTitleChange(e.target.value)} />}
+        </Field>
+        <Field label={t("seoDescription")} labelSuffix={<Counter length={seoDescription.length} max={160} />}>
+          {(p) => (
+            <textarea {...p} rows={2} value={seoDescription} maxLength={200} disabled={disabled} placeholder={fallbackDescription || t("descPlaceholder")} onChange={(e) => onSeoDescriptionChange(e.target.value)} />
+          )}
+        </Field>
+        <Field label={t("ogImage")} hint={t("ogPlaceholder")}>
+          {(p) => <input {...p} type="text" value={ogImage} disabled={disabled} placeholder="https://" onKeyDown={noEnter} onChange={(e) => onOgImageChange(e.target.value)} />}
+        </Field>
+        {onOgImageFile && (
+          <Field label={t("ogFile")}>
+            {(p) => <input {...p} type="file" accept="image/*" className="ct-file" disabled={disabled} onChange={(e) => onOgImageFile(e.target.files?.[0])} />}
+          </Field>
         )}
-        <div className="bg-paper p-3">
-          <p className="text-[10px] uppercase tracking-wide text-text-muted">{siteUrl.replace(/^https?:\/\//, "")}</p>
-          <p className="truncate text-sm font-bold text-text-heading">{previewTitle}</p>
-          <p className="line-clamp-2 text-xs text-text-muted">{previewDescription}</p>
+        <div>
+          <p className="af-label">{t("searchPreview")}</p>
+          <div className="ct-found">
+            {image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={image} alt="" />
+            )}
+            <div>
+              <p className="adm-meta">{host} › {section} › {slug || "…"}</p>
+              <p className="ct-found-title" dir="auto">{title}</p>
+              <p className="ct-soft" dir="auto">{description}</p>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </details>
+  );
+}
+
+export function Counter({ length, max }: { length: number; max: number }) {
+  return (
+    <span className="ct-counter" data-over={length > max || undefined}>
+      {length} / {max}
+    </span>
   );
 }

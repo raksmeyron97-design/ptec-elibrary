@@ -1,156 +1,85 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Monitor, Smartphone, X } from "lucide-react";
 import Markdown from "@/app/[locale]/(public)/posts/[slug]/Markdown";
-import { CATEGORY_BADGE_STYLES } from "@/lib/admin/posts-shared";
+import Popup from "@/components/admin/content/Popup";
+import Segments from "@/components/admin/content/Segments";
+import type { PostCategory } from "@/lib/admin/posts-shared";
 
-type Viewport = "desktop" | "mobile";
-
-export default function PostPreviewModal({
-  title,
-  category,
-  tags,
-  excerpt,
-  content,
-  coverUrl,
-  authorName,
-  dateLabel,
-  onClose,
-}: {
+export type PostPreviewData = {
   title: string;
-  category: string;
+  category: PostCategory;
   tags: string[];
   excerpt: string;
-  content: string;
+  /** null while the text is on its way. */
+  content: string | null;
   coverUrl: string | null;
   authorName: string;
   dateLabel: string;
+};
+
+/** The post as readers will see it, at the width of a computer or a phone. */
+export default function PostPreviewModal({
+  open,
+  post,
+  foot,
+  onClose,
+}: {
+  open: boolean;
+  post: PostPreviewData | null;
+  foot?: React.ReactNode;
   onClose: () => void;
 }) {
   const t = useTranslations("adminPostForm.preview");
-  const [viewport, setViewport] = useState<Viewport>("desktop");
-  const [mounted, setMounted] = useState(false);
-  const headingId = "post-preview-heading";
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const tCategory = useTranslations("adminPosts.categories");
+  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0);
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") { onClose(); return; }
-      if (e.key !== "Tab") return;
-      const focusables = dialogRef.current?.querySelectorAll<HTMLElement>(
-        "button:not([disabled]), a[href]",
-      );
-      if (!focusables || focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", onKeyDown);
-      window.clearTimeout(focusTimer);
-    };
-  }, [onClose]);
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={headingId}
+  return (
+    <Popup
+      open={open}
+      onClose={onClose}
+      title={t("heading")}
+      size="l"
+      foot={foot}
+      tools={
+        <div className="hidden w-56 md:block">
+          <Segments
+            label={t("width")}
+            value={viewport}
+            onChange={setViewport}
+            options={[
+              { value: "desktop", label: t("desktop") },
+              { value: "mobile", label: t("mobile") },
+            ]}
+          />
+        </div>
+      }
     >
-      <div
-        ref={dialogRef}
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-bg-surface shadow-2xl"
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-divider px-5 py-3">
-          <h2 id={headingId} className="text-sm font-bold text-text-heading">{t("heading")}</h2>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-lg border border-divider bg-paper p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewport("desktop")}
-                aria-pressed={viewport === "desktop"}
-                aria-label={t("desktop")}
-                title={t("desktop")}
-                className={`flex h-8 w-8 items-center justify-center rounded-md transition ${viewport === "desktop" ? "bg-brand text-white" : "text-text-muted hover:text-text-body"}`}
-              >
-                <Monitor className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewport("mobile")}
-                aria-pressed={viewport === "mobile"}
-                aria-label={t("mobile")}
-                title={t("mobile")}
-                className={`flex h-8 w-8 items-center justify-center rounded-md transition ${viewport === "mobile" ? "bg-brand text-white" : "text-text-muted hover:text-text-body"}`}
-              >
-                <Smartphone className="h-4 w-4" />
-              </button>
+      {post && (
+        <article className="ct-preview" data-width={viewport}>
+          {post.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={post.coverUrl} alt="" />
+          )}
+          <p className="adm-meta">
+            {tCategory(post.category)} · {post.dateLabel}
+          </p>
+          <h3 dir="auto">{post.title || t("untitled")}</h3>
+          <p className="adm-meta">{post.authorName}</p>
+          {post.excerpt && <p className="ct-preview-lead" dir="auto">{post.excerpt}</p>}
+          {post.content === null ? (
+            <div className="skeleton h-40 rounded" aria-hidden="true" />
+          ) : post.content.trim() ? (
+            <div className="prose-content">
+              <Markdown content={post.content} />
             </div>
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={onClose}
-              aria-label={t("close")}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-text-muted transition hover:bg-paper hover:text-text-heading"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-y-auto bg-paper p-4 sm:p-6">
-          <div
-            className={`mx-auto overflow-hidden rounded-xl bg-bg-surface shadow-sm transition-all ${viewport === "mobile" ? "max-w-[390px]" : "max-w-full"}`}
-          >
-            {coverUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={coverUrl} alt="" className="h-48 w-full object-cover" />
-            )}
-            <div className="p-5 sm:p-8">
-              <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${CATEGORY_BADGE_STYLES[category] ?? CATEGORY_BADGE_STYLES.Other}`}>
-                {category}
-              </span>
-              <h1 className="mt-3 text-2xl font-bold leading-relaxed text-text-heading">{title || t("untitled")}</h1>
-              <p className="mt-2 text-sm text-text-muted">{authorName} · {dateLabel}</p>
-              {excerpt && <p className="mt-4 text-base leading-relaxed text-text-body">{excerpt}</p>}
-              <div className="prose-content mt-6">
-                {content.trim() ? <Markdown content={content} /> : (
-                  <p className="text-sm text-text-muted">{t("nothingYet")}</p>
-                )}
-              </div>
-              {tags.length > 0 && (
-                <div className="mt-8 flex flex-wrap gap-2 border-t border-divider pt-5">
-                  {tags.map((tag) => (
-                    <span key={tag} className="rounded-full border border-divider bg-paper px-3 py-1 text-xs text-text-muted">
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body
+          ) : (
+            <p className="adm-meta">{t("nothingYet")}</p>
+          )}
+          {post.tags.length > 0 && <p className="ct-rule ct-soft">{post.tags.map((tag) => `#${tag}`).join("  ")}</p>}
+        </article>
+      )}
+    </Popup>
   );
 }

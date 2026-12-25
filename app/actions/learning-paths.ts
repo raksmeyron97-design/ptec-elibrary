@@ -178,6 +178,13 @@ async function resolveStepResources(
   return { bookMap, researchMap, catalogMap, publicationMap };
 }
 
+/** The live record behind a step, or undefined when it is gone. */
+function resolvedRow(maps: Awaited<ReturnType<typeof resolveStepResources>>, type: StepResourceType, id: string | null) {
+  if (!id || type === "external") return undefined;
+  const map = { book: maps.bookMap, research: maps.researchMap, catalog: maps.catalogMap, publication: maps.publicationMap }[type];
+  return map.get(id);
+}
+
 // ── Public reads ───────────────────────────────────────────────────────────────
 
 const SUMMARY_SELECT =
@@ -770,6 +777,9 @@ export interface PathInput {
 export interface AdminPathRow extends LearningPathSummary {
   updated_by: string | null;
   editorName: string | null;
+  scheduled_at: string | null;
+  /** Covers of the first few resources in the path, for the list. */
+  stepCovers: string[];
 }
 
 /** Admin-facing summary rows (all statuses), with the editor who last touched each. */
@@ -777,7 +787,7 @@ export async function adminGetPaths(): Promise<AdminPathRow[]> {
   const { supabase } = await requirePermission("learning_paths", "read");
   const { data, error } = await supabase
     .from("learning_paths")
-    .select(`${SUMMARY_SELECT}, updated_by`)
+    .select(`${SUMMARY_SELECT}, updated_by, scheduled_at`)
     .order("updated_at", { ascending: false, nullsFirst: false })
     .order("position", { ascending: true });
 
@@ -794,10 +804,22 @@ export async function adminGetPaths(): Promise<AdminPathRow[]> {
     }
   }
 
-  return rows.map((r) => ({
-    ...mapSummary(r),
-    updated_by: (r.updated_by as string) ?? null,
-    editorName: r.updated_by ? editorNames.get(r.updated_by as string) ?? null : null,
+  const summaries = rows.map(mapSummary);
+  // The first few internal resources of each path, looked up in one round.
+  const leading = summaries.map((path) =>
+    path.stepResources.filter((ref) => !ref.key.startsWith("external:")).slice(0, 4).map((ref) => {
+      const at = ref.key.indexOf(":");
+      return { id: ref.key, resource_type: ref.key.slice(0, at) as StepResourceType, resource_id: ref.key.slice(at + 1) };
+    }),
+  );
+  const maps = await resolveStepResources(supabase, leading.flat());
+
+  return summaries.map((path, i) => ({
+    ...path,
+    updated_by: (rows[i].updated_by as string) ?? null,
+    editorName: rows[i].updated_by ? editorNames.get(rows[i].updated_by as string) ?? null : null,
+    scheduled_at: (rows[i].scheduled_at as string) ?? null,
+    stepCovers: leading[i].map((step) => resolvedRow(maps, step.resource_type, step.resource_id)?.cover_url).filter((url): url is string => !!url).slice(0, 3),
   }));
 }
 
@@ -874,6 +896,9 @@ export async function adminGetPathDetail(pathId: string): Promise<LearningPathDe
     .eq("path_id", pathId)
     .order("position", { ascending: true });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const maps = await resolveStepResources(supabase, (modules ?? []).flatMap((m: any) => (m.learning_path_steps ?? []) as LearningPathStep[]));
+
   const resolvedModules: LearningPathModule[] = (modules ?? [])
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .map((m: any) => ({
@@ -885,7 +910,17 @@ export async function adminGetPathDetail(pathId: string): Promise<LearningPathDe
       position: m.position,
       steps: ((m.learning_path_steps ?? []) as LearningPathStep[])
         .sort((a, b) => a.position - b.position)
-        .map((s) => ({ ...s, is_required: s.is_required ?? true, url: null, coverUrl: null, missing: false })),
+        .map((s) => {
+          const live = resolvedRow(maps, s.resource_type, s.resource_id);
+          return {
+            ...s,
+            is_required: s.is_required ?? true,
+            url: null,
+            coverUrl: live?.cover_url ?? null,
+            // The editor names what learners can no longer open.
+            missing: s.resource_type !== "external" && !!s.resource_id && !live,
+          };
+        }),
     }))
     .sort((a, b) => a.position - b.position);
 

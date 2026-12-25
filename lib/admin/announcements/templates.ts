@@ -20,6 +20,7 @@ export interface AnnouncementTemplateRow {
   defaultChannels: { in_app: boolean; banner: boolean; push: boolean };
   isArchived: boolean;
   createdAt: string;
+  updatedAt: string;
 }
 
 function mapRow(r: any): AnnouncementTemplateRow {
@@ -40,6 +41,7 @@ function mapRow(r: any): AnnouncementTemplateRow {
     defaultChannels: r.default_channels ?? { in_app: true, banner: false, push: false },
     isArchived: r.is_archived,
     createdAt: r.created_at,
+    updatedAt: r.updated_at,
   };
 }
 

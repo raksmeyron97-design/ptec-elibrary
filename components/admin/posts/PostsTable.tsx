@@ -1,150 +1,135 @@
 "use client";
 
 import Link from "next/link";
-import { Eye } from "lucide-react";
-import { useTranslations } from "next-intl";
-import PostActionsMenu from "@/components/admin/posts/PostActionsMenu";
-import { CATEGORY_BADGE_STYLES, STATUS_BADGE_STYLES, STATUS_LABELS, type PostListRow } from "@/lib/admin/posts-shared";
-import { CanDo } from "@/components/admin/access/AdminCapabilities";
+import { Pencil, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import PostActionsMenu, { type PostRowActions } from "@/components/admin/posts/PostActionsMenu";
+import Thumb from "@/components/admin/content/Thumb";
+import { day, dayTime } from "@/components/admin/content/dates";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import type { PostListRow, PostStatus } from "@/lib/admin/posts-shared";
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
-}
-
-type RowActions = {
-  onPublish: (id: string) => void;
-  onUnpublish: (id: string) => void;
-  onArchive: (id: string) => void;
-  onDuplicate: (id: string) => void;
-  onDeleteRequest: (id: string, title: string) => void;
+export const POST_STATUS_WORD: Record<PostStatus, string> = {
+  published: "adm-word adm-word--ok",
+  scheduled: "adm-word adm-word--go",
+  draft: "adm-word",
+  archived: "adm-word adm-word--plain",
 };
 
+/** The posts, each with its photo. On a narrow screen the row folds into a block. */
 export default function PostsTable({
   rows,
-  rowNumberOffset,
   selectedIds,
-  allSelected,
   busyId,
+  canEdit,
   onToggleSelect,
   onToggleSelectAll,
-  ...actions
-}: RowActions & {
+  actions,
+}: {
   rows: PostListRow[];
-  rowNumberOffset: number;
   selectedIds: Set<string>;
-  allSelected: boolean;
   busyId: string | null;
+  canEdit: boolean;
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
+  actions: PostRowActions;
 }) {
   const t = useTranslations("adminPosts.table");
   const tStatus = useTranslations("adminPosts.status");
+  const tCategory = useTranslations("adminPosts.categories");
+  const tAct = useTranslations("adminPosts.actions");
+  const locale = useLocale();
+  const nf = numberFormat(locale);
+
   return (
-    <div className="hidden rounded-xl border border-divider bg-bg-surface shadow-sm md:block">
-      <div className="">
-        <table className="w-full text-sm">
-          <caption className="sr-only">{t("caption")}</caption>
-          <thead>
-            <tr className="border-b border-divider bg-paper text-left text-xs font-bold uppercase tracking-wide text-text-muted [&>th:first-child]:rounded-tl-xl [&>th:last-child]:rounded-tr-xl">
-              {/* Selection drives the bulk bar, which is entirely mutations */}
-              <CanDo action="posts.edit">
-                <th scope="col" className="w-10 px-4 py-3">
-                  <label className="sr-only" htmlFor="select-all-posts">{t("selectAll")}</label>
-                  <input
-                    id="select-all-posts"
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={onToggleSelectAll}
-                    className="h-4 w-4 rounded border-divider text-brand focus:ring-focus-ring/30"
-                  />
-                </th>
-              </CanDo>
-              <th scope="col" className="px-4 py-3">#</th>
-              <th scope="col" className="px-4 py-3">{t("titleCol")}</th>
-              <th scope="col" className="hidden px-4 py-3 lg:table-cell">{t("category")}</th>
-              <th scope="col" className="hidden px-4 py-3 lg:table-cell">{t("author")}</th>
-              <th scope="col" className="px-4 py-3 text-center">{t("statusCol")}</th>
-              <th scope="col" className="hidden px-4 py-3 text-right xl:table-cell">{t("views")}</th>
-              <th scope="col" className="hidden px-4 py-3 lg:table-cell">{t("created")}</th>
-              <th scope="col" className="hidden px-4 py-3 xl:table-cell">{t("updated")}</th>
-              <th scope="col" className="px-4 py-3 text-right">{t("actionsCol")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-divider">
-            {rows.map((post, idx) => {
-              const isSelected = selectedIds.has(post.id);
-              const isBusy = busyId === post.id;
-              return (
-                <tr
-                  key={post.id}
-                  className={`transition-colors hover:bg-paper/80 ${isBusy ? "opacity-50" : ""} ${isSelected ? "bg-brand/5" : ""}`}
-                >
-                  <CanDo action="posts.edit">
-                    <td className="px-4 py-3">
-                      <label className="sr-only" htmlFor={`select-post-${post.id}`}>{t("selectOne", { title: post.title })}</label>
-                      <input
-                        id={`select-post-${post.id}`}
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => onToggleSelect(post.id)}
-                        className="h-4 w-4 rounded border-divider text-brand focus:ring-focus-ring/30"
-                      />
-                    </td>
-                  </CanDo>
-                  <td className="px-4 py-3 text-xs tabular-nums text-text-muted">{rowNumberOffset + idx + 1}</td>
-                  <td className="max-w-[320px] px-4 py-3">
-                    <Link
-                      href={`/posts/${post.slug}`}
-                      target="_blank"
-                      title={post.title}
-                      className="font-semibold leading-relaxed text-text-heading hover:text-brand line-clamp-2"
-                    >
-                      {post.title}
-                    </Link>
-                    {post.excerpt && (
-                      <p className="mt-0.5 line-clamp-1 text-xs text-text-muted">{post.excerpt}</p>
-                    )}
-                    <p className="mt-0.5 text-xs text-text-muted lg:hidden">{post.category} · {post.author}</p>
+    <div className="ct-list">
+      <table className="adm-table ct-table">
+        <caption className="sr-only">{t("caption")}</caption>
+        <thead>
+          <tr>
+            {canEdit && (
+              <th scope="col" className="ct-col-check">
+                <label className="ct-check">
+                  <input type="checkbox" checked={selectedIds.size === rows.length} onChange={onToggleSelectAll} />
+                  <span className="sr-only">{t("selectAll")}</span>
+                </label>
+              </th>
+            )}
+            <th scope="col">{t("titleCol")}</th>
+            <th scope="col" style={{ width: 136 }}>{t("category")}</th>
+            <th scope="col" style={{ width: 178 }}>{t("statusCol")}</th>
+            <th scope="col" style={{ width: 84 }}>{t("views")}</th>
+            <th scope="col" style={{ width: 118 }}>{t("updated")}</th>
+            {canEdit && (
+              <th scope="col" style={{ width: 116 }}>
+                <span className="sr-only">{t("actionsCol")}</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((post) => {
+            const busy = busyId === post.id;
+            const when =
+              post.status === "scheduled" ? dayTime(post.scheduledAt, locale) : post.status === "published" ? day(post.createdAt, locale) : null;
+            return (
+              <tr key={post.id} data-selected={selectedIds.has(post.id) || undefined} aria-busy={busy || undefined}>
+                {canEdit && (
+                  <td className="ct-c-check">
+                    <label className="ct-check">
+                      <input type="checkbox" checked={selectedIds.has(post.id)} onChange={() => onToggleSelect(post.id)} />
+                      <span className="sr-only">{t("selectOne", { title: post.title })}</span>
+                    </label>
                   </td>
-                  <td className="hidden px-4 py-3 lg:table-cell">
-                    <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${CATEGORY_BADGE_STYLES[post.category] ?? CATEGORY_BADGE_STYLES.Other}`}>
-                      {post.category}
-                    </span>
+                )}
+                <td className="ct-c-main">
+                  <div className="ct-item">
+                    <Thumb url={post.coverUrl} />
+                    <div>
+                      <button type="button" className="adm-title" dir="auto" onClick={() => actions.onPreview(post)}>
+                        {post.title}
+                      </button>
+                      <div className="adm-meta">{t("by", { name: post.author })}</div>
+                    </div>
+                  </div>
+                </td>
+                <td className="ct-c-line ct-soft">{tCategory(post.category)}</td>
+                <td className="ct-c-line">
+                  <span className={`ct-stack ${POST_STATUS_WORD[post.status]}`}>{tStatus(post.status)}</span>
+                  {when && <span className="ct-stack adm-meta">{when}</span>}
+                </td>
+                <td className="ct-c-line ct-soft ct-num">
+                  {nf.format(post.views)} <span className="ct-label">{t("viewsWord")}</span>
+                </td>
+                <td className="ct-c-line ct-soft">
+                  <span className="ct-label">{t("updated")} </span>
+                  {day(post.updatedAt, locale)}
+                </td>
+                {canEdit && (
+                  <td className="ct-c-acts">
+                    <div className="ct-acts">
+                      <Link href={`/admin/posts/edit/${post.id}`} className="adm-act ct-wide" aria-label={tAct("editFor", { title: post.title })} title={tAct("edit")}>
+                        <Pencil aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        className="adm-act adm-act--danger ct-wide"
+                        disabled={busy}
+                        aria-label={tAct("deleteFor", { title: post.title })}
+                        title={tAct("delete")}
+                        onClick={() => actions.onDeleteRequest(post.id, post.title)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </button>
+                      <PostActionsMenu post={post} busy={busy} actions={actions} />
+                    </div>
                   </td>
-                  <td className="hidden max-w-[160px] truncate px-4 py-3 text-text-body lg:table-cell">{post.author}</td>
-                  <td className="px-4 py-3 text-center">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${STATUS_BADGE_STYLES[post.status]}`}>
-                      {STATUS_LABELS[post.status] ? tStatus(post.status) : post.status}
-                    </span>
-                  </td>
-                  <td className="hidden px-4 py-3 text-right tabular-nums xl:table-cell">
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-text-body">
-                      <Eye className="h-3 w-3 text-text-muted" />
-                      {post.views >= 1000 ? `${(post.views / 1000).toFixed(1)}K` : post.views}
-                    </span>
-                  </td>
-                  <td className="hidden px-4 py-3 text-xs tabular-nums text-text-muted lg:table-cell">{formatDate(post.createdAt)}</td>
-                  <td className="hidden px-4 py-3 text-xs tabular-nums text-text-muted xl:table-cell">{formatDate(post.updatedAt)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <CanDo action="posts.edit">
-                      <PostActionsMenu
-                        post={post}
-                        busy={isBusy}
-                        onPublish={() => actions.onPublish(post.id)}
-                        onUnpublish={() => actions.onUnpublish(post.id)}
-                        onArchive={() => actions.onArchive(post.id)}
-                        onDuplicate={() => actions.onDuplicate(post.id)}
-                        onDelete={() => actions.onDeleteRequest(post.id, post.title)}
-                      />
-                    </CanDo>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

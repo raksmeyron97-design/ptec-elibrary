@@ -16,6 +16,7 @@ import { getOrCreateDeliveryJob, processAnnouncementDeliveryJob, retryFailedDeli
 import { logAnnouncementActivity, recordStatusHistory } from "@/lib/admin/announcements/audit";
 import { inputToRow, rowToInput, channelsSummary } from "@/lib/admin/announcements/mapping";
 import { bridgeToNotifications, unbridgeNotification } from "@/lib/admin/announcements/notifications-bridge";
+import { getAnnouncementDetail, type AnnouncementDetail } from "@/lib/admin/announcements/query";
 import { clientIpOrUndefined } from "@/lib/client-ip";
 
 // ── Shared helpers ───────────────────────────────────────────────────────────
@@ -141,6 +142,12 @@ export async function duplicateAnnouncement(id: string): Promise<{ id: string }>
 
   revalidateAnnouncementSurfaces();
   return { id: copy.id };
+}
+
+/** One announcement with its delivery and history, for the preview in the list. */
+export async function getAnnouncementPreview(id: string): Promise<AnnouncementDetail | null> {
+  await requirePermission("announcements", "read");
+  return UUID_RE.test(id) ? getAnnouncementDetail(id) : null;
 }
 
 // ── Audience estimate (composer preview) ─────────────────────────────────

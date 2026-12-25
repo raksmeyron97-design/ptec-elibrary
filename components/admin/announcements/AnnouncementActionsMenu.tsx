@@ -1,202 +1,50 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useCallback } from "react";
-import { createPortal } from "react-dom";
-import Link from "next/link";
-import {
-  MoreVertical,
-  Eye,
-  Pencil,
-  Copy,
-  Send,
-  CalendarX,
-  PauseCircle,
-  Archive,
-  Trash2,
-  RotateCcw,
-  ThumbsUp,
-} from "lucide-react";
+import { Archive, CalendarX, Copy, Eye, FileText, PauseCircle, Pencil, RotateCcw, Send, ThumbsUp, Trash2 } from "lucide-react";
+import ActionMenu from "@/components/admin/content/ActionMenu";
 import { availableActions } from "@/lib/admin/announcements/state-machine";
 import type { AnnouncementListRow } from "@/lib/admin/announcements/shared";
 
-export interface AnnouncementRowHandlers {
-  onRequestApproval?: (id: string) => void;
-  onCancelSchedule?: (id: string) => void;
-  onPause?: (id: string) => void;
-  onArchive?: (id: string) => void;
-  onDuplicate?: (id: string) => void;
-  onResendFailed?: (id: string) => void;
-  onDeleteRequest?: (id: string, name: string) => void;
-}
+export type AnnouncementRowActions = {
+  onPreview: (row: AnnouncementListRow) => void;
+  onRequestApproval: (id: string) => void;
+  onCancelSchedule: (id: string) => void;
+  onPause: (id: string) => void;
+  onArchive: (id: string) => void;
+  onDuplicate: (id: string) => void;
+  onResendFailed: (id: string) => void;
+  onDeleteRequest: (id: string, name: string) => void;
+};
 
-export default function AnnouncementActionsMenu({
-  row,
-  busy,
-  ...handlers
-}: AnnouncementRowHandlers & { row: AnnouncementListRow; busy: boolean }) {
+/** What can be done with one announcement; its status decides. */
+export default function AnnouncementActionsMenu({ row, busy, actions }: { row: AnnouncementListRow; busy: boolean; actions: AnnouncementRowActions }) {
   const t = useTranslations("adminAnnouncements.actions");
-  const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [menuPosition, setMenuPosition] = useState<React.CSSProperties | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    const menuWidth = 240;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const dropUp = spaceBelow < 320 && spaceAbove > spaceBelow;
-
-    setMenuPosition({
-      position: "fixed",
-      zIndex: 60,
-      width: `${menuWidth}px`,
-      top: dropUp ? undefined : `${rect.bottom + 4}px`,
-      bottom: dropUp ? `${window.innerHeight - rect.top + 4}px` : undefined,
-      left: `${Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth))}px`,
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    updatePosition();
-    function onClick(e: MouseEvent) {
-      if (menuRef.current?.contains(e.target as Node) || buttonRef.current?.contains(e.target as Node)) return;
-      setOpen(false);
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
-    }
-    const handleScrollOrResize = () => updatePosition();
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
-    };
-  }, [open, updatePosition]);
-
-  function run(fn?: (id: string) => void) {
-    setOpen(false);
-    if (fn) fn(row.id);
-  }
-
-  const actions = availableActions(row.status);
-  const itemClass =
-    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50";
+  const can = (action: string) => availableActions(row.status).includes(action);
+  const page = `/admin/announcements/${row.id}`;
 
   return (
-    <div className="relative inline-block text-left">
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={() => {
-          if (!open) updatePosition();
-          setOpen((v) => !v);
-        }}
-        disabled={busy}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("menuFor", { name: row.internalName })}
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-paper hover:text-text-heading disabled:opacity-50"
-      >
-        <MoreVertical className="h-4 w-4" />
-      </button>
-
-      {open && mounted && menuPosition && createPortal(
-        <div
-          ref={menuRef}
-          role="menu"
-          style={menuPosition}
-          aria-label={t("menuFor", { name: row.internalName })}
-          className="rounded-xl border border-divider bg-bg-surface p-1.5 shadow-xl"
-        >
-          <Link href={`/admin/announcements/${row.id}`} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-            <Eye className="h-4 w-4 text-text-muted" /> {t("view")}
-          </Link>
-
-          {actions.includes("edit") && (
-            <Link href={`/admin/announcements/${row.id}/edit`} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-              <Pencil className="h-4 w-4 text-text-muted" /> {t("edit")}
-            </Link>
-          )}
-
-          {actions.includes("duplicate") && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(handlers.onDuplicate)}>
-              <Copy className="h-4 w-4 text-text-muted" /> {t("duplicate")}
-            </button>
-          )}
-
-          <div className="my-1 h-px bg-divider" />
-
-          {(actions.includes("publish") || actions.includes("schedule")) && (
-            <Link
-              href={`/admin/announcements/${row.id}/edit?step=review`}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-            >
-              <Send className="h-4 w-4 text-text-muted" /> {t("reviewAndPublish")}
-            </Link>
-          )}
-          {actions.includes("requestApproval") && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(handlers.onRequestApproval)}>
-              <Send className="h-4 w-4 text-text-muted" /> {t("requestApproval")}
-            </button>
-          )}
-          {(actions.includes("approve") || actions.includes("reject")) && (
-            <Link href={`/admin/announcements/${row.id}`} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-              <ThumbsUp className="h-4 w-4 text-text-muted" /> {t("reviewApproval")}
-            </Link>
-          )}
-          {actions.includes("cancelSchedule") && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(handlers.onCancelSchedule)}>
-              <CalendarX className="h-4 w-4 text-text-muted" /> {t("cancelSchedule")}
-            </button>
-          )}
-          {actions.includes("pause") && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(handlers.onPause)}>
-              <PauseCircle className="h-4 w-4 text-text-muted" /> {t("pause")}
-            </button>
-          )}
-          {actions.includes("resendFailed") && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(handlers.onResendFailed)}>
-              <RotateCcw className="h-4 w-4 text-text-muted" /> {t("resendFailed")}
-            </button>
-          )}
-          {actions.includes("archive") && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(handlers.onArchive)}>
-              <Archive className="h-4 w-4 text-text-muted" /> {t("archive")}
-            </button>
-          )}
-
-          {actions.includes("delete") && (
-            <>
-              <div className="my-1 h-px bg-divider" />
-              <button
-                type="button"
-                role="menuitem"
-                className={`${itemClass} text-red-600 hover:bg-red-50`}
-                onClick={() => { setOpen(false); handlers.onDeleteRequest?.(row.id, row.internalName); }}
-              >
-                <Trash2 className="h-4 w-4" /> {t("delete")}
-              </button>
-            </>
-          )}
-        </div>,
-        document.body
-      )}
-    </div>
+    <ActionMenu
+      label={t("menuFor", { name: row.internalName })}
+      busy={busy}
+      groups={[
+        [
+          can("edit") && { key: "edit", label: t("edit"), icon: Pencil, href: `${page}/edit` },
+          { key: "preview", label: t("preview"), icon: Eye, run: () => actions.onPreview(row) },
+          { key: "view", label: t("view"), icon: FileText, href: page },
+          can("duplicate") && { key: "duplicate", label: t("duplicate"), icon: Copy, run: () => actions.onDuplicate(row.id) },
+        ],
+        [
+          (can("publish") || can("schedule")) && { key: "publish", label: t("reviewAndPublish"), icon: Send, href: `${page}/edit?step=review` },
+          can("requestApproval") && { key: "ask", label: t("requestApproval"), icon: ThumbsUp, run: () => actions.onRequestApproval(row.id) },
+          (can("approve") || can("reject")) && { key: "approve", label: t("reviewApproval"), icon: ThumbsUp, href: page },
+          can("cancelSchedule") && { key: "cancel", label: t("cancelSchedule"), icon: CalendarX, run: () => actions.onCancelSchedule(row.id) },
+          can("resendFailed") && { key: "resend", label: t("resendFailed"), icon: RotateCcw, run: () => actions.onResendFailed(row.id) },
+          can("pause") && { key: "pause", label: t("pause"), icon: PauseCircle, run: () => actions.onPause(row.id) },
+          can("archive") && { key: "archive", label: t("archive"), icon: Archive, run: () => actions.onArchive(row.id) },
+        ],
+        [can("delete") && { key: "delete", label: t("delete"), icon: Trash2, danger: true, run: () => actions.onDeleteRequest(row.id, row.internalName) }],
+      ]}
+    />
   );
 }

@@ -1,10 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { FIELD_FULL_CLASS, FIELD_GRID_CLASS, Field, FormSelect } from "@/components/admin/kit/form";
 import { EVENT_FORMATS, EVENT_STATUS_OVERRIDES } from "@/lib/admin/posts-shared";
-
-const fieldClass =
-  "h-11 w-full rounded-lg border border-divider bg-bg-surface px-4 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-focus-ring/15 disabled:opacity-60 aria-[invalid=true]:border-red-400";
 
 export type EventDraft = {
   startAt: string; // datetime-local
@@ -17,10 +15,9 @@ export type EventDraft = {
 };
 
 /**
- * Event-specific fields for the Posts CMS, shown only when the post's category
- * is "Event". Everything is optional — a date makes the public page treat the
- * post as an event and derive its upcoming/ongoing/ended status; the override
- * lets an admin mark it cancelled or postponed.
+ * The fields of a post in the Event category. All optional: a start time makes
+ * the public page call it coming, happening now or over; the last field says it
+ * was cancelled or postponed.
  */
 export default function PostEventDetails({
   value,
@@ -30,129 +27,53 @@ export default function PostEventDetails({
 }: {
   value: EventDraft;
   onChange: (next: Partial<EventDraft>) => void;
-  errors?: { startAt?: string | null; endAt?: string | null; registrationUrl?: string | null };
+  errors?: { startAt?: string; endAt?: string; registrationUrl?: string };
   disabled?: boolean;
 }) {
   const t = useTranslations("adminPostForm.event");
 
   return (
-    <section
-      aria-label={t("title")}
-      className="space-y-4 rounded-xl border border-orange-200 bg-orange-50/40 p-5 shadow-sm"
-    >
-      <div>
-        <h2 className="flex items-center gap-2 text-sm font-bold text-text-heading">
-          <span aria-hidden="true">📅</span>
-          {t("title")}
-        </h2>
-        <p className="mt-1 text-xs text-text-muted">{t("help")}</p>
+    <section className="ct-rule" aria-labelledby="post-event-heading">
+      <h2 id="post-event-heading" className="af-h">{t("title")}</h2>
+      <p className="af-sub mb-5">{t("help")}</p>
+      <div className={FIELD_GRID_CLASS}>
+        <Field label={t("startLabel")} error={errors?.startAt}>
+          {(p) => <input {...p} type="datetime-local" value={value.startAt} disabled={disabled} onChange={(e) => onChange({ startAt: e.target.value })} />}
+        </Field>
+        <Field label={t("endLabel")} error={errors?.endAt}>
+          {(p) => <input {...p} type="datetime-local" value={value.endAt} disabled={disabled} onChange={(e) => onChange({ endAt: e.target.value })} />}
+        </Field>
+        <Field label={t("locationLabel")}>
+          {(p) => <input {...p} type="text" value={value.location} disabled={disabled} placeholder={t("locationPlaceholder")} onChange={(e) => onChange({ location: e.target.value })} />}
+        </Field>
+        <FormSelect
+          name=""
+          label={t("formatLabel")}
+          value={value.format}
+          onChange={(format) => onChange({ format })}
+          disabled={disabled}
+          options={[{ value: "", label: t("formatNone") }, ...EVENT_FORMATS.map((f) => ({ value: f, label: t(`format.${f}`) }))]}
+        />
+        <Field label={t("registrationUrlLabel")} error={errors?.registrationUrl} className={FIELD_FULL_CLASS}>
+          {(p) => (
+            <input {...p} type="url" inputMode="url" value={value.registrationUrl} disabled={disabled} placeholder="https://" onChange={(e) => onChange({ registrationUrl: e.target.value })} />
+          )}
+        </Field>
+        <Field label={t("registrationDeadlineLabel")}>
+          {(p) => (
+            <input {...p} type="datetime-local" value={value.registrationDeadline} disabled={disabled} onChange={(e) => onChange({ registrationDeadline: e.target.value })} />
+          )}
+        </Field>
+        <FormSelect
+          name=""
+          label={t("statusOverrideLabel")}
+          value={value.statusOverride}
+          onChange={(statusOverride) => onChange({ statusOverride })}
+          disabled={disabled}
+          options={[{ value: "", label: t("statusOverrideNone") }, ...EVENT_STATUS_OVERRIDES.map((s) => ({ value: s, label: t(`statusOverride.${s}`) }))]}
+        />
       </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-text-body">{t("startLabel")}</span>
-          <input
-            type="datetime-local"
-            value={value.startAt}
-            onChange={(e) => onChange({ startAt: e.target.value })}
-            disabled={disabled}
-            aria-invalid={!!errors?.startAt}
-            aria-describedby={errors?.startAt ? "event-start-error" : undefined}
-            className={fieldClass}
-          />
-          {errors?.startAt && (
-            <p id="event-start-error" className="mt-1 text-xs text-red-600">{errors.startAt}</p>
-          )}
-        </label>
-
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-text-body">{t("endLabel")}</span>
-          <input
-            type="datetime-local"
-            value={value.endAt}
-            onChange={(e) => onChange({ endAt: e.target.value })}
-            disabled={disabled}
-            aria-invalid={!!errors?.endAt}
-            aria-describedby={errors?.endAt ? "event-end-error" : undefined}
-            className={fieldClass}
-          />
-          {errors?.endAt && (
-            <p id="event-end-error" className="mt-1 text-xs text-red-600">{errors.endAt}</p>
-          )}
-        </label>
-
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-text-body">{t("locationLabel")}</span>
-          <input
-            type="text"
-            value={value.location}
-            onChange={(e) => onChange({ location: e.target.value })}
-            disabled={disabled}
-            placeholder={t("locationPlaceholder")}
-            className={fieldClass}
-          />
-        </label>
-
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-text-body">{t("formatLabel")}</span>
-          <select
-            value={value.format}
-            onChange={(e) => onChange({ format: e.target.value })}
-            disabled={disabled}
-            className={fieldClass}
-          >
-            <option value="">{t("formatNone")}</option>
-            {EVENT_FORMATS.map((f) => (
-              <option key={f} value={f}>{t(`format.${f}`)}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="block sm:col-span-2">
-          <span className="mb-1.5 block text-xs font-semibold text-text-body">{t("registrationUrlLabel")}</span>
-          <input
-            type="url"
-            inputMode="url"
-            value={value.registrationUrl}
-            onChange={(e) => onChange({ registrationUrl: e.target.value })}
-            disabled={disabled}
-            placeholder="https://"
-            aria-invalid={!!errors?.registrationUrl}
-            aria-describedby={errors?.registrationUrl ? "event-url-error" : undefined}
-            className={fieldClass}
-          />
-          {errors?.registrationUrl && (
-            <p id="event-url-error" className="mt-1 text-xs text-red-600">{errors.registrationUrl}</p>
-          )}
-        </label>
-
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-text-body">{t("registrationDeadlineLabel")}</span>
-          <input
-            type="datetime-local"
-            value={value.registrationDeadline}
-            onChange={(e) => onChange({ registrationDeadline: e.target.value })}
-            disabled={disabled}
-            className={fieldClass}
-          />
-        </label>
-
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-text-body">{t("statusOverrideLabel")}</span>
-          <select
-            value={value.statusOverride}
-            onChange={(e) => onChange({ statusOverride: e.target.value })}
-            disabled={disabled}
-            className={fieldClass}
-          >
-            <option value="">{t("statusOverrideNone")}</option>
-            {EVENT_STATUS_OVERRIDES.map((s) => (
-              <option key={s} value={s}>{t(`statusOverride.${s}`)}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="text-xs text-text-muted">{t("timezoneNote")}</p>
+      <p className="af-hint">{t("timezoneNote")}</p>
     </section>
   );
 }

@@ -1,19 +1,17 @@
 import { notFound, redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { getAdminIdentity } from "@/lib/auth/admin-identity";
 import { hasPermission } from "@/lib/permissions";
-import { PageHeader } from "@/components/admin/kit";
 import AnnouncementComposer from "@/components/admin/announcements/composer/AnnouncementComposer";
+import { stageOf } from "@/components/admin/announcements/composer/composer-stage";
+import { day } from "@/components/admin/content/dates";
 import { getAnnouncementDetail } from "@/lib/admin/announcements/query";
 import { rowToComposerInput } from "@/lib/admin/announcements/mapping";
 import { EDITABLE_STATUSES, normalizeStatus } from "@/lib/admin/announcements/shared";
-import type { ComposerStepKey } from "@/components/admin/announcements/composer/ComposerStepNav";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 export const metadata = { title: "Edit Announcement — PTEC Admin" };
-
-const VALID_STEPS: ComposerStepKey[] = ["content", "channels", "audience", "schedule", "review"];
 
 export default async function EditAnnouncementPage({
   params,
@@ -24,8 +22,9 @@ export default async function EditAnnouncementPage({
 }) {
   await requireRouteAccess("announcements.edit");
 
-  const [t, identity, { id }, sp] = await Promise.all([
+  const [t, locale, identity, { id }, sp] = await Promise.all([
     getTranslations("adminAnnouncements.composer"),
+    getLocale(),
     getAdminIdentity(),
     params,
     searchParams,
@@ -38,12 +37,15 @@ export default async function EditAnnouncementPage({
   const status = normalizeStatus(detail.row.status);
   if (!EDITABLE_STATUSES.includes(status)) redirect(`/admin/announcements/${id}`);
 
-  const initialStep = VALID_STEPS.includes(sp.step as ComposerStepKey) ? (sp.step as ComposerStepKey) : undefined;
-
   return (
-    <div>
-      <PageHeader title={t("editTitle", { name: detail.row.internal_name })} description={t("editDescription")} />
-      <AnnouncementComposer mode="edit" announcementId={id} initial={rowToComposerInput(detail.row)} initialStep={initialStep} canPush={canPush} />
-    </div>
+    <AnnouncementComposer
+      mode="edit"
+      announcementId={id}
+      initial={rowToComposerInput(detail.row)}
+      initialStage={stageOf(sp.step)}
+      canPush={canPush}
+      status={status}
+      description={t("editDescription", { name: detail.row.internal_name, date: day(detail.row.updated_at, locale) })}
+    />
   );
 }
