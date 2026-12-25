@@ -3,7 +3,7 @@ import { Suspense, cache, type ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import NextLink from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen, ShieldCheck } from "lucide-react";
+import { Award, BookOpen, ShieldCheck } from "lucide-react";
 import Icon from "@/components/ui/core/Icon";
 import PDFReaderLauncher from "@/components/ui/reader/PDFReaderLauncher";
 import { resolveBookAccess, audienceNotice } from "@/lib/books/audience";
@@ -13,9 +13,7 @@ import { isMissingColumn } from "@/lib/db/missing-column";
 import BookViewPing from "@/components/ui/books/BookViewPing";
 import PDFCover from "@/components/ui/reader/PDFCover";
 import BookCover from "@/components/ui/books/BookCover";
-import RatingStars from "@/components/ui/reviews/RatingStars";
 import ReviewForm from "@/components/ui/reviews/ReviewForm";
-import ReviewList from "@/components/ui/reviews/ReviewList";
 import SaveButton from "@/components/ui/pwa/SaveButton";
 import OfflineSaveButton from "@/components/ui/pwa/OfflineSaveButton";
 import PhysicalCopiesList from "@/components/ui/books/PhysicalCopiesList";
@@ -54,6 +52,12 @@ import BookSummary from "@/components/ui/books/BookSummary";
 import RecentlyViewedRecorder from "@/components/ui/books/RecentlyViewedRecorder";
 import { breadcrumbSchema } from "@/lib/seo/schema";
 import { publicMetricsEnabled } from "@/lib/metrics/public-flag";
+import { getBookRank } from "@/lib/metrics/public-book";
+import { shortDate } from "@/lib/short-date";
+import BookReviews from "./_components/BookReviews";
+import ReadingTeaser from "./_components/ReadingTeaser";
+import Stars from "./_components/Stars";
+import "@/app/book-page.css";
 
 // The public book shell (title, cover, description, metadata) is served from
 // unstable_cache (tag: "books") and renders immediately. User-specific data
@@ -428,7 +432,15 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
   // ── Presentation-only values ──────────────────────────────────────────────
   // Everything below reads data the shell already holds; nothing here fetches
   // per-viewer state, so the shell stays cacheable and streams as before.
-  const [tTrust, tShare] = await Promise.all([getTranslations("trust"), getTranslations("share")]);
+  const showMetrics = publicMetricsEnabled();
+  const [tTrust, tShare, tMetrics, tActions, place] = await Promise.all([
+    getTranslations("trust"),
+    getTranslations("share"),
+    getTranslations("publicMetrics"),
+    getTranslations("resourceActions"),
+    // Cached like the shell. A place that cannot be read is simply not shown.
+    showMetrics && book.dbId ? getBookRank(book.dbId).catch(() => null) : null,
+  ]);
 
   // The eyebrow names where the book is filed, as plain text — the subject
   // hub link lives in the breadcrumb and the Details table.
@@ -462,7 +474,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
       [
         t("subject"),
         subjectLabel && subjectCrumb ? (
-          <Link href={subjectCrumb.href} className="text-brand hover:underline">
+          <Link href={subjectCrumb.href} className="bkp-a">
             {subjectLabel}
           </Link>
         ) : (
@@ -479,17 +491,17 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
   ).filter(([, value]) => value);
 
   return (
-    <article className="min-h-screen bg-bg-body pb-24 pt-5 lg:pt-6">
+    <article className="bkp min-h-screen bg-bg-body">
       <PageJsonLd nodes={[bookSchema, bookBreadcrumbSchema]} />
       {book.dbId && <BookViewPing bookId={book.dbId} />}
       {/* This device's "recently viewed" list — what the offline pages show. */}
       <RecentlyViewedRecorder slug={book.slug} title={book.title} author={book.author} coverUrl={book.coverUrl} />
       <div className="page-container">
-        <BreadcrumbNav className="mb-6 flex flex-wrap items-center gap-1.5 overflow-hidden text-[13px] text-text-muted lg:mb-8">
-          <Link href="/" className="hover:text-brand hover:underline">{t("home")}</Link>
-          <span aria-hidden="true" className="text-border-strong">/</span>
-          <Link href="/books" className="hover:text-brand hover:underline">{t("books")}</Link>
-          <span aria-hidden="true" className="text-border-strong">/</span>
+        <BreadcrumbNav className="bkp-trail">
+          <Link href="/">{t("home")}</Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/books">{t("books")}</Link>
+          <span aria-hidden="true">/</span>
           {/* The same crumbs as the BreadcrumbList above, item for item (SEO
               Phase 2.5): Home › Books › Subject › Title. A book whose category
               resolves to no subject hub has no third crumb in either — the
@@ -497,26 +509,24 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
               structured data could not name, so the two trails disagreed. */}
           {subjectCrumb && (
             <>
-              <Link href={subjectCrumb.href} className="whitespace-nowrap hover:text-brand hover:underline">
+              <Link href={subjectCrumb.href}>
                 {hubLinkLabel(subjectCrumb, locale)}
               </Link>
-              <span aria-hidden="true" className="text-border-strong">/</span>
+              <span aria-hidden="true">/</span>
             </>
           )}
-          <span className="max-w-[200px] truncate text-text-body sm:max-w-[320px]" title={book.title}>
+          <span className="bkp-trail-here" title={book.title}>
             {book.title}
           </span>
         </BreadcrumbNav>
 
         {/* ── Two columns from `lg`: a sticky aside (cover, the primary action,
-            "On this page") beside the record. One column below `lg`, the cover
-            centred above the title. No cards: sections sit on hairlines. ── */}
-        <div
-          id="details"
-          className="scroll-mt-28 lg:grid lg:scroll-mt-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-16"
-        >
-          <aside className="lg:sticky lg:top-6 lg:self-start">
-            <div className="mx-auto w-[168px] lg:w-full">
+            "On this page") beside the record. Below `lg` the cover floats
+            beside the title and everything else runs under both: a float keeps
+            the record one block, so its sticky section bar stays stuck. ── */}
+        <div id="details" className="bkp-grid">
+          <aside className="bkp-side">
+            <div className="bkp-cover">
               {showPdfCover ? (
                 <PDFCover
                   title={book.title}
@@ -526,34 +536,24 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                   author={book.author}
                 />
               ) : (
-                <div className="overflow-hidden rounded-md bg-paper shadow-[0_1px_2px_rgba(11,21,48,0.06),0_12px_32px_rgba(11,21,48,0.12)]">
-                  <div className="aspect-[3/4] w-full">
-                    <BookCover title={book.title} label={book.department} author={book.author} variant="detail" />
-                  </div>
-                </div>
+                <BookCover title={book.title} label={book.department} author={book.author} variant="detail" />
               )}
             </div>
 
-            {/* Desktop only: below `lg` the action row under the title carries
-                the primary action, and the phone's dock keeps it in reach. */}
+            {/* Desktop only: below `lg` the row under the title carries the
+                primary action, and the phone's dock keeps it in reach. */}
             <div className="hidden lg:block">
               <div className="mt-5">
-                <Suspense fallback={<span className="block h-12 animate-pulse rounded-lg bg-paper" aria-hidden />}>
+                <Suspense fallback={<span className="bkp-wait" aria-hidden />}>
                   <PrimaryAction book={book} slug={slug} />
                 </Suspense>
               </div>
-              <p className="mt-3 text-center text-[13px] text-text-muted">
-                {downloads > 0 && <>{t("downloadCount", { count: downloads })} · </>}
-                {formatLabel}
-              </p>
-              <div className="mt-6">
-                <BookOnThisPage
-                  variant="rail"
-                  hasPdf={readable}
-                  hasReviews={!!book.dbId}
-                  hasCopies={copies.length > 0}
-                />
-              </div>
+              {readable && book.dbId && (
+                <Suspense fallback={null}>
+                  <ResumeBanner bookId={book.dbId} pages={pageTotal} />
+                </Suspense>
+              )}
+              <BookOnThisPage variant="rail" hasPdf={readable} hasReviews={!!book.dbId} hasCopies={copies.length > 0} />
               {book.department && (
                 <Suspense fallback={null}>
                   <HeroSubscribeBadge department={book.department} className="mt-4" />
@@ -562,15 +562,11 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
             </div>
           </aside>
 
-          <div className="min-w-0 max-lg:mt-6">
-            <header className="max-lg:text-center">
-              {eyebrow && (
-                <p className="text-[13px] font-semibold leading-[1.7] text-brand">{eyebrow}</p>
-              )}
-              <h1 className="font-khmer-serif mt-2 break-words text-[24px] font-bold leading-[1.6] text-text-heading lg:mt-3 lg:max-w-[760px] lg:text-[36px] lg:leading-[1.55]">
-                {book.title}
-              </h1>
-              <p className="mt-2 text-[15px] leading-[1.7] text-text-body lg:mt-3 lg:text-[16px]">
+          <div className="bkp-main">
+            <header className="bkp-title">
+              {eyebrow && <p className="bkp-subject">{eyebrow}</p>}
+              <h1>{book.title}</h1>
+              <p>
                 {bookAuthors.length > 0 ? (
                   <>
                     {bylineBefore}
@@ -578,7 +574,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                       <span key={name}>
                         {i > 0 && ", "}
                         {authorHrefs[i] ? (
-                          <Link href={authorHrefs[i]!} className="text-brand hover:underline">
+                          <Link href={authorHrefs[i]!} className="bkp-a">
                             {name}
                           </Link>
                         ) : (
@@ -592,76 +588,99 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                   t("byAuthor", { author: authorLabel })
                 )}
               </p>
-
-              {/* One muted line of facts; the full record is in Details. */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-text-body max-lg:justify-center lg:mt-5">
-                {book.verifiedAt && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-success" title={tTrust("verifiedTooltip")}>
-                    <ShieldCheck className="size-4" aria-hidden="true" />
-                    {tTrust("verifiedBadge")}
+              {place && subjectLabel && (
+                <p className="bkp-rank">
+                  <Award aria-hidden="true" />
+                  <span>
+                    {place.rank === 1
+                      ? tMetrics("rankFirst", { subject: subjectLabel })
+                      : tMetrics("rank", { rank: String(place.rank), peers: String(place.peers), subject: subjectLabel })}
                   </span>
-                )}
-                {/* A rating only exists once someone has actually rated the
-                    book — "★★★★★ 0.0" is noise, not information. */}
-                {reviewCount > 0 && <RatingStars rating={avgRating} compact />}
-                {languageLabel && <span>{languageLabel}</span>}
-                {pageTotal ? <span>{t("pageCount", { count: pageTotal })}</span> : null}
-                {isbn && <span className="max-lg:hidden">ISBN {isbn}</span>}
-                {downloads > 0 && <span className="lg:hidden">{t("downloadCount", { count: downloads })}</span>}
-                {publicMetricsEnabled() && (
-                  <Link
-                    href={`/books/${slug}/metrics`}
-                    prefetch={false}
-                    className="focus-field inline-flex min-h-11 items-center text-brand hover:underline lg:min-h-0"
-                  >
-                    {t("metrics")}
-                  </Link>
-                )}
-              </div>
+                </p>
+              )}
             </header>
 
             {/* The id is what <MobileReadDock> watches: the dock shows only
-                while this row is off screen, so the primary action is never
+                while this block is off screen, so the primary action is never
                 drawn twice and never out of reach on a phone. */}
-            <div id="book-primary-actions" className="mt-6 flex flex-col gap-3 lg:mt-8 lg:flex-row lg:flex-wrap lg:items-center">
-              <Suspense
-                fallback={
-                  <>
-                    <span className="h-12 w-full animate-pulse rounded-lg bg-paper lg:hidden" aria-hidden />
-                    <span className="h-14 w-full animate-pulse rounded-lg bg-paper lg:h-12 lg:w-64" aria-hidden />
-                  </>
-                }
-              >
+            <div id="book-primary-actions" className="bkp-actions">
+              {/* Below `lg` only: from `lg` the aside carries the primary
+                  action and the floating assistant button is back. On a phone
+                  that button steps aside for the dock, and the dock hides
+                  while this block is on screen, so the row carries the
+                  assistant's entry point itself. */}
+              <div className="bkp-first">
+                <Suspense fallback={<span className="bkp-wait" aria-hidden />}>
+                  <PrimaryAction book={book} slug={slug} />
+                </Suspense>
+                <AskAboutBookButton label={t("askAboutBook")} />
+              </div>
+              {readable && book.dbId && (
+                <div className="lg:hidden">
+                  <Suspense fallback={null}>
+                    <ResumeBanner bookId={book.dbId} pages={pageTotal} />
+                  </Suspense>
+                </div>
+              )}
+
+              {/* One line of facts; the full record is in Details. */}
+              <ul className="bkp-facts">
+                {book.verifiedAt && (
+                  <li className="bkp-checked" title={tTrust("verifiedTooltip")}>
+                    <ShieldCheck aria-hidden="true" />
+                    {tTrust("verifiedBadge")}
+                  </li>
+                )}
+                {/* A rating only exists once someone has actually rated the
+                    book — "★★★★★ 0.0" is noise, not information. */}
+                {reviewCount > 0 && (
+                  <li>
+                    <a href="#reviews">
+                      <Stars rating={avgRating} label={t("ratingOutOf", { rating: avgRating.toFixed(1) })} />
+                      {avgRating.toFixed(1)} <span>{tActions("reviewCount", { count: reviewCount })}</span>
+                    </a>
+                  </li>
+                )}
+                {languageLabel && <li>{languageLabel}</li>}
+                {pageTotal ? <li>{t("pageCount", { count: pageTotal })}</li> : null}
+                <li>{formatLabel}</li>
+                {downloads > 0 && <li>{t("downloadCount", { count: downloads })}</li>}
+              </ul>
+
+              <Suspense fallback={<span className="bkp-wait bkp-wait--row" aria-hidden />}>
                 <ActionButtons book={book} fileSrc={fileSrc as string | null} slug={slug} shareLabel={tShare("title")} />
               </Suspense>
             </div>
 
-            {readable && book.dbId && (
+            {book.department && (
               <Suspense fallback={null}>
-                <ResumeBanner bookId={book.dbId} slug={slug} />
+                <HeroSubscribeBadge department={book.department} className="mt-2 lg:hidden" />
               </Suspense>
             )}
 
-            {book.department && (
-              <Suspense fallback={null}>
-                <HeroSubscribeBadge department={book.department} className="mt-4 text-center lg:hidden" />
-              </Suspense>
+            {showMetrics && (
+              <nav className="bkp-parts" aria-label={tMetrics("parts", { kind: "book" })}>
+                <span aria-current="page">{tMetrics("record", { kind: "book" })}</span>
+                <Link href={`/books/${slug}/metrics`} prefetch={false}>
+                  {t("metrics")}
+                </Link>
+              </nav>
             )}
 
             {/* A direct child of the record column, so it stays stuck for the
                 column's whole length (a wrapper would end the sticky range). */}
             <BookOnThisPage variant="tabs" hasPdf={readable} hasReviews={!!book.dbId} />
 
-            <section id="about" aria-labelledby="about-heading" className={`${SECTION} max-lg:mt-2 max-lg:border-t-0`}>
-              <h2 id="about-heading" className={H2}>{t("aboutThisBook")}</h2>
+            <section id="about" aria-labelledby="about-heading" className={SECTION}>
+              <h2 id="about-heading">{t("aboutThisBook")}</h2>
               <BookSummary
                 text={book.summary || t("defaultSummary", { title: book.title })}
                 moreLabel={t("readMore")}
                 lessLabel={t("readLess")}
-                className="mt-3 max-w-[720px] text-[15px] leading-[1.85] text-text-body lg:text-[16px]"
+                className="bkp-text-long"
               />
               {book.tags && book.tags.length > 0 && (
-                <ul aria-label={t("tags")} className="mt-5 flex flex-wrap gap-2">
+                <ul aria-label={t("tags")} className="bkp-links">
                   {/* Tags route to /search (which matches title/description) —
                       /books has no tag filter, so linking there was a silent
                       dead end that returned the full unfiltered list. */}
@@ -669,7 +688,6 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                     <li key={tag}>
                       <Link
                         href={`/search?q=${encodeURIComponent(tag)}`}
-                        className="focus-field inline-flex min-h-9 items-center rounded-full bg-brand/8 px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/15"
                       >
                         {tag}
                       </Link>
@@ -681,35 +699,29 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
 
             {detailRows.length > 0 && (
               <section id="book-details" aria-labelledby="book-details-heading" className={SECTION}>
-                <h2 id="book-details-heading" className={H2}>{t("details")}</h2>
-                <dl className="mt-3 grid max-w-[720px] grid-cols-[112px_minmax(0,1fr)] text-[14px] leading-[1.7] sm:grid-cols-[180px_minmax(0,1fr)]">
-                  {detailRows.map(([label, value], i) => {
-                    const rule = i < detailRows.length - 1 ? "border-b border-divider" : "";
-                    return (
-                      <div key={label} className="contents">
-                        <dt className={`py-2.5 pr-4 text-text-muted ${rule}`}>{label}</dt>
-                        <dd className={`min-w-0 break-words py-2.5 text-text-heading ${rule}`}>{value}</dd>
-                      </div>
-                    );
-                  })}
+                <h2 id="book-details-heading">{t("details")}</h2>
+                <dl className="bkp-details">
+                  {detailRows.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
                 </dl>
               </section>
             )}
 
             {readable && (
-              <div id="reader" className={`${SECTION} w-full`}>
-                <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h2 className={H2}>{t("preview")}</h2>
+              <div id="reader" className={SECTION}>
+                <div className="bkp-head">
+                  <h2>{t("preview")}</h2>
                   {/* Long reading sessions get a dedicated, chrome-light route. */}
-                  <Link
-                    href={`/books/${slug}/read`}
-                    className="focus-field inline-flex min-h-11 items-center text-[14px] font-medium text-brand hover:underline lg:min-h-0"
-                  >
+                  <Link href={`/books/${slug}/read`} className="bkp-link">
                     {t("openFullReader")}
                   </Link>
                 </div>
                 <Suspense
-                  fallback={<div className="min-h-[240px] w-full animate-pulse rounded-lg bg-paper" aria-hidden />}
+                  fallback={<div className="bkp-wait bkp-wait--reader" aria-hidden />}
                 >
                   <ReaderSection book={book} fileSrc={fileSrc as string} />
                 </Suspense>
@@ -717,15 +729,14 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
             )}
 
             {/* Physical Copies */}
-            <PhysicalCopiesList copies={copies as any} className={SECTION_SPACING} />
+            <PhysicalCopiesList copies={copies as any} className={SECTION} />
 
             {/* Reviews — streamed (needs per-user data: own review, notes) */}
             {book.dbId && (
               <Suspense
                 fallback={
-                  <div className={`${SECTION} grid gap-10 md:grid-cols-2`} aria-hidden>
-                    <div className="h-32 animate-pulse rounded-lg bg-paper" />
-                    <div className="h-32 animate-pulse rounded-lg bg-paper" />
+                  <div className={SECTION} aria-hidden>
+                    <div className="bkp-wait bkp-wait--reader" />
                   </div>
                 }
               >
@@ -741,7 +752,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                 script has not reached. */}
             {book.dbId && (
               <Suspense fallback={null}>
-                <BookTopics bookId={book.dbId} locale={locale} className={SECTION_SPACING} />
+                <BookTopics bookId={book.dbId} locale={locale} className={SECTION} />
               </Suspense>
             )}
 
@@ -754,7 +765,7 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                 locale={locale}
                 subjectNames={[book.category]}
                 authorNames={bookAuthors}
-                className={SECTION_SPACING}
+                className={SECTION}
                 variant="plain"
               />
             </Suspense>
@@ -763,50 +774,36 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                 book taught in no path costs nothing. Streams like the blocks
                 around it rather than holding up the record itself. */}
             <Suspense fallback={null}>
-              <BookLearningPaths bookId={book.dbId} locale={locale} className={SECTION_SPACING} />
+              <BookLearningPaths bookId={book.dbId} locale={locale} className={SECTION} />
+            </Suspense>
+
+            {showMetrics && book.dbId && (
+              <Suspense fallback={null}>
+                <ReadingTeaser slug={slug} />
+              </Suspense>
+            )}
+
+            {/* Related Books — self-fetching; stream after the main content */}
+            <Suspense fallback={null}>
+              <RelatedBooks
+                currentSlug={book.slug}
+                department={book.department}
+                category={book.category}
+                authors={bookAuthors}
+                language={book.language}
+                tags={book.tags ?? []}
+                subjectLink={subjectCrumb ? { label: hubLinkLabel(subjectCrumb, locale), href: subjectCrumb.href } : null}
+              />
             </Suspense>
           </div>
         </div>
-
-        {/* Related Books — self-fetching; stream after the main content */}
-        <Suspense fallback={null}>
-          <RelatedBooks
-            currentSlug={book.slug}
-            department={book.department}
-            category={book.category}
-            authors={bookAuthors}
-            language={book.language}
-            tags={book.tags ?? []}
-            subjectLink={subjectCrumb ? { label: hubLinkLabel(subjectCrumb, locale), href: subjectCrumb.href } : null}
-          />
-        </Suspense>
       </div>
     </article>
   );
 }
 
-// ── Section styles ────────────────────────────────────────────────────────────
-// Sections are separated by a hairline and space, never by a card.
-const SECTION_SPACING = "mt-8 border-t border-divider pt-8 lg:mt-10";
-const SECTION = `${SECTION_SPACING} scroll-mt-28 lg:scroll-mt-8`;
-const H2 = "text-[18px] font-semibold leading-[1.6] text-text-heading";
-
-// The one filled button on the page (per breakpoint): "Read online", or
-// "Continue reading" once the reader has progress.
-const PRIMARY =
-  "focus-field inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-lg bg-brand px-6 text-[15px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover";
-// Where the primary action cannot be offered, a quiet box says why.
-const PRIMARY_UNAVAILABLE =
-  "inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-divider bg-bg-surface px-4 text-center text-[14px] font-medium text-text-muted";
-
-// Secondary actions: an icon over a short label in an equal-width row on a
-// phone; from `lg`, Save keeps its label and the rest are 48×48 icon buttons
-// whose label stays for screen readers.
-const SECONDARY =
-  "focus-field inline-flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-border-strong bg-bg-surface px-1 py-1.5 text-center text-[12px] font-medium leading-snug text-text-heading transition-colors hover:border-brand hover:text-brand disabled:opacity-60 lg:min-h-12 lg:flex-row";
-const SECONDARY_ITEM = "flex min-w-0 flex-1 basis-0 lg:flex-none lg:basis-auto";
-const SECONDARY_LABELLED = `${SECONDARY} lg:w-auto lg:gap-2 lg:px-5 lg:text-[15px]`;
-const SECONDARY_ICON = `${SECONDARY} lg:size-12 lg:p-0`;
+// Every section of the record: a hairline and space, never a card (book-page.css).
+const SECTION = "bkp-section";
 
 // ── Streamed sections ─────────────────────────────────────────────────────────
 // Each of these is an async Server Component rendered inside <Suspense>. They
@@ -872,11 +869,9 @@ async function HeroSubscribeBadge({ department, className }: { department: strin
 async function PrimaryAction({
   book,
   slug,
-  className = "",
 }: {
   book: BookWithSource;
   slug: string;
-  className?: string;
 }) {
   const [t, { access, notice, resuming }] = await Promise.all([
     getTranslations("bookDetail"),
@@ -884,48 +879,33 @@ async function PrimaryAction({
   ]);
   if (book.pdfUrl && access.canReadOnline) {
     return (
-      <Link href={`/books/${slug}/read`} className={`${PRIMARY} ${className}`}>
-        <BookOpen className="size-[18px]" aria-hidden="true" />
+      <Link href={`/books/${slug}/read`} className="bkp-primary">
+        <BookOpen aria-hidden="true" />
         {resuming ? t("continueReading") : t("readOnline")}
       </Link>
     );
   }
-  return (
-    <span className={`${PRIMARY_UNAVAILABLE} ${className}`}>
-      {notice ? t("membersOnly.badge") : t("pdfNotAvailable")}
-    </span>
-  );
+  return <span className="bkp-unavailable">{notice ? t("membersOnly.badge") : t("pdfNotAvailable")}</span>;
 }
 
-async function ResumeBanner({ bookId, slug }: { bookId: string; slug: string }) {
-  const savedProgress = await getProgressOnce(bookId);
-  if (!savedProgress || savedProgress.progressPct <= 0) return null;
-  const t = await getTranslations("bookDetail");
+/** Where the reader is in the book, under the button that takes them back. */
+async function ResumeBanner({ bookId, pages }: { bookId: string; pages: number | null }) {
+  const progress = await getProgressOnce(bookId);
+  if (!progress || progress.progressPct <= 0) return null;
+  const [t, locale] = await Promise.all([getTranslations("bookDetail"), getLocale()]);
+  const total = progress.lastPageCount ?? pages;
 
-  // A slim row — words, a thin bar, a link — not a tinted box.
   return (
-    <div className="mt-5 flex items-center gap-4">
-      <div className="min-w-0 flex-1">
-        <p className="text-[14px] leading-[1.7] text-text-body">
-          <span className="font-semibold text-text-heading">{t("continueReading")}</span>
-          {" · "}
-          {savedProgress.progressPct}% {t("complete")}
-          <span className="text-text-muted">
-            {" · "}
-            {t("lastRead")}{" "}
-            {savedProgress.lastReadAt ? new Date(savedProgress.lastReadAt).toLocaleDateString() : t("recently")}
-          </span>
-        </p>
-        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-divider" aria-hidden="true">
-          <div className="h-full rounded-full bg-brand" style={{ width: `${savedProgress.progressPct}%` }} />
-        </div>
-      </div>
-      <Link
-        href={`/books/${slug}/read`}
-        className="focus-field inline-flex min-h-11 shrink-0 items-center text-[14px] font-semibold text-brand hover:underline"
-      >
-        {t("resume")}
-      </Link>
+    <div className="bkp-progress">
+      <span aria-hidden="true">
+        <span style={{ width: `${progress.progressPct}%` }} />
+      </span>
+      <p>
+        {progress.lastPage && total
+          ? t("progressPages", { page: String(progress.lastPage), pages: String(total) })
+          : t("progressPercent", { percent: String(Math.round(progress.progressPct)) })}
+        {progress.lastReadAt && <> {t("lastReadOn", { date: shortDate(new Date(progress.lastReadAt), locale) })}</>}
+      </p>
     </div>
   );
 }
@@ -957,14 +937,6 @@ async function ActionButtons({
 
   return (
     <>
-      {/* Below `lg` only — from `lg` the aside carries the primary action and
-          the floating assistant button is back. On a phone that button steps
-          aside for the dock, and the dock hides while this row is on screen,
-          so the row carries the assistant's entry point itself. */}
-      <div className="flex gap-2.5 lg:hidden">
-        <PrimaryAction book={book} slug={slug} className="min-w-0 flex-1" />
-        <AskAboutBookButton label={t("askAboutBook")} />
-      </div>
       {book.pdfUrl && access.canReadOnline && (
         // Phones only (lg:hidden inside). Fixed-position, so where it sits
         // in this row does not affect the row's layout.
@@ -978,27 +950,23 @@ async function ActionButtons({
         />
       )}
 
-      {/* `lg:contents`: from `lg` these are items of the action row itself. */}
-      <div className="flex flex-wrap gap-2.5 lg:contents">
+      <div className="bkp-row">
         {book.dbId && (
-          <div className={SECONDARY_ITEM}>
-            <SaveButton
-              bookId={book.dbId}
-              bookSlug={book.slug}
-              initialSaved={isSaved}
-              isLoggedIn={!!user}
-              className={SECONDARY_LABELLED}
-            />
-          </div>
+          <SaveButton
+            bookId={book.dbId}
+            bookSlug={book.slug}
+            initialSaved={isSaved}
+            isLoggedIn={!!user}
+            className="bkp-act"
+          />
         )}
         {book.dbId && (
           <ReadingListButton
             recordId={book.dbId}
             isLoggedIn={!!user}
             initialListIds={listIds}
-            className={SECONDARY_ICON}
-            wrapperClassName={SECONDARY_ITEM}
-            labelClassName="lg:sr-only"
+            className="bkp-act"
+            wrapperClassName="bkp-list"
             hideChevron
             menuClassName="left-1/2 -translate-x-1/2 lg:left-0 lg:translate-x-0"
           />
@@ -1023,18 +991,15 @@ async function ActionButtons({
             pdfUrl={fileSrc as string}
             isLoggedIn={!!user}
             userId={user?.id ?? null}
-            className={`${SECONDARY_ICON} flex-1 basis-0 lg:flex-none lg:basis-auto`}
-            labelClassName="lg:sr-only"
+            className="bkp-act"
           />
         )}
-        <div className={SECONDARY_ITEM}>
-          <ShareButton
-            url={`${SITE_URL}/books/${slug}`}
-            className={SECONDARY_ICON}
-            iconClassName="text-[18px]"
-            label={<span className="lg:sr-only">{shareLabel}</span>}
-          />
-        </div>
+        <ShareButton
+          url={`${SITE_URL}/books/${slug}`}
+          className="bkp-act"
+          iconClassName="text-[18px]"
+          label={<span>{shareLabel}</span>}
+        />
       </div>
 
       {/* The notices below say what the reader CAN do, in place of an action
@@ -1042,8 +1007,8 @@ async function ActionButtons({
           not being told about an error, they are being told what this book
           is. One small muted line each, under the actions. */}
       {book.pdfUrl && access.reason === "policy" && (
-        <p className="basis-full text-[13px] leading-[1.7] text-text-muted">
-          <Icon name="eye" className="mr-1.5 align-[-2px] text-[15px]" aria-hidden="true" />
+        <p className="bkp-notice">
+          <Icon name="eye" className="mr-1.5 align-[-2px]" aria-hidden="true" />
           {book.downloadDisabledReason?.trim() || t("readOnlineOnly")}
         </p>
       )}
@@ -1052,21 +1017,21 @@ async function ActionButtons({
           as an error. An admitted member is told why there is no download or
           offline copy, which is the same sentence for every member. */}
       {notice && (
-        <p className="basis-full text-[13px] leading-[1.7] text-text-muted">
-          <Icon name="school" className="mr-1.5 align-[-2px] text-[15px]" aria-hidden="true" />
+        <p className="bkp-notice">
+          <Icon name="school" className="mr-1.5 align-[-2px]" aria-hidden="true" />
           {t(`membersOnly.${notice}`)}{" "}
           {notice === "signIn" && (
             // /auth is outside the locale scheme: a plain link, never the
             // locale-aware one, which would send it to /km/auth/login.
             <NextLink
               href={`/auth/login?callbackUrl=${encodeURIComponent(`${prefix}/books/${slug}`)}`}
-              className="font-medium text-brand underline underline-offset-2"
+              className="bkp-a"
             >
               {t("membersOnly.signInLink")}
             </NextLink>
           )}
           {(notice === "membership" || notice === "pending" || notice === "inactive") && (
-            <Link href="/dashboard#institutional-membership-heading" className="font-medium text-brand underline underline-offset-2">
+            <Link href="/dashboard#institutional-membership-heading" className="bkp-a">
               {t("membersOnly.dashboardLink")}
             </Link>
           )}
@@ -1078,8 +1043,8 @@ async function ActionButtons({
           reader is pointed at what they CAN do — request it, or find a
           physical copy — which is why those sections stay on the page. */}
       {access.reason === "catalogue-only" && (
-        <p className="basis-full text-[13px] leading-[1.7] text-text-muted">
-          <Icon name="library" className="mr-1.5 align-[-2px] text-[15px]" aria-hidden="true" />
+        <p className="bkp-notice">
+          <Icon name="library" className="mr-1.5 align-[-2px]" aria-hidden="true" />
           {book.downloadDisabledReason?.trim() || t("catalogueRecordOnly")}
         </p>
       )}
@@ -1134,47 +1099,37 @@ async function ReviewsSection({ book }: { book: BookWithSource }) {
     user ? getBookNote(book.dbId!) : Promise.resolve(""),
   ]);
 
-  const avgRating =
-    reviews.length > 0
-      ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-      : 0;
-
   return (
-    <div id="reviews" className={`${SECTION} grid gap-10 md:grid-cols-2`}>
-      <section aria-labelledby="reviews-heading" className="min-w-0">
-        <h2 id="reviews-heading" className={`${H2} mb-3`}>
-          {t("reviews")}
-        </h2>
-        <ReviewList reviews={reviews} totalCount={reviews.length} avgRating={avgRating} variant="plain" />
-        {user ? (
-          <ReviewForm
-            bookId={book.dbId!}
-            bookSlug={book.slug}
-            existingRating={userReview?.rating}
-            existingContent={userReview?.content}
-          />
-        ) : (
-          <NextLink
-            href={`/auth/login?callbackUrl=${locale === "km" ? "/km" : ""}/books/${book.slug}#reviews`}
-            className="focus-field mt-2 inline-flex min-h-11 items-center text-[14px] font-semibold text-brand hover:underline lg:min-h-9"
-          >
-            {t("signInToReviewButton")}
-          </NextLink>
-        )}
+    <>
+      <section id="reviews" aria-labelledby="reviews-heading" className={SECTION}>
+        <h2 id="reviews-heading">{t("reviews")}</h2>
+        <BookReviews
+          reviews={reviews}
+          form={
+            user ? (
+              <ReviewForm
+                bookId={book.dbId!}
+                bookSlug={book.slug}
+                existingRating={userReview?.rating}
+                existingContent={userReview?.content}
+              />
+            ) : (
+              <NextLink
+                href={`/auth/login?callbackUrl=${locale === "km" ? "/km" : ""}/books/${book.slug}#reviews`}
+                className="bkp-link"
+              >
+                {t("signInToReviewButton")}
+              </NextLink>
+            )
+          }
+        />
       </section>
-      <div id="cite" className="min-w-0 scroll-mt-28 lg:scroll-mt-8">
+      <div id="cite" className={`${SECTION} bkp-pair`}>
         <CiteBook book={book} />
         {book.dbId && (
-          <div className="mt-8">
-            <BookNotes
-              bookId={book.dbId}
-              initialContent={initialNote}
-              isLoggedIn={!!user}
-              bookSlug={book.slug}
-            />
-          </div>
+          <BookNotes bookId={book.dbId} initialContent={initialNote} isLoggedIn={!!user} bookSlug={book.slug} />
         )}
       </div>
-    </div>
+    </>
   );
 }

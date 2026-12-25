@@ -41,8 +41,8 @@ export default async function ResourceConnections({
   /** Verified author names — pass [] when the author is unknown. */
   authorNames?: readonly (string | null | undefined)[];
   className?: string;
-  /** "plain": the book page's sentence-case section heading and soft chips —
-   *  uppercase tracking labels do not work for Khmer. */
+  /** "plain": the book page's section heading and a row of links, both styled
+   *  by app/book-page.css. */
   variant?: "default" | "plain" | "links";
   /** "links": the heading's classes — the host page's own section heading. */
   headingClassName?: string;
@@ -70,7 +70,7 @@ export default async function ResourceConnections({
             ? (headingClassName ??
               "text-[18px] font-semibold text-text-heading")
             : variant === "plain"
-              ? "text-[18px] font-semibold text-text-heading"
+              ? undefined
               : "text-[12px] font-bold uppercase tracking-[0.14em] text-text-muted"
         }
       >
@@ -108,7 +108,7 @@ export default async function ResourceConnections({
         </ul>
       ) : (
         <div
-          className={`flex flex-wrap gap-2 ${variant === "plain" ? "mt-4" : "mt-3"}`}
+          className={variant === "plain" ? "bkp-links" : "mt-3 flex flex-wrap gap-2"}
         >
           {subjects.map((subject) => (
             <ConnectionChip
@@ -149,7 +149,6 @@ function ConnectionChip({
     return (
       <Link
         href={href}
-        className="focus-field inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand/8 px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/15"
       >
         {kind && <span className="text-text-muted">{kind} ·</span>}
         {label}

@@ -13,8 +13,7 @@ type PDFCoverProps = {
 
 export default function PDFCover({ title, coverUrl, label, author }: PDFCoverProps) {
   return (
-    <div className="relative w-full overflow-hidden rounded-md shadow-[0_1px_2px_rgba(11,21,48,0.06),0_12px_32px_rgba(11,21,48,0.12)]">
-      <div className="relative aspect-[3/4] w-full">
+    <div className="relative h-full w-full">
         <SmartBookCover
           coverUrl={coverUrl}
           title={title}
@@ -24,15 +23,13 @@ export default function PDFCover({ title, coverUrl, label, author }: PDFCoverPro
           variant="detail"
           priority
           // The slot, not the viewport (SEO Phase 6, F15). Below `lg` the
-          // book page centres the cover in a 168px slot; from `lg` it sits in
-          // the 260px left column. A bare `NNvw` anywhere here would make
+          // cover floats beside the title in a 96px slot; from `lg` it fills
+          // the 232px left column. A bare `NNvw` anywhere here would make
           // next/image drop every srcset width below deviceSizes[0] (640) and
-          // fetch a 640w file for a 168px box, on the image that IS the page's
+          // fetch a 640w file for a 96px box, on the image that IS the page's
           // LCP. Pinned by pdf-cover-sizes.test.ts.
-          sizes="(max-width: 1023px) 168px, 260px"
-          imgClassName="rounded-md"
+          sizes="(max-width: 1023px) 96px, 232px"
         />
-      </div>
     </div>
   );
 }

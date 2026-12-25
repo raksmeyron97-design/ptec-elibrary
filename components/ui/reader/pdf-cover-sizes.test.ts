@@ -15,7 +15,7 @@ const NEXT_VIEWPORT_WIDTH_RE = /(^|\s)(1?\d?\d)vw/g;
 
 describe("PDFCover sizes", () => {
   it("describes the phone slot, not the viewport", () => {
-    expect(sizes).toMatch(/^\(max-width: 1023px\) 168px,/);
+    expect(sizes).toMatch(/^\(max-width: 1023px\) 96px,/);
   });
   it("holds no bare vw, so the srcset keeps the widths a phone needs", () => {
     expect([...sizes.matchAll(NEXT_VIEWPORT_WIDTH_RE)]).toEqual([]);

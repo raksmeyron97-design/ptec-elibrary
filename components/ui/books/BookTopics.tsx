@@ -45,7 +45,7 @@ export default async function BookTopics({
 }: {
   bookId: string;
   locale: string;
-  className?: string;
+  className: string;
 }) {
   const topics = await getPublicTopics("book", bookId);
   if (topics.length === 0) return null;
@@ -64,16 +64,15 @@ export default async function BookTopics({
   return (
     <section
       aria-labelledby="book-topics-heading"
-      className={className ?? "mt-10 border-t border-divider pt-8"}
+      className={className}
     >
       <h2
         id="book-topics-heading"
-        className="text-[18px] font-semibold text-text-heading"
       >
         {t("topicsHeading")}
       </h2>
 
-      <ul className="mt-4 flex flex-wrap gap-2">
+      <ul className="bkp-links">
         {topics.map((topic) => {
           const href = hrefByKey.get(normalizeSearchText(topic.label));
           const pageCount = topic.pages.length + topic.morePages;
@@ -86,16 +85,9 @@ export default async function BookTopics({
           return (
             <li key={topic.label}>
               {href ? (
-                <Link
-                  href={href}
-                  className="focus-field inline-flex min-h-9 items-center rounded-full bg-brand/8 px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/15"
-                >
-                  {label}
-                </Link>
+                <Link href={href}>{label}</Link>
               ) : (
-                <span className="inline-flex min-h-9 items-center rounded-full bg-bg-surface px-3 py-1.5 text-[13px] text-text-body">
-                  {label}
-                </span>
+                <span>{label}</span>
               )}
             </li>
           );
@@ -105,7 +97,7 @@ export default async function BookTopics({
       {/* The provenance line is not decoration. A reader has to be able to tell
           this apart from a blurb, and the honest description of the number is
           also the one that makes it useful. */}
-      <p className="mt-4 text-[13px] leading-relaxed text-text-muted">{t("topicsProvenance")}</p>
+      <p className="bkp-small">{t("topicsProvenance")}</p>
     </section>
   );
 }

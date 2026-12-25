@@ -733,9 +733,6 @@
     },
     "continueReading": "Continue reading",
     "complete": "complete",
-    "lastRead": "Last read",
-    "recently": "recently",
-    "resume": "Resume",
     "isbn": "ISBN",
     "language": "Language",
     "publicationYear": "Publication year",
@@ -783,10 +780,9 @@
       "backToBook": "Back to the book"
     },
     "onThisPage": "On this page",
-    "overview": "Overview",
     "aboutTab": "About",
     "aboutThisBook": "About this book",
-    "preview": "Preview",
+    "preview": "Look inside",
     "citeTab": "Cite",
     "moreIn": "More in {subject}",
     "viewAll": "View all",
@@ -797,7 +793,38 @@
     "authors": "Authors",
     "subject": "Subject",
     "publisher": "Publisher",
-    "metrics": "Metrics"
+    "metrics": "Metrics",
+    "progressPages": "You are on page {page} of {pages}.",
+    "progressPercent": "{percent}% read.",
+    "lastReadOn": "Last read on {date}.",
+    "ratingOutOf": "{rating} out of 5",
+    "citeAndNotes": "Cite and notes",
+    "teaser": {
+      "title": "How it is being read",
+      "line": "{views, plural, one {# view} other {# views}}, {opens, number} opened to read, {downloads, plural, one {# download} other {# downloads}}",
+      "all": "See all metrics"
+    },
+    "subscribe": {
+      "on": "Subscribed",
+      "off": "Subscribe",
+      "tipOn": "Stop notifications about new books in this department",
+      "tipOff": "Get a notification when this department has new books",
+      "doneOn": "Subscribed to {name}",
+      "doneOff": "Unsubscribed"
+    },
+    "review": {
+      "write": "Write a review",
+      "update": "Update your review",
+      "rating": "Your rating",
+      "star": "{n, plural, one {# star} other {# stars}}",
+      "text": "Your review",
+      "placeholder": "What helped you in this book? (you can leave this empty)",
+      "send": "Post review",
+      "save": "Save changes",
+      "sending": "Sending…",
+      "sent": "Your review is posted. Thank you.",
+      "saved": "Your review is updated."
+    }
   },
   "physical": {
     "available": "Available",

@@ -34,8 +34,8 @@ const SELECT_COLS_AUTHOR = SELECT_COLS.replace("authors ( name, bio )", "authors
 
 const POOL_LIMIT = 18;
 const AUTHOR_POOL_LIMIT = 12;
-// One row of five on desktop; the same five scroll sideways on a phone.
-const SHOWN = 5;
+// One row of six on desktop; the same six scroll sideways on a phone.
+const SHOWN = 6;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -103,16 +103,16 @@ export default async function RelatedBooks({
     <section
       id="related"
       aria-labelledby="related-heading"
-      className="mt-14 scroll-mt-28 border-t border-divider pt-10 lg:mt-18 lg:scroll-mt-8"
+      className="bkp-section"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 id="related-heading" className="text-[20px] font-semibold leading-[1.5] text-text-heading lg:text-[22px]">
+      <div className="bkp-head">
+        <h2 id="related-heading">
           {subjectLink ? t("moreIn", { subject: subjectLink.label }) : t("relatedBooks")}
         </h2>
         {subjectLink && (
           <Link
             href={subjectLink.href}
-            className="focus-field inline-flex min-h-11 items-center text-[14px] font-medium text-brand hover:underline lg:min-h-0"
+            className="bkp-link"
           >
             {t("viewAll")}
           </Link>
@@ -121,15 +121,15 @@ export default async function RelatedBooks({
       {/* "Related" is a claim the reader can check: the signals that put
           these books here. */}
       {reasons.size > 0 && (
-        <p className="mt-1 text-[13px] text-text-muted">
+        <p className="bkp-small">
           {[...reasons].map((reason) => t(`relatedReason.${reason}`)).join(" · ")}
         </p>
       )}
-      <ul className="-mx-[var(--page-gutter)] mt-6 flex snap-x gap-4 overflow-x-auto px-[var(--page-gutter)] pb-2 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ul className="bkp-books">
         {ranked.map(({ item }) => {
           const book = toBookCardData(mapRowToBook(item));
           return (
-            <li key={book.slug} className="w-32 shrink-0 snap-start lg:w-auto">
+            <li key={book.slug}>
               <RelatedBookTile book={book} />
             </li>
           );
@@ -139,11 +139,11 @@ export default async function RelatedBooks({
   );
 }
 
-/** Cover, title (two lines at most) and author — no counters. */
+/** Cover, title (cut after three lines, whole in its tooltip) and author. */
 function RelatedBookTile({ book }: { book: BookCardData }) {
   return (
-    <Link href={`/books/${book.slug}`} prefetch={false} className="focus-field group flex flex-col gap-2.5 rounded-md">
-      <span className="relative block aspect-[3/4] w-full overflow-hidden rounded-md bg-paper shadow-[0_1px_2px_rgba(11,21,48,0.06),0_6px_16px_rgba(11,21,48,0.10)]">
+    <Link href={`/books/${book.slug}`} prefetch={false} title={book.title}>
+      <span className="bkp-thumb">
         <SmartBookCover
           coverUrl={book.coverUrl}
           title={book.title}
@@ -152,16 +152,15 @@ function RelatedBookTile({ book }: { book: BookCardData }) {
           seed={book.slug}
           variant="card"
           alt=""
-          // The slot: 128px in the phone's scroll row, a fifth of the
-          // 1136px content column (less four 24px gaps) from `lg`.
-          sizes="(max-width: 1023px) 128px, 208px"
+          // The slot: 120px in the phone's scroll row, at most 160px from `lg`.
+          sizes="(max-width: 1023px) 120px, 160px"
         />
       </span>
-      <span className="line-clamp-2 text-[14px] font-semibold leading-[1.6] text-text-heading group-hover:text-brand">
+      <strong>
         {book.title}
-      </span>
+      </strong>
       {book.author && book.author !== "Unknown" && (
-        <span className="-mt-1.5 line-clamp-1 text-[13px] leading-[1.6] text-text-muted">{book.author}</span>
+        <small>{book.author}</small>
       )}
     </Link>
   );
