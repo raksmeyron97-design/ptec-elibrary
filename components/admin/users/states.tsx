@@ -6,7 +6,7 @@ export function UsersEmptyState() {
   const t = useTranslations("adminUsers.states");
   return (
     <EmptyState
-      icon={<Users className="h-6 w-6" />}
+      icon={<Users />}
       title={t("emptyTitle")}
       description={t("emptyBody")}
     />
@@ -17,7 +17,7 @@ export function UsersNoResultsState() {
   const t = useTranslations("adminUsers.states");
   return (
     <EmptyState
-      icon={<SearchX className="h-6 w-6" />}
+      icon={<SearchX />}
       title={t("noResultsTitle")}
       description={t("noResultsBody")}
     />

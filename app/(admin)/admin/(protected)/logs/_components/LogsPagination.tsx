@@ -5,8 +5,8 @@
 // and how much work is left. Page changes go through the same URL writer as
 // every other filter, so all active filters survive a page change.
 
-import { useTranslations } from "next-intl";
-import { INK, INK2, INK3, LINE, LINE_SUBTLE, SURFACE, srOnly, ChevronIcon } from "./logs-ui";
+import { useLocale, useTranslations } from "next-intl";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
 
 /** Page numbers with ellipses: first, last, and a window around the current
  *  one. Returns numbers plus "gap" markers so the caller renders, not
@@ -29,82 +29,38 @@ export default function LogsPagination({
   page: number; pageSize: number; total: number; totalPages: number;
   onPage: (page: number) => void; pending: boolean;
 }) {
-  const t = useTranslations("adminLogs");
+  const t = useTranslations("adminLogs.pagination");
+  const nf = numberFormat(useLocale());
 
-  if (totalPages <= 1) {
-    return (
-      <div style={bar}>
-        <span style={{ fontSize: 12.5, color: INK3 }}>{t("pagination.totalOnly", { count: total })}</span>
-      </div>
-    );
-  }
+  if (totalPages <= 1) return <p className="slog-pages adm-meta">{t("totalOnly", { count: total })}</p>;
 
-  const from = page * pageSize + 1;
-  const to = Math.min(total, (page + 1) * pageSize);
-  const atStart = page <= 0;
-  const atEnd = page + 1 >= totalPages;
-
+  const shown = { from: nf.format(page * pageSize + 1), to: nf.format(Math.min(total, (page + 1) * pageSize)), total: nf.format(total) };
   return (
-    <nav style={bar} aria-label={t("pagination.label")}>
-      <p style={{ fontSize: 12.5, color: INK2 }}>
-        <span className="logs-desktop-inline">{t("pagination.showing", { from, to, total })}</span>
-        <span className="logs-mobile-inline">{t("pagination.showingShort", { from, to, total })}</span>
-      </p>
-
-      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-        <button type="button" disabled={atStart || pending} onClick={() => onPage(page - 1)} aria-label={t("pagination.prev")} style={{ ...navBtn, opacity: atStart ? 0.45 : 1 }}>
-          <ChevronIcon size={14} dir="left" />
-          <span className="logs-desktop-inline">{t("pagination.prev")}</span>
-        </button>
-
-        {/* Page numbers are a desktop affordance: at 375px they crowd out the
-            prev/next controls, which are the ones a thumb reliably hits. */}
-        <span className="logs-desktop-flex" style={{ alignItems: "center", gap: 4 }}>
-          {pageWindow(page, totalPages).map((entry, i) =>
-            entry === "gap" ? (
-              <span key={`gap-${i}`} aria-hidden style={{ padding: "0 2px", color: INK3, fontSize: 12.5 }}>…</span>
-            ) : (
-              <button
-                key={entry}
-                type="button"
-                onClick={() => onPage(entry)}
-                disabled={pending}
-                aria-current={entry === page ? "page" : undefined}
-                aria-label={t("pagination.gotoPage", { page: entry + 1 })}
-                style={{
-                  ...navBtn, minWidth: 32, justifyContent: "center", padding: "0 8px",
-                  fontVariantNumeric: "tabular-nums",
-                  background: entry === page ? "var(--dash-blue)" : SURFACE,
-                  color: entry === page ? "#fff" : INK2,
-                  borderColor: entry === page ? "var(--dash-blue)" : LINE,
-                }}
-              >
-                {entry + 1}
-              </button>
-            ),
-          )}
-        </span>
-        <span className="logs-mobile-inline" style={{ fontSize: 12.5, color: INK, fontWeight: 600, padding: "0 6px", fontVariantNumeric: "tabular-nums" }}>
-          {t("pagination.pageOf", { page: page + 1, pages: totalPages })}
-        </span>
-
-        <button type="button" disabled={atEnd || pending} onClick={() => onPage(page + 1)} aria-label={t("pagination.next")} style={{ ...navBtn, opacity: atEnd ? 0.45 : 1 }}>
-          <span className="logs-desktop-inline">{t("pagination.next")}</span>
-          <ChevronIcon size={14} />
-        </button>
+    <nav className="slog-pages" aria-label={t("label")}>
+      <p className="adm-meta" aria-live="polite">{t("showing", shown)}</p>
+      <div>
+        <button type="button" className="slog-page" disabled={page <= 0 || pending} onClick={() => onPage(page - 1)}>{t("prev")}</button>
+        {/* On a phone the numbers would crowd out Previous and Next. */}
+        {pageWindow(page, totalPages).map((entry, index) =>
+          entry === "gap" ? (
+            <span key={`gap-${index}`} className="slog-number" aria-hidden="true">…</span>
+          ) : (
+            <button
+              key={entry}
+              type="button"
+              className="slog-page slog-number"
+              onClick={() => onPage(entry)}
+              disabled={pending}
+              aria-current={entry === page ? "page" : undefined}
+              aria-label={t("gotoPage", { page: entry + 1 })}
+            >
+              {nf.format(entry + 1)}
+            </button>
+          ),
+        )}
+        <span className="slog-short">{t("pageOf", { page: page + 1, pages: totalPages })}</span>
+        <button type="button" className="slog-page" disabled={page + 1 >= totalPages || pending} onClick={() => onPage(page + 1)}>{t("next")}</button>
       </div>
-
-      <span aria-live="polite" style={srOnly}>{t("pagination.showing", { from, to, total })}</span>
     </nav>
   );
 }
-
-const bar: React.CSSProperties = {
-  display: "flex", alignItems: "center", justifyContent: "space-between",
-  gap: 12, flexWrap: "wrap", padding: "11px 16px", borderTop: `1px solid ${LINE_SUBTLE}`,
-};
-const navBtn: React.CSSProperties = {
-  display: "inline-flex", alignItems: "center", gap: 5, height: 32, padding: "0 10px",
-  borderRadius: 8, border: `1px solid ${LINE}`, background: SURFACE,
-  fontFamily: "inherit", fontSize: 12.5, fontWeight: 600, color: INK2, cursor: "pointer",
-};

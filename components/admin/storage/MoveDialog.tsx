@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle } from "lucide-react";
+import { ERROR_CLASS, FormSelect, HINT_CLASS } from "@/components/admin/kit/form";
 import StorageDialogShell from "./StorageDialogShell";
 import type { StorageFile } from "@/lib/types/storage";
 import { STORAGE_CATEGORIES } from "@/lib/types/storage";
@@ -43,34 +43,27 @@ export default function MoveDialog({
   return (
     <StorageDialogShell open={!!file} title={t("title")} busy={busy} onClose={onClose} footer={
       <>
-        <button type="button" onClick={onClose} disabled={busy} className="rounded-lg border border-divider px-4 py-2 text-sm font-semibold text-text-body hover:bg-paper disabled:opacity-50">{t("cancel")}</button>
-        <button type="button" onClick={() => onMove(destination)} disabled={busy} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="button" onClick={onClose} disabled={busy} className="adm-btn">{t("cancel")}</button>
+        <button type="button" onClick={() => onMove(destination)} disabled={busy} className="adm-btn adm-btn--main">
           {t("move")}
         </button>
       </>
     }>
-      <label className="block text-sm font-semibold text-text-body" htmlFor="move-destination">{t("destination")}</label>
-      <select
-        id="move-destination"
+      <FormSelect
+        name=""
+        label={t("destination")}
         value={destination}
-        onChange={(e) => setDestination(e.target.value)}
-        className="focus-field mt-1.5 w-full rounded-lg border border-divider bg-bg-page px-3 py-2 text-sm text-text-body"
-      >
-        {STORAGE_CATEGORIES.map((c) => (
-          <option key={c} value={c}>{tCat(c)}</option>
-        ))}
-      </select>
+        onChange={setDestination}
+        options={STORAGE_CATEGORIES.map((c) => ({ value: c, label: tCat(c) }))}
+      />
 
       {usageCount !== null && usageCount > 0 && (
-        <p className="mt-3 flex items-start gap-2 rounded-lg bg-warning/10 p-2.5 text-[12.5px] text-text-body">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          {t("usageWarning", { count: usageCount })}
-        </p>
+        <p className="ains-note">{t("usageWarning", { count: usageCount })}</p>
       )}
       {!usageChecked && (
-        <p className="mt-3 text-[12px] text-text-muted">{t("usageUnknown")}</p>
+        <p className={HINT_CLASS}>{t("usageUnknown")}</p>
       )}
-      {error && <p className="mt-3 text-[13px] text-danger">{error}</p>}
+      {error && <p className={ERROR_CLASS} role="alert">{error}</p>}
     </StorageDialogShell>
   );
 }

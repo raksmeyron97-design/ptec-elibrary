@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { ERROR_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/kit/form";
 import StorageDialogShell from "./StorageDialogShell";
 
 export default function NewFolderDialog({
@@ -35,30 +36,30 @@ export default function NewFolderDialog({
       onClose={() => { setName(""); onClose(); }}
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={busy} className="rounded-lg border border-divider px-4 py-2 text-sm font-semibold text-text-body hover:bg-paper disabled:opacity-50">{t("cancel")}</button>
+          <button type="button" onClick={onClose} disabled={busy} className="adm-btn">{t("cancel")}</button>
           <button
             type="button"
             onClick={() => name.trim() && onCreate(name.trim())}
             disabled={busy || !name.trim()}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+            className="adm-btn adm-btn--main"
           >
             {t("create")}
           </button>
         </>
       }
     >
-      {parentLabel && <p className="mb-3 text-[12.5px] text-text-muted">{parentLabel}</p>}
-      <label className="block text-sm font-semibold text-text-body" htmlFor="new-folder-name">{t("name")}</label>
+      {parentLabel && <p className={HINT_CLASS}>{parentLabel}</p>}
+      <label className={LABEL_CLASS} htmlFor="new-folder-name">{t("name")}</label>
       <input
         id="new-folder-name"
         type="text"
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && name.trim()) onCreate(name.trim()); }}
-        className="focus-field mt-1.5 w-full rounded-lg border border-divider bg-bg-page px-3 py-2 text-sm text-text-body"
+        className={INPUT_CLASS}
         maxLength={80}
       />
-      {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
+      {error && <p className={ERROR_CLASS} role="alert">{error}</p>}
     </StorageDialogShell>
   );
 }

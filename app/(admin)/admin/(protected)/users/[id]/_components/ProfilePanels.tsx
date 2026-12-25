@@ -1,20 +1,14 @@
 "use client";
 
 /**
- * The four panels of a user profile: Overview, Access profile, Library
- * activity, Admin trail.
- *
- * Nothing here fetches. The page loaded the whole profile in one pass (see
- * `lib/admin/user-profile.ts`) precisely so that switching tabs costs no round
- * trip and no card can be stale relative to its neighbour.
+ * The four panels of one reader's page: Overview, Access profile, Library
+ * activity, Admin trail. Nothing here fetches: the page loaded it all in one
+ * pass (lib/admin/user-profile.ts), so switching tabs costs no round trip.
  */
 
-import { useTranslations } from "next-intl";
-import {
-  BookOpen, CheckCircle2, CircleSlash, Download, ExternalLink, ShieldCheck, Star,
-} from "lucide-react";
-import { Badge } from "@/components/admin/kit";
-import { formatDate, formatRelative } from "@/lib/admin/users-shared";
+import { useLocale, useTranslations } from "next-intl";
+import { ExternalLink } from "lucide-react";
+import { AgoText, DateText, Part, count, plainDate } from "@/components/admin/users/parts";
 import { computeDownloadProfileStatus } from "@/lib/profile/download-profile-shared";
 import {
   ACCESS_PROFILE_FIELDS,
@@ -23,114 +17,93 @@ import {
   type AccessProfileField,
   type UserProfile,
 } from "@/lib/admin/user-profile-shared";
-import { Card, DataRow, Meter, Metric, SectionState } from "./profile-ui";
+import { DataRow, Meter, SectionState } from "./profile-ui";
 
 // ── Overview ─────────────────────────────────────────────────────────────────
 
 export function OverviewPanel({ profile }: { profile: UserProfile }) {
   const t = useTranslations("adminUsers.profile");
-  const tTime = useTranslations("adminUsers.time");
   const { counts, countsState, inProgress, recentActivity, activityState } = profile;
 
   return (
-    <div className="space-y-4">
-      <Card title={t("atAGlance")} description={t("atAGlanceHint")}>
+    <>
+      <Part title={t("atAGlance")} description={t("atAGlanceHint")}>
         <SectionState state={countsState} emptyMessage={t("noActivity")}>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+          <ul className="ppl-counts">
             {ACTIVITY_METRIC_KEYS.map((key) => (
-              <Metric key={key} label={t(`metrics.${key}`)} value={counts[key]} />
+              <li key={key}>
+                <b>{count(counts[key])}</b>
+                <span>{t(`metrics.${key}`)}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </SectionState>
-      </Card>
+      </Part>
 
-      <Card title={t("continueReading")} description={t("continueReadingHint")}>
+      <Part title={t("continueReading")} description={t("continueReadingHint")}>
         {inProgress.length === 0 ? (
-          <p className="py-2 text-[13px] text-text-muted">{t("noReadingProgress")}</p>
+          <div className="ppl-quiet">{t("noReadingProgress")}</div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="ppl-rows">
             {inProgress.map((item) => (
               <li key={item.bookId}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-sm font-medium text-text-body">
-                    {item.slug ? (
-                      <a
-                        href={`/books/${item.slug}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="focus-field rounded hover:text-brand hover:underline"
-                      >
-                        {item.title}
-                        <ExternalLink className="ml-1 inline h-3 w-3 align-baseline" aria-hidden="true" />
-                      </a>
-                    ) : (
-                      item.title
-                    )}
-                  </span>
-                  <span className="shrink-0 text-xs tabular-nums text-text-muted">{item.percent}%</span>
+                <div className="ppl-between">
+                  {item.slug ? (
+                    <a href={`/books/${item.slug}`} target="_blank" rel="noreferrer" className="ppl-name">
+                      {item.title}
+                    </a>
+                  ) : (
+                    <span className="ppl-name">{item.title}</span>
+                  )}
+                  <span className="ppl-code">{item.percent}%</span>
                 </div>
-                <div className="mt-1.5">
+                <div className="py-2">
                   <Meter
                     percent={item.percent}
                     label={t("progressOf", { title: item.title, percent: item.percent })}
                     tone={item.percent >= 95 ? "success" : "brand"}
                   />
                 </div>
-                <p className="mt-1 text-[11.5px] text-text-muted">
-                  {t("lastRead", { when: formatRelative(item.updatedAt, tTime) })}
-                </p>
+                <div className="adm-meta">{t("lastReadLabel")} <AgoText iso={item.updatedAt} /></div>
               </li>
             ))}
           </ul>
         )}
-      </Card>
+      </Part>
 
-      <Card title={t("recentActivity")}>
+      <Part title={t("recentActivity")}>
         <SectionState state={activityState} emptyMessage={t("noActivity")}>
-          <ul className="space-y-2.5">
+          <ul className="ppl-rows">
             {recentActivity.map((item, i) => (
-              <li key={`${item.kind}-${item.at}-${i}`} className="flex items-start gap-2.5">
-                <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border ${
-                    item.kind === "download"
-                      ? "border-info-line bg-info-soft text-info-text"
-                      : "border-warning-line bg-warning-soft text-warning-text"
-                  }`}
-                  aria-hidden="true"
-                >
-                  {item.kind === "download" ? <Download className="h-3 w-3" /> : <Star className="h-3 w-3" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] text-text-body">
-                    {/* The verb and the subject are separate values — the
-                        sentence is composed in the reader's locale, not on the
-                        server (see ProfileActivityItem). */}
-                    {item.kind === "download"
-                      ? t("activity.downloaded", { title: item.subject ?? t("deletedResource") })
-                      : t("activity.reviewed", {
-                          title: item.subject ?? t("deletedResource"),
-                          rating: item.rating ?? 0,
-                        })}
-                  </span>
-                  <span className="text-[11.5px] text-text-muted">{formatRelative(item.at, tTime)}</span>
-                </span>
+              <li key={`${item.kind}-${item.at}-${i}`} className="ppl-between">
+                <div>
+                  {/* The verb and the subject are separate values: the sentence
+                      is written in the viewer's language, not on the server. */}
+                  {item.kind === "download"
+                    ? t("activity.downloaded", { title: item.subject ?? t("deletedResource") })
+                    : t("activity.reviewed", {
+                        title: item.subject ?? t("deletedResource"),
+                        rating: item.rating ?? 0,
+                      })}
+                  <div className="adm-meta"><AgoText iso={item.at} /></div>
+                </div>
                 {item.href && (
                   <a
                     href={item.href}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={t("openResource", { title: item.subject ?? "" })}
-                    className="focus-field shrink-0 rounded p-1 text-text-muted hover:text-brand"
+                    className="adm-act"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink aria-hidden="true" />
                   </a>
                 )}
               </li>
             ))}
           </ul>
         </SectionState>
-      </Card>
-    </div>
+      </Part>
+    </>
   );
 }
 
@@ -146,6 +119,7 @@ export function AccessPanel({ profile }: { profile: UserProfile }) {
   // The reader's OWN label catalogue — the same strings their Settings form
   // shows them. One column, one word, on both screens.
   const tDl = useTranslations("downloadProfile");
+  const locale = useLocale();
   const { accessProfile, accessProfileState } = profile;
 
   /* The verdict that actually gates a thesis download, from the one pure
@@ -174,64 +148,58 @@ export function AccessPanel({ profile }: { profile: UserProfile }) {
   const institutional = ACCESS_PROFILE_FIELDS.filter((f) => !f.sensitive);
   const personal = ACCESS_PROFILE_FIELDS.filter((f) => f.sensitive);
 
+  const missing = status.missingFields
+    .map((f) =>
+      tDl.has(`fields.${f}`)
+        ? tDl(`fields.${f}`)
+        : f === "responsible_use_accepted_at"
+          ? tDl("consent.responsibleShort")
+          : f === "download_privacy_consent_at"
+            ? tDl("consent.privacyShort")
+            : f,
+    )
+    .join(", ");
+
   return (
-    <div className="space-y-4">
-      <Card
+    <>
+      <Part
         title={t("accessProfile")}
         description={t("accessProfileHint")}
         actions={
           accessProfileState === "ready" ? (
-            <Badge tone={status.complete ? "success" : "warning"}>
+            <span className={`adm-word ${status.complete ? "adm-word--ok" : "adm-word--wait"}`}>
               {status.complete ? t("downloadReady") : t("downloadBlocked")}
-            </Badge>
+            </span>
           ) : null
         }
       >
         <SectionState state={accessProfileState} emptyMessage={t("noAccessProfile")}>
-          <div className="mb-4 rounded-xl border border-divider bg-paper px-4 py-3">
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <span className="text-xs font-semibold text-text-body">{t("completeness")}</span>
-              <span className="text-xs tabular-nums text-text-muted">{status.percent}%</span>
-            </div>
-            <Meter
-              percent={status.percent}
-              label={t("completeness")}
-              tone={status.complete ? "success" : status.percent >= 50 ? "brand" : "warning"}
-            />
-            {/* Which fields are missing, named — an administrator asked why a
-                reader cannot download needs the answer, not a percentage. */}
-            {status.missingFields.length > 0 && (
-              <p className="mt-2 text-[11.5px] leading-relaxed text-text-muted">
-                {t("missingPrefix")}{" "}
-                {status.missingFields
-                  .map((f) =>
-                    tDl.has(`fields.${f}`)
-                      ? tDl(`fields.${f}`)
-                      : f === "responsible_use_accepted_at"
-                        ? tDl("consent.responsibleShort")
-                        : f === "download_privacy_consent_at"
-                          ? tDl("consent.privacyShort")
-                          : f,
-                  )
-                  .join(", ")}
-              </p>
-            )}
-            {status.updatedAt && (
-              <p className="mt-1.5 text-[11.5px] text-text-muted">
-                {t("profileUpdated", { date: formatDate(status.updatedAt) })}
-              </p>
-            )}
+          <div className="ppl-between pb-2">
+            <span>{t("completeness")}</span>
+            <span className="ppl-code">{status.percent}%</span>
           </div>
-
-          <dl className="divide-y divide-divider">
+          <Meter
+            percent={status.percent}
+            label={t("completeness")}
+            tone={status.complete ? "success" : status.percent >= 50 ? "brand" : "warning"}
+          />
+          {/* Which fields are missing, by name: "why can this reader not
+              download?" needs the answer, not a percentage. */}
+          <div className="adm-meta py-3">
+            {missing && <div>{t("missingPrefix")} {missing}</div>}
+            {status.updatedAt && <div>{t("profileUpdated", { date: plainDate(status.updatedAt, locale) })}</div>}
+          </div>
+          <dl className="ppl-facts">
             {institutional.map((field) => (
               <DataRow key={field.key} label={tDl(`fields.${field.key}`)} value={value(field)} />
             ))}
           </dl>
+        </SectionState>
+      </Part>
 
-          <h4 className="mb-1 mt-5 text-xs font-semibold text-text-body">{t("personalDetails")}</h4>
-          <p className="mb-2 text-[11.5px] text-text-muted">{t("personalDetailsHint")}</p>
-          <dl className="divide-y divide-divider">
+      {accessProfileState === "ready" && (
+        <Part title={t("personalDetails")} description={t("personalDetailsHint")}>
+          <dl className="ppl-facts">
             {personal.map((field) => (
               <DataRow
                 key={field.key}
@@ -241,118 +209,85 @@ export function AccessPanel({ profile }: { profile: UserProfile }) {
               />
             ))}
           </dl>
-        </SectionState>
-      </Card>
+        </Part>
+      )}
 
-      <Card title={t("consents")} description={t("consentsHint")}>
+      <Part title={t("consents")} description={t("consentsHint")}>
         <SectionState state={accessProfileState} emptyMessage={t("noAccessProfile")}>
-          <ConsentRow
-            label={tDl("consent.responsibleShort")}
-            at={accessProfile?.responsible_use_accepted_at ?? null}
-          />
-          <ConsentRow
-            label={tDl("consent.privacyShort")}
-            at={accessProfile?.download_privacy_consent_at ?? null}
-          />
-          {!consented && (
-            <p className="mt-3 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-[12px] text-warning-text">
-              {t("consentBlocksDownloads")}
-            </p>
-          )}
+          <ul className="ppl-rows">
+            <ConsentRow label={tDl("consent.responsibleShort")} at={accessProfile?.responsible_use_accepted_at ?? null} />
+            <ConsentRow label={tDl("consent.privacyShort")} at={accessProfile?.download_privacy_consent_at ?? null} />
+          </ul>
+          {!consented && <div className="af-note af-note--wait mt-3">{t("consentBlocksDownloads")}</div>}
         </SectionState>
-      </Card>
-    </div>
+      </Part>
+    </>
   );
 }
 
 function ConsentRow({ label, at }: { label: string; at: string | null }) {
   const t = useTranslations("adminUsers.profile");
-  const given = Boolean(at);
+  const locale = useLocale();
   return (
-    <div className="flex items-start gap-2.5 border-b border-divider py-2.5 last:border-0">
-      <span
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-          given ? "bg-success-soft text-success-text" : "bg-paper text-text-muted"
-        }`}
-        aria-hidden="true"
-      >
-        {given ? <CheckCircle2 className="h-3.5 w-3.5" /> : <CircleSlash className="h-3.5 w-3.5" />}
+    <li className="ppl-between">
+      <span>{label}</span>
+      <span className={at ? "adm-word adm-word--ok" : "adm-word adm-word--wait"}>
+        {at ? t("acceptedOn", { date: plainDate(at, locale) }) : t("notAccepted")}
       </span>
-      <span className="min-w-0">
-        <span className="block text-[13px] font-medium text-text-body">{label}</span>
-        <span className="text-[11.5px] text-text-muted">
-          {given ? t("acceptedOn", { date: formatDate(at) }) : t("notAccepted")}
-        </span>
-      </span>
-    </div>
+    </li>
   );
 }
 
 // ── Library activity ─────────────────────────────────────────────────────────
 
-const REQUEST_TONE: Record<string, "neutral" | "success" | "warning" | "info"> = {
-  pending: "warning",
-  approved: "info",
-  added: "success",
-  rejected: "neutral",
+const REQUEST_CLASS: Record<string, string> = {
+  pending: "adm-word--wait",
+  approved: "adm-word--go",
+  added: "adm-word--ok",
+  rejected: "adm-word--plain",
 };
 
 export function ActivityPanel({ profile }: { profile: UserProfile }) {
   const t = useTranslations("adminUsers.profile");
-  const tTime = useTranslations("adminUsers.time");
   const { counts, countsState, requests, pushDevices } = profile;
 
   return (
-    <div className="space-y-4">
-      <Card title={t("libraryActivity")} description={t("libraryActivityHint")}>
+    <>
+      <Part title={t("libraryActivity")} description={t("libraryActivityHint")}>
         <SectionState state={countsState} emptyMessage={t("noActivity")}>
-          <dl className="divide-y divide-divider">
+          <dl className="ppl-facts">
             {ACTIVITY_METRIC_KEYS.map((key) => (
-              <DataRow
-                key={key}
-                label={t(`metrics.${key}`)}
-                value={<span className="tabular-nums">{counts[key].toLocaleString()}</span>}
-              />
+              <DataRow key={key} label={t(`metrics.${key}`)} value={<span className="ppl-code">{count(counts[key])}</span>} />
             ))}
           </dl>
-          <p className="mt-3 flex items-start gap-2 text-[11.5px] leading-relaxed text-text-muted">
-            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {t("privateContentNotice")}
-          </p>
+          <div className="ppl-sub pt-2">{t("privateContentNotice")}</div>
         </SectionState>
-      </Card>
+      </Part>
 
-      <Card title={t("bookRequests")} description={t("bookRequestsHint")}>
+      <Part title={t("bookRequests")} description={t("bookRequestsHint")}>
         {requests.length === 0 ? (
-          <p className="py-2 text-[13px] text-text-muted">{t("noRequests")}</p>
+          <div className="ppl-quiet">{t("noRequests")}</div>
         ) : (
-          <ul className="divide-y divide-divider">
+          <ul className="ppl-rows">
             {requests.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-medium text-text-body">{r.title}</span>
-                  <span className="text-[11.5px] text-text-muted">{formatRelative(r.createdAt, tTime)}</span>
-                </span>
-                <Badge tone={REQUEST_TONE[r.status] ?? "neutral"}>
+              <li key={r.id} className="ppl-between">
+                <div>
+                  <div className="adm-title">{r.title}</div>
+                  <div className="adm-meta"><AgoText iso={r.createdAt} /></div>
+                </div>
+                <span className={`adm-word ${REQUEST_CLASS[r.status] ?? "adm-word--plain"}`}>
                   {t.has(`requestStatus.${r.status}`) ? t(`requestStatus.${r.status}`) : r.status}
-                </Badge>
+                </span>
               </li>
             ))}
           </ul>
         )}
-      </Card>
+      </Part>
 
-      <Card title={t("devices")} description={t("devicesHint")}>
-        {pushDevices === null ? (
-          <p className="text-[13px] text-text-muted">{t("sectionUnavailable")}</p>
-        ) : (
-          <p className="flex items-center gap-2 text-[13px] text-text-body">
-            <BookOpen className="h-4 w-4 text-text-muted" aria-hidden="true" />
-            {t("pushDevices", { count: pushDevices })}
-          </p>
-        )}
-      </Card>
-    </div>
+      <Part title={t("devices")} description={t("devicesHint")}>
+        {pushDevices === null ? t("sectionUnavailable") : t("pushDevices", { count: pushDevices })}
+      </Part>
+    </>
   );
 }
 
@@ -360,31 +295,25 @@ export function ActivityPanel({ profile }: { profile: UserProfile }) {
 
 export function TrailPanel({ profile }: { profile: UserProfile }) {
   const t = useTranslations("adminUsers.profile");
-  const tTime = useTranslations("adminUsers.time");
   const { adminTrail, adminTrailState } = profile;
 
   return (
-    <Card title={t("adminTrail")} description={t("adminTrailHint")}>
+    <Part title={t("adminTrail")} description={t("adminTrailHint")}>
       <SectionState state={adminTrailState} emptyMessage={t("noAdminTrail")}>
-        <ol className="relative space-y-4 border-l border-divider pl-5">
+        <ol className="ppl-rows">
           {adminTrail.map((item) => (
-            <li key={item.id} className="relative">
-              <span
-                className="absolute -left-[1.4375rem] top-1.5 h-2 w-2 rounded-full border-2 border-bg-surface bg-brand"
-                aria-hidden="true"
-              />
-              <p className="text-[13px] font-medium text-text-body">
+            <li key={item.id}>
+              <div className="adm-title">
                 {t.has(`trailAction.${item.action}`) ? t(`trailAction.${item.action}`) : item.action}
-              </p>
-              <p className="text-[11.5px] text-text-muted">
-                {item.actorName
-                  ? t("trailBy", { actor: item.actorName, when: formatRelative(item.at, tTime) })
-                  : formatRelative(item.at, tTime)}
-              </p>
+              </div>
+              <div className="adm-meta">
+                {item.actorName ? `${item.actorName}, ` : ""}
+                <DateText iso={item.at} />
+              </div>
             </li>
           ))}
         </ol>
       </SectionState>
-    </Card>
+    </Part>
   );
 }

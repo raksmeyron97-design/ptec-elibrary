@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { UserX } from "lucide-react";
+import { BTN_PRIMARY } from "@/components/admin/kit/form/styles";
 import { EmptyState, PageHeader } from "@/components/admin/kit";
 
 /** A profile id that resolves to no account. Distinct from a 403 (the panel's
@@ -9,16 +10,16 @@ import { EmptyState, PageHeader } from "@/components/admin/kit";
 export default async function UserProfileNotFound() {
   const t = await getTranslations("adminUsers.profile");
   return (
-    <div className="w-full">
+    <div className="ppl adm-page">
       <PageHeader title={t("notFoundTitle")} />
       <EmptyState
-        icon={<UserX className="h-6 w-6" />}
+        icon={<UserX />}
         title={t("notFoundTitle")}
         description={t("notFoundBody")}
         action={
           <Link
             href="/admin/users"
-            className="focus-field inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
+            className={BTN_PRIMARY}
           >
             {t("backToDirectory")}
           </Link>

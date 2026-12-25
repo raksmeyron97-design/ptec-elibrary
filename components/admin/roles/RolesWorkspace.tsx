@@ -3,8 +3,8 @@
 import { useCallback, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { ShieldCheck, Users } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { Users } from "lucide-react";
 import type { AppRole, PermLevel } from "@/lib/types/roles";
 import {
   PERMISSION_GROUPS,
@@ -13,6 +13,7 @@ import {
   diffMatrix,
   groupResourceKeys,
   isLockedRole,
+  levelAt,
   previewBulk,
   rowDiffersAcrossRoles,
   setLevels,
@@ -26,13 +27,14 @@ import {
   type PermMatrix,
 } from "@/lib/admin/roles-shared";
 import { saveRolePermissions } from "@/app/(admin)/admin/(protected)/roles/actions";
-import { ConfirmDialog, PageHeader } from "@/components/admin/kit";
+import { ConfirmDialog, PageHeader, PageTabs } from "@/components/admin/kit";
+import { BTN_PRIMARY } from "@/components/admin/kit/form/styles";
+import { plainDate } from "@/components/admin/users/parts";
 import RolesStats from "./RolesStats";
 import RoleRail, { type RailSelection } from "./RoleRail";
 import RolePane from "./RolePane";
 import ComparePane from "./ComparePane";
 import PermissionToolbar from "./PermissionToolbar";
-import { PermPill } from "./PermControl";
 import EditActionBar, { type SaveState } from "./EditActionBar";
 import ChangeReviewDialog from "./ChangeReviewDialog";
 import { useResourceText } from "./useResourceText";
@@ -51,9 +53,8 @@ type Pending =
 /**
  * Role Management, as a workspace rather than one editable grid.
  *
- * The rail on the left chooses what the right side is: every role side by side
- * (read-only, for answering "who can do what?"), or one role's access (the only
- * place permissions change). Edits accumulate in a draft across roles, and the
+ * Two views: one role's access (the only place permissions change), and every
+ * role side by side, read-only, for "who can do what?". Edits accumulate in a draft across roles, and the
  * single write happens after the review sheet — see EditActionBar and
  * ChangeReviewDialog for why that path is not optional.
  */
@@ -63,7 +64,7 @@ export default function RolesWorkspace({
   totalUsers,
   initialMatrix,
   defaultMatrix,
-  lastUpdatedLabel,
+  lastUpdatedAt,
   lastUpdatedBy,
 }: {
   allRoles: AppRole[];
@@ -72,13 +73,14 @@ export default function RolesWorkspace({
   initialMatrix: PermMatrix;
   /** The shipped baseline (`DEFAULT_PERMISSIONS`), for "reset this role". */
   defaultMatrix: Record<AppRole, Record<string, PermLevel>>;
-  lastUpdatedLabel: string | null;
+  lastUpdatedAt: string | null;
   lastUpdatedBy: string | null;
 }) {
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("adminRoles.workspace");
   const tHeader = useTranslations("adminRoles.header");
-  const tMatrix = useTranslations("adminRoles.matrix");
+  const tToolbar = useTranslations("adminRoles.toolbar");
   const tBulk = useTranslations("adminRoles.bulk");
   const tRoles = useTranslations("adminUsers.roles");
   const [, startTransition] = useTransition();
@@ -89,7 +91,7 @@ export default function RolesWorkspace({
   // view you arrive in is the one where a stray click matters least.
   const firstEditableRole = allRoles.find((role) => !isLockedRole(role)) ?? allRoles[0];
   const [selection, setSelection] = useState<RailSelection>(firstEditableRole);
-  // Where "Back to role view" returns to.
+  // The role that "One role" goes back to.
   const [lastRole, setLastRole] = useState<AppRole>(firstEditableRole);
   const [editing, setEditing] = useState(false);
   const [baseline, setBaseline] = useState<PermMatrix>(initialMatrix);
@@ -98,7 +100,7 @@ export default function RolesWorkspace({
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [updatedLabel, setUpdatedLabel] = useState(lastUpdatedLabel);
+  const [updatedLabel, setUpdatedLabel] = useState(lastUpdatedAt ? plainDate(lastUpdatedAt, locale) : null);
 
   const [conflicts, setConflicts] = useState<ConflictItem[] | null>(null);
   const [conflictChoices, setConflictChoices] = useState<Record<string, ConflictChoice>>({});
@@ -108,7 +110,10 @@ export default function RolesWorkspace({
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  /** Compare view: mark the features where roles disagree. */
   const [diffOnly, setDiffOnly] = useState(false);
+  /** One role: only what is not as it shipped. */
+  const [changedOnly, setChangedOnly] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   const changes = useMemo(() => diffMatrix(baseline, draft, allRoles), [baseline, draft, allRoles]);
@@ -123,20 +128,33 @@ export default function RolesWorkspace({
   );
 
   const allExpanded = ALL_GROUP_IDS.every((id) => openGroups[id] !== false);
-  const hasActiveFilters = query.trim() !== "" || category !== "all" || diffOnly || !allExpanded;
-  const activeFilterCount =
-    (category !== "all" ? 1 : 0) + (diffOnly ? 1 : 0) + (!allExpanded ? 1 : 0);
+  const comparing = selection === "compare";
+  const only = comparing ? diffOnly : changedOnly;
+  const hasActiveFilters = query.trim() !== "" || category !== "all" || only || !allExpanded;
 
-  // The toolbar's result line has to describe what the panes actually render,
-  // so it runs the same filter they do rather than counting the catalogue.
   const res = useResourceText();
-  const visibleKeys = useMemo(
-    () => visibleGroups(category, query, res.search).flatMap((g) => g.resources.map((r) => r.key)),
-    [category, query, res],
-  );
+  /** The features on screen. The panes and the count above them read this list. */
+  const groups = useMemo(() => {
+    const found = visibleGroups(category, query, res.search);
+    if (selection === "compare" || !changedOnly) return found;
+    return found
+      .map((g) => ({
+        ...g,
+        resources: g.resources.filter((r) => levelAt(draft, selection, r.key) !== (defaultMatrix[selection]?.[r.key] ?? "none")),
+      }))
+      .filter((g) => g.resources.length > 0);
+  }, [category, query, res, selection, changedOnly, draft, defaultMatrix]);
+  const visibleKeys = useMemo(() => groups.flatMap((g) => g.resources.map((r) => r.key)), [groups]);
   const differingCount = useMemo(
-    () => visibleKeys.filter((key) => rowDiffersAcrossRoles(draft, allRoles, key)).length,
-    [visibleKeys, draft, allRoles],
+    () => ALL_RESOURCE_KEYS.filter((key) => rowDiffersAcrossRoles(draft, allRoles, key)).length,
+    [draft, allRoles],
+  );
+  const changedCount = useMemo(
+    () =>
+      selection === "compare"
+        ? 0
+        : ALL_RESOURCE_KEYS.filter((key) => levelAt(draft, selection, key) !== (defaultMatrix[selection]?.[key] ?? "none")).length,
+    [draft, selection, defaultMatrix],
   );
 
   // ── Draft edits ──────────────────────────────────────────────────────────
@@ -239,6 +257,7 @@ export default function RolesWorkspace({
     setQuery("");
     setCategory("all");
     setDiffOnly(false);
+    setChangedOnly(false);
     setOpenGroups({});
   }
 
@@ -358,25 +377,48 @@ export default function RolesWorkspace({
             confirmLabel: t("discardConfirm"),
           };
 
-  return (
-    <div className="w-full pb-2">
-      <PageHeader
-        breadcrumb={
-          <nav aria-label="Breadcrumb" className="text-xs text-text-muted">
-            {tHeader("breadcrumbRoot")} <span aria-hidden="true">/</span>{" "}
-            <span className="font-semibold text-text-body">{tHeader("breadcrumbCurrent")}</span>
-          </nav>
+  function pickRole(role: AppRole) {
+    setSelection(role);
+    setLastRole(role);
+    setNotice(null);
+  }
+
+  const toolbar = (
+    <>
+      <PermissionToolbar
+        query={query}
+        onQuery={setQuery}
+        category={category}
+        onCategory={setCategory}
+        onlyLabel={
+          comparing ? tToolbar("markDifferences", { count: differingCount }) : tToolbar("changedOnly", { count: changedCount })
         }
+        only={only}
+        onOnly={comparing ? setDiffOnly : setChangedOnly}
+        allExpanded={allExpanded}
+        onToggleExpand={toggleExpandAll}
+        onReset={resetFilters}
+        hasActiveFilters={hasActiveFilters}
+        matchCount={visibleKeys.length}
+        totalCount={ALL_RESOURCE_KEYS.length}
+      />
+      {notice && (
+        <div className="af-note mb-3" role="status">
+          {notice}
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <div className="ppl adm-page">
+      <PageHeader
         title={tHeader("title")}
         description={tHeader("description")}
         actions={
-          <Link
-            href="/admin/users"
-            className="focus-field inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-divider bg-bg-surface px-4 text-sm font-semibold text-text-body shadow-sm transition hover:bg-paper"
-          >
-            <Users className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{tHeader("manageUserRoles")}</span>
-            <span className="sm:hidden">{tHeader("usersShort")}</span>
+          <Link href="/admin/users" className={BTN_PRIMARY}>
+            <Users size={17} aria-hidden="true" />
+            {tHeader("manageUserRoles")}
           </Link>
         }
       />
@@ -385,111 +427,70 @@ export default function RolesWorkspace({
         roleCount={allRoles.length}
         permissionCount={ALL_RESOURCE_KEYS.length}
         totalUsers={totalUsers}
+        panelUsers={allRoles.reduce((n, role) => n + (role === "reader" ? 0 : (roleCounts[role] ?? 0)), 0)}
         lastUpdatedLabel={updatedLabel}
         lastUpdatedBy={lastUpdatedBy}
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
-        <RoleRail
-          allRoles={allRoles}
-          roleCounts={roleCounts}
-          totalUsers={totalUsers}
-          matrix={draft}
-          selection={selection}
-          pendingByRole={pendingByRole}
-          onSelect={(next) => {
-            setSelection(next);
-            if (next !== "compare") setLastRole(next);
-            setNotice(null);
-          }}
-        />
+      <PageTabs
+        label={t("viewAria")}
+        active={comparing ? "compare" : "role"}
+        tabs={[
+          { key: "role", label: t("oneRole") },
+          { key: "compare", label: t("compareRoles") },
+        ]}
+        onSelect={(key) => {
+          setSelection(key === "compare" ? "compare" : lastRole);
+          setNotice(null);
+        }}
+      />
 
-        <section aria-label={t("matrixAria")} className="min-w-0">
-          <div className="mb-3">
-            <PermissionToolbar
-              query={query}
-              onQuery={setQuery}
-              category={category}
-              onCategory={setCategory}
-              showDiffToggle={selection === "compare"}
-              diffOnly={diffOnly}
-              onDiffOnly={setDiffOnly}
-              allExpanded={allExpanded}
-              onToggleExpand={toggleExpandAll}
-              onReset={resetFilters}
-              hasActiveFilters={hasActiveFilters}
-              activeFilterCount={activeFilterCount}
-              matchCount={visibleKeys.length}
-              totalCount={ALL_RESOURCE_KEYS.length}
-              differingCount={differingCount}
-            />
-          </div>
-
-          {notice && (
-            <p
-              className="mb-3 rounded-lg border border-info-line bg-info-soft px-3 py-2 text-xs text-info-text"
-              role="status"
-            >
-              {notice}
-            </p>
-          )}
-
-          {activeRole ? (
+      {activeRole ? (
+        <div className="role-split">
+          <RoleRail
+            allRoles={allRoles}
+            roleCounts={roleCounts}
+            matrix={draft}
+            selected={activeRole}
+            pendingByRole={pendingByRole}
+            onSelect={pickRole}
+          />
+          <section aria-label={t("matrixAria")} className="min-w-0">
             <RolePane
               role={activeRole}
               allRoles={allRoles}
               userCount={roleCounts[activeRole] ?? 0}
+              groups={groups}
               draft={draft}
               baseline={baseline}
               editMode={editing}
+              toolbar={toolbar}
               onEdit={enterEdit}
               onChange={handleChange}
               onSetGroup={handleSetGroup}
               onBulkIntent={(intent) => requestBulk(activeRole, intent)}
-              query={query}
-              onClearSearch={() => setQuery("")}
-              category={category}
+              onReset={resetFilters}
               openGroups={openGroups}
               onToggleGroup={toggleGroup}
             />
-          ) : (
-            <ComparePane
-              allRoles={allRoles}
-              roleCounts={roleCounts}
-              draft={draft}
-              onPickRole={(role) => {
-                setSelection(role);
-                setLastRole(role);
-              }}
-              onBack={() => setSelection(lastRole)}
-              backLabel={tRoles(lastRole)}
-              query={query}
-              onClearSearch={() => setQuery("")}
-              category={category}
-              highlightDiffs={diffOnly}
-              openGroups={openGroups}
-              onToggleGroup={toggleGroup}
-            />
-          )}
-
-          {/* Legend — beside the levels it explains, not at the foot of the page. */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2.5 px-1">
-            <span className="inline-flex items-center gap-2 text-xs text-text-body">
-              <PermPill level="write" /> {tMatrix("legendWrite")}
-            </span>
-            <span className="inline-flex items-center gap-2 text-xs text-text-body">
-              <PermPill level="read" /> {tMatrix("legendRead")}
-            </span>
-            <span className="inline-flex items-center gap-2 text-xs text-text-body">
-              <PermPill level="none" /> {tMatrix("legendNone")}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-xs text-text-muted sm:ml-auto">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {tMatrix("legendLocked")}
-            </span>
-          </div>
+          </section>
+        </div>
+      ) : (
+        <section aria-label={t("matrixAria")}>
+          <ComparePane
+            allRoles={allRoles}
+            roleCounts={roleCounts}
+            groups={groups}
+            draft={draft}
+            toolbar={toolbar}
+            onPickRole={pickRole}
+            onReset={resetFilters}
+            highlightDiffs={diffOnly}
+            openGroups={openGroups}
+            onToggleGroup={toggleGroup}
+          />
         </section>
-      </div>
+      )}
 
       {editing && (
         <EditActionBar

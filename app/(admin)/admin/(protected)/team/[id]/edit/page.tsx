@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import TeamForm from "../../_components/TeamForm";
 import { getTeamSections, getAllProfiles } from "../../actions";
@@ -15,7 +16,8 @@ export default async function EditTeamMemberPage({
   const { id } = await params;
   const supabase = createServiceClient();
 
-  const [{ data }, sections, profiles] = await Promise.all([
+  const [t, { data }, sections, profiles] = await Promise.all([
+    getTranslations("adminTeam.form"),
     supabase
       .from("team_members_with_email")
       .select("*")
@@ -29,22 +31,13 @@ export default async function EditTeamMemberPage({
 
   const member = data as TeamMemberRow;
 
-  /*
-    Breadcrumb, heading and card come from FormShell inside TeamForm — its
-    sticky aside previews the form's own live state, so it cannot be passed
-    from here. The route stays a data loader.
-
-    The member is named in the heading: the page used to open with an sr-only
-    "Edit team member" and nothing visible, so an admin arriving from the list
-    had no confirmation of which record they had opened.
-  */
   return (
     <TeamForm
       initial={member}
       sections={sections}
       profiles={profiles}
-      pageTitle={member.name_en?.trim() || member.name_km?.trim() || "Edit team member"}
-      pageDescription="Update this staff profile."
+      pageTitle={member.name_en?.trim() || member.name_km?.trim() || t("editTitle")}
+      pageDescription={t("editDescription")}
     />
   );
 }

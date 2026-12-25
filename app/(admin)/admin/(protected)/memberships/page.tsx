@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader, StatusBadge } from "@/components/admin/kit";
+import "@/app/admin-form.css";
+import { PageHeader } from "@/components/admin/kit";
 import { requireRouteAccess, canRoute } from "@/lib/admin/route-guard";
 import { institutionalAccessEnabled } from "@/lib/institutional/flag";
 import { loadMembershipQueue } from "@/lib/admin/memberships-server";
@@ -34,43 +35,29 @@ export default async function MembershipsPage({
 
   if (!queue.ok) {
     return (
-      <div className="w-full space-y-6">
+      <div className="ppl adm-page">
         <PageHeader title={t("title")} description={t("description")} />
         {/* A failed read is never an empty queue: "nobody has asked" and "we
             could not look" are opposite statements. */}
-        <div role="alert" className="rounded-2xl border border-danger-line bg-danger-soft px-5 py-4 text-sm text-danger-text">
-          <div className="font-semibold">{t("unavailable.title")}</div>
-          <div className="mt-1">{queue.missingTable ? t("unavailable.missingTable") : t("unavailable.body")}</div>
+        <div role="alert" className="af-note af-note--bad">
+          <div className="af-note-title">{t("unavailable.title")}</div>
+          <div>{queue.missingTable ? t("unavailable.missingTable") : t("unavailable.body")}</div>
         </div>
       </div>
     );
   }
 
   const now = new Date();
-  const counts = tabCounts(queue.rows, now);
 
   return (
-    <div className="w-full space-y-6">
-      <PageHeader
-        title={t("title")}
-        description={t("description")}
-        actions={
-          counts.pending > 0 ? (
-            <StatusBadge tone="warning" className="px-2.5 py-1 text-xs">
-              {t("pendingBadge", { count: counts.pending })}
-            </StatusBadge>
-          ) : undefined
-        }
-      />
-      <MembershipsClient
-        rows={queue.rows}
-        counts={counts}
-        initialTab={tab}
-        initialQuery={query}
-        viewerId={userId}
-        nowIso={now.toISOString()}
-        canOpenProfile={canOpenProfile}
-      />
-    </div>
+    <MembershipsClient
+      rows={queue.rows}
+      counts={tabCounts(queue.rows, now)}
+      initialTab={tab}
+      initialQuery={query}
+      viewerId={userId}
+      nowIso={now.toISOString()}
+      canOpenProfile={canOpenProfile}
+    />
   );
 }

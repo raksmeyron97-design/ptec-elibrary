@@ -18,12 +18,7 @@ import UserToolbar from "./UserToolbar";
 function Toolbar({ totalItems }: { totalItems: number }) {
   return (
     <NextIntlClientProvider locale="en" messages={enMessages}>
-      <UserToolbar
-        totalItems={totalItems}
-        onAddUser={() => {}}
-        onImport={() => {}}
-        exportMenu={<button type="button">Export</button>}
-      />
+      <UserToolbar totalItems={totalItems} />
     </NextIntlClientProvider>
   );
 }

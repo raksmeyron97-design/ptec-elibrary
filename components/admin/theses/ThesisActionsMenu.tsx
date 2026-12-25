@@ -104,6 +104,8 @@ export default function ThesisActionsMenu({
 
   function run(fn: () => void) {
     setOpen(false);
+    // A dialog that opens from here gives the focus back to this button.
+    buttonRef.current?.focus();
     fn();
   }
 

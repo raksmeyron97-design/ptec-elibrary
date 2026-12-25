@@ -10,14 +10,15 @@ import {
   type ResourceType,
 } from "@/lib/admin/activity-log-shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 // Logs are session-dependent + contain personal data: never prerender or cache.
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "Activity & Security - PTEC Library",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("adminLogs");
+  return { title: `${t("title")} - PTEC Library`, robots: { index: false, follow: false } };
+}
 
 const TABS: ActivityTab[] = ["all", "downloads", "views", "security", "account", "admin"];
 const RANGES: RangePreset[] = ["24h", "7d", "30d", "90d", "custom"];

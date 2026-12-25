@@ -5,6 +5,8 @@ import { hasPermission } from "@/lib/permissions";
 import { getSettingsWorkspace } from "@/lib/system-settings/admin";
 import SettingsWorkspace from "@/components/admin/system-settings/SettingsWorkspace";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
+import "@/app/admin-insights.css";
+import "@/app/admin-system.css";
 
 export const metadata = { title: "System Settings - PTEC Library" };
 
@@ -28,5 +30,5 @@ export default async function SystemSettingsPage() {
 
   const data = await getSettingsWorkspace(canWrite);
 
-  return <SettingsWorkspace data={data} />;
+  return <SettingsWorkspace data={data} now={new Date().toISOString()} />;
 }

@@ -38,6 +38,9 @@ import { actionKey } from "./logs-ui";
 // changes.
 vi.setConfig({ testTimeout: 20_000 });
 
+// jsdom has none; the chart keeps its first width.
+vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/admin/logs",
@@ -141,7 +144,7 @@ describe("Activity & Security console", () => {
     assertNoRawKeys(container);
 
     // Level 1 — what is happening.
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Activity & Security");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Security Logs");
     expect(screen.getByText("Authorized downloads")).toBeInTheDocument();
     // The screen-reader companion, which is unambiguous — the bare "12" also
     // appears in the chart legend and on the Downloads tab badge, correctly.
@@ -160,7 +163,7 @@ describe("Activity & Security console", () => {
   it("renders in Khmer without falling back to a raw key", () => {
     const { container } = renderConsole({ locale: "km" });
     assertNoRawKeys(container);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("សកម្មភាព និងសុវត្ថិភាព");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("កំណត់ហេតុសុវត្ថិភាព");
     expect(screen.getAllByText("បានទាញយក").length).toBeGreaterThan(0);
   });
 
@@ -254,6 +257,21 @@ describe("Activity & Security console", () => {
     expect(screen.getByText("No security alerts")).toBeInTheDocument();
   });
 
+  // ── Khmer dates ───────────────────────────────────────────────────────────
+
+  it("never asks Intl for Khmer dates: Chrome has none, and hydration fails", () => {
+    const asked: unknown[] = [];
+    const Real = Intl.DateTimeFormat;
+    const spy = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (tag, options) {
+      asked.push(tag);
+      return new Real(tag, options);
+    } as typeof Intl.DateTimeFormat);
+    const { container } = renderConsole({ locale: "km" });
+    spy.mockRestore();
+    expect(asked.filter((tag) => String(tag).startsWith("km"))).toEqual([]);
+    expect(container.textContent).toContain("28 សីហា 2026, 6:30 PM");
+  });
+
   // ── Accessibility ─────────────────────────────────────────────────────────
 
   it("gives the chart a text equivalent, so it is never the only representation", () => {
@@ -271,10 +289,10 @@ describe("Activity & Security console", () => {
     expect(activators.length).toBeGreaterThan(0);
   });
 
-  it("exposes the tab rail as tabs with live counts", () => {
+  it("exposes the tabs as toggle buttons with live counts", () => {
     renderConsole();
-    const security = screen.getByRole("tab", { name: /Security/ });
-    expect(security).toHaveAttribute("aria-selected", "false");
+    const security = screen.getByRole("button", { name: /^Security ?4$/ });
+    expect(security).toHaveAttribute("aria-pressed", "false");
     expect(security).toHaveTextContent("4");
   });
 });

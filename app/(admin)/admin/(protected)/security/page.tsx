@@ -1,50 +1,56 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/admin/kit";
+import { getLocale, getTranslations } from "next-intl/server";
+import { BarList, Figures, SectionHead } from "@/components/admin/insights/parts";
+import TimelineChart from "@/components/admin/insights/TimelineChart";
+import { dateTimeFormat } from "@/components/admin/dashboard/formatters";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import {
+  countLiveIncidents,
   getActiveBlocks,
-  getDetectionCoverage,
   getSecurityOverview,
+  type PostureLevel,
   type SecurityOverview,
 } from "@/lib/admin/security-console";
-import {
-  BreakdownBars,
-  formatDuration,
-  formatWhen,
-  IncidentStatusBadge,
-  Kpi,
-  Panel,
-  PostureBanner,
-  RiskMeter,
-  ServiceList,
-  SeverityBadge,
-} from "./_components/security-ui";
 import ActiveBlocks from "./_components/ActiveBlocks";
+import Watched from "./_components/Watched";
+import { one, SecurityFrame, securityWords, ServiceList, SeverityWord, StatusWord, type SearchParams } from "./_components/security-ui";
 
 // Live operational data about attacks in progress: never prerender, never cache.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Security - PTEC Library",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("adminSecurityConsole.meta");
+  return { title: `${t("console")} - PTEC Library`, robots: { index: false, follow: false } };
+}
 
 const WINDOW_HOURS = 24;
+const INCIDENTS = "/admin/security/incidents";
+const EVENTS = "/admin/security/events";
 
 /**
- * /admin/security — the incident console.
+ * /admin/security: the incident console.
  *
- * Ordered by what a responder needs first: posture, then what is open, then
- * the numbers, then the timeline, then what the monitoring itself is doing.
- * Investigation lives one click away in the incident list and event explorer;
- * this page is for deciding whether anything needs doing right now.
+ * Ordered by what a responder needs first: the numbers, whether anything is
+ * wrong and why, what is open, then the shape of the day, then what the
+ * monitoring itself is doing. Investigation lives one click away in the
+ * incident list and the event list.
  *
  * It runs NO detection. Detection happens out of band in
  * /api/cron/security-scan, so opening this page can never send an alert.
  */
-export default async function SecurityConsolePage() {
+export default async function SecurityConsolePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRouteAccess("security.console");
+  const [t, locale, params] = await Promise.all([getTranslations("adminSecurityConsole"), getLocale(), searchParams]);
+  const frame = { title: t("title"), lead: t("lead", { hours: WINDOW_HOURS }) };
+
+  if (one(params, "view") === "watched") {
+    return (
+      <SecurityFrame {...frame} tab="watched" open={await countLiveIncidents()}>
+        <Watched />
+      </SecurityFrame>
+    );
+  }
 
   let overview: SecurityOverview | null = null;
   let loadError: string | null = null;
@@ -53,281 +59,241 @@ export default async function SecurityConsolePage() {
   } catch (e) {
     loadError = e instanceof Error ? e.message : "Unknown error";
   }
-
   if (!overview) {
     return (
-      <div>
-        <PageHeader title="Security" description="Incident console" />
-        <div className="rounded-xl border border-divider bg-bg-surface p-6">
-          <p className="text-sm text-text-heading">The security console could not load.</p>
-          <p className="mt-1 text-xs text-text-muted">{loadError}</p>
+      <SecurityFrame {...frame} tab="overview">
+        <div className="ains-note ains-note--bad" role="alert">
+          <p>{t("loadError")}</p>
+          <p className="adm-meta">{loadError}</p>
         </div>
-      </div>
+      </SecurityFrame>
     );
   }
 
-  const coverage = getDetectionCoverage();
   const blocks = await getActiveBlocks();
-  const peak = Math.max(...overview.timeline.map((t) => t.total), 1);
+  const tBlocks = await getTranslations("adminSecurity.blocks");
+  const tChart = await getTranslations("adminSecurity.chart");
+  const { number, when, duration, named } = securityWords(t, locale);
+  const { deliveries } = overview.monitoring;
+  const hour = dateTimeFormat(locale, { hour: "numeric", minute: "2-digit" });
+  const most = Math.max(...overview.threatBreakdown.map((row) => row.count), 1);
+  const line = (incident: SecurityOverview["openIncidents"][number]) =>
+    t("openList.line", { count: incident.eventCount, duration: duration(incident.durationMs), when: when(incident.lastSeen) });
+  const byResult = (key: "blocked" | "failed" | "passed") => overview.timeline.map((bucket) => bucket.byResult[key]);
+  const reason = {
+    missing: () => t("posture.missing"),
+    critical: () => t("posture.critical", { count: overview.criticalIncidents }),
+    open: () => t("posture.open", { count: overview.activeIncidents }),
+    silent: () => t("posture.silent"),
+    clear: () => t("posture.clear", { events: number(overview.eventsToday), blocked: number(overview.blockedToday) }),
+  }[overview.postureReason]();
+
+  const figures = (
+    <Figures
+      label={t("figure.label")}
+      items={[
+        {
+          key: "open",
+          number: <Link href={`${INCIDENTS}?status=live`}>{number(overview.activeIncidents)}</Link>,
+          label: t("figure.open"),
+          tone: overview.criticalIncidents > 0 ? "bad" : undefined,
+          note: (
+            <Link href={`${INCIDENTS}?status=live&severity=1`}>
+              {overview.criticalIncidents > 0 ? t("figure.critical", { count: number(overview.criticalIncidents) }) : t("figure.noneCritical")}
+            </Link>
+          ),
+        },
+        {
+          key: "events",
+          number: <Link href={EVENTS}>{number(overview.eventsToday)}</Link>,
+          label: t("figure.events", { hours: WINDOW_HOURS }),
+          note: t("figure.refused", { count: number(overview.blockedToday) }),
+        },
+        {
+          key: "risk",
+          number: <Link href={EVENTS}>{number(overview.highRiskEventsToday)}</Link>,
+          label: t("figure.risk"),
+          note: t("figure.riskNote"),
+        },
+        {
+          key: "alerts",
+          number: number(deliveries.sent),
+          label: t("figure.alerts"),
+          tone: deliveries.failed > 0 ? "bad" : undefined,
+          note: t("figure.alertsNote", { failed: number(deliveries.failed), skipped: number(deliveries.skipped) }),
+        },
+      ]}
+    />
+  );
 
   return (
-    <div>
-      <PageHeader
-        title="Security"
-        description={`Detection, incidents and response. Figures cover the last ${WINDOW_HOURS} hours, in Phnom Penh time.`}
-        actions={
-          <>
-            <Link
-              href="/admin/security/incidents"
-              className="focus-field rounded-lg border border-divider px-3 py-1.5 text-sm text-text-body hover:border-brand/40"
-            >
-              All incidents
-            </Link>
-            <Link
-              href="/admin/security/events"
-              className="focus-field rounded-lg border border-divider px-3 py-1.5 text-sm text-text-body hover:border-brand/40"
-            >
-              Event explorer
-            </Link>
-          </>
-        }
-      />
+    <SecurityFrame {...frame} tab="overview" open={overview.activeIncidents} figures={figures}>
+      <Posture level={overview.posture} label={t("posture.label")} name={t(`posture.${overview.posture}`)} reason={reason}>
+        {overview.openIncidents[0] && (
+          <Link href={`${INCIDENTS}/${overview.openIncidents[0].reference}`} className="adm-btn adm-btn--main">
+            {t("posture.go")}
+          </Link>
+        )}
+      </Posture>
 
-      <PostureBanner level={overview.posture} reason={overview.postureReason} />
-
-      {/* ── KPIs ─────────────────────────────────────────────────────────── */}
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi
-          label="Active incidents"
-          value={overview.activeIncidents}
-          hint="Open, acknowledged, investigating or mitigating"
-          href="/admin/security/incidents?status=live"
-          tone="warning"
+      <div className="ains-two">
+        <TimelineChart
+          title={t("hourly.title")}
+          note={t("hourly.note")}
+          summary={t("hourly.caption")}
+          labels={overview.timeline.map((bucket) => hour.format(new Date(bucket.start)))}
+          timeName={t("hourly.time")}
+          empty={t("hourly.empty")}
+          words={{ show: tChart("show"), hide: tChart("hide"), legend: tChart("legend"), keys: tChart("keys") }}
+          series={[
+            { key: "blocked", name: t("hourly.blocked"), stroke: "var(--ptec-series-views)", values: byResult("blocked") },
+            { key: "failed", name: t("hourly.failed"), stroke: "var(--ptec-warning)", values: byResult("failed") },
+            { key: "passed", name: t("hourly.passed"), stroke: "var(--ptec-series-visitors)", values: byResult("passed") },
+          ]}
+          marks={{
+            key: "serious",
+            name: t("hourly.serious"),
+            stroke: "var(--ptec-danger)",
+            values: overview.timeline.map((bucket) => bucket.bySeverity[1] + bucket.bySeverity[2]),
+          }}
         />
-        <Kpi
-          label="Critical incidents"
-          value={overview.criticalIncidents}
-          hint="Sev 1 — act immediately, any hour"
-          href="/admin/security/incidents?status=live&severity=1"
-          tone="danger"
-        />
-        <Kpi
-          label="Events recorded"
-          value={overview.eventsToday.toLocaleString()}
-          hint={`${overview.blockedToday.toLocaleString()} refused by an existing control`}
-          href="/admin/security/events"
-        />
-        <Kpi
-          label="High-risk events"
-          value={overview.highRiskEventsToday.toLocaleString()}
-          hint="Risk score 60 or above"
-          href="/admin/security/events"
-        />
-        <Kpi
-          label="Authentication"
-          value={overview.authEventsToday.toLocaleString()}
-          hint="Sign-in, MFA and admin-surface events"
-        />
-        <Kpi
-          label="Rate limiting"
-          value={overview.rateLimitEventsToday.toLocaleString()}
-          hint="Requests refused by a rate limit"
-        />
-        <Kpi
-          label="Uploads"
-          value={overview.uploadEventsToday.toLocaleString()}
-          hint="Rejections and malware-scan outcomes"
-        />
-        <Kpi
-          label="Alerts delivered"
-          value={overview.monitoring.deliveries.sent}
-          hint={`${overview.monitoring.deliveries.failed} failed · ${overview.monitoring.deliveries.skipped} skipped`}
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* ── Last incident ─────────────────────────────────────────────── */}
-        <Panel
-          title="Most recent incident"
-          description="The newest incident by activity, whatever its state."
-        >
-          {overview.lastIncident ? (
-            <Link
-              href={`/admin/security/incidents/${overview.lastIncident.reference}`}
-              className="focus-field block rounded-lg border border-divider p-3 hover:border-brand/40"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <SeverityBadge severity={overview.lastIncident.severity} />
-                <IncidentStatusBadge status={overview.lastIncident.status} />
-                <span className="font-mono text-xs text-text-muted">
-                  {overview.lastIncident.reference}
-                </span>
-              </div>
-              <p className="mt-2 text-sm font-medium text-text-heading">
-                {overview.lastIncident.title}
-              </p>
-              <p className="mt-1 text-xs text-text-muted">
-                {overview.lastIncident.eventCount.toLocaleString()} events ·{" "}
-                {formatDuration(overview.lastIncident.durationMs)} · last seen{" "}
-                {formatWhen(overview.lastIncident.lastSeen)}
-              </p>
-            </Link>
-          ) : (
-            <p className="text-sm text-text-muted">
-              No incidents have ever been recorded. With collection running, that means no
-              detector has crossed its threshold.
-            </p>
-          )}
-        </Panel>
-
-        {/* ── Threat breakdown ──────────────────────────────────────────── */}
-        <Panel
-          title="Events by type"
-          description={`What was recorded in the last ${WINDOW_HOURS} hours. Counts, not verdicts.`}
-        >
-          <BreakdownBars
-            rows={overview.threatBreakdown.map((t) => ({
-              label: t.label,
-              count: t.count,
-              href: `/admin/security/events?type=${encodeURIComponent(t.type)}`,
-            }))}
-          />
-        </Panel>
-      </div>
-
-      {/* ── Active blocks ───────────────────────────────────────────────── */}
-      <div className="mt-4">
-        <Panel
-          title="Active blocks"
-          description="Clients an administrator is refusing right now. Place one from an incident; every block ends by 07:00, when client handles change."
-        >
-          {blocks === null ? (
-            <p className="text-sm text-text-muted">The block list could not be read. This is not the same as having none.</p>
-          ) : blocks.length === 0 ? (
-            <p className="text-sm text-text-muted">Nobody is blocked.</p>
-          ) : (
-            <ActiveBlocks
-              blocks={blocks.map((b) => ({
-                id: b.id,
-                handle: b.handle,
-                reason: b.reason,
-                incidentReference: b.incidentReference,
-                placed: `${formatWhen(b.createdAt)} by admin ${b.createdBy.slice(0, 8)}…`,
-                until: formatWhen(b.expiresAt),
-              }))}
-            />
-          )}
-        </Panel>
-      </div>
-
-      {/* ── Timeline ────────────────────────────────────────────────────── */}
-      <div className="mt-4">
-        <Panel
-          title="Timeline"
-          description="Hourly event volume. An empty hour is shown, not collapsed — a gap in activity is information."
-        >
-          <ol className="flex h-24 items-end gap-[3px]" aria-label="Hourly security event volume">
-            {overview.timeline.map((bucket) => {
-              const height = bucket.total === 0 ? 2 : Math.max(4, (bucket.total / peak) * 96);
-              const critical = bucket.bySeverity[1] + bucket.bySeverity[2];
-              return (
-                <li
-                  key={bucket.start}
-                  className="group relative flex-1"
-                  title={`${formatWhen(bucket.start)} — ${bucket.total} events (${critical} at Sev 1–2)`}
-                >
-                  <div
-                    className={`w-full rounded-sm ${critical > 0 ? "bg-danger/60" : "bg-brand/40"}`}
-                    style={{ height: `${height}px` }}
-                  />
-                  <span className="sr-only">
-                    {formatWhen(bucket.start)}: {bucket.total} events, {critical} at severity 1 or 2
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-          <p className="mt-2 text-xs text-text-muted">
-            Bars turn red in an hour that contained a Sev 1 or Sev 2 event.
-          </p>
-        </Panel>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {/* ── Monitoring health ─────────────────────────────────────────── */}
-        <Panel
-          title="Monitoring health"
-          description="Whether the monitoring itself is working. A signal we do not have is reported as unknown, never as OK."
-        >
-          <ServiceList services={overview.monitoring.services} />
-        </Panel>
-
-        {/* ── Coverage ──────────────────────────────────────────────────── */}
-        <Panel
-          title="Detection coverage"
-          description="Derived from the detector registry, so it cannot claim a detector that does not exist."
-        >
-          <ul className="divide-y divide-divider text-sm">
-            {coverage.detectors.map((d) => (
-              <li key={d.detector} className="py-2">
-                <p className="font-medium text-text-heading">{d.describes}</p>
-                <p className="font-mono text-xs text-text-muted">{d.detector}</p>
-              </li>
-            ))}
-          </ul>
-          {coverage.unsourced.length > 0 && (
-            <div className="mt-4 rounded-lg border border-divider bg-paper p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                Not detected
-              </p>
-              <ul className="mt-1 space-y-1 text-xs text-text-muted">
-                {coverage.unsourced.map((u) => (
-                  <li key={u.type}>
-                    <span className="font-mono">{u.type}</span> — {u.reason}
+        <div className="ains-side">
+          <section aria-labelledby="sec-open">
+            <SectionHead id="sec-open" title={t("openList.title")} note={t("openList.note")}>
+              <Link href={INCIDENTS} className="adm-link">
+                {t("openList.all")}
+              </Link>
+            </SectionHead>
+            {overview.openIncidents.length === 0 ? (
+              <p className="ains-none">{t("openList.none")}</p>
+            ) : (
+              <ul className="ains-list">
+                {overview.openIncidents.map((incident) => (
+                  <li key={incident.id}>
+                    <div className="min-w-0">
+                      <Link href={`${INCIDENTS}/${incident.reference}`} className="adm-title sec-name">
+                        {incident.title}
+                      </Link>
+                      <p className="adm-meta">
+                        <StatusWord status={incident.status} /> · {line(incident)}
+                      </p>
+                    </div>
+                    <SeverityWord severity={incident.severity} />
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-        </Panel>
+            )}
+          </section>
+          <section aria-labelledby="sec-last">
+            <SectionHead id="sec-last" title={t("openList.last")} note={t("openList.lastNote")} />
+            {overview.lastIncident ? (
+              <div className="sec-last">
+                <Link href={`${INCIDENTS}/${overview.lastIncident.reference}`} className="adm-title sec-name">
+                  {overview.lastIncident.title}
+                </Link>
+                <p className="adm-meta">
+                  {overview.lastIncident.reference} · <SeverityWord severity={overview.lastIncident.severity} /> ·{" "}
+                  <StatusWord status={overview.lastIncident.status} />
+                </p>
+                <p className="adm-meta">{line(overview.lastIncident)}</p>
+              </div>
+            ) : (
+              <p className="adm-meta">{t("openList.never")}</p>
+            )}
+          </section>
+        </div>
       </div>
 
-      {/* Kept last: useful when triaging "why did/didn't this fire?", and
-          nobody needs it before they need the incidents above. */}
-      <div className="mt-4">
-        <Panel
-          title="Why an incident fires"
-          description="Live thresholds. Every one is an environment variable; the policy they implement is docs/ALERT-CATALOG.md."
-        >
-          <RiskLegend />
-        </Panel>
+      <div className="ains-half">
+        <section aria-labelledby="sec-types">
+          <SectionHead id="sec-types" title={t("byType.title")} note={t("byType.note", { hours: WINDOW_HOURS })} />
+          {overview.threatBreakdown.length === 0 ? (
+            <p className="ains-none">{t("byType.none")}</p>
+          ) : (
+            <BarList
+              items={overview.threatBreakdown.map((row) => ({
+                key: row.type,
+                name: named("type", row.type),
+                value: number(row.count),
+                percent: (row.count / most) * 100,
+                href: `${EVENTS}?type=${encodeURIComponent(row.type)}`,
+              }))}
+            />
+          )}
+        </section>
+        <section aria-labelledby="sec-health">
+          <SectionHead id="sec-health" title={t("health.title")} note={t("health.note")} />
+          <ServiceList services={overview.monitoring.services} />
+        </section>
       </div>
-    </div>
+
+      <div className="ains-half">
+        <section aria-labelledby="sec-area">
+          <SectionHead id="sec-area" title={t("area.title")} />
+          <ul className="ains-list">
+            {(
+              [
+                ["auth", overview.authEventsToday],
+                ["limits", overview.rateLimitEventsToday],
+                ["uploads", overview.uploadEventsToday],
+              ] as const
+            ).map(([key, count]) => (
+              <li key={key}>
+                <div className="min-w-0">
+                  <p className="adm-title">{t(`area.${key}`)}</p>
+                  <p className="adm-meta">{t(`area.${key}Note`)}</p>
+                </div>
+                <b className="sec-count">{number(count)}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby="sec-blocks">
+          <SectionHead id="sec-blocks" title={t("blocks.title")} note={t("blocks.note")} />
+          {blocks === null ? (
+            <p className="ains-note">{t("blocks.unread")}</p>
+          ) : blocks.length === 0 ? (
+            <p className="ains-none">{t("blocks.none")}</p>
+          ) : (
+            <ActiveBlocks
+              blocks={blocks.map((block) => ({
+                id: block.id,
+                handle: block.handle,
+                reason: block.reason,
+                incidentReference: block.incidentReference,
+                placed: tBlocks("placed", { when: when(block.createdAt), admin: block.createdBy.slice(0, 8) }),
+                until: when(block.expiresAt),
+              }))}
+            />
+          )}
+        </section>
+      </div>
+    </SecurityFrame>
   );
 }
 
-function RiskLegend() {
+/** The headline always carries its reason: "no events recorded" reads as good
+ *  news when it far more often means collection has stopped. */
+function Posture({
+  level,
+  label,
+  name,
+  reason,
+  children,
+}: {
+  level: PostureLevel;
+  label: string;
+  name: string;
+  reason: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="space-y-3 text-sm text-text-muted">
-      <p>
-        An <strong className="text-text-heading">event</strong> is one thing that happened; it is
-        always recorded and never alerts on its own. A{" "}
-        <strong className="text-text-heading">finding</strong> means a threshold was crossed. An{" "}
-        <strong className="text-text-heading">incident</strong> is what you are told about — 100
-        failed logins are 100 events, one finding, one incident, one message.
-      </p>
-      <div className="flex flex-wrap items-center gap-4">
-        <RiskMeter score={20} />
-        <RiskMeter score={45} />
-        <RiskMeter score={70} />
-        <RiskMeter score={92} />
+    <section className="sec-posture" aria-label={label}>
+      <div className="sec-posture-text" data-level={level}>
+        <h2 className="ains-h">{name}</h2>
+        <p>{reason}</p>
       </div>
-      <p>
-        Risk is a sum of named weights — event type, volume (log-scaled), how privileged the
-        surface was, and whether the attempt succeeded. Every incident carries the sentence that
-        explains its own score. Only Sev 1 and Sev 2 are sent to Telegram; Sev 3 and Sev 4 live
-        here.
-      </p>
-    </div>
+      {children}
+    </section>
   );
 }

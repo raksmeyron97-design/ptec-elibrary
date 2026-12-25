@@ -1,7 +1,4 @@
-import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/admin/kit";
 import UsersClient from "./_components/UsersClient";
-import UserStats from "@/components/admin/users/UserStats";
 import { getUsers, getUsersSummary } from "@/lib/admin/users";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import { isSuperAdminViewer } from "@/lib/admin/access-policy";
@@ -45,8 +42,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   const joined = (JOINED_RANGE_OPTIONS as readonly string[]).includes(joinedRaw) ? (joinedRaw as JoinedRange) : "all";
   const sort = (USER_SORT_OPTIONS as readonly string[]).includes(sortRaw) ? (sortRaw as UserSort) : "newest";
 
-  const [t, summary, result] = await Promise.all([
-    getTranslations("adminUsers"),
+  const [summary, result] = await Promise.all([
     getUsersSummary(),
     getUsers({ q, role, status, joined, sort, page, pageSize: PAGE_SIZE }),
   ]);
@@ -54,25 +50,21 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
 
   return (
-    <div className="w-full space-y-6">
-      <PageHeader title={t("title")} description={t("description")} />
-
-      <UserStats summary={summary} />
-
-      <UsersClient
-        rows={result.rows}
-        total={result.total}
-        totalPages={totalPages}
-        currentPage={page}
-        pageSize={PAGE_SIZE}
-        searchParams={params as Record<string, string | undefined>}
-        filterValue={{ role: role || "all", status: status || "all", joined, sort }}
-        currentUserId={userId}
-        callerCanAssignAdmin={callerIsSuperAdmin}
-        canManageUsers={canManageUsers}
-        canInviteUsers={canInviteUsers}
-        hasAnyAtAll={result.hasAnyAtAll}
-      />
-    </div>
+    <UsersClient
+      rows={result.rows}
+      total={result.total}
+      totalPages={totalPages}
+      currentPage={page}
+      pageSize={PAGE_SIZE}
+      searchParams={params as Record<string, string | undefined>}
+      filterValue={{ role: role || "all", status: status || "all", joined, sort }}
+      currentUserId={userId}
+      callerCanAssignAdmin={callerIsSuperAdmin}
+      canManageUsers={canManageUsers}
+      canInviteUsers={canInviteUsers}
+      hasAnyAtAll={result.hasAnyAtAll}
+      summary={summary}
+      statusCounts={result.statusCounts}
+    />
   );
 }

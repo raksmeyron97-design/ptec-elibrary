@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
-import { DETECTORS, runbookFor, type Finding } from "@/lib/security/detect";
+import { DETECTORS, type Finding } from "@/lib/security/detect";
 import { incidentType } from "@/lib/security/incidents";
 import { isLive, type IncidentStatus } from "@/lib/security/incident-policy";
 import {
@@ -116,10 +116,12 @@ export interface SecurityEventSummary {
 
 export type PostureLevel = "protected" | "attention" | "incident";
 
+export type TimelineResult = "blocked" | "failed" | "passed";
+
 export interface SecurityOverview {
   posture: PostureLevel;
-  /** One sentence saying WHY the posture is what it is. Never decorative. */
-  postureReason: string;
+  /** WHY the posture is what it is; the page has the sentence. Never decorative. */
+  postureReason: "missing" | "critical" | "open" | "silent" | "clear";
   activeIncidents: number;
   criticalIncidents: number;
   eventsToday: number;
@@ -132,17 +134,28 @@ export interface SecurityOverview {
   /** Counts by event type over the window, busiest first. */
   threatBreakdown: { type: SecurityEventType; label: string; count: number }[];
   /** Hourly buckets for the timeline, oldest first. */
-  timeline: { start: string; total: number; bySeverity: Record<Severity, number> }[];
+  timeline: {
+    start: string;
+    total: number;
+    bySeverity: Record<Severity, number>;
+    /** The same events by outcome: refused, failed, or let through. */
+    byResult: Record<TimelineResult, number>;
+  }[];
+  /** Live incidents, most serious first, at most five. */
+  openIncidents: IncidentSummary[];
   monitoring: MonitoringStatus;
   /** Whether the pipeline is recording at all — the honest "is this real?" flag. */
   collecting: boolean;
 }
 
 export interface ServiceStatus {
+  /** Key of the service's name in `adminSecurityConsole.service`. */
   name: string;
   /** `unknown` is a first-class value: never render a green tick we cannot justify. */
   state: "ok" | "degraded" | "down" | "unknown" | "not_configured";
+  /** Which sentence explains the state (`adminSecurityConsole.service`), and its numbers. */
   detail: string;
+  values: Record<string, number>;
 }
 
 export interface MonitoringStatus {
@@ -297,19 +310,25 @@ export async function getSecurityOverview(windowHours = 24): Promise<SecurityOve
   // information, exactly as in the activity-log timeline.
   const bucketMs = 3600_000;
   const nowBucket = Math.floor(Date.now() / bucketMs) * bucketMs;
-  const buckets = new Map<number, Record<Severity, number>>();
+  const buckets = new Map<number, { severity: Record<Severity, number>; result: Record<TimelineResult, number> }>();
   for (let i = windowHours - 1; i >= 0; i--) {
-    buckets.set(nowBucket - i * bucketMs, { 1: 0, 2: 0, 3: 0, 4: 0 });
+    buckets.set(nowBucket - i * bucketMs, {
+      severity: { 1: 0, 2: 0, 3: 0, 4: 0 },
+      result: { blocked: 0, failed: 0, passed: 0 },
+    });
   }
   for (const r of eventRows) {
     const bucket = Math.floor(Date.parse(r.occurred_at as string) / bucketMs) * bucketMs;
     const slot = buckets.get(bucket);
-    if (slot) slot[(r.severity as Severity) ?? 4] += weight(r);
+    if (!slot) continue;
+    slot.severity[(r.severity as Severity) ?? 4] += weight(r);
+    slot.result[r.result === "blocked" || r.result === "failed" ? r.result : "passed"] += weight(r);
   }
-  const timeline = [...buckets.entries()].map(([start, bySeverity]) => ({
+  const timeline = [...buckets.entries()].map(([start, { severity: bySeverity, result: byResult }]) => ({
     start: new Date(start).toISOString(),
     total: bySeverity[1] + bySeverity[2] + bySeverity[3] + bySeverity[4],
     bySeverity,
+    byResult,
   }));
 
   const deliveries = {
@@ -324,24 +343,22 @@ export async function getSecurityOverview(windowHours = 24): Promise<SecurityOve
   // must never render as "protected" — it far more often means the pipeline
   // is broken than that nothing happened.
   let posture: PostureLevel;
-  let postureReason: string;
+  let postureReason: SecurityOverview["postureReason"];
   if (tablesMissing) {
     posture = "attention";
-    postureReason =
-      "Security monitoring tables are not present — migration 0127 has not been applied to this database. Nothing is being recorded.";
+    postureReason = "missing";
   } else if (critical.length > 0) {
     posture = "incident";
-    postureReason = `${critical.length} critical incident${critical.length === 1 ? "" : "s"} open and unresolved.`;
+    postureReason = "critical";
   } else if (live.length > 0) {
     posture = "attention";
-    postureReason = `${live.length} incident${live.length === 1 ? "" : "s"} open, none critical.`;
+    postureReason = "open";
   } else if (eventsToday === 0) {
     posture = "attention";
-    postureReason =
-      "No security events recorded in the window. That may mean a quiet period, or that event collection has stopped — check the monitoring panel before reading it as good news.";
+    postureReason = "silent";
   } else {
     posture = "protected";
-    postureReason = `${eventsToday.toLocaleString()} events recorded and no incidents open. ${blockedToday.toLocaleString()} request${blockedToday === 1 ? " was" : "s were"} refused by an existing control.`;
+    postureReason = "clear";
   }
 
   return {
@@ -358,6 +375,7 @@ export async function getSecurityOverview(windowHours = 24): Promise<SecurityOve
       .reduce((sum, r) => sum + weight(r), 0),
     uploadEventsToday: byService("uploads"),
     lastIncident: incidents[0] ?? null,
+    openIncidents: [...live].sort((a, b) => a.severity - b.severity || b.riskScore - a.riskScore).slice(0, 5),
     threatBreakdown,
     timeline,
     monitoring: buildMonitoringStatus({ tablesMissing, eventRows, deliveries }),
@@ -392,93 +410,58 @@ function buildMonitoringStatus(input: {
   // the whole answer; behind several instances it describes the one that
   // rendered this page, which is why the row says so.
   const sink = getSecuritySinkHealth();
-  services.push({
-    name: "Event persistence",
-    state: tablesMissing
-      ? "down"
-      : !sink.installed && sink.emitted > 0
-        ? "down"
-        : sink.undelivered > 0
-          ? "degraded"
-          : sink.installed
-            ? "ok"
-            : "unknown",
-    detail: tablesMissing
-      ? "security_events table absent (migration 0127 pending)"
-      : !sink.installed && sink.emitted > 0
-        ? `NOT PERSISTING — ${sink.emitted} event(s) written to stdout only since this instance started. Detection, incidents and alerting all read security_events, so none of them can fire.`
-        : !sink.installed
-          ? "No durable sink registered yet on this instance and no events raised since it started"
-          : `${sink.delivered} of ${sink.emitted} event(s) handed to the durable sink since this instance started` +
-            (sink.undelivered > 0 ? ` — ${sink.undelivered} were not` : "") +
-            (sink.moduleInstances > 1
-              ? ` (warning: ${sink.moduleInstances} copies of the emitter module in this process)`
-              : ""),
-  });
+  const add = (
+    name: string,
+    state: ServiceStatus["state"],
+    detail: string,
+    values: Record<string, number> = {},
+  ) => services.push({ name, state, detail, values });
 
-  services.push({
-    name: "Event collection",
-    state: tablesMissing ? "down" : eventRows.length > 0 ? "ok" : "unknown",
-    detail: tablesMissing
-      ? "security_events table absent (migration 0127 pending)"
-      : eventRows.length > 0
-        ? `${eventRows.length.toLocaleString()} events in the window`
-        : "No events in the window — quiet, or not collecting",
-  });
+  if (tablesMissing) add("persistence", "down", "tableMissing");
+  else if (!sink.installed && sink.emitted > 0) add("persistence", "down", "notPersisting", { emitted: sink.emitted });
+  else {
+    add(
+      "persistence",
+      sink.undelivered > 0 ? "degraded" : sink.installed ? "ok" : "unknown",
+      sink.installed ? "handedOver" : "noSink",
+      {
+        delivered: sink.delivered,
+        emitted: sink.emitted,
+        undelivered: sink.undelivered,
+        copies: sink.moduleInstances,
+      },
+    );
+  }
 
-  services.push({
-    name: "Rate limiting",
-    state: has("rate_limiter_degraded") ? "degraded" : "ok",
-    detail: has("rate_limiter_degraded")
-      ? "Degraded to in-memory fallback at least once in the window"
-      : "No degraded-limiter events",
-  });
+  if (tablesMissing) add("collection", "down", "tableMissing");
+  else if (eventRows.length > 0) add("collection", "ok", "collected", { count: eventRows.length });
+  else add("collection", "unknown", "nothingCollected");
 
-  services.push({
-    name: "Malware scanning",
-    state: has("virus_scan_skipped")
-      ? "not_configured"
-      : has("virus_scan_error")
-        ? "degraded"
-        : "ok",
-    detail: has("virus_scan_skipped")
-      ? "Uploads accepted unscanned — VIRUSTOTAL_API_KEY is not set"
-      : has("virus_scan_error")
-        ? "Scanner errored; uploads fail open unless FAIL_CLOSED_VIRUS_SCAN=true"
-        : "No scanner errors in the window",
-  });
+  if (has("rate_limiter_degraded")) add("rateLimiting", "degraded", "limiterFallback");
+  else add("rateLimiting", "ok", "limiterFine");
+
+  if (has("virus_scan_skipped")) add("malware", "not_configured", "scanSkipped");
+  else if (has("virus_scan_error")) add("malware", "degraded", "scanErrors");
+  else add("malware", "ok", "scanFine");
 
   const telegramConfigured = Boolean(
     process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID,
   );
-  services.push({
-    name: "Telegram alerting",
-    state: !telegramConfigured
-      ? "not_configured"
-      : deliveries.failed > 0 && deliveries.sent === 0
-        ? "down"
-        : deliveries.failed > 0
-          ? "degraded"
-          : "ok",
-    detail: !telegramConfigured
-      ? "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set — incidents open silently"
-      : `${deliveries.sent} sent, ${deliveries.failed} failed in the window`,
-  });
+  if (!telegramConfigured) add("telegram", "not_configured", "telegramOff");
+  else {
+    add(
+      "telegram",
+      deliveries.failed === 0 ? "ok" : deliveries.sent === 0 ? "down" : "degraded",
+      "deliveries",
+      { sent: deliveries.sent, failed: deliveries.failed },
+    );
+  }
 
-  services.push({
-    name: "Emergency lockdown",
-    state: has("lockdown_blocked") ? "degraded" : "ok",
-    detail: has("lockdown_blocked")
-      ? "A lockdown switch is actively refusing requests"
-      : "No lockdown switch engaged",
-  });
+  if (has("lockdown_blocked")) add("lockdown", "degraded", "lockdownOn");
+  else add("lockdown", "ok", "lockdownOff");
 
   // Signals we genuinely do not have. Naming them is the point.
-  services.push({
-    name: "Cloudflare WAF",
-    state: "not_configured",
-    detail: "No Cloudflare API credentials — WAF and DDoS signals are not ingested",
-  });
+  add("cloudflare", "not_configured", "cloudflareOff");
 
   return {
     services,
@@ -492,6 +475,8 @@ function buildMonitoringStatus(input: {
 // Incident list & detail
 // ─────────────────────────────────────────────────────────────────────────────
 
+const LIVE_STATUSES: IncidentStatus[] = ["detected", "open", "acknowledged", "investigating", "mitigating"];
+
 export interface IncidentFilters {
   status?: IncidentStatus | "all" | "live";
   severity?: Severity | "all";
@@ -501,6 +486,15 @@ export interface IncidentFilters {
   to?: string | null;
   page: number;
   pageSize: number;
+}
+
+/** The number on the Incidents tab; undefined when it could not be read. */
+export async function countLiveIncidents(): Promise<number | undefined> {
+  const { count, error } = await createServiceClient()
+    .from("security_incidents")
+    .select("id", { count: "exact", head: true })
+    .in("status", LIVE_STATUSES);
+  return error ? undefined : (count ?? 0);
 }
 
 export interface IncidentPage {
@@ -517,7 +511,7 @@ export async function listIncidents(filters: IncidentFilters): Promise<IncidentP
 
   if (filters.status && filters.status !== "all") {
     if (filters.status === "live") {
-      query = query.in("status", ["detected", "open", "acknowledged", "investigating", "mitigating"]);
+      query = query.in("status", LIVE_STATUSES);
     } else {
       query = query.eq("status", filters.status);
     }
@@ -722,13 +716,6 @@ export async function listSecurityEvents(filters: EventFilters): Promise<EventPa
 // Detection coverage — what this system can and cannot see
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface CoverageRow {
-  detector: string;
-  describes: string;
-  sourced: boolean;
-  runbook: string | null;
-}
-
 /**
  * The coverage table, derived from the detector registry itself rather than
  * hand-maintained — so it cannot claim a detector that was deleted, and cannot
@@ -736,20 +723,12 @@ export interface CoverageRow {
  * labelled as such (decision D3).
  */
 export function getDetectionCoverage(): {
-  detectors: CoverageRow[];
-  unsourced: { type: SecurityEventType; reason: string }[];
+  detectors: { detector: string; describes: string }[];
+  unsourced: SecurityEventType[];
 } {
   return {
-    detectors: DETECTORS.map((d) => ({
-      detector: d.name,
-      describes: d.describes,
-      sourced: true,
-      runbook: runbookFor(d.name as SecurityEventType) ?? null,
-    })),
-    unsourced: SOURCELESS_TYPES.filter((t) => !hasConfiguredSource(t)).map((type) => ({
-      type,
-      reason: "No Cloudflare API credentials are configured, so no edge signal is ingested.",
-    })),
+    detectors: DETECTORS.map((d) => ({ detector: d.name, describes: d.describes })),
+    unsourced: SOURCELESS_TYPES.filter((t) => !hasConfiguredSource(t)),
   };
 }
 

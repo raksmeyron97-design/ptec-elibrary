@@ -1,45 +1,42 @@
 "use client";
 
-// Shared form primitives for the System Settings workspace. All inputs are
-// controlled; validation errors arrive as dot-paths from
-// lib/system-settings/schemas.ts and render inline next to their field.
+// Form fields of the System Settings workspace. All inputs are controlled;
+// validation errors arrive as dot-paths from lib/system-settings/schemas.ts
+// and show beside their field.
 
+import { useTranslations } from "next-intl";
+import { Field, TEXTAREA_CLASS } from "@/components/admin/kit/form";
 import type { FieldError } from "@/lib/system-settings/types";
+import { sayingKey } from "./texts";
 
-export function errorFor(errors: FieldError[], path: string): string | null {
-  return errors.find((e) => e.path === path)?.message ?? null;
+export type FormProps<D> = {
+  doc: D;
+  onChange: (doc: D) => void;
+  errors: FieldError[];
+  disabled: boolean;
+};
+
+/** The error at a path, in the reader's language. */
+export function useErrorAt(errors: FieldError[]) {
+  const t = useTranslations("adminSystemSettings.errors");
+  return (path: string): string | undefined => {
+    const message = errors.find((e) => e.path === path)?.message;
+    const key = message && sayingKey(message);
+    return key ? t(key as never) : message;
+  };
 }
 
-export function SectionIntro({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
+/** One group of a section: a heading, a line about it, the fields. */
+export function Group({ title, hint, action, children }: { title: string; hint?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="mb-5">
-      <h2 className="text-lg font-bold text-text-heading">{title}</h2>
-      <p className="mt-1 text-sm text-text-muted">{description}</p>
-    </div>
-  );
-}
-
-export function FieldGroup({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <fieldset className="rounded-2xl border border-divider bg-bg-surface p-5">
-      <legend className="px-1 text-sm font-bold text-text-heading">{title}</legend>
-      {hint && <p className="mb-3 -mt-1 text-xs text-text-muted">{hint}</p>}
-      <div className="space-y-4">{children}</div>
-    </fieldset>
+    <section className="asys-group">
+      <div className="ains-head">
+        <h3 className="ains-h">{title}</h3>
+        {action}
+        {hint && <p className="ains-sub">{hint}</p>}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -49,200 +46,104 @@ export function TextField({
   value,
   onChange,
   error,
-  helper,
-  usedIn,
+  hint,
   required = false,
-  disabled = false,
+  disabled,
   lang,
   placeholder,
   maxLength,
   type = "text",
+  rows,
 }: {
-  id: string;
+  id?: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
-  error?: string | null;
-  helper?: string;
-  /** Where this value appears on the public site — shown under the field. */
-  usedIn?: string;
+  error?: string;
+  /** What to type and where it shows on the site. */
+  hint?: React.ReactNode;
   required?: boolean;
-  disabled?: boolean;
+  disabled: boolean;
   lang?: "km" | "en";
   placeholder?: string;
   maxLength?: number;
-  type?: "text" | "email" | "url" | "tel" | "date";
-}) {
-  const describedBy = [
-    helper ? `${id}-helper` : null,
-    error ? `${id}-error` : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 flex items-baseline gap-1.5 text-[13px] font-semibold text-text-body">
-        {label}
-        {required && (
-          <span aria-hidden="true" className="text-danger">*</span>
-        )}
-        {maxLength != null && value.length > maxLength * 0.8 && (
-          <span className="ml-auto text-[11px] font-normal tabular-nums text-text-muted/70">
-            {value.length}/{maxLength}
-          </span>
-        )}
-      </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
-        lang={lang}
-        placeholder={placeholder}
-        maxLength={maxLength}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy || undefined}
-        aria-required={required || undefined}
-        className={`w-full rounded-xl border px-3 py-2 text-sm text-text-heading transition-colors focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:cursor-not-allowed disabled:bg-paper disabled:text-text-muted/70 ${
-          error ? "border-danger bg-danger-soft/40" : "border-divider bg-bg-surface"
-        } ${lang === "km" ? "font-kh leading-relaxed" : ""}`}
-      />
-      {helper && !error && (
-        <p id={`${id}-helper`} className="mt-1 text-xs text-text-muted">
-          {helper}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-medium text-danger">
-          {error}
-        </p>
-      )}
-      {usedIn && (
-        <p className="mt-1 text-[11px] text-text-muted/70">Used in: {usedIn}</p>
-      )}
-    </div>
-  );
-}
-
-export function TextAreaField({
-  id,
-  label,
-  value,
-  onChange,
-  error,
-  helper,
-  required = false,
-  disabled = false,
-  lang,
-  maxLength,
-  rows = 3,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  error?: string | null;
-  helper?: string;
-  required?: boolean;
-  disabled?: boolean;
-  lang?: "km" | "en";
-  maxLength?: number;
+  type?: "text" | "email" | "url" | "tel" | "date" | "time";
+  /** More than one line. */
   rows?: number;
 }) {
+  const near = maxLength != null && value.length > maxLength * 0.8;
   return (
-    <div>
-      <label htmlFor={id} className="mb-1 flex items-baseline gap-1.5 text-[13px] font-semibold text-text-body">
-        {label}
-        {required && <span aria-hidden="true" className="text-danger">*</span>}
-        {maxLength != null && (
-          <span className="ml-auto text-[11px] font-normal tabular-nums text-text-muted/70">
+    <Field
+      label={label}
+      htmlFor={id}
+      hint={hint}
+      error={error}
+      required={required}
+      labelSuffix={
+        near && (
+          <span className="adm-meta tabular-nums">
             {value.length}/{maxLength}
           </span>
-        )}
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        rows={rows}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
-        lang={lang}
-        maxLength={maxLength}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        aria-required={required || undefined}
-        className={`w-full rounded-xl border px-3 py-2 text-sm text-text-heading transition-colors focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:cursor-not-allowed disabled:bg-paper disabled:text-text-muted/70 ${
-          error ? "border-danger bg-danger-soft/40" : "border-divider bg-bg-surface"
-        } ${lang === "km" ? "font-kh leading-relaxed" : ""}`}
-      />
-      {helper && !error && <p className="mt-1 text-xs text-text-muted">{helper}</p>}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-medium text-danger">
-          {error}
-        </p>
-      )}
-    </div>
+        )
+      }
+    >
+      {(p) => {
+        const common = { ...p, value, disabled, lang, placeholder, maxLength };
+        return rows ? (
+          <textarea {...common} rows={rows} className={`${p.className} ${TEXTAREA_CLASS}`} onChange={(e) => onChange(e.target.value)} />
+        ) : (
+          <input {...common} type={type} onChange={(e) => onChange(e.target.value)} />
+        );
+      }}
+    </Field>
   );
 }
 
-/** Paired English + Khmer inputs, side by side on wide screens. */
+/** The same text in English and Khmer, side by side once there is room. */
 export function LocalizedFields({
-  idBase,
   label,
   value,
   onChange,
   errors,
-  pathBase,
-  required = true,
+  path,
   requiredKm = true,
-  disabled = false,
+  disabled,
   maxLength,
-  textarea = false,
-  usedIn,
+  rows,
+  hint,
 }: {
-  idBase: string;
   label: string;
   value: { en: string; km: string };
   onChange: (v: { en: string; km: string }) => void;
   errors: FieldError[];
-  pathBase: string;
-  required?: boolean;
+  path: string;
   requiredKm?: boolean;
-  disabled?: boolean;
+  disabled: boolean;
   maxLength?: number;
-  textarea?: boolean;
-  usedIn?: string;
+  rows?: number;
+  hint?: React.ReactNode;
 }) {
-  const Comp = textarea ? TextAreaField : TextField;
+  const t = useTranslations("adminSystemSettings.lang");
+  const errorAt = useErrorAt(errors);
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-semibold text-text-body">{label}</p>
-      <div className="grid gap-3 md:grid-cols-2">
-        <Comp
-          id={`${idBase}-en`}
-          label="English"
-          value={value.en}
-          onChange={(en) => onChange({ ...value, en })}
-          error={errorFor(errors, `${pathBase}.en`)}
-          required={required}
-          disabled={disabled}
-          maxLength={maxLength}
-        />
-        <Comp
-          id={`${idBase}-km`}
-          label="ខ្មែរ (Khmer)"
-          value={value.km}
-          onChange={(km) => onChange({ ...value, km })}
-          error={errorFor(errors, `${pathBase}.km`)}
-          required={required && requiredKm}
-          disabled={disabled}
-          lang="km"
-          maxLength={maxLength}
-        />
+      <div className="af-pair">
+        {(["en", "km"] as const).map((lang) => (
+          <TextField
+            key={lang}
+            label={`${label} (${t(lang)})`}
+            lang={lang}
+            value={value[lang]}
+            onChange={(text) => onChange({ ...value, [lang]: text })}
+            error={errorAt(`${path}.${lang}`)}
+            required={lang === "en" || requiredKm}
+            disabled={disabled}
+            maxLength={maxLength}
+            rows={rows}
+          />
+        ))}
       </div>
-      {usedIn && <p className="mt-1 text-[11px] text-text-muted/70">Used in: {usedIn}</p>}
+      {hint && <p className="adm-meta mt-1">{hint}</p>}
     </div>
   );
 }

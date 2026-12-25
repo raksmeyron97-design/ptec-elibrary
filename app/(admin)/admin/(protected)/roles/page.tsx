@@ -9,16 +9,6 @@ import { requireRouteAccess } from "@/lib/admin/route-guard";
 
 export const metadata = { title: "Role Management - PTEC Library" };
 
-function formatUpdated(iso: string): string {
-  // Pinned to a fixed zone so the server-rendered string matches the client.
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
-
 export default async function AdminRolesPage() {
   await requireRouteAccess("roles.manage");
 
@@ -69,7 +59,6 @@ export default async function AdminRolesPage() {
   }
 
   // ── Last-updated attribution ────────────────────────────────────────────────
-  const lastUpdatedLabel: string | null = latest ? formatUpdated(latest.updated_at) : null;
   let lastUpdatedBy: string | null = null;
   if (latest?.updated_by) {
     const { data: editor } = await supabase
@@ -87,7 +76,7 @@ export default async function AdminRolesPage() {
       totalUsers={totalResult.count ?? 0}
       initialMatrix={matrix}
       defaultMatrix={DEFAULT_PERMISSIONS}
-      lastUpdatedLabel={lastUpdatedLabel}
+      lastUpdatedAt={latest?.updated_at ?? null}
       lastUpdatedBy={lastUpdatedBy}
     />
   );

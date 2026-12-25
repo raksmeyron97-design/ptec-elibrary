@@ -3,8 +3,8 @@
 /**
  * `/admin/users/[id]` — one reader, in full.
  *
- * Layout: an identity aside that never scrolls out of relevance, and a tabbed
- * main column. Tabs are CLIENT state synced to the URL with `replaceState`, not
+ * Layout: who it is in the band, tabs, and beside them the account's facts and
+ * what may be done with it. Tabs are CLIENT state synced to the URL with `replaceState`, not
  * links: the whole profile arrived in one server pass, so a tab change is a
  * re-render, while the URL stays shareable and `?tab=access` still opens on the
  * right panel from a cold load. Pushing a history entry per tab would put four
@@ -19,23 +19,20 @@ import { useCallback, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import {
-  ArrowLeft, Ban, Calendar, CheckCircle2, ChevronRight, CircleCheck, Clock, Copy,
-  KeyRound, Mail, MailCheck, MailWarning, Phone, Trash2, UserCog,
-} from "lucide-react";
+import { ArrowLeft, Ban, Check, CircleCheck, Copy, KeyRound, Trash2, UserCog } from "lucide-react";
 
 import Avatar from "@/components/ui/Avatar";
-import { PageHeader, useToast, Badge } from "@/components/admin/kit";
-import { RoleBadge, StatusBadge } from "@/components/admin/users/badges";
+import { PageHeader, useToast } from "@/components/admin/kit";
+import { AgoText, DateText, Part } from "@/components/admin/users/parts";
 import { ConfirmDialog, RoleDialog } from "@/components/admin/users/dialogs";
-import { formatDate, formatRelative, userLabel, type UserRow } from "@/lib/admin/users-shared";
+import { userLabel, type UserRow } from "@/lib/admin/users-shared";
 import { PROFILE_TABS, type ProfileTab, type UserProfile } from "@/lib/admin/user-profile-shared";
 import { computeDownloadProfileStatus } from "@/lib/profile/download-profile-shared";
 import {
   assignRole, deleteUser, sendPasswordReset, setUserStatus, type ActionResult,
 } from "../../actions";
 import { AccessPanel, ActivityPanel, OverviewPanel, TrailPanel } from "./ProfilePanels";
-import { Card } from "./profile-ui";
+import { DataRow } from "./profile-ui";
 import type { AppRole } from "@/lib/types/roles";
 
 type Pending = "suspend" | "reset" | "delete" | null;
@@ -57,7 +54,6 @@ export default function UserProfileClient({
 }) {
   const t = useTranslations("adminUsers.profile");
   const tUsers = useTranslations("adminUsers");
-  const tTime = useTranslations("adminUsers.time");
   const tTable = useTranslations("adminUsers.table");
   const router = useRouter();
   const toast = useToast();
@@ -148,189 +144,135 @@ export default function UserProfileClient({
      update — so re-adopting the prop there would silently throw the reader
      back to Overview every time they suspended someone from the Access tab. */
 
-  const quietBtn =
-    "focus-field inline-flex items-center justify-center gap-1.5 rounded-lg border border-divider bg-bg-surface px-3 py-2 text-[13px] font-semibold text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40";
-
   return (
-    <div className="w-full pb-10">
+    <div className="ppl adm-page">
       <PageHeader
         breadcrumb={
-          <nav aria-label={t("breadcrumb")} className="flex items-center gap-1 text-[12.5px] text-text-muted">
-            <Link href="/admin/users" className="focus-field rounded font-medium hover:text-brand hover:underline">
-              {tUsers("title")}
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="truncate text-text-body">{userLabel(identity)}</span>
-          </nav>
-        }
-        title={heading}
-        description={t("pageDescription")}
-        actions={
-          <Link href="/admin/users" className={quietBtn}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {t("backToDirectory")}
+          <Link href="/admin/users" className="inline-flex items-center gap-1.5">
+            <ArrowLeft size={15} aria-hidden="true" /> {t("backToDirectory")}
           </Link>
+        }
+        title={
+          <span className="ppl-who">
+            <Avatar url={identity.avatarUrl} name={identity.fullName} email={identity.email} size={56} />
+            <span>{heading}</span>
+          </span>
+        }
+        description={
+          <span className="ppl-who-line">
+            <span>{tUsers(`roles.${identity.role}`)}</span>
+            <span>{tUsers(`status.${identity.status}`)}</span>
+            {isSelf && <span>{t("thisIsYou")}</span>}
+          </span>
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        {/* ── Identity aside ────────────────────────────────────────────── */}
-        <aside className="space-y-4">
-          <section className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm">
-            <div className="flex items-start gap-3">
-              <Avatar url={identity.avatarUrl} name={identity.fullName} email={identity.email} size={56} />
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-base font-semibold leading-tight text-text-heading">
-                  {identity.fullName ?? <span className="italic text-text-muted">{tTable("noName")}</span>}
-                </h2>
-                <p className="mt-0.5 truncate text-[13px] text-text-muted">{identity.email || "—"}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <RoleBadge role={identity.role} isSuperAdmin={identity.isSuperAdmin} />
-                  <StatusBadge status={identity.status} />
-                  {isSelf && <Badge tone="brand">{t("thisIsYou")}</Badge>}
-                </div>
-              </div>
-            </div>
+      <div className="adm-tabs" role="tablist" aria-label={t("sections")}>
+        {PROFILE_TABS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`profile-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`profile-panel-${id}`}
+            onClick={() => selectTab(id)}
+            className="adm-tab"
+          >
+            {t(`tabs.${id}`)}
+          </button>
+        ))}
+      </div>
 
-            <dl className="mt-4 space-y-2 border-t border-divider pt-4 text-[13px]">
-              <Fact icon={<Mail className="h-3.5 w-3.5" />} label={tUsers("drawer.email")}>
-                {identity.email ? (
-                  <a href={`mailto:${identity.email}`} className="focus-field rounded hover:text-brand hover:underline">
-                    {identity.email}
-                  </a>
-                ) : "—"}
-              </Fact>
-              <Fact icon={identity.emailConfirmed ? <MailCheck className="h-3.5 w-3.5" /> : <MailWarning className="h-3.5 w-3.5" />} label={t("emailStatus")}>
-                {identity.emailConfirmed ? t("emailConfirmed") : t("emailUnconfirmed")}
-              </Fact>
-              <Fact icon={<Phone className="h-3.5 w-3.5" />} label={tUsers("drawer.phone")}>
-                {profile.accessProfile?.phone ?? "—"}
-              </Fact>
-              <Fact icon={<Calendar className="h-3.5 w-3.5" />} label={tTable("joined")}>
-                {formatDate(identity.createdAt)}
-              </Fact>
-              <Fact icon={<Clock className="h-3.5 w-3.5" />} label={tTable("lastLogin")}>
-                {formatRelative(identity.lastLoginAt, tTime)}
-              </Fact>
+      <div className="ppl-record">
+        <div role="tabpanel" id={`profile-panel-${tab}`} aria-labelledby={`profile-tab-${tab}`} tabIndex={-1} className="min-w-0">
+          {tab === "overview" && <OverviewPanel profile={profile} />}
+          {tab === "access" && <AccessPanel profile={profile} />}
+          {tab === "activity" && <ActivityPanel profile={profile} />}
+          {tab === "trail" && <TrailPanel profile={profile} />}
+        </div>
+
+        <aside>
+          <Part title={tUsers("drawer.account")}>
+            <dl className="ppl-facts">
+              <DataRow
+                label={tUsers("drawer.email")}
+                value={identity.email ? <a href={`mailto:${identity.email}`} className="hover:underline">{identity.email}</a> : null}
+              />
+              <DataRow
+                label={t("emailStatus")}
+                value={
+                  <span className={`adm-word ${identity.emailConfirmed ? "adm-word--ok" : "adm-word--wait"}`}>
+                    {identity.emailConfirmed ? t("emailConfirmed") : t("emailUnconfirmed")}
+                  </span>
+                }
+              />
+              <DataRow label={tUsers("drawer.phone")} value={profile.accessProfile?.phone} />
+              <DataRow label={tTable("joined")} value={<DateText iso={identity.createdAt} />} />
+              <DataRow label={tTable("lastLogin")} value={<AgoText iso={identity.lastLoginAt} />} />
+              <DataRow
+                label={t("accountId")}
+                value={
+                  <span className="ppl-between">
+                    <span className="ppl-code">{identity.id}</span>
+                    <button type="button" onClick={copyId} className="adm-act" aria-label={t("copyId")} title={t("copyId")}>
+                      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                    </button>
+                  </span>
+                }
+              />
             </dl>
+            <span role="status" aria-live="polite" className="sr-only">{copied ? t("copied") : ""}</span>
+          </Part>
 
-            <div className="mt-4 border-t border-divider pt-3">
-              <button
-                type="button"
-                onClick={copyId}
-                className="focus-field flex w-full items-center justify-between gap-2 rounded-lg bg-paper px-2.5 py-1.5 text-left transition hover:bg-divider/40"
-              >
-                <span className="text-[11px] text-text-muted">{t("accountId")}</span>
-                <span className="flex items-center gap-1.5 truncate font-mono text-[11px] text-text-body">
-                  {copied ? t("copied") : identity.id}
-                  {copied ? (
-                    <CheckCircle2 className="h-3 w-3 shrink-0 text-success" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  )}
-                </span>
-              </button>
-              <span role="status" aria-live="polite" className="sr-only">{copied ? t("copied") : ""}</span>
-            </div>
-          </section>
-
-          {/* Access readiness, at a glance: the one thing a librarian looks up
-              a reader for. It links INTO the tab rather than repeating it. */}
-          <Card title={t("accessReadiness")}>
-            <p className="text-[13px] text-text-body">
+          {/* The one thing a librarian looks a reader up for. It leads into the
+              tab rather than repeating it. */}
+          <Part title={t("accessReadiness")}>
+            <div>
               {profile.accessProfileState === "unavailable"
                 ? t("sectionUnavailable")
                 : downloadStatus.complete
                   ? t("readyForRestricted")
                   : t("notReadyForRestricted", { count: downloadStatus.missingFields.length })}
-            </p>
-            <button
-              type="button"
-              onClick={() => selectTab("access")}
-              className="focus-field mt-2 rounded text-[12.5px] font-semibold text-brand hover:underline"
-            >
+            </div>
+            <button type="button" onClick={() => selectTab("access")} className="adm-link">
               {t("viewAccessProfile")}
             </button>
-          </Card>
+          </Part>
 
-          {/* Mutations. Present only when the server would allow them — the
-              registry's answer, not a level comparison (CLAUDE.md). */}
+          {/* Present only when the server would allow them. */}
           {canManage && (
-            <Card title={t("manageAccount")}>
-              <div className="space-y-2">
-                <button type="button" className={`${quietBtn} w-full`} disabled={busy} onClick={() => setRoleOpen(true)}>
-                  <UserCog className="h-4 w-4" aria-hidden="true" /> {tUsers("drawer.assignRole")}
+            <Part title={t("manageAccount")}>
+              <div className="ppl-stack">
+                <button type="button" className="adm-link" disabled={busy} onClick={() => setRoleOpen(true)}>
+                  <UserCog aria-hidden="true" /> {tUsers("drawer.assignRole")}
+                </button>
+                <button type="button" className="adm-link" disabled={busy} onClick={() => setPending("reset")}>
+                  <KeyRound aria-hidden="true" /> {tUsers("drawer.resetPassword")}
                 </button>
                 {suspended ? (
                   <button
                     type="button"
-                    className={`${quietBtn} w-full`}
+                    className="adm-link"
                     disabled={busy}
                     onClick={() => run(() => setUserStatus(identity.id, "activate"), tUsers("toasts.reactivated"))}
                   >
-                    <CircleCheck className="h-4 w-4 text-success" aria-hidden="true" /> {tUsers("drawer.reactivate")}
+                    <CircleCheck aria-hidden="true" /> {tUsers("drawer.reactivate")}
                   </button>
                 ) : (
-                  <button type="button" className={`${quietBtn} w-full`} disabled={busy} onClick={() => setPending("suspend")}>
-                    <Ban className="h-4 w-4 text-warning" aria-hidden="true" /> {tUsers("drawer.suspend")}
+                  <button type="button" className="adm-link" disabled={busy} onClick={() => setPending("suspend")}>
+                    <Ban aria-hidden="true" /> {tUsers("drawer.suspend")}
                   </button>
                 )}
-                <button type="button" className={`${quietBtn} w-full`} disabled={busy} onClick={() => setPending("reset")}>
-                  <KeyRound className="h-4 w-4" aria-hidden="true" /> {tUsers("drawer.resetPassword")}
-                </button>
               </div>
-
-              {/* Deletion is irreversible and cascades every reader-owned row,
-                  so it sits behind its own rule and its own label — never in
-                  the same cluster as a password reset, which undoes nothing. */}
-              <div className="mt-4 border-t border-divider pt-3">
-                <p className="mb-2 text-[11.5px] leading-relaxed text-text-muted">{t("deleteWarning")}</p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setPending("delete")}
-                  className="focus-field inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[13px] font-semibold text-danger-text transition hover:brightness-95 disabled:opacity-40"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" /> {tUsers("drawer.deleteUser")}
-                </button>
-              </div>
-            </Card>
+              {/* Deleting cannot be undone, so it stands apart with its warning. */}
+              <div className="ppl-sub pt-4">{t("deleteWarning")}</div>
+              <button type="button" disabled={busy} onClick={() => setPending("delete")} className="adm-link ppl-danger">
+                <Trash2 aria-hidden="true" /> {tUsers("drawer.deleteUser")}
+              </button>
+            </Part>
           )}
         </aside>
-
-        {/* ── Tabbed main column ────────────────────────────────────────── */}
-        <div className="min-w-0">
-          <div className="mb-4 overflow-x-auto">
-            <div role="tablist" aria-label={t("sections")} className="inline-flex gap-1 rounded-xl border border-divider bg-bg-surface p-1">
-              {PROFILE_TABS.map((id) => {
-                const active = tab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    id={`profile-tab-${id}`}
-                    aria-selected={active}
-                    aria-controls={`profile-panel-${id}`}
-                    onClick={() => selectTab(id)}
-                    className={`focus-field whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition ${
-                      active ? "bg-brand text-white" : "text-text-body hover:bg-paper"
-                    }`}
-                  >
-                    {t(`tabs.${id}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div role="tabpanel" id={`profile-panel-${tab}`} aria-labelledby={`profile-tab-${tab}`} tabIndex={-1}>
-            {tab === "overview" && <OverviewPanel profile={profile} />}
-            {tab === "access" && <AccessPanel profile={profile} />}
-            {tab === "activity" && <ActivityPanel profile={profile} />}
-            {tab === "trail" && <TrailPanel profile={profile} />}
-          </div>
-        </div>
       </div>
 
       {roleOpen && (
@@ -369,16 +311,6 @@ export default function UserProfileClient({
           onConfirm={confirmPending}
         />
       )}
-    </div>
-  );
-}
-
-function Fact({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span className="shrink-0 text-text-muted" aria-hidden="true">{icon}</span>
-      <dt className="w-20 shrink-0 text-[11.5px] text-text-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 truncate text-text-body">{children}</dd>
     </div>
   );
 }

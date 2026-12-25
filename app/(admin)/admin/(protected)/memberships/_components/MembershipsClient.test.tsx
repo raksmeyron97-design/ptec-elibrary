@@ -86,7 +86,7 @@ beforeEach(() => {
   refresh.mockReset();
 });
 
-const item = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
+const item = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
 
 describe("the membership queue", () => {
   it.each(["en", "km"] as const)("renders every string in %s", (locale) => {
@@ -129,7 +129,8 @@ describe("the membership queue", () => {
     renderQueue();
     fireEvent.click(within(item("Sok Dara")).getByRole("button", { name: "Approve" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText(/Membership type/), { target: { value: "staff" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Membership type/ }));
+    fireEvent.click(within(dialog).getByRole("option", { name: "College staff" }));
     expect((within(dialog).getByLabelText(/Valid until/) as HTMLInputElement).value).toBe("");
   });
 

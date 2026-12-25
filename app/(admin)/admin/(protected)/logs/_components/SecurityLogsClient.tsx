@@ -21,6 +21,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { PageTabs } from "@/components/admin/kit";
+import { Figures } from "@/components/admin/insights/parts";
+import { dateTimeFormat, numberFormat } from "@/components/admin/dashboard/formatters";
 import type { ActivityResult } from "@/lib/admin/activity-log";
 import type { ActivityEvent, ActivityTab, EventStatus, RangePreset, ResourceType } from "@/lib/admin/activity-log-shared";
 import { exportActivityLogs, type ExportFilterInput } from "../actions";
@@ -28,12 +31,10 @@ import ActivityDetailDrawer from "./ActivityDetailDrawer";
 import ActivityTable, { type EmptyKind } from "./ActivityTable";
 import ActivityTimeline from "./ActivityTimeline";
 import LogsFilters, { type FilterChip } from "./LogsFilters";
-import LogsHeader, { type ExportState } from "./LogsHeader";
-import LogsKpiGrid from "./LogsKpiGrid";
+import LogsHeader, { RANGE_KEY, type ExportState } from "./LogsHeader";
 import LogsPagination from "./LogsPagination";
 import ResourceActivity from "./ResourceActivity";
 import SecurityOverview, { type SecurityDrill } from "./SecurityOverview";
-import { FONT, INK, INK2, INK3, LINE, eyebrow } from "./logs-ui";
 import { createTimeFormatter, formatClock } from "./time";
 
 export type ClientFilters = {
@@ -45,8 +46,6 @@ export type ClientFilters = {
   customStart: string | null;
   customEnd: string | null;
 };
-
-const RANGE_KEY: Record<RangePreset, string> = { "24h": "last24h", "7d": "last7d", "30d": "last30d", "90d": "last90d", custom: "custom" };
 
 export default function SecurityLogsClient({
   result,
@@ -93,6 +92,8 @@ export default function SecurityLogsClient({
     startTransition(() => router.push(pathname, { scroll: false }));
   }, [router, pathname]);
 
+  // Stable, so the open panel keeps its focus when the page re-renders.
+  const closeEvent = useCallback(() => setSelected(null), []);
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
 
   // Debounced search. The input is uncontrolled (defaultValue) so a slow
@@ -145,7 +146,7 @@ export default function SecurityLogsClient({
   // ── Derived labels ────────────────────────────────────────────────────────
   const rangeLabel = useMemo(() => {
     if (filters.range !== "custom") return t(`range.${RANGE_KEY[filters.range]}`);
-    const dateOnly = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Phnom_Penh" });
+    const dateOnly = dateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
     const start = filters.customStart ? dateOnly.format(new Date(filters.customStart)) : "";
     const end = filters.customEnd ? dateOnly.format(new Date(filters.customEnd)) : "";
     return start && end ? t("range.customApplied", { start, end }) : t("range.custom");
@@ -156,7 +157,7 @@ export default function SecurityLogsClient({
     () => createTimeFormatter(locale, result.appliedRange.end, t("time.justNow")),
     [locale, result.appliedRange.end, t],
   );
-  const updatedAt = useMemo(() => formatClock(locale, result.appliedRange.end), [locale, result.appliedRange.end]);
+  const updatedAt = useMemo(() => formatClock(result.appliedRange.end), [result.appliedRange.end]);
 
   // ── Active filter chips ───────────────────────────────────────────────────
   const chips: FilterChip[] = useMemo(() => {
@@ -191,99 +192,101 @@ export default function SecurityLogsClient({
   // ── Drill-downs: the analytics drive the list ─────────────────────────────
   const onSecurityDrill = useCallback((drill: SecurityDrill) => {
     setParams({ tab: drill.tab, status: drill.status ?? null });
-    document.getElementById("logs-activity")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("logs-activity")?.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }, [setParams]);
 
   const onResourceDrill = useCallback((resourceType: ResourceType) => {
     setParams({ resource: filters.resourceType === resourceType ? null : resourceType });
   }, [setParams, filters.resourceType]);
 
+  const nf = numberFormat(locale);
+  const { summary } = result;
+  const figure = (key: "authorizedDownloads" | "pageViews" | "activeReaders", sr: string, value: number, note: string) => ({
+    key,
+    number: (
+      <>
+        <span aria-hidden="true">{nf.format(value)}</span>
+        <span className="sr-only">{t(`cards.${sr}`, { count: value })}</span>
+      </>
+    ),
+    label: t(`cards.${key}`),
+    note: t(`kpi.${note}`),
+  });
+
   return (
-    <div className="logs-page" style={{ fontFamily: FONT, color: INK, display: "flex", flexDirection: "column", gap: 18 }}>
+    <div className="adm-page ains sec slog" aria-busy={isPending}>
       <LogsHeader
+        range={filters.range}
+        customStart={filters.customStart}
+        customEnd={filters.customEnd}
         rangeLabel={rangeLabel}
         updatedAt={updatedAt}
         pending={isPending}
         exportState={exportState}
+        onParams={setParams}
         onRefresh={refresh}
         onExport={doExport}
       />
 
-      <LogsFilters
-        range={filters.range}
-        resourceType={filters.resourceType}
-        status={filters.status}
-        search={filters.search}
-        customStart={filters.customStart}
-        customEnd={filters.customEnd}
-        chips={chips}
-        onParams={setParams}
-        onClearAll={clearAll}
-        onSearchInput={onSearchInput}
-        pending={isPending}
+      {/* No "+12%" here: the query never fetches a period to compare with. */}
+      <Figures
+        label={t("overview.heading")}
+        items={[
+          figure("pageViews", "srPageViews", summary.pageViews, "viewsMeaning"),
+          figure("authorizedDownloads", "srAuthorizedDownloads", summary.authorizedDownloads, "downloadsMeaning"),
+          figure("activeReaders", "srActiveReaders", summary.activeUsers, "readersMeaning"),
+          {
+            key: "security",
+            number: (
+              <button
+                type="button"
+                onClick={() => onSecurityDrill({ tab: "security", status: null })}
+                disabled={summary.securityAlerts === 0}
+                aria-label={t("cards.srSecurityAlerts", { count: summary.securityAlerts })}
+              >
+                {nf.format(summary.securityAlerts)}
+              </button>
+            ),
+            label: t("cards.securityAlerts"),
+            note: `${t("kpi.securityMeaning")} · ${summary.securityAlerts > 0 ? t("kpi.needsReview") : t("kpi.allClear")}`,
+          },
+        ]}
       />
 
-      <section aria-labelledby="logs-overview" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <h2 id="logs-overview" style={eyebrow}>{t("overview.heading")}</h2>
-        <LogsKpiGrid
-          summary={result.summary}
+      <PageTabs
+        label={t("activity.heading")}
+        active={filters.tab}
+        onSelect={(tab) => setParams({ tab: tab === "all" ? null : tab })}
+        format={nf.format}
+        tabs={tabs.map((key) => ({ key, label: t(`tabs.${key}`), count: result.tabCounts[key] }))}
+      />
+
+      <div className="ains-two">
+        <ActivityTimeline
+          analytics={result.analytics}
+          locale={locale}
           rangeLabel={rangeLabel}
-          onSecurityDrill={() => onSecurityDrill({ tab: "security", status: null })}
+          running={filters.range !== "custom"}
         />
-        <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
-          <div style={{ gridColumn: "1 / -1", minWidth: 0 }}>
-            <ActivityTimeline analytics={result.analytics} locale={locale} rangeLabel={rangeLabel} />
-          </div>
-          <SecurityOverview security={result.analytics.security} onDrill={onSecurityDrill} />
-          <ResourceActivity rows={result.analytics.byResource} onDrill={onResourceDrill} />
+        <div className="ains-side">
+          <ResourceActivity rows={result.analytics.byResource} chosen={filters.resourceType} onDrill={onResourceDrill} />
         </div>
-      </section>
+      </div>
+      <SecurityOverview security={result.analytics.security} onDrill={onSecurityDrill} />
 
-      <section id="logs-activity" className="dash-card" style={{ overflow: "hidden", scrollMarginTop: 16 }} aria-labelledby="logs-activity-heading">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "13px 14px 12px", borderBottom: `1px solid ${LINE}` }}>
-          <h2 id="logs-activity-heading" style={{ ...eyebrow, color: INK3 }}>{t("activity.heading")}</h2>
-          <div className="dash-scroll-x" style={{ maxWidth: "100%" }}>
-            <div className="dash-tabrail" role="tablist" aria-label={t("activity.heading")}>
-              {tabs.map((tab) => {
-                const active = filters.tab === tab;
-                const count = tab === "all" ? result.tabCounts.all : result.tabCounts[tab as Exclude<ActivityTab, "all">];
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setParams({ tab: tab === "all" ? null : tab })}
-                    className="dash-tab"
-                  >
-                    {t(`tabs.${tab}`)}
-                    <span
-                      style={{
-                        fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 99,
-                        fontVariantNumeric: "tabular-nums",
-                        background: active ? "var(--dash-blue)" : "var(--dash-line-subtle)",
-                        color: active ? "#fff" : INK2,
-                      }}
-                    >
-                      {count.toLocaleString()}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <ActivityTable
-          events={result.events}
-          emptyKind={emptyKind}
-          onOpen={setSelected}
-          onClearFilters={clearAll}
-          fmt={fmt}
+      <section id="logs-activity" className="ains-row scroll-mt-14" aria-labelledby="logs-activity-heading">
+        <h2 id="logs-activity-heading" className="ains-h">{t("activity.heading")}</h2>
+        <LogsFilters
+          resourceType={filters.resourceType}
+          status={filters.status}
+          search={filters.search}
+          chips={chips}
+          onParams={setParams}
+          onClearAll={clearAll}
+          onSearchInput={onSearchInput}
           pending={isPending}
         />
-
+        <ActivityTable events={result.events} emptyKind={emptyKind} onOpen={setSelected} onClearFilters={clearAll} fmt={fmt} />
         <LogsPagination
           page={result.pagination.page}
           pageSize={result.pagination.pageSize}
@@ -299,7 +302,7 @@ export default function SecurityLogsClient({
           event={selected}
           canSeePersonal={canSeePersonal}
           canOpenUserProfile={canOpenUserProfile}
-          onClose={() => setSelected(null)}
+          onClose={closeEvent}
           fmt={fmt}
         />
       )}

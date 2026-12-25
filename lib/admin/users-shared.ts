@@ -61,11 +61,17 @@ export type UsersSummary = {
  * It exists because the "Admins" KPI counts `admin + super_admin` and linked to
  * `?role=admin`, so the tile and the list it opened disagreed about how many
  * administrators the library has — a card that lies the moment you click it.
- * One group, not a general grouping system: this is the only tier the panel
- * talks about as a tier.
+ * Only the tiers the panel itself talks about.
  */
 export const ROLE_GROUPS: Readonly<Record<string, readonly AppRole[]>> = {
   admins: ["admin", "super_admin"],
+  /** Everyone who works in the panel. */
+  team: ["staff", "librarian", "admin", "super_admin"],
+};
+
+/** The same idea for account status: an account nobody can sign in with. */
+export const STATUS_GROUPS: Readonly<Record<string, readonly AccountStatus[]>> = {
+  off: ["disabled", "blocked"],
 };
 
 export function rolesForFilter(value: string | undefined): readonly AppRole[] | null {

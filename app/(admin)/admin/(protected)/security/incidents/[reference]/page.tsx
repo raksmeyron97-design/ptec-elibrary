@@ -1,33 +1,32 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { PageHeader, StatusBadge } from "@/components/admin/kit";
+import { getLocale, getTranslations } from "next-intl/server";
+import { PageHeader } from "@/components/admin/kit";
+import { SectionHead } from "@/components/admin/insights/parts";
 import { getBlockCandidates, getIncidentDetail } from "@/lib/admin/security-console";
 import { clientBlockingEnabled } from "@/lib/security/config";
-import {
-  formatDuration,
-  formatWhen,
-  IncidentStatusBadge,
-  Panel,
-  RiskMeter,
-  SeverityBadge,
-} from "../../_components/security-ui";
-import IncidentActions from "./IncidentActions";
-import { incidentCopy, profileFacts, readIncidentLinkAction, refusedByFor } from "@/lib/security/notify/format";
+import { formatRate, formatShare, incidentCopy, readIncidentLinkAction, refusedByLimiter } from "@/lib/security/notify/format";
+import type { AttackerProfile } from "@/lib/security/profile";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
+import RefreshButton from "../../_components/RefreshButton";
+import { ResultWord, Risk, securityWords, SeverityWord, StatusWord, Word } from "../../_components/security-ui";
+import IncidentActions from "./IncidentActions";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Incident - PTEC Library",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("adminSecurityConsole.meta");
+  return { title: `${t("incident")} - PTEC Library`, robots: { index: false, follow: false } };
+}
+
+const INCIDENTS = "/admin/security/incidents";
 
 /**
  * One incident, everything known about it.
  *
  * ── What is shown, and what is not ──────────────────────────────────────────
- * The evidence list shows internal identifiers — profile UUIDs, request ids,
+ * The evidence list shows internal identifiers: profile UUIDs, request ids,
  * route shapes, signature classes. It does NOT show email addresses, raw IP
  * addresses or matched attack payloads, because none of those are stored:
  * `ip_hash` is a daily-rotating keyed hash, and only a signature CLASS is ever
@@ -47,6 +46,8 @@ export default async function IncidentDetailPage({
   const detail = await getIncidentDetail(decodeURIComponent(reference));
   if (!detail) notFound();
 
+  const [t, locale] = await Promise.all([getTranslations("adminSecurityConsole"), getLocale()]);
+  const { number, when, duration, named } = securityWords(t, locale);
   const { incident, events, deliveries, audit, children } = detail;
   // From an alert's button. Opens a dialog; never performs the action.
   const initialAction = readIncidentLinkAction((await searchParams).action);
@@ -55,198 +56,118 @@ export default async function IncidentDetailPage({
     candidates: clientBlockingEnabled() ? await getBlockCandidates(incident.id) : [],
   };
 
+  const facts: [string, React.ReactNode][] = [
+    [t("col.risk"), <Risk key="risk" score={incident.riskScore} />],
+    [t("col.events"), number(incident.eventCount)],
+    [
+      t("col.duration"),
+      incident.recoveredAt ? duration(incident.durationMs) : t("duration.ongoing", { duration: duration(incident.durationMs) }),
+    ],
+    [t("col.area"), named("area_name", incident.service)],
+    [t("col.category"), named("category", incident.category)],
+    [t("incident.firstSeen"), when(incident.firstSeen)],
+    [t("incident.lastSeen"), when(incident.lastSeen)],
+    [t("incident.alerts"), number(incident.alertCount)],
+  ];
+
   return (
-    <div>
+    <div className="adm-page ains sec">
       <PageHeader
         breadcrumb={
-          <Link
-            href="/admin/security/incidents"
-            className="focus-field text-xs text-text-muted hover:underline"
-          >
-            ← All incidents
+          <Link href={INCIDENTS} className="sec-back">
+            ← {t("incident.back")}
           </Link>
         }
-        title={incident.title}
+        title={<span dir="auto">{incident.title}</span>}
         description={
-          <span className="font-mono text-xs">{incident.reference}</span>
+          <span className="sec-head-facts">
+            <span>{incident.reference}</span>
+            <SeverityWord severity={incident.severity} />
+            <StatusWord status={incident.status} />
+          </span>
         }
-        actions={
-          <>
-            <SeverityBadge severity={incident.severity} />
-            <IncidentStatusBadge status={incident.status} />
-          </>
-        }
+        actions={<RefreshButton />}
       />
 
-      {/* ── Summary ──────────────────────────────────────────────────────── */}
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label="Risk"><RiskMeter score={incident.riskScore} /></Fact>
-        <Fact label="Events">{incident.eventCount.toLocaleString()}</Fact>
-        <Fact label="Duration">
-          {formatDuration(incident.durationMs)}
-          {!incident.recoveredAt && " (ongoing)"}
-        </Fact>
-        <Fact label="Service">{incident.service}</Fact>
-        <Fact label="Category">{incident.category}</Fact>
-        <Fact label="First seen">{formatWhen(incident.firstSeen)}</Fact>
-        <Fact label="Last seen">{formatWhen(incident.lastSeen)}</Fact>
-        <Fact label="Alerts sent">{incident.alertCount}</Fact>
-      </div>
+      <dl className="sec-facts" aria-label={t("incident.facts")}>
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          {/* ── Why it fired ───────────────────────────────────────────── */}
-          <Panel
-            title="Detection reason"
-            description="The evidence that crossed a threshold, with the numbers that crossed it."
-          >
-            <p className="text-sm text-text-body">
-              {incident.detectionReason ?? "No detection reason recorded."}
-            </p>
+      <div className="ains-two sec-record">
+        <div className="ains-side">
+          <section aria-labelledby="sec-reason">
+            <SectionHead id="sec-reason" title={t("incident.why")} note={t("incident.whyNote")} />
+            <p className="sec-prose">{incident.detectionReason ?? t("incident.noReason")}</p>
             {/* The same sentence the Telegram alert carries. */}
-            <p className="mt-3 rounded-lg border border-divider bg-paper px-3 py-2 text-sm text-text-body">
-              <strong className="font-semibold text-text-heading">Suggested next step:</strong>{" "}
-              {incidentCopy(incident.type).nextStep.en}
+            <p className="ains-note">
+              <strong>{t("incident.next")}</strong> {incidentCopy(incident.type).nextStep[locale === "km" ? "km" : "en"]}
             </p>
-            <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+            <dl className="sec-pairs">
               <div>
-                <dt className="text-text-muted">Fingerprint (dedupe key)</dt>
-                <dd className="font-mono text-text-body">{incident.fingerprint}</dd>
+                <dt>{t("incident.fingerprint")}</dt>
+                <dd className="sec-code">{incident.fingerprint}</dd>
               </div>
               {incident.runbook && (
                 <div>
-                  <dt className="text-text-muted">Runbook</dt>
-                  <dd className="font-mono text-text-body">{incident.runbook}</dd>
+                  <dt>{t("incident.runbook")}</dt>
+                  <dd className="sec-code">{incident.runbook}</dd>
                 </div>
               )}
               {incident.parentReference && (
                 <div>
-                  <dt className="text-text-muted">Child of</dt>
+                  <dt>{t("incident.childOf")}</dt>
                   <dd>
-                    <Link
-                      href={`/admin/security/incidents/${incident.parentReference}`}
-                      className="focus-field font-mono text-brand hover:underline"
-                    >
+                    <Link href={`${INCIDENTS}/${incident.parentReference}`} className="sec-ref">
                       {incident.parentReference}
                     </Link>
-                    {incident.alertCount === 0
-                      ? " — no notification was sent for this incident while the parent was open."
-                      : " — correlated with the parent incident."}
+                    . {incident.alertCount === 0 ? t("incident.childQuiet") : t("incident.childLinked")}
                   </dd>
                 </div>
               )}
             </dl>
-          </Panel>
+          </section>
 
-          {/* ── Attacker summary ───────────────────────────────────────── */}
-          <Panel
-            title="Attacker summary"
-            description="The same facts as the Telegram alert. A client is a four-character handle that changes every day — never an address."
-          >
+          <section aria-labelledby="sec-attacker">
+            <SectionHead id="sec-attacker" title={t("incident.attacker")} note={t("incident.attackerNote")} />
             {incident.profile ? (
-              <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                {profileFacts(incident.profile, refusedByFor(incident.type)).map((f) => (
-                  <div key={f.label}>
-                    <dt className="text-xs text-text-muted">{f.label}</dt>
-                    <dd className="text-text-body">{f.value}</dd>
+              <dl className="sec-pairs">
+                {attackerFacts(incident.profile, incident.type, t).map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
                   </div>
                 ))}
               </dl>
             ) : (
-              <p className="text-sm text-text-muted">
-                No summary was recorded for this incident.
-              </p>
+              <p className="adm-meta">{t("incident.noAttacker")}</p>
             )}
-          </Panel>
+          </section>
 
-          {/* ── Correlated events ──────────────────────────────────────── */}
-          <Panel
-            title="Correlated events"
-            description={`${events.length} of ${incident.eventCount.toLocaleString()} events are attached as evidence (newest first, capped at 200).`}
-            action={
-              <Link
-                href={`/admin/security/events?incidentId=${incident.id}`}
-                className="focus-field text-xs text-brand hover:underline"
-              >
-                Open in explorer
-              </Link>
-            }
-          >
-            {events.length === 0 ? (
-              <p className="text-sm text-text-muted">No individual events are attached.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[54rem] text-sm">
-                  <caption className="sr-only">Events correlated to this incident</caption>
-                  <thead>
-                    <tr className="border-b border-divider text-left text-xs uppercase tracking-wide text-text-muted">
-                      <th scope="col" className="py-2 pr-3 font-medium">When</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Type</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Where</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Client</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Result</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Request</th>
-                      <th scope="col" className="py-2 font-medium">Detail</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-divider">
-                    {events.map((e) => (
-                      <tr key={e.id} className="align-top">
-                        <td className="whitespace-nowrap py-2 pr-3 text-text-muted">
-                          {formatWhen(e.occurredAt)}
-                        </td>
-                        <td className="py-2 pr-3 font-mono text-xs text-text-body">{e.type}</td>
-                        <td className="py-2 pr-3 font-mono text-xs text-text-body">{e.where}</td>
-                        <td className="whitespace-nowrap py-2 pr-3 text-xs text-text-body">
-                          <span className="font-mono">{e.client ?? "—"}</span>
-                          {(e.uaFamily || e.country) && (
-                            <span className="block text-text-muted">
-                              {[e.uaFamily, e.country].filter(Boolean).join(" · ")}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <StatusBadge tone={e.result === "success" ? "danger" : "neutral"}>
-                            {e.result}
-                          </StatusBadge>
-                        </td>
-                        <td className="py-2 pr-3 font-mono text-[11px] text-text-muted">
-                          {e.requestId ?? "—"}
-                        </td>
-                        <td className="py-2 text-xs text-text-muted">{e.detail ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Panel>
-
-          {/* ── Child incidents ────────────────────────────────────────── */}
           {children.length > 0 && (
-            <Panel
-              title="Related child incidents"
-              description="Opened while this incident was live. Children on the same service are recorded without a second notification; others still alert."
-            >
-              <ul className="space-y-2 text-sm">
-                {children.map((c) => (
-                  <li key={c.id}>
-                    <Link
-                      href={`/admin/security/incidents/${c.reference}`}
-                      className="focus-field text-text-heading hover:underline"
-                    >
-                      {c.title}
-                    </Link>{" "}
-                    <span className="font-mono text-xs text-text-muted">{c.reference}</span>
+            <section aria-labelledby="sec-children">
+              <SectionHead id="sec-children" title={t("incident.children")} note={t("incident.childrenNote")} />
+              <ul className="ains-list">
+                {children.map((child) => (
+                  <li key={child.id}>
+                    <div className="min-w-0">
+                      <Link href={`${INCIDENTS}/${child.reference}`} className="adm-title sec-name">
+                        {child.title}
+                      </Link>
+                      <p className="adm-meta">{child.reference}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
-            </Panel>
+            </section>
           )}
         </div>
 
-        {/* ── Right column ─────────────────────────────────────────────── */}
-        <div className="space-y-4">
+        <div className="ains-side">
           <IncidentActions
             reference={incident.reference}
             status={incident.status}
@@ -256,88 +177,149 @@ export default async function IncidentDetailPage({
             blocking={blocking}
           />
 
-          <Panel
-            title="Notification history"
-            description="Every delivery attempt, including the ones that failed."
-          >
+          <section aria-labelledby="sec-sent">
+            <SectionHead id="sec-sent" title={t("incident.deliveries")} note={t("incident.deliveriesNote")} />
             {deliveries.length === 0 ? (
-              <p className="text-sm text-text-muted">
-                {incident.quiet
-                  ? "No notification was attempted yet. A rate-limit storm downgraded to Sev 3 is sent once, without a sound."
-                  : "No notification was attempted — this incident is below the Telegram threshold (Sev 3 and Sev 4 stay on the dashboard)."}
-              </p>
+              <p className="adm-meta">{incident.quiet ? t("incident.quiet") : t("incident.below")}</p>
             ) : (
-              <ul className="divide-y divide-divider text-xs">
-                {deliveries.map((d, i) => (
-                  <li key={i} className="flex items-start justify-between gap-2 py-2">
-                    <div>
-                      <p className="text-text-heading">
-                        {d.kind} via {d.channel}
-                      </p>
-                      <p className="text-text-muted">
-                        {formatWhen(d.createdAt)}
-                        {d.errorClass && ` · ${d.errorClass}`}
-                        {d.attempt > 1 && ` · attempt ${d.attempt}`}
+              <ul className="ains-list">
+                {deliveries.map((sent, index) => (
+                  <li key={index}>
+                    <div className="min-w-0">
+                      <p>{t("incident.via", { kind: named("kind", sent.kind), channel: named("channel", sent.channel) })}</p>
+                      <p className="adm-meta">
+                        {[when(sent.createdAt), sent.errorClass, sent.attempt > 1 && t("incident.attempt", { n: sent.attempt })]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                     </div>
-                    <StatusBadge
-                      tone={
-                        d.status === "sent" ? "success" : d.status === "failed" ? "danger" : "neutral"
-                      }
-                    >
-                      {d.status}
-                    </StatusBadge>
+                    <Word tone={sent.status === "sent" ? "ok" : sent.status === "failed" ? "bad" : "plain"}>
+                      {named("delivery", sent.status)}
+                    </Word>
                   </li>
                 ))}
               </ul>
             )}
-          </Panel>
+          </section>
 
-          <Panel
-            title="Response history"
-            description="From the admin audit log."
-          >
+          <section aria-labelledby="sec-history">
+            <SectionHead id="sec-history" title={t("incident.history")} note={t("incident.historyNote")} />
             {audit.length === 0 ? (
-              <p className="text-sm text-text-muted">Nobody has acted on this incident yet.</p>
+              <p className="adm-meta">{t("incident.noHistory")}</p>
             ) : (
-              <ul className="divide-y divide-divider text-xs">
-                {audit.map((a, i) => (
-                  <li key={i} className="py-2">
-                    <p className="font-mono text-text-heading">{a.action}</p>
-                    <p className="text-text-muted">
-                      {formatWhen(a.createdAt)} · admin {a.adminId ? `${a.adminId.slice(0, 8)}…` : "system"}
-                    </p>
-                    {typeof a.metadata?.note === "string" && (
-                      <p className="mt-1 text-text-body">{a.metadata.note}</p>
-                    )}
+              <ul className="ains-list">
+                {audit.map((entry, index) => (
+                  <li key={index}>
+                    <div className="min-w-0">
+                      <p>{named("action", entry.action.replace(/^security_incident\./, ""))}</p>
+                      <p className="adm-meta">
+                        {when(entry.createdAt)} ·{" "}
+                        {entry.adminId ? t("incident.admin", { id: entry.adminId.slice(0, 8) }) : t("incident.system")}
+                      </p>
+                      {typeof entry.metadata?.note === "string" && <p className="sec-quote">{entry.metadata.note}</p>}
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
-          </Panel>
+          </section>
 
           {incident.recoveredAt && (
-            <Panel title="Recovery">
-              <p className="text-sm text-text-body">
-                Recovered {formatWhen(incident.recoveredAt)}.
-              </p>
-              <p className="mt-1 text-xs text-text-muted">
-                Recovery means no further events arrived within the quiet period. It is not a claim
-                that the activity was blocked or remediated.
-              </p>
-            </Panel>
+            <section aria-labelledby="sec-recovery">
+              <SectionHead id="sec-recovery" title={t("incident.recovery")} />
+              <p>{t("incident.recovered", { when: when(incident.recoveredAt) })}</p>
+              <p className="adm-meta">{t("incident.recoveryNote")}</p>
+            </section>
           )}
         </div>
       </div>
+
+      <section aria-labelledby="sec-evidence" className="ains-row">
+        <SectionHead
+          id="sec-evidence"
+          title={t("incident.events")}
+          note={t("incident.eventsNote", { shown: number(events.length), total: number(incident.eventCount) })}
+        >
+          <Link href={`/admin/security/events?incidentId=${incident.id}`} className="adm-link">
+            {t("incident.explorer")}
+          </Link>
+        </SectionHead>
+        {events.length === 0 ? (
+          <p className="ains-none">{t("incident.noEvents")}</p>
+        ) : (
+          <div className="ains-overflow">
+            <table className="adm-table ains-table sec-table sec-events">
+              <caption className="sr-only">{t("incident.events")}</caption>
+              <thead>
+                <tr>
+                  {(["when", "type", "where", "client", "result", "request", "detail"] as const).map((key) => (
+                    <th key={key} scope="col">
+                      {t(`col.${key}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {events.map((event) => (
+                  <tr key={event.id}>
+                    <td data-label={t("col.when")}>{when(event.occurredAt)}</td>
+                    <td>
+                      <span className="adm-title">{named("type", event.type)}</span>
+                      <code className="sec-code">{event.type}</code>
+                    </td>
+                    <td data-label={t("col.where")}>
+                      <span className="sec-code">{event.where}</span>
+                    </td>
+                    <td data-label={t("col.client")}>
+                      <span className="sec-code">{event.client ?? "—"}</span>
+                      {(event.uaFamily || event.country) && (
+                        <span className="adm-meta sec-inline"> {[event.uaFamily, event.country].filter(Boolean).join(" · ")}</span>
+                      )}
+                    </td>
+                    <td data-label={t("col.result")}>
+                      <ResultWord result={event.result} />
+                    </td>
+                    <td data-label={t("col.request")}>
+                      <span className="sec-code">{event.requestId ?? "—"}</span>
+                    </td>
+                    <td data-label={t("col.detail")}>{event.detail ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-divider bg-bg-surface p-3">
-      <p className="text-xs font-medium uppercase tracking-wide text-text-muted">{label}</p>
-      <div className="mt-1 text-sm text-text-heading">{children}</div>
-    </div>
-  );
+/** The facts of the Telegram alert (`profileFacts`), in the reader's language. */
+function attackerFacts(
+  profile: AttackerProfile,
+  type: string,
+  t: Awaited<ReturnType<typeof getTranslations<"adminSecurityConsole">>>,
+): [string, string][] {
+  const facts: [string, string][] = [];
+  if (profile.distinctClients > 0) {
+    facts.push([
+      t("fact.clients"),
+      profile.topClientShare !== null && profile.topClientHandle
+        ? t("fact.clientsTop", { count: profile.distinctClients, share: formatShare(profile.topClientShare), handle: profile.topClientHandle })
+        : t("fact.clientsValue", { count: profile.distinctClients }),
+    ]);
+  }
+  facts.push([t("fact.rate"), t("fact.rateValue", { peak: formatRate(profile.peakPerMinute), average: formatRate(profile.avgPerMinute) })]);
+  if (profile.uaFamilies.length) {
+    facts.push([t("fact.agents"), profile.uaFamilies.map((f) => `${f.label} ${formatShare(f.share)}`).join(", ")]);
+  }
+  if (profile.countries.length) {
+    facts.push([t("fact.origin"), profile.countries.map((c) => `${c.code} ${formatShare(c.share)}`).join(", ")]);
+  }
+  facts.push([t("fact.pattern"), t(`fact.${profile.pattern}`)]);
+  facts.push([
+    t("fact.refused"),
+    t(refusedByLimiter(type) ? "fact.byLimiter" : "fact.byControl", { share: formatShare(profile.refusedShare) }),
+  ]);
+  return facts;
 }

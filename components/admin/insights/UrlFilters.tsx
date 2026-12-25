@@ -29,7 +29,8 @@ export default function UrlFilters({
   keep,
   children,
 }: {
-  search: { param: string; value: string; placeholder: string };
+  /** Left out when the list has no text search. */
+  search?: { param: string; value: string; placeholder: string };
   picks: UrlPick[];
   /** Any change goes back to page 1 of this table. */
   pageParam: string;
@@ -40,16 +41,17 @@ export default function UrlFilters({
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const [term, setTerm] = useState(search.value);
+  const searched = search?.value ?? "";
+  const [term, setTerm] = useState(searched);
   const initial = useRef(true);
 
   // The URL can change under the box (back, another control): adjust the local
   // echo while rendering, not in an effect, per
   // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
-  const [previous, setPrevious] = useState(search.value);
-  if (search.value !== previous) {
-    setPrevious(search.value);
-    setTerm(search.value);
+  const [previous, setPrevious] = useState(searched);
+  if (searched !== previous) {
+    setPrevious(searched);
+    setTerm(searched);
   }
 
   const push = (param: string, value: string) => {
@@ -66,7 +68,7 @@ export default function UrlFilters({
       initial.current = false;
       return;
     }
-    if (term === search.value) return;
+    if (!search || term === searched) return;
     const timer = setTimeout(() => push(search.param, term.trim()), 350);
     return () => clearTimeout(timer);
     // `push` closes over the current params; re-creating it each render is fine.
@@ -75,7 +77,7 @@ export default function UrlFilters({
 
   return (
     <div className="ains-tools" style={{ "--ains-picks": picks.length } as React.CSSProperties}>
-      <SearchField value={term} onChange={setTerm} placeholder={search.placeholder} />
+      {search && <SearchField value={term} onChange={setTerm} placeholder={search.placeholder} />}
       {picks.map((pick) => (
         <SearchableSelect
           key={pick.param}

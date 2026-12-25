@@ -118,7 +118,7 @@ export function formatShare(share: number): string {
   return `${Math.round(share * 100)} %`;
 }
 
-function formatRate(n: number): string {
+export function formatRate(n: number): string {
   return n >= 10 || Number.isInteger(n) ? String(Math.round(n)) : n.toFixed(1);
 }
 
@@ -184,9 +184,13 @@ export function profileRows(
   return profileFacts(profile, refusedBy).map((f) => row(labelIn(f.label, language), f.value));
 }
 
+export function refusedByLimiter(type: string): boolean {
+  return type === "rate_limit_storm" || type === "download_abuse" || type === "rate_limited";
+}
+
 /** Who refused the evidence, in words that claim no more than happened. */
 export function refusedByFor(type: string): string {
-  return type === "rate_limit_storm" || type === "download_abuse" || type === "rate_limited"
+  return refusedByLimiter(type)
     ? "refused by the rate limiter"
     : "refused by an existing control";
 }

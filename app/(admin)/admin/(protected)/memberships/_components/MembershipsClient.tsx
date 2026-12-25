@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Search, UserCheck } from "lucide-react";
-import { ConfirmDialog, EmptyState, StatusBadge, useToast } from "@/components/admin/kit";
-import type { StatusTone } from "@/components/admin/kit";
-import { Field, TEXTAREA_CLASS } from "@/components/admin/kit/form";
+import { Ban, CalendarPlus, CircleCheck, RotateCcw, UserCheck, UserX, type LucideIcon } from "lucide-react";
+import { ConfirmDialog, EmptyState, PageHeader, PageTabs, SearchField, useToast } from "@/components/admin/kit";
+import { relativeFromNow } from "@/components/admin/dashboard/formatters";
+import { Figures, Pick, plainDate } from "@/components/admin/users/parts";
+import { BTN_PRIMARY, Field, FormSelect, TEXTAREA_CLASS } from "@/components/admin/kit/form";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
-import { MEMBERSHIP_TYPES, isMembershipType, type MembershipType } from "@/lib/institutional/policy";
+import { IDENTITY_REVERIFY_DAYS, MEMBERSHIP_TYPES, isMembershipType, type MembershipType } from "@/lib/institutional/policy";
 import {
   NOTE_MAX,
   TERM_ACTIONS,
@@ -20,6 +21,7 @@ import {
   type MembershipAction,
 } from "@/lib/institutional/decision";
 import {
+  EXPIRING_SOON_DAYS,
   QUEUE_TABS,
   identityStale,
   queueState,
@@ -30,29 +32,30 @@ import {
 } from "@/lib/institutional/queue";
 import { decideMembership } from "../actions";
 
-const STATE_TONE: Record<QueueState, StatusTone> = {
-  pending: "warning",
-  active: "success",
-  expiring: "info",
-  expired: "neutral",
-  suspended: "danger",
-  rejected: "neutral",
-  unknown: "danger",
+const STATE_CLASS: Record<QueueState, string> = {
+  pending: "adm-word--wait",
+  active: "adm-word--ok",
+  expiring: "adm-word--wait",
+  expired: "adm-word--plain",
+  suspended: "adm-word--bad",
+  rejected: "adm-word--plain",
+  unknown: "adm-word--bad",
 };
 
 /** Reject and suspend take something away from a reader; the dialog says so in red. */
 const DANGER_ACTIONS: readonly MembershipAction[] = ["reject", "suspend"];
 
-/** One formatter per locale, built once — a queue renders several dates per row. */
-const DATE_FORMATS = {
-  km: new Intl.DateTimeFormat("km-KH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Phnom_Penh" }),
-  en: new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Phnom_Penh" }),
+const ACTION_ICON: Record<MembershipAction, LucideIcon> = {
+  approve: UserCheck,
+  reject: UserX,
+  suspend: Ban,
+  reactivate: CircleCheck,
+  renew: CalendarPlus,
+  reopen: RotateCcw,
 };
 
-function formatDate(iso: string | null, locale: string): string {
-  if (!iso) return "—";
-  return DATE_FORMATS[locale === "km" ? "km" : "en"].format(new Date(iso));
-}
+/** How lately the reader's Google account was checked. */
+type Check = "all" | "fresh" | "stale";
 
 /** Keep the tab and the search in the address bar, so a reload or a shared link lands in the same place. */
 function syncUrl(nextTab: QueueTab, nextQuery: string) {
@@ -99,7 +102,66 @@ export default function MembershipsClient({
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
 
-  const visible = useMemo(() => tabView(rows, tab, query, now), [rows, tab, query, now]);
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [check, setCheck] = useState<Check>("all");
+  const list = useRef<HTMLTableElement>(null);
+
+  const visible = useMemo(
+    () =>
+      tabView(rows, tab, query, now).filter(
+        (row) =>
+          (typeFilter === "all" || (row.membershipType ?? row.requestedType) === typeFilter) &&
+          (check === "all" || identityStale(row, now) === (check === "stale")),
+      ),
+    [rows, tab, query, now, typeFilter, check],
+  );
+  const filtered = query.trim() !== "" || typeFilter !== "all" || check !== "all";
+
+  const figures = useMemo(() => {
+    const members = tabView(rows, "active", "", now);
+    const ofType = (m: MembershipType) => members.filter((r) => r.membershipType === m).length;
+    const oldest = tabView(rows, "pending", "", now)[0];
+    return [
+      {
+        key: "pending",
+        value: counts.pending,
+        label: t("stats.pending"),
+        note: oldest ? t("stats.oldest", { when: relativeFromNow(locale, oldest.createdAt, now.getTime()) }) : t("stats.nobodyWaits"),
+      },
+      {
+        key: "active",
+        value: counts.active,
+        label: t("stats.active"),
+        note: t("stats.byType", { student: ofType("student"), staff: ofType("staff"), other: ofType("other") }),
+      },
+      { key: "expiring", value: counts.expiring, label: t("stats.expiring"), note: t("stats.within", { days: EXPIRING_SOON_DAYS }) },
+      {
+        key: "stale",
+        value: members.filter((r) => identityStale(r, now)).length,
+        label: t("stats.stale"),
+        note: t("stats.staleNote", { days: IDENTITY_REVERIFY_DAYS }),
+      },
+    ];
+  }, [rows, counts, now, locale, t]);
+
+  function selectTab(key: QueueTab) {
+    setTab(key);
+    syncUrl(key, query);
+  }
+
+  /** Show the waiting list from its top and put the keyboard on the oldest request. */
+  function openNext() {
+    setTab("pending");
+    setQuery("");
+    setTypeFilter("all");
+    setCheck("all");
+    syncUrl("pending", "");
+    requestAnimationFrame(() => {
+      const first = list.current?.querySelector<HTMLElement>("tbody button");
+      first?.scrollIntoView({ block: "center" });
+      first?.focus();
+    });
+  }
 
   function open(row: QueueMembership, action: MembershipAction) {
     const startType: MembershipType =
@@ -157,137 +219,133 @@ export default function MembershipsClient({
   const tomorrow = phnomPenhDate(new Date(now.getTime() + 24 * 60 * 60 * 1000));
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <fieldset className="flex flex-wrap gap-1.5">
-          <legend className="sr-only">{t("tabsLabel")}</legend>
-          {QUEUE_TABS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={tab === key}
-              onClick={() => {
-                setTab(key);
-                syncUrl(key, query);
-              }}
-              className={`focus-field inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition ${
-                tab === key ? "border-brand bg-brand text-white" : "border-divider bg-bg-surface text-text-body hover:bg-paper"
-              }`}
-            >
-              {t(`tabs.${key}`)}
-              <span className={tab === key ? "text-white/80" : "text-text-muted"}>{counts[key]}</span>
+    <div className="ppl adm-page">
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          counts.pending > 0 && (
+            <button type="button" onClick={openNext} className={BTN_PRIMARY}>
+              <UserCheck size={17} aria-hidden="true" /> {t("openNext")}
             </button>
-          ))}
-        </fieldset>
-        <label className="relative block w-full sm:w-72">
-          <span className="sr-only">{t("search")}</span>
-          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              syncUrl(tab, e.target.value);
-            }}
-            placeholder={t("searchPlaceholder")}
-            className="focus-field h-10 w-full rounded-lg border border-divider bg-bg-surface ps-9 pe-3 text-sm"
-          />
-        </label>
+          )
+        }
+      />
+      <Figures items={figures} label={t("stats.label")} />
+      <PageTabs
+        tabs={QUEUE_TABS.map((key) => ({ key, label: t(`tabs.${key}`), count: counts[key] }))}
+        active={tab}
+        label={t("tabsLabel")}
+        onSelect={(key) => selectTab(key as QueueTab)}
+      />
+
+      <div className="ppl-tools" style={{ "--picks": 2 } as React.CSSProperties}>
+        <SearchField
+          value={query}
+          onChange={(next) => {
+            setQuery(next);
+            syncUrl(tab, next);
+          }}
+          placeholder={t("searchPlaceholder")}
+        />
+        <Pick
+          name="membership-type"
+          label={t("filters.type")}
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={[{ value: "all", label: t("filters.allTypes") }, ...MEMBERSHIP_TYPES.map((m) => ({ value: m, label: t(`types.${m}`) }))]}
+        />
+        <Pick
+          name="membership-check"
+          label={t("filters.check")}
+          value={check}
+          onChange={(v) => setCheck(v as Check)}
+          options={(["all", "fresh", "stale"] as const).map((c) => ({ value: c, label: t(`filters.check_${c}`) }))}
+        />
       </div>
+      <div className="ppl-count" aria-live="polite">{t("count", { count: visible.length })}</div>
 
       {visible.length === 0 ? (
-        <EmptyState
-          icon={<UserCheck className="size-6" aria-hidden="true" />}
-          title={query.trim() ? t("empty.search") : t(`empty.${tab}`)}
-        />
+        <EmptyState icon={<UserCheck />} title={filtered ? t("empty.search") : t(`empty.${tab}`)} />
       ) : (
-        <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-bg-surface">
-          {visible.map((row) => {
-            const state = queueState(row, now);
-            const own = row.userId === viewerId;
-            const actions = canDecide ? allowedActions({ user_id: row.userId, status: row.status }, viewerId) : [];
-            return (
-              <li key={row.userId} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
+        <table ref={list} className="adm-table ppl-table ppl-members">
+          <caption className="sr-only">{t(`tabs.${tab}`)}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("table.reader")}</th>
+              <th scope="col">{t("table.type")}</th>
+              <th scope="col">{t("table.status")}</th>
+              <th scope="col">{t("fields.requested")}</th>
+              <th scope="col">{t("fields.validUntil")}</th>
+              <th scope="col">{t("table.checked")}</th>
+              <th scope="col"><span className="sr-only">{t("table.actions")}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row) => {
+              const state = queueState(row, now);
+              const own = row.userId === viewerId;
+              const actions = canDecide ? allowedActions({ user_id: row.userId, status: row.status }, viewerId) : [];
+              const name = row.name ?? t("noName");
+              const type = row.membershipType ?? row.requestedType;
+              const hasTerm = row.status === "active" || row.status === "suspended";
+              return (
+                <tr key={row.userId}>
+                  <td className="ppl-cell-who">
                     {canOpenProfile ? (
-                      <Link href={`/admin/users/${row.userId}`} className="focus-field rounded font-semibold text-text-heading hover:underline">
-                        {row.name ?? t("noName")}
-                      </Link>
+                      <Link href={`/admin/users/${row.userId}`} className="ppl-name">{name}</Link>
                     ) : (
-                      <span className="font-semibold text-text-heading">{row.name ?? t("noName")}</span>
+                      <span className="ppl-name">{name}</span>
                     )}
-                    <StatusBadge tone={STATE_TONE[state]}>{t(`state.${state}`)}</StatusBadge>
-                    {identityStale(row, now) && <StatusBadge tone="warning">{t("identityStale")}</StatusBadge>}
-                  </div>
-                  <div className="break-all text-sm text-text-body">{row.institutionalEmail}</div>
-                  <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-text-muted">
-                    <div>
-                      <dt className="inline">{t("fields.requested")}: </dt>
-                      <dd className="inline">
-                        {isMembershipType(row.requestedType) ? t(`types.${row.requestedType}`) : "—"} · {formatDate(row.createdAt, locale)}
-                      </dd>
-                    </div>
-                    {isMembershipType(row.membershipType) && (
-                      <div>
-                        <dt className="inline">{t("fields.type")}: </dt>
-                        <dd className="inline">{t(`types.${row.membershipType}`)}</dd>
-                      </div>
-                    )}
-                    {(row.status === "active" || row.status === "suspended") && (
-                      <div>
-                        <dt className="inline">{t("fields.validUntil")}: </dt>
-                        <dd className="inline">{row.validUntil ? formatDate(row.validUntil, locale) : t("openEnded")}</dd>
-                      </div>
-                    )}
-                    <div>
-                      <dt className="inline">{t("fields.identityVerified")}: </dt>
-                      <dd className="inline">{formatDate(row.identityVerifiedAt, locale)}</dd>
-                    </div>
+                    <div className="ppl-mail">{row.institutionalEmail}</div>
                     {row.decidedAt && (
-                      <div>
-                        <dt className="inline">{t("fields.decided")}: </dt>
-                        <dd className="inline">
-                          {formatDate(row.decidedAt, locale)}
-                          {row.decidedByName ? ` · ${row.decidedByName}` : ""}
-                        </dd>
+                      <div className="ppl-mail">
+                        {t("fields.decided")}: {plainDate(row.decidedAt, locale)}
+                        {row.decidedByName ? `, ${row.decidedByName}` : ""}
                       </div>
                     )}
-                  </dl>
-                  {row.internalNote && (
-                    <p className="max-w-2xl rounded-lg bg-paper px-3 py-2 text-[12.5px] text-text-body">
-                      <span className="font-semibold">{t("fields.note")}: </span>
-                      {row.internalNote}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {own && canDecide ? (
-                    <span className="text-[12.5px] text-text-muted">{t("ownMembership")}</span>
-                  ) : (
-                    actions.map((action) => (
-                      <button
-                        key={action}
-                        type="button"
-                        onClick={() => open(row, action)}
-                        className={
-                          DANGER_ACTIONS.includes(action)
-                            ? "focus-field rounded-lg border border-danger-line px-3 py-1.5 text-[12.5px] font-semibold text-danger-text hover:bg-danger-soft"
-                            : action === "approve" || action === "renew" || action === "reactivate"
-                              ? "focus-field rounded-lg bg-brand px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-brand-hover"
-                              : "focus-field rounded-lg border border-divider px-3 py-1.5 text-[12.5px] font-semibold text-text-body hover:bg-paper"
-                        }
-                      >
-                        {t(`actions.${action}`)}
-                      </button>
-                    ))
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    {row.internalNote && (
+                      <div className="ppl-member-note">{t("fields.note")}: {row.internalNote}</div>
+                    )}
+                  </td>
+                  <td data-label={t("table.type")}>{isMembershipType(type) ? t(`types.${type}`) : "—"}</td>
+                  <td data-label={t("table.status")}>
+                    <span className={`adm-word ${STATE_CLASS[state]}`}>{t(`state.${state}`)}</span>
+                  </td>
+                  <td data-label={t("fields.requested")} className="ppl-when">{plainDate(row.createdAt, locale)}</td>
+                  <td data-label={t("fields.validUntil")} className="ppl-when">
+                    {hasTerm ? (row.validUntil ? plainDate(row.validUntil, locale) : t("openEnded")) : <span className="ppl-quiet">{state === "pending" ? t("notDecided") : "—"}</span>}
+                  </td>
+                  <td data-label={t("table.checked")}>
+                    <span className="ppl-when">{plainDate(row.identityVerifiedAt, locale)}</span>
+                    {identityStale(row, now) && <div className="ppl-member-stale">{t("identityStale")}</div>}
+                  </td>
+                  <td className="ppl-cell-decide">
+                    {own && canDecide ? (
+                      <div className="ppl-mail">{t("ownMembership")}</div>
+                    ) : (
+                      <div className="ppl-acts">
+                        {actions.map((action) => {
+                          const Icon = ACTION_ICON[action];
+                          return (
+                            <button
+                              key={action}
+                              type="button"
+                              onClick={() => open(row, action)}
+                              className={`adm-link ${DANGER_ACTIONS.includes(action) ? "ppl-danger" : ""}`}
+                            >
+                              <Icon aria-hidden="true" /> {t(`actions.${action}`)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       )}
 
       <ConfirmDialog
@@ -309,20 +367,18 @@ export default function MembershipsClient({
               </div>
               {dialogTakesTerm && (
                 <>
-                  <Field label={t("fields.type")} required>
-                    {(p) => (
-                      <select {...p} value={type} onChange={(e) => changeType(e.target.value as MembershipType)} disabled={busy}>
-                        {MEMBERSHIP_TYPES.map((m) => (
-                          <option key={m} value={m}>
-                            {t(`types.${m}`)}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </Field>
+                  <FormSelect
+                    name=""
+                    label={t("fields.type")}
+                    required
+                    value={type}
+                    onChange={(v) => changeType(v as MembershipType)}
+                    disabled={busy}
+                    options={MEMBERSHIP_TYPES.map((m) => ({ value: m, label: t(`types.${m}`) }))}
+                  />
                   <Field
                     label={t("fields.validUntil")}
-                    hint={type === "student" ? t("hints.studentTerm", { date: formatDate(`${latestTermDate("student", now)}T12:00:00+07:00`, locale) }) : t("hints.openEnded")}
+                    hint={type === "student" ? t("hints.studentTerm", { date: plainDate(`${latestTermDate("student", now)}T12:00:00+07:00`, locale) }) : t("hints.openEnded")}
                   >
                     {(p) => (
                       <input
@@ -352,9 +408,7 @@ export default function MembershipsClient({
                 )}
               </Field>
               {error && (
-                <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[12.5px] text-danger-text">
-                  {error}
-                </p>
+                <div role="alert" className="af-note af-note--bad">{error}</div>
               )}
             </div>
           )

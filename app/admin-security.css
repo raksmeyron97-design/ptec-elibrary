@@ -1,0 +1,136 @@
+/* ══ Security Console and Security Logs ══════════════════════════════════
+   What these two add to the shared parts: admin-work.css (tables, tabs,
+   buttons) and admin-insights.css (numbers, columns, lists). Imported by
+   security/_components/security-ui.tsx and logs/_components. */
+.sec .adm-head-actions .adm-btn { border-color: transparent; }
+.sec .adm-head-actions { gap: 8px 24px; }
+.sec-back { font-size: 15px; }
+.sec-head-facts { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+.adm-head .sec-head-facts :is(.adm-word, small) { color: #fff; }
+
+.sec .ains-figures a, .sec .ains-figures button { cursor: pointer; }
+.sec .ains-figures :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+/* No text search on this list: the dropdowns share the row. */
+.sec .ains-tools:not(:has(> .adm-find)) > :nth-child(even):last-child { grid-column: auto; }
+@media (min-width: 1200px) { .sec .ains-tools:not(:has(> .adm-find)) { grid-template-columns: repeat(var(--ains-picks), minmax(0, 1fr)); } }
+.sec .ains-side .ains-list > li:last-child { border-bottom: 0; }
+.sec-limit { overflow-wrap: anywhere; }
+
+/* ── Is anything wrong, and why ────────────────────────────────────────── */
+.sec-posture { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 40px; padding-top: 26px; }
+.sec-posture-text { flex: 1 1 420px; min-width: 0; padding-left: 16px; box-shadow: inset 3px 0 0 var(--adm-gold); }
+.sec-posture-text[data-level="protected"] { box-shadow: inset 3px 0 0 var(--ptec-success); }
+.sec-posture-text[data-level="incident"] { box-shadow: inset 3px 0 0 var(--ptec-danger); }
+.sec-posture-text > p { max-width: 80ch; color: var(--adm-ink-2); }
+
+/* ── Words, numbers and identifiers ────────────────────────────────────── */
+.sec-level, .sec-risk { white-space: nowrap; }
+.sec-level > small, .sec-risk > small { color: var(--adm-ink-3); font-size: 14px; }
+.sec-risk > b, .sec-count { font-variant-numeric: tabular-nums; }
+.sec-count { font-size: 18px; }
+.sec-code { color: var(--adm-ink-3); font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; overflow-wrap: anywhere; }
+.sec-name:hover { color: var(--adm-navy); text-decoration: underline; text-underline-offset: 3px; }
+.sec-ref { color: var(--adm-navy); text-decoration: underline; text-underline-offset: 3px; }
+.sec-h3 { margin-top: 20px; color: var(--adm-ink); font-size: 17px; font-weight: 700; }
+.sec-prose { max-width: 80ch; margin-top: 10px; color: var(--adm-ink-2); }
+.sec-prose > p + p { margin-top: 10px; }
+.sec-bands { display: grid; gap: 6px; margin-top: 8px; }
+.sec-last { margin-top: 10px; }
+.sec-quote { margin-top: 4px; color: var(--adm-ink-2); overflow-wrap: anywhere; }
+.sec-foot { max-width: 90ch; padding-bottom: 12px; }
+.sec-inline { font-size: 15px; }
+
+/* ── Tables ────────────────────────────────────────────────────────────── */
+.sec-table :is(th, td) { padding-right: 18px; }
+.sec-table th:last-child, .sec-table td:last-child { width: auto; white-space: normal; }
+@media (min-width: 768px) {
+  .sec-events { min-width: 1040px; }
+  .sec-events .sec-code { display: inline-block; max-width: 26ch; }
+  .sec-table td > code.sec-code { display: block; }
+  :is(.sec-table, .slog-table) .sec-inline { display: block; }
+  .slog-table td:nth-child(2) { width: 27%; }
+}
+
+/* ── Trace a request id ────────────────────────────────────────────────── */
+.sec-trace { padding-block: 22px 20px; border-bottom: 1px solid var(--adm-line); }
+.sec-trace-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 10px; }
+.sec-trace-row > input { flex: 0 1 460px; min-width: 0; }
+.sec-trace-row > .adm-btn { min-height: 44px; }
+
+/* ── One incident ──────────────────────────────────────────────────────── */
+.sec-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 32px; margin-inline: calc(-1 * var(--adm-pad-x)); padding: 20px var(--adm-pad-x); border-bottom: 1px solid var(--adm-line); }
+.sec-facts dt, .sec-pairs dt { color: var(--adm-ink-3); font-size: 15px; }
+.sec-facts dd { color: var(--adm-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sec-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; margin-top: 14px; }
+.sec-notice { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 0; }
+.sec-danger { border-color: var(--ptec-danger); color: var(--ptec-danger-text); }
+.sec-close { margin-top: 18px; }
+.sec-close textarea { margin-top: 6px; }
+.sec-close .ains-actions { justify-content: flex-end; }
+.sec-alerts .ains-actions { gap: 0 24px; margin-top: 4px; }
+.sec-choices fieldset { margin-top: 16px; }
+.sec-choices legend { color: var(--adm-ink); font-weight: 700; }
+.sec-choices label { display: flex; align-items: flex-start; gap: 11px; padding-block: 7px; cursor: pointer; }
+.sec-choices label:has(:disabled) { color: var(--adm-ink-3); cursor: not-allowed; }
+.sec-choices input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--adm-navy); }
+.sec-choices small { display: block; font-size: 15px; }
+
+/* ── Security Logs: rows ───────────────────────────────────────────────── */
+.slog[aria-busy="true"] .slog-list { opacity: .55; }
+.slog-list { transition: opacity .15s; }
+.slog-table tbody tr { cursor: pointer; }
+.slog-table td:first-child { white-space: nowrap; }
+.slog-who { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.slog-who > span { min-width: 0; overflow-wrap: anywhere; }
+.slog-anon { color: var(--adm-ink-3); }
+.slog-drill { display: flex; align-items: center; justify-content: space-between; gap: 6px 18px; width: 100%; min-height: 44px; color: var(--adm-ink); text-align: start; cursor: pointer; }
+.slog-drill:hover:not(:disabled) b { color: var(--adm-navy); text-decoration: underline; text-underline-offset: 3px; }
+.slog-drill:disabled { color: var(--adm-ink-3); cursor: default; }
+.slog-drill[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--adm-gold); padding-left: 12px; }
+.slog-drill small { display: block; color: var(--adm-ink-3); font-size: 15px; }
+.slog-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; }
+.slog-chips .adm-link { overflow-wrap: anywhere; text-align: start; }
+.slog-export { flex-basis: 100%; min-height: 0; color: #fff; font-size: 15px; text-align: end; }
+.slog-export:empty { display: none; }
+.slog-export button { min-height: 32px; margin-inline-start: 8px; color: #F4DE8A; text-decoration: underline; cursor: pointer; }
+.slog-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding-block: 18px; }
+.slog-pages > div { display: flex; align-items: center; gap: 4px; }
+.slog-page { min-width: 40px; min-height: 40px; padding-inline: 8px; border-radius: 8px; color: var(--adm-ink-2); font-variant-numeric: tabular-nums; cursor: pointer; }
+.slog-page:hover:not(:disabled) { background: var(--adm-hover); color: var(--adm-navy); }
+.slog-page[aria-current="page"] { color: var(--adm-navy); font-weight: 700; box-shadow: inset 0 -3px 0 var(--adm-gold); }
+.slog-page:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ── Security Logs: one event, from the side ───────────────────────────── */
+.slog-panel { position: fixed; inset: 0; z-index: 110; background: rgba(11, 21, 48, .45); }
+.slog-panel > div { display: flex; flex-direction: column; position: absolute; inset: 0 0 0 auto; width: min(480px, 100%); background: #fff; color: var(--adm-ink); font-size: 16px; line-height: 1.5; box-shadow: var(--adm-shadow); }
+.slog-panel:lang(km) > div { line-height: 1.7; }
+.slog-panel > div:focus { outline: none; }
+.slog-body { flex: 1; min-height: 0; padding: 0 24px 28px; overflow-y: auto; }
+.slog-body > section { padding-block: 18px; border-bottom: 1px solid var(--adm-line); }
+.slog-body > section:last-child { border-bottom: 0; }
+.slog-body h3 { margin-bottom: 6px; color: var(--adm-ink); font-size: 17px; font-weight: 700; }
+.slog-field { display: flex; justify-content: space-between; gap: 18px; padding-block: 4px; }
+.slog-field > dt { flex: none; color: var(--adm-ink-3); }
+.slog-field > dd { min-width: 0; text-align: end; overflow-wrap: anywhere; }
+.slog-copy { max-width: 100%; min-height: 32px; color: var(--adm-navy); text-align: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.slog-copy:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .slog-panel { animation: adm-in .22s; }
+  .slog-panel > div { animation: slog-in .3s var(--adm-ease); }
+  @keyframes slog-in { from { translate: 40px 0; opacity: 0; } }
+}
+
+@media (max-width: 767px) {
+  .sec .adm-head-actions .ains-refresh { flex: none; }
+  .sec-posture .adm-btn, .sec .ains-side .ains-actions .adm-btn { width: 100%; }
+  .sec-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sec-pairs { grid-template-columns: minmax(0, 1fr); }
+  .sec-trace-row > input { flex: 1 1 100%; }
+  :is(.sec-table, .slog-table) .sec-inline, .sec-table td > code.sec-code { margin-inline-start: 8px; }
+  .sec-choices label { padding-block: 10px; }
+  .slog-page { min-width: 44px; min-height: 44px; }
+  .slog-number { display: none; }
+  .slog-body { padding-inline: 16px; }
+  .slog-copy { min-height: 44px; }
+}
+@media (min-width: 768px) { .slog-short { display: none; } }

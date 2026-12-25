@@ -16,10 +16,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import Avatar from "@/components/ui/Avatar";
 import type { ActivityEvent } from "@/lib/admin/activity-log-shared";
 import { revealReaderContact } from "../actions";
-import { INK, INK2, INK3, LINE, LINE_SUBTLE, STATUS_TONE, TONE, ResourceBadge, StatusBadge, btnSecondary, srOnly, CloseIcon } from "./logs-ui";
+import { StatusWord } from "./logs-ui";
 import type { TimeParts } from "./time";
 
 type Revealed = Extract<Awaited<ReturnType<typeof revealReaderContact>>, { ok: true }>;
@@ -40,11 +42,11 @@ export default function ActivityDetailDrawer({
   const [revealed, setRevealed] = useState<Revealed | null>(null);
   const [revealing, setRevealing] = useState(false);
   const time = fmt(event.occurredAt);
-  const tone = TONE[STATUS_TONE[event.eventStatus] ?? "neutral"];
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { onClose(); return; }
       if (e.key !== "Tab") return;
@@ -60,7 +62,7 @@ export default function ActivityDetailDrawer({
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); previouslyFocused?.focus?.(); };
+    return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); previouslyFocused?.focus?.(); };
   }, [onClose]);
 
   const copyValue = async (value: string, mark: (v: boolean) => void) => {
@@ -87,161 +89,135 @@ export default function ActivityDetailDrawer({
   const hasDecision = event.eventType === "download" || !!event.denialReason || !!event.permissionSource || event.rankAtEvent != null;
   const hasContext = !!event.institutionType || !!event.role || !!event.purpose || !!event.locale;
 
-  return (
-    <>
-      <div className="dash-drawer-scrim" onClick={onClose} aria-hidden />
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("drawer.title")}
-        className="dash-drawer logs-drawer"
-        style={{ outline: "none" }}
-      >
-        <header style={{ position: "sticky", top: 0, zIndex: 1, background: "var(--dash-surface)", borderBottom: `1px solid ${LINE}`, padding: "15px 18px", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".07em", textTransform: "uppercase", color: INK3 }}>{t("drawer.title")}</span>
-            <h2 style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-.015em", color: tone.text, lineHeight: 1.3 }}>{headline}</h2>
-            <StatusBadge status={event.eventStatus} label={t(`status.${event.eventStatus}`)} size="sm" />
+  return createPortal(
+    <div className="slog-panel" onClick={(click) => click.target === click.currentTarget && onClose()}>
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("drawer.title")}>
+        <header className="ains-dialog-head">
+          <div className="min-w-0">
+            <h2 className="ains-h">{headline}</h2>
+            <StatusWord status={event.eventStatus}>{t(`status.${event.eventStatus}`)}</StatusWord>
           </div>
-          <button type="button" onClick={onClose} aria-label={t("drawer.close")}
-            style={{ border: `1px solid ${LINE}`, background: LINE_SUBTLE, borderRadius: 9, width: 32, height: 32, display: "grid", placeItems: "center", cursor: "pointer", color: INK2, flex: "none" }}>
-            <CloseIcon size={14} />
+          <button type="button" className="adm-act" onClick={onClose} aria-label={t("drawer.close")} title={t("drawer.close")}>
+            <X aria-hidden="true" />
           </button>
         </header>
 
-        <div style={{ padding: "16px 18px 28px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 20 }}>
-          <Section title={t("drawer.when")}>
-            <p style={{ fontSize: 14, fontWeight: 600, color: INK }}>{time.exact}</p>
-            <p style={{ fontSize: 12, color: INK3 }}>{time.relative} · Asia/Phnom_Penh</p>
-          </Section>
+        <div className="slog-body">
+          <section>
+            <h3>{t("drawer.when")}</h3>
+            <p>{time.exact}</p>
+            <p className="adm-meta">{time.relative} · Asia/Phnom_Penh</p>
+          </section>
 
-          <Section title={t("drawer.actor")}>
+          <section>
+            <h3>{t("drawer.actor")}</h3>
             {event.isAnon ? (
-              <p style={{ fontSize: 13, color: INK2, fontStyle: "italic" }}>{t("anon")}</p>
+              <p className="slog-anon">{t("anon")}</p>
             ) : (
               <>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                  <Avatar url={event.actorAvatar} name={event.actorName} email={event.actorEmail ?? ""} size={38} />
-                  <div style={{ minWidth: 0 }}>
-                    <p style={{ fontSize: 14, fontWeight: 600, color: INK }} className="dash-truncate">{revealed?.fullName ?? event.actorName ?? t("drawer.notAvailable")}</p>
-                    <p style={{ fontSize: 12.5, color: INK3 }} className="dash-truncate">{revealed?.email ?? event.actorEmail ?? t("drawer.notAvailable")}</p>
-                  </div>
+                <div className="slog-who">
+                  <Avatar url={event.actorAvatar} name={event.actorName} email={event.actorEmail ?? ""} size={40} />
+                  <span>
+                    <b>{revealed?.fullName ?? event.actorName ?? t("drawer.notAvailable")}</b>
+                    <span className="adm-meta block">{revealed?.email ?? event.actorEmail ?? t("drawer.notAvailable")}</span>
+                  </span>
                 </div>
                 {revealed && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
+                  <dl>
                     <Field label={t("drawer.phone")} value={revealed.phone} />
                     <Field label={t("drawer.gender")} value={revealed.gender} />
                     <Field label={t("drawer.faculty")} value={revealed.faculty} />
                     <Field label={t("drawer.country")} value={revealed.country} />
-                  </div>
+                  </dl>
                 )}
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                <div className="ains-actions">
                   {canSeePersonal && event.userId && !revealed && (
-                    <button type="button" onClick={doReveal} disabled={revealing} style={{ ...btnSecondary, height: 32, fontSize: 12.5 }}>
+                    <button type="button" className="adm-btn" onClick={doReveal} disabled={revealing}>
                       {revealing ? t("drawer.revealing") : t("drawer.reveal")}
                     </button>
                   )}
                   {/* The event says what happened; the profile says whether the
-                      person was entitled to it. A denied thesis download is
-                      only actionable next to the reader's access profile, and
-                      this is the edge that connects the two consoles. */}
+                      person was entitled to it. */}
                   {canOpenUserProfile && event.userId && (
-                    <Link
-                      href={`/admin/users/${event.userId}`}
-                      style={{ ...btnSecondary, height: 32, fontSize: 12.5, textDecoration: "none" }}
-                    >
-                      {t("drawer.openProfile")}
-                    </Link>
+                    <Link href={`/admin/users/${event.userId}`} className="adm-link">{t("drawer.openProfile")}</Link>
                   )}
                 </div>
-                {!canSeePersonal && <p style={{ fontSize: 11.5, color: INK3, marginTop: 8, lineHeight: 1.55 }}>{t("drawer.revealHint")}</p>}
+                {!canSeePersonal && <p className="adm-meta">{t("drawer.revealHint")}</p>}
               </>
             )}
-          </Section>
+          </section>
 
-          <Section title={t("drawer.resourceInfo")}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span><ResourceBadge type={event.resourceType} label={t(`resource.${event.resourceType}`)} /></span>
-              <p style={{ fontSize: 14, fontWeight: 600, color: INK, lineHeight: 1.45, wordBreak: "break-word" }}>
-                {event.resourceTitle ?? t("resource.unknown")}
-              </p>
-              {event.resourceId && (
-                <button
-                  type="button"
-                  onClick={() => copyValue(event.resourceId as string, setResourceCopied)}
-                  aria-label={t("drawer.copyResourceId")}
-                  style={{ alignSelf: "flex-start", maxWidth: "100%", fontSize: 11.5, color: INK3, fontFamily: "ui-monospace, monospace", wordBreak: "break-all", background: LINE_SUBTLE, border: `1px solid ${LINE}`, borderRadius: 7, padding: "3px 8px", cursor: "pointer", textAlign: "start" }}
-                >
-                  {resourceCopied ? t("drawer.copied") : event.resourceId}
-                </button>
-              )}
-            </div>
-          </Section>
+          <section>
+            <h3>{t("drawer.resourceInfo")}</h3>
+            <p className="adm-title" dir="auto">{event.resourceTitle ?? t("resource.unknown")}</p>
+            <p className="adm-meta">{t(`resource.${event.resourceType}`)}</p>
+            {event.resourceId && (
+              <button type="button" className="sec-code slog-copy" onClick={() => copyValue(event.resourceId as string, setResourceCopied)} aria-label={t("drawer.copyResourceId")}>
+                {resourceCopied ? t("drawer.copied") : event.resourceId}
+              </button>
+            )}
+          </section>
 
           {hasDecision && (
-            <Section title={t("drawer.decision")}>
-              <Field label={t("drawer.statusLabel")} value={t(`status.${event.eventStatus}`)} />
-              {event.denialReason && <Field label={t("drawer.permissionReason")} value={t(`reason.${event.denialReason}`)} />}
-              {/* Stable DB values ('automatic-ranking' / 'admin-override') get a
-                  translated label; anything a future writer emits falls back to
-                  the raw value rather than rendering a missing-key error. */}
-              {event.permissionSource && (
-                <Field
-                  label={t("drawer.permissionSource")}
-                  value={t.has(`permissionSource.${event.permissionSource}`) ? t(`permissionSource.${event.permissionSource}`) : event.permissionSource}
-                />
-              )}
-              {event.rankAtEvent != null && <Field label={t("drawer.rankAtEvent")} value={`#${event.rankAtEvent}`} />}
-            </Section>
+            <section>
+              <h3>{t("drawer.decision")}</h3>
+              <dl>
+                <Field label={t("drawer.statusLabel")} value={t(`status.${event.eventStatus}`)} />
+                {event.denialReason && <Field label={t("drawer.permissionReason")} value={t(`reason.${event.denialReason}`)} />}
+                {/* A stored value a future writer adds shows as it is stored. */}
+                {event.permissionSource && (
+                  <Field
+                    label={t("drawer.permissionSource")}
+                    value={t.has(`permissionSource.${event.permissionSource}`) ? t(`permissionSource.${event.permissionSource}`) : event.permissionSource}
+                  />
+                )}
+                {event.rankAtEvent != null && <Field label={t("drawer.rankAtEvent")} value={`#${event.rankAtEvent}`} />}
+              </dl>
+            </section>
           )}
 
           {hasContext && (
-            <Section title={t("drawer.context")}>
-              <Field label={t("drawer.institutionType")} value={event.institutionType} />
-              <Field label={t("drawer.role")} value={event.role} />
-              <Field label={t("drawer.purpose")} value={event.purpose} />
-              <Field label={t("drawer.locale")} value={event.locale} />
-            </Section>
+            <section>
+              <h3>{t("drawer.context")}</h3>
+              <dl>
+                <Field label={t("drawer.institutionType")} value={event.institutionType} />
+                <Field label={t("drawer.role")} value={event.role} />
+                <Field label={t("drawer.purpose")} value={event.purpose} />
+                <Field label={t("drawer.locale")} value={event.locale} />
+              </dl>
+            </section>
           )}
 
-          {/* Traceability, deliberately last and deliberately not in the table:
-              `source` is how an engineer finds the row, not how an
-              administrator understands the event. */}
-          <Section title={t("drawer.system")}>
-            <Field label={t("drawer.source")} value={event.source} mono />
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-              <span style={{ fontSize: 12.5, color: INK3, flex: "none" }}>{t("drawer.eventId")}</span>
-              <button type="button" onClick={copyId} aria-label={t("drawer.copyEventId")}
-                style={{ fontFamily: "ui-monospace, monospace", fontSize: 11.5, color: INK2, background: LINE_SUBTLE, border: `1px solid ${LINE}`, borderRadius: 7, padding: "3px 8px", cursor: "pointer", maxWidth: "62%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {copied ? t("drawer.copied") : event.id}
-              </button>
-            </div>
-            <span role="status" aria-live="polite" style={srOnly}>{copied ? t("drawer.copied") : ""}</span>
-          </Section>
+          {/* Last, and not in the table: this is how an engineer finds the row. */}
+          <section>
+            <h3>{t("drawer.system")}</h3>
+            <dl>
+              <Field label={t("drawer.source")} value={event.source} mono />
+              <Field
+                label={t("drawer.eventId")}
+                value={
+                  <button type="button" className="sec-code slog-copy" onClick={copyId} aria-label={t("drawer.copyEventId")}>
+                    {copied ? t("drawer.copied") : event.id}
+                  </button>
+                }
+              />
+            </dl>
+            <span role="status" className="sr-only">{copied || resourceCopied ? t("drawer.copied") : ""}</span>
+          </section>
         </div>
       </div>
-    </>
+    </div>,
+    document.body,
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <h3 style={{ fontSize: 10.5, fontWeight: 700, color: INK3, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 9 }}>{title}</h3>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{children}</div>
-    </section>
-  );
-}
-
-/** Renders nothing at all when there is no value — see the header comment. */
+/** Nothing at all when there is no value: see the header comment. */
 function Field({ label, value, mono = false }: { label: string; value: React.ReactNode; mono?: boolean }) {
   if (value === null || value === undefined || value === "") return null;
   return (
-    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-      <span style={{ fontSize: 12.5, color: INK3, flex: "none" }}>{label}</span>
-      <span style={{ fontSize: 13, color: INK, textAlign: "end", wordBreak: "break-word", fontFamily: mono ? "ui-monospace, monospace" : undefined }}>{value}</span>
+    <div className="slog-field">
+      <dt>{label}</dt>
+      <dd className={mono ? "sec-code" : undefined}>{value}</dd>
     </div>
   );
 }
