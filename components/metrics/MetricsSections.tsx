@@ -65,8 +65,8 @@ export default function MetricsSections({
 
       <section id={metricSectionId("places")} className="cmp-section" aria-labelledby="metrics-places-title">
         <h2 id="metrics-places-title">{t("placesTitle")}</h2>
-        {countries.recorded === 0 ? (
-          <p className="cmp-quiet">{countries.other === undefined ? t("noCountries", { kind }) : t("fewCountries", { min: nf.format(MIN_GROUP) })}</p>
+        {countries.recorded === 0 && countries.other !== undefined ? (
+          <p className="cmp-quiet">{t("fewCountries", { min: nf.format(MIN_GROUP) })}</p>
         ) : (
           <CountryMap countries={countries} total={metrics.totals.views} locale={locale} />
         )}
@@ -171,7 +171,7 @@ function Split({ name, split, total }: { name: keyof typeof SPLIT_KEYS; split: M
   return (
     <div>
       <h3>{t(`${name}.title`)}</h3>
-      {split.recorded < MIN_GROUP ? (
+      {split.recorded < (split.other === undefined ? 1 : MIN_GROUP) ? (
         <p className="cmp-quiet">{split.recorded === 0 && split.other === undefined ? t("nothing") : t("few", { min: nf.format(MIN_GROUP) })}</p>
       ) : (
         <>
