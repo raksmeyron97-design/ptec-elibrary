@@ -9,8 +9,8 @@ import { BTN_DANGER_SOLID, BTN_PRIMARY, BTN_SECONDARY } from "./form/styles";
 /**
  * Confirmation modal for destructive or consequential actions — the shared
  * replacement for `window.confirm()`. Generalized from the e-books delete
- * dialog: scroll lock, focus trap, Escape/backdrop cancel, busy state. It
- * animates in and out (`.adm-dialog`, app/admin-shell.css).
+ * dialog: scroll lock, focus trap, Escape/backdrop cancel, busy state, focus
+ * back to the opener. It animates in and out (`.adm-dialog`, app/admin-shell.css).
  */
 export default function ConfirmDialog({
   open,
@@ -45,6 +45,20 @@ export default function ConfirmDialog({
   const confirmRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const { mounted, state } = usePresence(open);
+
+  // Focus goes back to whatever opened the dialog. Its own effect, and first:
+  // the one below runs again when `busy` changes, with the dialog still open.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const box = dialogRef.current;
+    return () => {
+      const at = document.activeElement;
+      // A caller that already moved focus (to the next row, say) keeps it.
+      if (at && at !== document.body && !box?.contains(at)) return;
+      if (opener && opener !== document.body && opener.isConnected) opener.focus();
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

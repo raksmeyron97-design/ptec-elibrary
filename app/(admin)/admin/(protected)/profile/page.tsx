@@ -2,16 +2,18 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import AdminProfileClient from "@/components/admin/AdminProfileClient";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import type { TeamMemberData, TeamSectionData } from "@/components/admin/AdminProfileClient";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import { resolveAvatarUrl, resolveFullName } from "@/lib/auth/oauth-avatar";
 
-export const metadata: Metadata = {
-  title: "My Profile — Admin",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("adminProfile");
+  return { title: t("metaTitle") };
+}
 
 export default async function AdminProfilePage() {
-  await requireRouteAccess("profile");
+  const { role } = await requireRouteAccess("profile");
 
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
@@ -28,7 +30,7 @@ export default async function AdminProfilePage() {
         .single(),
       supabaseService
         .from("team_members")
-        .select("id, name_km, name_en, position_km, position_en, section_id, education, years_experience, phone, bio_km, bio_en, photo_url")
+        .select("id, name_km, name_en, position_km, position_en, section_id, education, years_experience, phone, bio_km, bio_en, photo_url, slug, is_published")
         .eq("user_id", user.id)
         .maybeSingle(),
       supabaseService
@@ -61,22 +63,23 @@ export default async function AdminProfilePage() {
     name_en: s.name_en,
   }));
 
+  const publicHref =
+    teamMemberRaw?.is_published && teamMemberRaw.slug
+      ? `/about/team/${encodeURIComponent(teamMemberRaw.slug)}`
+      : null;
+
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-bold text-text-heading">My Profile</h1>
-        <p className="text-sm text-slate-500 mt-0.5">Manage your personal information, password, and team profile.</p>
-      </div>
-      <AdminProfileClient
-        user={{
-          id: user.id,
-          email: user.email ?? "",
-          full_name: resolveFullName(profile?.full_name, user.user_metadata),
-          avatar_url: resolveAvatarUrl(profile?.avatar_url, user.user_metadata),
-        }}
-        teamMember={teamMember}
-        sections={sections}
-      />
-    </div>
+    <AdminProfileClient
+      user={{
+        id: user.id,
+        email: user.email ?? "",
+        full_name: resolveFullName(profile?.full_name, user.user_metadata),
+        avatar_url: resolveAvatarUrl(profile?.avatar_url, user.user_metadata),
+      }}
+      role={role}
+      teamMember={teamMember}
+      sections={sections}
+      publicHref={publicHref}
+    />
   );
 }

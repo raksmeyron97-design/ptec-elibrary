@@ -1,7 +1,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import "@/app/admin-form.css";
 import SectionsClient from "./_components/SectionsClient";
+import { loadTeamCounts } from "../_components/counts";
 import type { TeamSection } from "../actions";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 
@@ -10,7 +10,8 @@ export default async function TeamSectionsPage() {
 
   const supabase = createServiceClient();
 
-  const [{ data: sectionsRaw }, { data: membersRaw }] = await Promise.all([
+  const [counts, { data: sectionsRaw }, { data: membersRaw }] = await Promise.all([
+    loadTeamCounts(supabase),
     supabase
       .from("team_sections")
       .select("*")
@@ -28,19 +29,5 @@ export default async function TeamSectionsPage() {
     }
   }
 
-  return (
-    <div className="w-full space-y-6">
-
-      {/* Back link */}
-      <Link
-        href="/admin/team"
-        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-body transition cursor-pointer"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to team
-      </Link>
-
-      <SectionsClient sections={sections} memberCounts={memberCounts} />
-    </div>
-  );
+  return <SectionsClient sections={sections} memberCounts={memberCounts} counts={counts} />;
 }

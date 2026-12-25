@@ -4069,9 +4069,8 @@
     }
   },
   "adminLogs": {
-    "eyebrow": "Audit & security",
-    "title": "Activity & Security",
-    "subtitle": "Monitor library activity, usage patterns and security events across the platform.",
+    "title": "Security Logs",
+    "subtitle": "Who did what in the library, and what was refused.",
     "showingRange": "Showing activity from {range}",
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
@@ -4114,7 +4113,9 @@
       "activeCount": "{count, plural, one {# filter active} other {# filters active}}",
       "remove": "Remove filter: {label}",
       "clearAll": "Clear all",
-      "clearSearch": "Clear search"
+      "clearSearch": "Clear search",
+      "find": "Search the list",
+      "nothing": "Nothing matches"
     },
     "overview": {
       "heading": "Overview"
@@ -4123,7 +4124,6 @@
       "heading": "Activity"
     },
     "kpi": {
-      "contextRange": "In {range}",
       "needsReview": "Needs review",
       "allClear": "Nothing to review",
       "downloadsMeaning": "Delivery authorized and started",
@@ -4154,8 +4154,13 @@
       "legendSecurity": "Security",
       "empty": "No activity to chart in the selected period.",
       "readout": "{views} views · {downloads} downloads · {security} security",
-      "peakHint": "busiest in range",
-      "srSummary": "Activity over {range}, in {bucket} intervals across {buckets} points: {views} views, {downloads} authorized downloads and {security} security events in total."
+      "srSummary": "Activity over {range}, in {bucket} intervals across {buckets} points: {views} views, {downloads} authorized downloads and {security} security events in total.",
+      "show": "Show as table",
+      "hide": "Show as chart",
+      "legend": "Lines in the chart",
+      "keys": "Use the arrow keys to read the chart",
+      "time": "Time",
+      "peak": "Busiest: {when}. {readout}"
     },
     "security": {
       "title": "Security summary",
@@ -4167,13 +4172,16 @@
       "other": "Other security events",
       "reasons": "Reasons recorded",
       "unspecified": "No reason recorded",
-      "drillLabel": "{label}: {count}. Filter the activity list to these events."
+      "drillLabel": "{label}: {count}. Filter the activity list to these events.",
+      "closer": "What needs a closer look",
+      "closerNote": "This page lists single events. When many of them look like an attack, the Security Console groups them into one incident.",
+      "console": "Open the Security Console"
     },
     "resources": {
       "title": "Resource activity",
-      "subtitle": "Events by resource type",
+      "subtitle": "Choose one to see only its lines.",
       "empty": "No resource activity in the selected period.",
-      "split": "{views} views · {downloads} downloads",
+      "split": "{views} views · {downloads} downloads · {security} security",
       "drillLabel": "{resource}: {total} events, {views} views and {downloads} downloads. Filter the activity list to this resource type."
     },
     "tabs": {
@@ -4439,88 +4447,69 @@
   },
   "adminStorage": {
     "title": "Storage",
-    "description": "Browse, upload, and manage files stored on Zima Storage — without leaving the PTEC admin dashboard.",
+    "description": "All the library's files: books, covers, photos and documents.",
     "overview": {
-      "totalFiles": "Total files",
-      "totalFolders": "Folders",
-      "uploadsThisMonth": "Uploads this month",
-      "trashItems": "Items in Trash",
-      "unavailable": "Not available",
-      "categoriesTitle": "Storage by category",
-      "noCategoryData": "No files indexed yet.",
-      "indexOnlyNotice": "Figures reflect files uploaded or adopted through this module. Older files keep working but won't appear here until adopted — ask an engineer to run the reconciliation script.",
-      "capacity": "Disk capacity",
-      "capacityUnknown": "Capacity not reported",
+      "categoriesTitle": "By shelf",
+      "noCategoryData": "No files counted yet.",
+      "indexOnlyNotice": "These numbers cover files uploaded or registered through this page. Older files still work but are not counted until the technical team registers them.",
+      "capacity": "The disk",
+      "capacityUnknown": "size not known",
       "usedOf": "{used} of {total}",
-      "freeRemaining": "{free} free",
-      "trashRetention": "Purged after {days} days",
-      "categoryDetail": "{size} · {files} files",
       "biggestFolders": "Largest folders",
-      "biggestFoldersHint": "Individual folders using the most space.",
-      "acrossGroups": "{count, plural, one {in # group} other {in # groups}}"
+      "biggestFoldersHint": "Single folders that use the most space.",
+      "disk": {
+        "library": "Library files",
+        "other": "Other things on the disk",
+        "free": "Free"
+      },
+      "filesCount": "{n, plural, one {{count} file} other {{count} files}}"
     },
     "toolbar": {
-      "searchPlaceholder": "Search files by name…",
+      "searchPlaceholder": "Search all files",
       "newFolder": "New folder",
-      "upload": "Upload",
+      "upload": "Upload files",
       "refresh": "Refresh",
       "viewList": "List view",
       "viewGrid": "Grid view",
-      "filterType": "File type",
-      "filterCategory": "Category",
-      "filterStatus": "Status",
       "filterUploadedBy": "Uploaded by",
-      "allCategories": "All categories",
       "allTypes": "All types",
-      "allStatuses": "All statuses",
-      "sortBy": "Sort by",
-      "sortName": "Name",
-      "sortSize": "Size",
-      "sortModified": "Modified date",
+      "sortBy": "Order",
       "sortNewestFirst": "Newest first",
       "sortOldestFirst": "Oldest first",
-      "trash": "Trash",
-      "backToStorage": "Back to Storage",
-      "sortOrder": "Sort direction",
-      "orderNameAsc": "A → Z",
-      "orderNameDesc": "Z → A",
+      "orderNameAsc": "Name, A to Z",
+      "orderNameDesc": "Name, Z to A",
       "orderSizeAsc": "Smallest first",
       "orderSizeDesc": "Largest first",
       "fileType": "Type",
-      "clearType": "Clear type",
-      "filterScopeHint": "Filters the files already loaded below, not the whole folder. Load more to widen the search.",
-      "trashWithCount": "Trash — {count} items",
-      "trashEmpty": "Trash — empty",
-      "clearSearch": "Clear search"
+      "filterScopeHint": "The order and the filters cover the files loaded so far. Load more to include the rest.",
+      "clearSearch": "Clear the search",
+      "find": "Find",
+      "findNone": "Nothing matches.",
+      "anyone": "Anyone"
     },
     "breadcrumb": {
-      "root": "Storage"
+      "root": "Storage",
+      "label": "Folder"
     },
     "table": {
       "name": "Name",
       "type": "Type",
       "size": "Size",
-      "usedBy": "Used by",
       "uploadedBy": "Uploaded by",
-      "modified": "Modified",
-      "status": "Status",
+      "modified": "Changed",
       "actions": "Actions",
-      "caption": "Files and folders in this location",
-      "folder": "Folder",
-      "selectAll": "Select every file on this page",
-      "selectAllPartial": "{count} selected on this page — select all",
+      "caption": "Files in this place",
+      "selectAll": "Select every file shown",
+      "selectAllPartial": "{count} selected. Select all",
       "selectFile": "Select {name}",
       "unknownUploader": "Unknown",
       "sortAscBy": "Sort by {column}, ascending",
       "sortDescBy": "Sort by {column}, descending"
     },
     "status": {
-      "active": "Active",
-      "trashed": "In Trash",
-      "unindexed": "Not indexed yet"
+      "unindexed": "Not registered yet"
     },
     "actions": {
-      "open": "Open",
       "preview": "Preview",
       "download": "Download",
       "rename": "Rename",
@@ -4537,8 +4526,6 @@
     },
     "bulk": {
       "selected": "{count} selected",
-      "moveSelected": "Move selected",
-      "trashSelected": "Move to Trash",
       "clearSelection": "Clear selection",
       "selectedRegion": "Selected files",
       "download": "Download",
@@ -4549,9 +4536,7 @@
       "trashConfirm": "Move to Trash"
     },
     "details": {
-      "title": "File details",
       "filename": "File name",
-      "originalName": "Original file name",
       "fileType": "File type",
       "fileSize": "File size",
       "category": "Category",
@@ -4564,30 +4549,37 @@
       "usedByNone": "No references found in the library database.",
       "usedByUnknown": "Usage could not be determined.",
       "noPreview": "Preview isn't available for this file type.",
-      "metadata": "File information",
-      "close": "Close details",
       "unknownUploader": "Unknown",
       "copyChecksum": "Copy the full checksum",
-      "copied": "Copied"
+      "copied": "Copied",
+      "tables": {
+        "books": "Book",
+        "book_files": "Book file",
+        "posts": "News post",
+        "catalog_books": "Printed book",
+        "research_reports": "Thesis",
+        "publications": "Journal article",
+        "publication_files": "Article file",
+        "team_members": "Team member",
+        "profiles": "User"
+      }
     },
     "upload": {
       "title": "Upload files",
       "uploadButton": "Upload",
-      "dropHint": "Drag and drop files here, or click to browse",
-      "destination": "Destination",
-      "chooseCategory": "Choose a category…",
-      "selected": "{count} file(s) selected",
+      "dropHint": "Drop files here, or click to choose them",
+      "destination": "Folder",
+      "selected": "{count, plural, one {1 file chosen} other {# files chosen}}",
       "uploading": "Uploading…",
-      "processing": "Processing…",
-      "successAll": "All {count} files uploaded successfully.",
-      "successPartial": "{success} of {total} files uploaded — {failed} failed.",
-      "failedAll": "Upload failed for every file.",
-      "possibleDuplicate": "A file with identical content already exists in this category.",
+      "successAll": "{count, plural, one {1 file uploaded.} other {# files uploaded.}}",
+      "successPartial": "{success} of {total} files uploaded, {failed} not uploaded.",
+      "failedAll": "Nothing was uploaded.",
+      "possibleDuplicate": "the same file is already in this folder",
       "cancel": "Cancel",
-      "retry": "Retry",
-      "done": "Done",
       "close": "Close",
-      "removeFile": "Remove"
+      "removeFile": "Remove",
+      "limit": "Up to {count} files at a time",
+      "uploadCount": "{count, plural, one {Upload 1 file} other {Upload # files}}"
     },
     "newFolder": {
       "title": "New folder",
@@ -4598,34 +4590,32 @@
     "rename": {
       "title": "Rename",
       "name": "New name",
-      "note": "This only changes the display name — the file's existing link keeps working.",
+      "note": "Only the name shown here changes. Links to the file keep working.",
       "save": "Save",
       "cancel": "Cancel"
     },
     "move": {
       "title": "Move to…",
-      "destination": "Destination category",
+      "destination": "Folder",
       "move": "Move",
       "cancel": "Cancel",
-      "usageWarning": "This file appears to be referenced by {count} record(s) in the library. Moving it will change its link — update those records afterward.",
+      "usageWarning": "{count, plural, one {1 library record uses} other {# library records use}} this file. Moving it changes its address, so update them afterwards.",
       "usageUnknown": "Usage could not be checked before moving this file."
     },
     "trashDialog": {
       "title": "Move to Trash?",
       "body": "\"{name}\" will be moved to Trash. You can restore it later from the Trash view.",
-      "usageWarning": "This file appears to be referenced by {count} record(s) in the library — moving it to Trash may break that link.",
       "confirm": "Move to Trash",
       "cancel": "Cancel"
     },
     "trashView": {
-      "title": "Trash",
       "empty": "Trash is empty.",
-      "retentionNotice": "Items in Trash are kept for {days} days before they're eligible for permanent deletion.",
+      "retentionNotice": "Files stay in the trash for {days} days, then they can be deleted for good.",
       "restore": "Restore",
       "deletePermanently": "Delete permanently",
       "restoredSuccess": "File restored to its original location.",
-      "restoredRenamed": "File restored — a file already existed at the original location, so it was restored under a new name.",
-      "restoreFailed": "Could not restore this file."
+      "restoreFailed": "Could not restore this file.",
+      "since": "in the trash since {date}"
     },
     "purgeDialog": {
       "title": "Permanently delete this file?",
@@ -4638,30 +4628,24 @@
     },
     "states": {
       "loading": "Loading storage…",
-      "refreshing": "Refreshing…",
       "empty": "This folder is empty.",
-      "noResults": "No files match your search or filters.",
-      "clearFilters": "Clear filters",
+      "noResults": "No files match.",
       "error": "Something went wrong loading storage.",
       "retry": "Try again",
       "forbidden": "You don't have permission to view storage.",
-      "unauthorized": "Your session has expired — please sign in again.",
-      "unavailable": "The storage service is temporarily unavailable. Existing files and downloads elsewhere on the site are unaffected.",
+      "unauthorized": "Your session has ended. Sign in again.",
+      "unavailable": "The storage service cannot be reached right now. Files and downloads on the rest of the site still work.",
       "offline": "You appear to be offline. Reconnect and try again.",
-      "partialFailure": "Some information couldn't be loaded. Showing what's available.",
       "loadMore": "Load more",
       "loadingMore": "Loading…",
-      "loadMoreOf": "Load more — showing {shown} of {total}"
+      "loadMoreOf": "Load more ({shown} of {total})"
     },
     "picker": {
       "title": "Choose from Storage",
-      "uploadNew": "Upload new file",
       "chooseExisting": "Choose from Storage",
       "select": "Select",
-      "selected": "Selected",
       "searchPlaceholder": "Search files…",
       "noMatches": "No matching files.",
-      "incompatibleType": "This file type isn't accepted here.",
       "cancel": "Cancel"
     },
     "categories": {
@@ -4672,7 +4656,8 @@
       "team": "Team photos",
       "avatars": "User avatars",
       "publications": "Journal articles",
-      "announcements": "Announcements"
+      "announcements": "Announcements",
+      "homepage": "Homepage photos"
     },
     "visibility": {
       "public": "Public",
@@ -4701,6 +4686,26 @@
     },
     "dialog": {
       "close": "Close"
+    },
+    "tabs": {
+      "label": "Parts of storage",
+      "files": "Files",
+      "space": "Where the space goes",
+      "trash": "Trash"
+    },
+    "figures": {
+      "label": "Storage in numbers",
+      "disk": "Disk used",
+      "files": "Files",
+      "filesNote": "{size} in all",
+      "month": "Added this month",
+      "monthNote": "in every folder",
+      "trash": "In the trash",
+      "trashNote": "deleted after {days} days"
+    },
+    "browse": {
+      "allFiles": "All files",
+      "results": "Files found"
     }
   },
   "adminBookRequests": {
@@ -6806,8 +6811,16 @@
       "staff": "Staff",
       "librarians": "Librarians",
       "admins": "Admins",
-      "newThisMonth": "New This Month",
-      "vsLastMonth": "vs last month"
+      "newThisMonth": "New this month",
+      "vsLastMonth": "vs last month",
+      "label": "People in numbers",
+      "active": "{count} are active",
+      "share": "{percent}% of everyone",
+      "workers": "Librarians and staff",
+      "librarianCount": "{count, plural, one {# librarian} other {# librarians}}",
+      "staffCount": "{count} staff",
+      "superCount": "{count, plural, one {# Super Admin} other {# Super Admins}}",
+      "lastMonth": "{count} last month"
     },
     "filters": {
       "byRole": "Filter by role",
@@ -6822,7 +6835,9 @@
       "reset": "Reset filters",
       "active": "Active filters",
       "remove": "Remove filter",
-      "group_admins": "Admins (all)"
+      "group_admins": "Admins (all)",
+      "group_team": "Staff and admins (all)",
+      "group_off": "Disabled or blocked"
     },
     "joined": {
       "all": "Any time",
@@ -6849,7 +6864,7 @@
       "actions": "Actions",
       "selectUser": "Select {name}",
       "noName": "No name",
-      "you": "YOU",
+      "you": "You",
       "openProfile": "Open {name}’s profile"
     },
     "time": {
@@ -6874,7 +6889,7 @@
       "clearSelection": "Clear selection",
       "selected": "{count, plural, one {# user selected} other {# users selected}}",
       "assignRole": "Assign role",
-      "superAdminOnly": "super admin",
+      "superAdminOnly": "Super Admin only",
       "suspend": "Suspend",
       "delete": "Delete"
     },
@@ -6921,7 +6936,8 @@
       "invitedCount": "{count, plural, one {Invited # user.} other {Invited # users.}}",
       "sending": "Sending…",
       "sendInvite": "Send invite",
-      "sendInvites": "Send invites"
+      "sendInvites": "Send invites",
+      "adminRolesHint": "Only a Super Admin can invite an Admin or a Super Admin."
     },
     "states": {
       "emptyTitle": "No users yet",
@@ -7055,24 +7071,29 @@
       "deleteWarning": "Deleting this account removes every note, highlight, bookmark, collection and reading position it owns. It cannot be undone.",
       "notFoundTitle": "No such account",
       "notFoundBody": "This user id does not match any account. It may have been deleted, or the link may be out of date.",
-      "viewProfile": "View full profile"
+      "viewProfile": "View full profile",
+      "copyId": "Copy the account ID",
+      "lastReadLabel": "Last read"
+    },
+    "tabs": {
+      "label": "Who to show",
+      "all": "Everyone",
+      "team": "Staff and admins",
+      "pending": "Waiting",
+      "off": "Disabled or blocked"
     }
   },
   "adminRoles": {
     "header": {
-      "title": "Role Management",
-      "description": "Define what each role can see and do across the library. Assign these roles to individual people from the Users page.",
-      "breadcrumbRoot": "Admin",
-      "breadcrumbCurrent": "Roles",
-      "lastUpdated": "Last updated",
+      "title": "Roles",
+      "description": "What each role can see and change. Give a role to a person on the Users page.",
       "by": "by",
       "defaultMatrix": "Using the default permission matrix",
-      "manageUserRoles": "Manage user roles",
-      "usersShort": "Users"
+      "manageUserRoles": "Manage user roles"
     },
     "workspace": {
       "savedChanges": "{count, plural, one {Saved # change} other {Saved # changes}}",
-      "justNow": "just now",
+      "justNow": "Just now",
       "conflict": "{count} of these were changed by someone else — reload to see the latest values.",
       "saveFailed": "Could not save changes",
       "matrixAria": "Permission matrix",
@@ -7089,39 +7110,33 @@
       "bulkHint": "Applied to your draft — nothing is saved until you review the changes.",
       "bulkConfirm": "Apply to draft",
       "bulkCancel": "Cancel",
-      "bulkNoChange": "That role already has exactly these permissions — nothing to apply."
+      "bulkNoChange": "That role already has exactly these permissions — nothing to apply.",
+      "viewAria": "One role or all of them",
+      "oneRole": "One role",
+      "compareRoles": "Compare roles"
     },
     "overview": {
-      "userCount": "{count, plural, one {# user} other {# users}}",
+      "userCount": "{count, plural, one {# person} other {# people}}",
       "fullCount": "{count} full",
       "readCount": "{count} read"
     },
     "toolbar": {
       "searchLabel": "Search features",
-      "searchPlaceholder": "Search features…",
-      "clearSearch": "Clear search",
       "category": "Category",
       "allCategories": "All categories",
-      "differences": "Differences",
-      "collapse": "Collapse",
-      "expand": "Expand",
-      "reset": "Reset",
-      "filters": "Filters",
+      "collapse": "Close all groups",
+      "expand": "Open all groups",
+      "reset": "Clear filters",
       "showing": "Showing {shown} of {total} features",
-      "differingCount": "{count, plural, one {# differs across roles} other {# differ across roles}}"
+      "changedOnly": "Only what differs from the default ({count})",
+      "markDifferences": "Mark where roles differ ({count})"
     },
     "matrix": {
       "noMatchesTitle": "No features match your search",
       "noMatchesBody": "Try adjusting your search or filters.",
-      "clearSearch": "Clear search",
       "caption": "Permissions by role and feature",
       "feature": "Feature",
-      "permFor": "{feature} permission for {role}",
-      "legendWrite": "Create, edit & delete",
-      "legendRead": "View only",
-      "legendNone": "No access",
-      "legendLocked": "Super Admin is always full access",
-      "alwaysFull": "Always full access"
+      "permFor": "{feature} permission for {role}"
     },
     "levels": {
       "none": "No access",
@@ -7129,7 +7144,7 @@
       "write": "Full access",
       "noneShort": "None",
       "readShort": "Read",
-      "writeShort": "Write",
+      "writeShort": "Full",
       "noneDescription": "Cannot see or use this area",
       "readDescription": "Can view but not change",
       "writeDescription": "Can create, edit, and delete"
@@ -7211,12 +7226,9 @@
       "roleCount": "{count, plural, one {# change} other {# changes}}"
     },
     "rail": {
-      "aria": "Choose a role or compare all roles",
-      "heading": "Roles",
-      "compare": "Compare all roles",
-      "compareHint": "Every role, side by side",
       "noUsers": "No one assigned",
-      "assignUsers": "Assign users to roles"
+      "choose": "Choose a role",
+      "role": "Role"
     },
     "pane": {
       "editAccess": "Edit access",
@@ -7224,26 +7236,25 @@
       "wasLevel": "was {level}",
       "viewUsers": "View users",
       "protectedTitle": "Protected system role.",
-      "protectedBody": "Its permissions are fixed at full access and cannot be changed here — the server rejects any attempt, whatever this page shows."
+      "protectedBody": "Its permissions are fixed at full access and cannot be changed here — the server rejects any attempt, whatever this page shows.",
+      "showAll": "Show every feature"
     },
     "compare": {
       "title": "All roles",
       "subtitle": "Read-only. Choose a role to change its access.",
-      "edit": "Edit",
       "openRole": "Open {role} to edit its access",
-      "openLocked": "{role} always has full access",
-      "backTo": "Back to {role}"
+      "openLocked": "{role} always has full access"
     },
     "bulk": {
       "menu": "Bulk actions",
-      "setAll": "Set all",
       "setGroupTo": "Set every feature in {group} to {level}",
       "copyFrom": "Copy access from",
       "resetDefaults": "Reset to default access",
       "clearAll": "Remove all access",
       "fullAccess": "full access",
       "draftOnly": "Applied to your draft — nothing is saved until you review.",
-      "copyFromRole": "Copy access from {role}?"
+      "copyFromRole": "Copy access from {role}?",
+      "all": "All"
     },
     "conflict": {
       "title": "Someone else changed these permissions",
@@ -7263,9 +7274,13 @@
     },
     "stats": {
       "roles": "Roles",
-      "permissions": "Permissions",
-      "users": "Users",
-      "lastUpdated": "Last updated"
+      "lastUpdated": "Last updated",
+      "label": "Roles in numbers",
+      "features": "Features",
+      "people": "People",
+      "oneLocked": "one is locked",
+      "threeLevels": "each with three levels",
+      "canOpenAdmin": "{count} can open admin"
     },
     "semantics": {
       "legendLabel": "What each access level means",
@@ -12757,9 +12772,8 @@
     "loading": "Loading retired URLs"
   },
   "adminMemberships": {
-    "title": "PTEC memberships",
+    "title": "PTEC Memberships",
     "description": "Requests from PTEC students and staff to read books reserved for the college. Each reader signed in with their PTEC Google account; you decide whether they are a member, and for how long.",
-    "pendingBadge": "{count, plural, one {# request waiting} other {# requests waiting}}",
     "unavailable": {
       "title": "Memberships can't be shown right now",
       "body": "The membership list could not be read. Nothing has been changed — try again in a moment.",
@@ -12775,7 +12789,6 @@
       "rejected": "Not approved",
       "all": "All"
     },
-    "search": "Search memberships",
     "searchPlaceholder": "Search by name or PTEC email",
     "empty": {
       "search": "No membership matches that search.",
@@ -12874,6 +12887,36 @@
       "invalid": "Something about that request was not valid. Reload and try again.",
       "disabled": "PTEC memberships are switched off on this site.",
       "failed": "That couldn't be saved. Nothing was changed — try again."
+    },
+    "openNext": "Open the next request",
+    "count": "{count, plural, one {# membership} other {# memberships}}",
+    "notDecided": "Not decided yet",
+    "stats": {
+      "label": "Memberships in numbers",
+      "pending": "Requests waiting",
+      "oldest": "Oldest: {when}",
+      "nobodyWaits": "nobody is waiting",
+      "active": "Active members",
+      "byType": "{student, plural, one {# student} other {# students}}, {staff} staff, {other} other",
+      "expiring": "Ending soon",
+      "within": "within {days} days",
+      "stale": "Must sign in again",
+      "staleNote": "checked over {days} days ago"
+    },
+    "filters": {
+      "type": "Filter by type",
+      "allTypes": "All types",
+      "check": "Filter by Google account check",
+      "check_all": "Any check",
+      "check_fresh": "Checked recently",
+      "check_stale": "Must sign in again"
+    },
+    "table": {
+      "reader": "Reader",
+      "type": "Type",
+      "status": "Status",
+      "checked": "Google account checked",
+      "actions": "Actions"
     }
   },
   "adminInbox": {
@@ -13278,40 +13321,6 @@
       "keys": "Arrow keys read each point. Escape closes the card."
     }
   },
-  "bookMetrics": {
-    "metaTitle": "Metrics: {title}",
-    "metaDescription": "How often {title} is viewed, read online and downloaded in the PTEC Library, and where its readers are.",
-    "parts": "Parts of this book",
-    "book": "Book",
-    "tab": "Metrics",
-    "rankFirst": "Most viewed book in {subject}",
-    "rank": "Number {rank} of {peers} most viewed books in {subject}",
-    "summary": {
-      "title": "Summary",
-      "since": "Since the book was added on {date}",
-      "views": "Views",
-      "opens": "Opened to read",
-      "downloads": "Downloads",
-      "countries": "Countries",
-      "countriesNote": "where readers are",
-      "monthly": "about {n} a month",
-      "ofViews": "{percent}% of views"
-    },
-    "few": {
-      "title": "Not enough readers yet",
-      "text": "The graph, the map and the other figures appear once this book has {min} views."
-    },
-    "about": {
-      "title": "About these figures",
-      "views": "One view a day",
-      "viewsText": "The same person counts once a day for a book. Known search robots are left out.",
-      "fresh": "Counted every night",
-      "freshText": "The newest views appear the next day.",
-      "privacy": "Your privacy",
-      "privacyText": "No reader is ever named. Countries, sources and devices with fewer than {min} views are not shown. We keep a country, never an address or a city.",
-      "readingText": "How far readers get comes from the furthest page of signed-in readers."
-    }
-  },
   "adminForm": {
     "aside": "About this section",
     "review": {
@@ -13375,5 +13384,1267 @@
   },
   "adminContent": {
     "close": "Close"
+  },
+  "adminProfile": {
+    "metaTitle": "My Profile — Admin",
+    "title": "My Profile",
+    "description": "Your name, your password, and what readers see about you.",
+    "viewPublic": "View public profile",
+    "unsaved": "Not saved yet",
+    "nothingToSave": "No changes to save.",
+    "saving": "Saving…",
+    "tabs": {
+      "profile": "Profile",
+      "security": "Password",
+      "team": "Team profile",
+      "failed": "was not saved"
+    },
+    "picture": {
+      "label": "Picture",
+      "hint": "JPG, PNG or WebP, up to 5 MB",
+      "change": "Change picture",
+      "undo": "Undo",
+      "tooBig": "The picture must be smaller than 5 MB."
+    },
+    "account": {
+      "title": "Your details",
+      "hint": "The name and picture other staff see.",
+      "name": "Full name",
+      "nameHint": "As it should appear in the admin area",
+      "email": "Email",
+      "emailHint": "It cannot be changed here.",
+      "save": "Save profile",
+      "saved": "Profile saved"
+    },
+    "password": {
+      "title": "Change your password",
+      "hint": "Use a password you do not use anywhere else.",
+      "new": "New password",
+      "newHint": "At least 8 characters",
+      "again": "Write it again",
+      "show": "Show password",
+      "different": "The two passwords are not the same.",
+      "same": "The passwords match",
+      "met": "done",
+      "twice": "Write the new password twice to continue.",
+      "ready": "Ready to change.",
+      "save": "Update password",
+      "saved": "Password changed",
+      "strength": {
+        "weak": "Weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong"
+      },
+      "checks": {
+        "length": "8 characters or more",
+        "capital": "One capital letter",
+        "number": "One number",
+        "symbol": "One symbol"
+      }
+    },
+    "security": {
+      "title": "Sign-in security",
+      "twoStep": "Two-step sign-in is on",
+      "twoStepHint": "Every admin account must use it. It cannot be turned off here.",
+      "after": "After you change it",
+      "afterHint": "Use the new password the next time you sign in."
+    },
+    "team": {
+      "title": "Your team profile",
+      "hint": "Readers see this on the public Library Team page.",
+      "photo": "Photo",
+      "photoHint": "JPG, PNG or WebP, up to 5 MB. A square picture of 400 × 400 or larger works best.",
+      "choosePhoto": "Choose a photo",
+      "removePhoto": "Remove photo",
+      "photoType": "Choose a JPG, PNG or WebP picture.",
+      "uploadFailed": "The photo could not be uploaded.",
+      "uploading": "Uploading photo…",
+      "nameAndWork": "Name and work",
+      "nameKm": "Name in Khmer",
+      "nameEn": "Name in English",
+      "needNameKm": "Write your name in Khmer.",
+      "needNameEn": "Write your name in English.",
+      "positionKm": "Position in Khmer",
+      "positionEn": "Position in English",
+      "section": "Section",
+      "noSection": "No section",
+      "phone": "Phone",
+      "education": "Education",
+      "experience": "Experience",
+      "experienceHint": "For example: 8 years",
+      "about": "About you",
+      "aboutHint": "A few sentences in each language.",
+      "bioKm": "Biography in Khmer",
+      "bioEn": "Biography in English",
+      "save": "Save team profile",
+      "saved": "Team profile saved",
+      "noneTitle": "No team profile yet",
+      "noneHint": "Your account is not linked to anyone on the Library Team page. Ask an administrator to add you and link your account."
+    }
+  },
+  "adminTeam": {
+    "title": "Library Team",
+    "description": "The people readers see on the Library Team page, their sections, and the library committee.",
+    "viewPublic": "View public page",
+    "add": "Add member",
+    "public": "Public",
+    "draft": "Draft",
+    "hiddenSection": "Hidden",
+    "noSection": "No section",
+    "noneInSection": "Nobody is in this section yet.",
+    "memberCount": "{count, plural, =0 {No members} one {1 member} other {# members}}",
+    "sectionCount": "{count, plural, =0 {No sections} one {1 section} other {# sections}}",
+    "orderSaved": "Order saved",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "dismiss": "Close message",
+    "loadFailed": "The list could not be read.",
+    "created": "{name} was added to the team.",
+    "createdNext": "Give them a place on the committee",
+    "tabs": {
+      "label": "Library Team pages",
+      "members": "Team members",
+      "sections": "Sections",
+      "committee": "Library committee"
+    },
+    "figures": {
+      "label": "In numbers",
+      "members": "Team members",
+      "sections": "{count, plural, one {in 1 section} other {in # sections}}",
+      "public": "On the public page",
+      "drafts": "{count, plural, =0 {no drafts} one {1 draft} other {# drafts}}",
+      "noPhoto": "Without a photo",
+      "noPhotoNote": "initials are shown",
+      "gaps": "Missing some text",
+      "gapsNote": "a language, position or biography"
+    },
+    "filters": {
+      "search": "Name, position or email",
+      "clearSearch": "Clear search",
+      "reset": "Clear filters",
+      "section": "Section",
+      "allSections": "All sections",
+      "noSection": "No section",
+      "status": "Status",
+      "statuses": {
+        "all": "Any status",
+        "published": "Public",
+        "draft": "Draft"
+      },
+      "gap": "What is missing",
+      "gaps": {
+        "all": "All profiles",
+        "no-photo": "Without a photo",
+        "no-bio": "Without a biography",
+        "no-en": "Missing English",
+        "no-km": "Missing Khmer"
+      },
+      "sort": "Order",
+      "sorts": {
+        "order": "Public order",
+        "name": "Name A–Z",
+        "updated": "Last changed",
+        "section": "Section name"
+      }
+    },
+    "bulk": {
+      "label": "Chosen members",
+      "all": "Select all",
+      "selected": "{count} selected",
+      "show": "Make public",
+      "hide": "Hide",
+      "move": "Move to section",
+      "moveNow": "Move",
+      "noSection": "No section",
+      "delete": "Delete",
+      "clear": "Clear selection"
+    },
+    "row": {
+      "select": "Select {name}",
+      "featured": "Key contact, shown first",
+      "noPosition": "No position yet",
+      "complete": "Complete",
+      "missing": "Missing: {list}",
+      "gap": {
+        "no-bio": "biography",
+        "no-en": "English",
+        "no-km": "Khmer"
+      },
+      "up": "Move {name} up",
+      "down": "Move {name} down",
+      "hideShort": "Hide from readers",
+      "showShort": "Show to readers",
+      "hide": "Hide {name} from readers",
+      "show": "Show {name} to readers",
+      "edit": "Edit {name}",
+      "more": "More for {name}",
+      "viewPublic": "View public profile",
+      "duplicate": "Copy as a draft",
+      "delete": "Delete"
+    },
+    "delete": {
+      "title": "Delete {name}?",
+      "manyTitle": "{count, plural, one {Delete 1 member?} other {Delete # members?}}",
+      "body": "The profile leaves the public page and the committee. This cannot be undone.",
+      "hint": "To keep the profile but stop showing it, hide it instead.",
+      "confirm": "Delete"
+    },
+    "empty": {
+      "title": "No team members yet",
+      "hint": "Use Add member to write the first profile."
+    },
+    "noMatch": {
+      "title": "Nobody matches",
+      "hint": "Try another word, or clear the filters."
+    },
+    "section": {
+      "add": "Add section",
+      "addTitle": "New section",
+      "editTitle": "Edit section",
+      "nameKm": "Name in Khmer",
+      "nameEn": "Name in English",
+      "aboutKm": "Description in Khmer",
+      "aboutEn": "Description in English",
+      "aboutHint": "Shown under the heading on the public page.",
+      "layout": "How readers see it",
+      "layouts": {
+        "grid": "Standard list",
+        "gridHint": "Everyone the same size, side by side.",
+        "leadership": "Leadership",
+        "leadershipHint": "Larger and centred, for a few people."
+      },
+      "save": "Save section",
+      "saved": "Section saved",
+      "search": "Search sections",
+      "orderNote": "In the order readers see them",
+      "emptyTitle": "No sections yet",
+      "emptyHint": "Sections group the team, for example Reader Services.",
+      "noMatch": "No section matches “{query}”",
+      "nowHidden": "Section hidden from readers",
+      "nowShown": "Section shown to readers",
+      "deleteNamed": "Delete {name}",
+      "deleteTitle": "Delete the section {name}?",
+      "delete": "Delete section",
+      "deleting": "Deleting…",
+      "deleted": "Section deleted",
+      "deleteEmpty": "Nobody is in this section. Nothing else changes.",
+      "deleteAsk": "{count, plural, one {1 person is in this section. What should happen to them?} other {# people are in this section. What should happen to them?}}",
+      "moveThem": "Move them to another section",
+      "moveTo": "New section",
+      "unlink": "Leave them without a section",
+      "unlinkHint": "Nobody is deleted. Readers find them under “Other members”."
+    },
+    "committeeSections": {
+      "title": "Committee Sections",
+      "description": "The headings readers see on the committee page.",
+      "back": "Back to the committee",
+      "open": "Committee sections",
+      "emptyHint": "For example the leadership, and the library officers.",
+      "deleteBody": "{count, plural, one {1 person keeps their place and moves to “No section”.} other {# people keep their places and move to “No section”.}} Nobody leaves the committee."
+    },
+    "committee": {
+      "description": "People from the team who also sit on the library committee. Nobody is written down twice.",
+      "members": "On the committee",
+      "public": "On the public page",
+      "noRole": "Without a role",
+      "noRoleNote": "their position is shown",
+      "emptyTitle": "Nobody is on the committee yet",
+      "emptyHint": "Add someone from the team. Their name and photo come with them.",
+      "missingTable": "The committee is not set up in the database yet. Migration 0150 has to run first."
+    },
+    "seat": {
+      "add": "Add to committee",
+      "addTitle": "Add someone to the committee",
+      "addHint": "Choose a person who is already in the team.",
+      "editTitle": "Edit committee place",
+      "editHint": "For {name}. Their name, photo and biography are in their team profile.",
+      "save": "Save",
+      "saved": "Saved",
+      "added": "Added to the committee",
+      "gone": "Person no longer in the team",
+      "noRole": "No role yet",
+      "personHidden": "Team profile is a draft",
+      "hide": "Hide {name} from the committee page",
+      "show": "Show {name} on the committee page",
+      "edit": "Edit the place of {name}",
+      "openPerson": "Open team profile",
+      "remove": "Remove from committee",
+      "removeTitle": "Remove {name} from the committee?",
+      "removeBody": "They stay in the team. Their profile and photo do not change.",
+      "removed": "Removed from the committee",
+      "nowHidden": "Hidden from the committee page",
+      "nowShown": "Shown on the committee page",
+      "who": "Person",
+      "search": "Search by name or position",
+      "noneFound": "Nobody found. Add the person to the team first:",
+      "roleKm": "Role in Khmer",
+      "roleEn": "Role in English",
+      "workKm": "Responsibility in Khmer",
+      "workEn": "Responsibility in English",
+      "section": "Section",
+      "sectionHint": "The heading they appear under.",
+      "sectionHidden": "{name} (hidden)",
+      "order": "Place in the list",
+      "orderHint": "Lower numbers come first.",
+      "publish": "Show on the committee page",
+      "publishHint": "This is separate from their team profile."
+    },
+    "form": {
+      "back": "Library Team",
+      "newTitle": "New Member",
+      "newDescription": "Write a public profile for someone in the library.",
+      "editTitle": "Edit member",
+      "editDescription": "What readers see about this person.",
+      "tabsLabel": "Parts of the profile",
+      "tabs": {
+        "identity": "Name and photo",
+        "role": "Position",
+        "profile": "Work",
+        "bio": "Biography",
+        "contact": "Contact",
+        "account": "Account",
+        "publishing": "Publishing"
+      },
+      "tabState": {
+        "error": "{count, plural, one {1 problem} other {# problems}}",
+        "complete": "complete",
+        "todo": "not filled in"
+      },
+      "names": "Name",
+      "nameKm": "Name in Khmer",
+      "nameEn": "Name in English",
+      "photo": "Photo",
+      "photoHint": "JPG, PNG or WebP, up to 5 MB.",
+      "photoPreview": "The chosen photo",
+      "photoUpload": "Upload a photo",
+      "photoStored": "Choose from storage",
+      "photoRemove": "Remove",
+      "photoAlt": "Description of the photo",
+      "photoAltHint": "For readers who cannot see it. Left empty, the name and position are used.",
+      "photoType": "Choose a JPG, PNG or WebP picture.",
+      "photoSize": "The photo is {size} MB. The limit is 5 MB.",
+      "position": "Position",
+      "positionHint": "At least one language is needed before publishing.",
+      "positionKm": "Position in Khmer",
+      "positionEn": "Position in English",
+      "section": "Section",
+      "sectionHint": "Without a section the person is listed under “Other members”.",
+      "keyContact": "Key contact",
+      "featured": "Show this person first",
+      "featuredHint": "Key contacts are at the top of the public page.",
+      "summary": "Short summary",
+      "summaryHint": "One or two sentences for the card.",
+      "summaryKm": "Summary in Khmer",
+      "summaryEn": "Summary in English",
+      "work": "Responsibilities",
+      "workHint": "A list in the profile, up to 12 lines.",
+      "workKm": "In Khmer",
+      "workEn": "In English",
+      "onePerLine": "One on each line",
+      "details": "Details",
+      "education": "Education",
+      "educationHint": "For example: Master of Library Science",
+      "experience": "Experience",
+      "experienceHint": "For example: 8 years",
+      "hours": "Working hours",
+      "hoursHint": "For example: Mon–Fri, 7:00–17:00",
+      "languages": "Languages",
+      "languagesHint": "One on each line",
+      "bio": "Biography",
+      "bioHint": "One to three short paragraphs. Shown in the profile, not on the card.",
+      "bioKm": "In Khmer",
+      "bioEn": "In English",
+      "bioLong": "This is long. It still works, but add a short summary on the Work tab for the card.",
+      "phone": "Phone",
+      "contactHint": "Private unless you turn it on. Readers always see the contacts of the library.",
+      "phoneNumber": "Phone number",
+      "phoneHint": "Seen by staff only, unless you show it below.",
+      "showPhone": "Show the phone number to readers",
+      "phoneFirst": "Write a phone number first.",
+      "phonePrivate": "Only staff see it.",
+      "phoneWarning": "Everyone can see this number. Turn it on only for a number approved for the public.",
+      "email": "Email",
+      "showEmail": "Show the email of the linked account to readers",
+      "accountFirst": "Link an account on the Account tab first.",
+      "emailPublic": "Everyone can see {email}.",
+      "emailPrivate": "Only staff see it.",
+      "account": "Linked account",
+      "accountHint": "With an account the person can edit this profile. Leave it empty if they have none.",
+      "accountSearch": "Search accounts by name or email",
+      "accountNone": "No account matches. You can save the profile without one.",
+      "noName": "No name",
+      "link": "Link",
+      "linkNamed": "Link the account of {name}",
+      "unlink": "Unlink",
+      "linkedPublic": "The email is shown to readers.",
+      "linkedPrivate": "The email is not shown to readers.",
+      "visibility": "Who sees it",
+      "isPublic": "On the public team page",
+      "publicNow": "Readers can see this profile.",
+      "hiddenNow": "Hidden from readers.",
+      "place": "Place in the list",
+      "order": "Number",
+      "orderHint": "Lower numbers come first.",
+      "record": "This record",
+      "createdAt": "Added",
+      "updatedAt": "Last changed",
+      "card": "Public card",
+      "cardHint": "It changes as you type.",
+      "errors": {
+        "nameKm": "Write the name in Khmer.",
+        "nameEn": "Write the name in English.",
+        "order": "Use 0 or a higher number.",
+        "position": "Write the position in at least one language before publishing."
+      },
+      "fixFields": "Nothing was saved. Correct the marked fields first.",
+      "fixTab": "There is still something to correct under {tab}.",
+      "uploadFailed": "The photo could not be uploaded: {message}",
+      "savedPublic": "Saved. Readers can see it now.",
+      "savedDraft": "Saved as a draft, hidden from readers.",
+      "sessionExpired": "Not saved. The server did not answer, probably because your sign-in has ended. Sign in again in a new tab, come back here and save. Nothing you wrote is lost.",
+      "signIn": "Sign in again in a new tab",
+      "autoSaved": "Saved automatically",
+      "autoFailed": "Automatic saving failed: {message}",
+      "autoStopped": "Automatic saving has stopped. Correct the problem, then save yourself.",
+      "discardTitle": "Leave without saving?",
+      "discardBody": "Your changes to this person will be lost.",
+      "discard": "Leave without saving",
+      "bar": {
+        "previous": "Previous part",
+        "next": "Next part",
+        "idle": "No changes",
+        "dirty": "Not saved yet",
+        "saving": "Saving…",
+        "uploading": "Uploading photo…",
+        "failed": "Not saved, see the message above",
+        "stopped": "Automatic saving stopped, save yourself",
+        "justNow": "Saved just now",
+        "minutes": "Saved {count} min ago",
+        "hours": "Saved {count} h ago",
+        "cancel": "Cancel",
+        "draft": "Save as draft",
+        "save": "Save changes",
+        "publish": "Save and publish"
+      }
+    }
+  },
+  "adminSystemSettings": {
+    "title": "System Settings",
+    "description": "Names, contacts, hours and links for the whole site. Nothing changes for readers until you publish.",
+    "unknown": "someone no longer here",
+    "system": "the system",
+    "viewOnly": "You can look at these settings. To change them, ask a super administrator.",
+    "liveNow": "Live now: version {version}, published {date} by {name}",
+    "liveDefault": "Live now: the values the site came with",
+    "lang": {
+      "en": "English",
+      "km": "Khmer"
+    },
+    "values": {
+      "on": "On",
+      "off": "Off",
+      "empty": "Empty"
+    },
+    "tabs": {
+      "label": "Parts of system settings",
+      "settings": "Settings",
+      "health": "Health",
+      "versions": "Version history",
+      "sections": "Section"
+    },
+    "figures": {
+      "label": "System settings in numbers",
+      "drafts": "Drafts to publish",
+      "draftsNone": "nothing is waiting",
+      "health": "Things to check",
+      "healthNote": "on the live site",
+      "last": "Last published",
+      "never": "not yet",
+      "closure": "Next closed day",
+      "closureNone": "none planned"
+    },
+    "state": {
+      "live": "Live",
+      "draft": "Draft to publish",
+      "unsaved": "Not saved yet",
+      "fix": "Needs a fix"
+    },
+    "sections": {
+      "organization": {
+        "name": "Names",
+        "note": "What the college and the library are called."
+      },
+      "contact": {
+        "name": "Contact",
+        "note": "The phone numbers, emails and address readers see."
+      },
+      "hours": {
+        "name": "Opening hours",
+        "note": "The weekly plan and the days the library is closed."
+      },
+      "links": {
+        "name": "Links and map",
+        "note": "The college's own pages and the way to the library."
+      },
+      "seo": {
+        "name": "Search and sharing",
+        "note": "What Google and shared links say when a page has no text of its own."
+      }
+    },
+    "groups": {
+      "institution": "The college",
+      "library": "The library",
+      "phone": "Phone",
+      "email": "Email",
+      "address": "Address",
+      "week": "Every week",
+      "pages": "Pages",
+      "map": "Map",
+      "titles": "Titles",
+      "description": "Description",
+      "engines": "Search engines",
+      "verification": "Proof of ownership"
+    },
+    "fields": {
+      "name": "Official name",
+      "short": "Short name",
+      "libraryName": "Library name",
+      "phone": "Main phone",
+      "phoneLibrary": "Library desk phone",
+      "email": "Public email",
+      "emailInternational": "International office email",
+      "address": "Full address",
+      "street": "Street",
+      "city": "City",
+      "country": "Country code",
+      "postalCode": "Postal code",
+      "closures": "Closed days",
+      "website": "Website",
+      "facebook": "Facebook",
+      "messenger": "Messenger",
+      "youtube": "YouTube",
+      "telegram": "Telegram",
+      "mapPlace": "Google Maps link",
+      "mapEmbed": "Google Maps embed link",
+      "siteTitle": "Site title",
+      "titleTemplate": "Title of other pages",
+      "siteName": "Site name",
+      "siteDescription": "Site description",
+      "indexing": "Let search engines list the site",
+      "google": "Google Search Console code",
+      "bing": "Bing Webmaster code"
+    },
+    "hints": {
+      "name": "Shown in the footer, on the home page, on sign-in pages and in citations.",
+      "short": "Used where space is tight, such as PTEC.",
+      "libraryName": "Shown in the footer and when a page is shared.",
+      "phones": "Type Cambodian numbers the local way, such as 012 345 678.",
+      "phone": "Shown in the header and the footer.",
+      "phoneShown": "Readers see {phone} in the header and the footer.",
+      "phoneLibrary": "Shown on the contact page and the team page. It can be the same number.",
+      "email": "Shown in the header, the footer, the contact page and in emails.",
+      "emailInternational": "Kept for the record. No public page shows it today.",
+      "address": "Shown in the footer, on the contact page and in answers from the assistant.",
+      "addressParts": "The same address in parts, for search engines.",
+      "country": "Two letters, such as KH.",
+      "closures": "Holidays and other days without service. The site shows the library as closed and says why.",
+      "links": "Every link starts with https://. An empty link is hidden on the site.",
+      "website": "Shown in the header, the footer and on the contact page.",
+      "facebook": "Shown in the header, the footer and on the contact page.",
+      "messenger": "Shown on the contact page.",
+      "youtube": "Shown in the header, the footer and on the contact page.",
+      "telegram": "Shown on the team page.",
+      "mapPlace": "Opens when a reader asks for the way.",
+      "mapEmbed": "The map in the footer and on the contact page. In Google Maps choose Share, then Embed a map, and copy only the address that starts with https://www.google.com/maps/embed.",
+      "siteTitle": "Shown on the browser tab, in search results and in shared links.",
+      "titleTemplate": "{sign} becomes the page's own title.",
+      "siteName": "Used in shared links, emails and exports.",
+      "siteDescription": "50 to 160 letters work best. While the Khmer text is empty, Khmer readers see the English one.",
+      "engines": "Test copies of the site are never listed, whatever is chosen here.",
+      "indexingOn": "Google and others can show the public pages.",
+      "indexingOff": "Once published, Google and others are told to remove the whole site from their results.",
+      "verification": "Paste only the code itself, not the whole tag."
+    },
+    "hours": {
+      "copyMonday": "Use Monday's hours until Friday",
+      "closed": "Closed",
+      "opens": "{day} opens",
+      "closes": "{day} closes",
+      "remove": "Remove these hours on {day}",
+      "add": "Add hours on {day}"
+    },
+    "closures": {
+      "none": "No closed days are planned.",
+      "number": "Closed day {n}",
+      "from": "First day",
+      "to": "Last day",
+      "reason": "Reason",
+      "remove": "Remove closed day {n}",
+      "add": "Add a closed day"
+    },
+    "preview": {
+      "footer": "How the footer looks",
+      "search": "How Google shows it",
+      "language": "Language of the preview",
+      "note": "With your changes. Readers see it after you publish.",
+      "open": "Open now.",
+      "closed": "Closed now.",
+      "nextClosure": "Next closed day: {date}.",
+      "noTitle": "No title yet",
+      "noDescription": "No description yet"
+    },
+    "health": {
+      "none": "Nothing is missing on the live site.",
+      "fix": "Fix",
+      "nameKm": {
+        "title": "No college name in Khmer",
+        "note": "Khmer readers see an empty name."
+      },
+      "addressKm": {
+        "title": "No address in Khmer",
+        "note": "Khmer readers see an empty address."
+      },
+      "descriptionKm": {
+        "title": "No site description in Khmer",
+        "note": "Khmer readers see the English text in search results."
+      },
+      "map": {
+        "title": "No map on the site",
+        "note": "The map in the footer and on the contact page is hidden."
+      },
+      "youtube": {
+        "title": "No YouTube link",
+        "note": "The YouTube link is hidden in the footer."
+      },
+      "hours": {
+        "title": "No opening hours",
+        "note": "The site always says the library is closed."
+      },
+      "indexing": {
+        "title": "Search engines are turned off",
+        "note": "The site is leaving Google."
+      }
+    },
+    "versions": {
+      "note": "Everything that was published, newest first. Restoring an old version publishes it again as a new one, so nothing is lost.",
+      "section": "Section",
+      "all": "All sections",
+      "none": "Nothing has been published yet.",
+      "name": "{section}, version {version}",
+      "live": "Live now",
+      "published": "Published",
+      "seed": "First values",
+      "restored": "Restored from version {version}",
+      "changed": "Changed: {fields}",
+      "more": "and {count} more",
+      "restore": "Restore",
+      "askTitle": "Restore {name}?",
+      "askBody": "These values go live again as version {version}.",
+      "askDraft": "The draft of this section will be replaced."
+    },
+    "publish": {
+      "title": "Publish {section}?",
+      "note": "The public site changes at once, for every reader.",
+      "before": "Live now",
+      "after": "After publishing",
+      "comment": "Comment",
+      "commentHint": "Kept in the version history, such as “Saturday hours for the new term”.",
+      "confirm": "Publish version {version}"
+    },
+    "discard": {
+      "title": "Discard the changes in {section}?",
+      "body": "The fields go back to what the live site shows. A saved draft is removed too."
+    },
+    "bar": {
+      "same": "Same as the live site",
+      "unsaved": "Changes not saved yet",
+      "draft": "Draft saved by {name}, not live yet",
+      "changes": "{count, plural, one {1 change from the live site} other {# changes from the live site}}",
+      "fix": "{count, plural, one {1 field needs a fix} other {# fields need a fix}}"
+    },
+    "actions": {
+      "viewSite": "View site",
+      "reviewDraft": "Review draft",
+      "discard": "Discard changes",
+      "save": "Save draft",
+      "review": "Review and publish",
+      "cancel": "Cancel",
+      "working": "Working…",
+      "publishing": "Publishing…"
+    },
+    "toasts": {
+      "saved": "Draft saved. The live site has not changed.",
+      "discarded": "Changes discarded.",
+      "published": "{section}: version {version} is live.",
+      "restored": "Version {version} is live again, as version {next}."
+    },
+    "errors": {
+      "required": "This field is needed.",
+      "tooLong": "This is too long.",
+      "phone": "Type a Cambodian number, such as 012 345 678.",
+      "email": "Type a full email, such as name@example.com.",
+      "country": "Use two letters, such as KH.",
+      "postal": "Use 3 to 12 letters or numbers.",
+      "time": "Choose both times.",
+      "closeAfterOpen": "Closing time must be after opening time.",
+      "overlap": "These hours overlap.",
+      "noOpenDay": "At least one day must be open.",
+      "tooManyClosures": "There can be at most 50 closed days.",
+      "date": "Choose a day.",
+      "dateOrder": "The last day is before the first day.",
+      "url": "The link must start with https://",
+      "mapEmbed": "Use the Google Maps embed link.",
+      "template": "Keep the sign for the page title in it.",
+      "token": "Paste only the code, without spaces or tags.",
+      "broken": "This part cannot be read. Reload the page.",
+      "forbidden": "You may not change these settings.",
+      "failed": "Something went wrong. Try again.",
+      "notReady": "These settings cannot be saved yet: the database needs an update (migration 0098). Until then the site uses the values shown here.",
+      "fixFields": "Fix the fields in red first.",
+      "noDraft": "There is no draft to publish.",
+      "conflict": "Someone else published this section a moment ago. Reload the page and look again.",
+      "noChange": "The draft is the same as the live site.",
+      "noVersion": "This version was not found.",
+      "alreadyLive": "This version is already live.",
+      "oldFormat": "This version is too old to restore.",
+      "cache": "Some pages may show the old values for up to an hour."
+    }
+  },
+  "adminSecurity": {
+    "filters": {
+      "label": "Filters",
+      "search": "Search incidents",
+      "searchHint": "Title or reference",
+      "clear": "Clear all",
+      "find": "Search the list",
+      "nothing": "Nothing matches"
+    },
+    "refresh": "Refresh",
+    "chart": {
+      "show": "Show as table",
+      "hide": "Show as chart",
+      "legend": "Lines in the chart",
+      "keys": "Use the arrow keys to read the chart"
+    },
+    "blocks": {
+      "list": "{handle} until {until}",
+      "from": "From <a>{reference}</a>",
+      "placed": "Placed {when} by admin {admin}…",
+      "remove": "Remove the block on {handle}",
+      "ask": "Remove the block on {handle}?",
+      "askBody": "Its next request is answered normally. Rate limits still apply.",
+      "confirm": "Remove block",
+      "failed": "The block was not removed"
+    },
+    "response": {
+      "title": "Response",
+      "note": "Actions are recorded in the admin audit log and appear in the history below.",
+      "failed": "Action failed",
+      "acknowledge": "Acknowledge",
+      "investigate": "Start investigating",
+      "mitigate": "Mitigating",
+      "block": "Block client…",
+      "close": "Close incident",
+      "closeLabel": "What happened, and what was done? (optional, 500 characters)",
+      "closeExample": "e.g. Confirmed with the account holder: they were locked out and reset their own password.",
+      "closeConfirm": "Confirm close",
+      "cancel": "Cancel",
+      "alerts": "Notifications",
+      "silencedUntil": "Silenced until {when}. Detection and recording continue.",
+      "unsilence": "Un-silence",
+      "pauseFor": "Pause alerts for:",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "dismiss": "Dismiss",
+      "ackAsk": "Acknowledge {reference}?",
+      "ackBody": "This records that you are looking at it. Detection and recording continue.",
+      "silenceAsk": "Silence {reference} for 1 hour?",
+      "silenceBody": "Telegram messages about this incident pause for one hour, including an escalation. Detection and recording continue.",
+      "silenceConfirm": "Silence 1 hour",
+      "blockAsk": "Block a client from {reference}?",
+      "blockBody": "Its requests to search, files, downloads and public sign-in are refused. Detection continues.",
+      "blockHint": "People who share one connection share one handle: blocking a campus or a household blocks everyone on it. You can remove the block at any time on the Security page.",
+      "blockConfirm": "Block {handle}",
+      "client": "Client",
+      "duration": "For",
+      "eventsToday": "{count} events today",
+      "restOfDay": "Rest of the day (until 07:00)",
+      "blockEnds": "Every block ends by 07:00 Phnom Penh time, because client handles change then.",
+      "notice": {
+        "blockOff": "Client blocking is turned off on this server. Nothing was changed.",
+        "nobody": "There is nobody to block. {reason}",
+        "nobodySeen": "There is nobody to block: this incident has no client seen since 07:00 today, when client handles change.",
+        "acked": "This incident is already \"{status}\", so there is nothing to acknowledge.",
+        "settled": "This incident is already \"{status}\", so there is nothing to silence.",
+        "silenced": "Alerts for this incident are already silenced."
+      }
+    },
+    "error": {
+      "notFound": "Incident not found",
+      "badMove": "Cannot move an incident from \"{from}\" to \"{to}\".",
+      "blockingOff": "Client blocking is turned off (SECURITY_BLOCKING_ENABLED).",
+      "choose": "Choose a client and a duration.",
+      "blockNotFound": "Block not found",
+      "ownConnection": "This is the connection you are using now. Blocking it would also block everyone who shares it.",
+      "crawler": "Verified search crawlers are never blocked.",
+      "already": "Already blocked.",
+      "notPart": "That client is not part of this incident.",
+      "tooOld": "That client was last seen before 07:00 today, when client handles change. It can no longer be recognised, so there is nothing to block.",
+      "ended": "That block has already ended or been removed."
+    },
+    "status": {
+      "detected": "Detected",
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "investigating": "Investigating",
+      "mitigating": "Mitigating",
+      "recovered": "Recovered",
+      "closed": "Closed"
+    }
+  },
+  "adminSecurityConsole": {
+    "meta": {
+      "console": "Security Console",
+      "incidents": "Security incidents",
+      "events": "Security events",
+      "incident": "Incident"
+    },
+    "title": "Security Console",
+    "lead": "Detection, incidents and response. Figures cover the last {hours} hours, in Phnom Penh time.",
+    "logs": "Security logs",
+    "tabs": {
+      "label": "Security pages",
+      "overview": "Overview",
+      "incidents": "Incidents",
+      "events": "Events",
+      "watched": "What is watched"
+    },
+    "loadError": "The security console could not load.",
+    "figure": {
+      "label": "Security in numbers",
+      "open": "Open incidents",
+      "critical": "{count} critical",
+      "noneCritical": "none critical",
+      "events": "Events in {hours} hours",
+      "refused": "{count} refused by an existing control",
+      "risk": "High-risk events",
+      "riskNote": "Risk score 60 or above",
+      "alerts": "Alerts delivered",
+      "alertsNote": "{failed} failed, {skipped} skipped"
+    },
+    "posture": {
+      "label": "Overall security",
+      "protected": "Protected",
+      "attention": "Needs attention",
+      "incident": "Incident active",
+      "missing": "Security monitoring tables are not present: migration 0127 has not been applied to this database. Nothing is being recorded.",
+      "critical": "{count, plural, one {# critical incident} other {# critical incidents}} open and unresolved.",
+      "open": "{count, plural, one {# incident} other {# incidents}} open, none critical.",
+      "silent": "No security events recorded in the window. That may mean a quiet period, or that event collection has stopped. Check the monitoring below before reading it as good news.",
+      "clear": "{events} events recorded and no incidents open. {blocked} refused by an existing control.",
+      "go": "Open the most serious one"
+    },
+    "hourly": {
+      "title": "Events by hour",
+      "note": "Refused means a protection stopped it. An empty hour is shown, not left out.",
+      "blocked": "Refused",
+      "failed": "Failed",
+      "passed": "Allowed",
+      "serious": "Critical or high",
+      "time": "Hour",
+      "caption": "Hourly security event volume",
+      "empty": "No events in this window."
+    },
+    "openList": {
+      "title": "Open incidents",
+      "note": "The most serious first.",
+      "all": "View all",
+      "none": "No incident is open.",
+      "last": "Most recent incident",
+      "lastNote": "The newest by activity, whatever its state.",
+      "never": "No incidents have ever been recorded. With collection running, that means no detector has crossed its threshold.",
+      "line": "{count, plural, one {# event} other {# events}}, {duration}. Last seen {when}"
+    },
+    "byType": {
+      "title": "Events by type",
+      "note": "What was recorded in the last {hours} hours. Counts, not verdicts.",
+      "none": "No events in this window."
+    },
+    "area": {
+      "title": "Events by area",
+      "auth": "Authentication",
+      "authNote": "Sign-in, MFA and admin-surface events",
+      "limits": "Rate limiting",
+      "limitsNote": "Requests refused by a rate limit",
+      "uploads": "Uploads",
+      "uploadsNote": "Rejections and malware-scan outcomes"
+    },
+    "blocks": {
+      "title": "Active blocks",
+      "note": "Clients an administrator is refusing right now. Place one from an incident; every block ends by 07:00, when client handles change.",
+      "unread": "The block list could not be read. This is not the same as having none.",
+      "none": "Nobody is blocked."
+    },
+    "health": {
+      "title": "Is the monitoring working?",
+      "note": "A signal we do not have is reported as unknown, never as OK.",
+      "ok": "Working",
+      "degraded": "Degraded",
+      "down": "Down",
+      "unknown": "Unknown",
+      "not_configured": "Not set up"
+    },
+    "service": {
+      "persistence": "Event persistence",
+      "collection": "Event collection",
+      "rateLimiting": "Rate limiting",
+      "malware": "Malware scanning",
+      "telegram": "Telegram alerting",
+      "lockdown": "Emergency lockdown",
+      "cloudflare": "Cloudflare WAF",
+      "detail": {
+        "tableMissing": "security_events table absent (migration 0127 pending)",
+        "notPersisting": "NOT PERSISTING: {emitted} event(s) written to stdout only since this instance started. Detection, incidents and alerting all read security_events, so none of them can fire.",
+        "noSink": "No durable sink registered yet on this instance and no events raised since it started",
+        "handedOver": "{delivered} of {emitted} event(s) handed to the durable sink since this instance started{undelivered, plural, =0 {} other {. # were not}}{copies, plural, =0 {} one {} other {. Warning: # copies of the emitter module in this process}}",
+        "collected": "{count, plural, one {# event} other {# events}} in the window",
+        "nothingCollected": "No events in the window: quiet, or not collecting",
+        "limiterFallback": "Degraded to in-memory fallback at least once in the window",
+        "limiterFine": "No degraded-limiter events",
+        "scanSkipped": "Uploads accepted unscanned: VIRUSTOTAL_API_KEY is not set",
+        "scanErrors": "Scanner errored; uploads fail open unless FAIL_CLOSED_VIRUS_SCAN=true",
+        "scanFine": "No scanner errors in the window",
+        "telegramOff": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set: incidents open silently",
+        "deliveries": "{sent} sent, {failed} failed in the window",
+        "lockdownOn": "A lockdown switch is actively refusing requests",
+        "lockdownOff": "No lockdown switch engaged",
+        "cloudflareOff": "No Cloudflare API credentials: WAF and DDoS signals are not ingested"
+      }
+    },
+    "watched": {
+      "title": "What can open an incident",
+      "note": "Derived from the detector registry, so it cannot claim a detector that does not exist.",
+      "not": "Not detected",
+      "notWhy": "No Cloudflare API credentials are configured, so no edge signal is ingested.",
+      "why": "Why an incident fires",
+      "whyNote": "Every threshold is an environment variable; the policy they implement is docs/ALERT-CATALOG.md.",
+      "event": "An <b>event</b> is one thing that happened; it is always recorded and never alerts on its own. A <b>finding</b> means a threshold was crossed. An <b>incident</b> is what you are told about: 100 failed logins are 100 events, one finding, one incident, one message.",
+      "risk": "Risk is a sum of named weights: event type, volume (log-scaled), how privileged the surface was, and whether the attempt succeeded. Every incident carries the sentence that explains its own score. Only critical (Sev 1) and high (Sev 2) incidents are sent to Telegram; medium (Sev 3) and info (Sev 4) live here.",
+      "bands": "Risk score"
+    },
+    "detector": {
+      "brute_force": "Repeated failed sign-ins against a single account",
+      "credential_stuffing": "Failed sign-ins spread across many accounts from one client",
+      "mfa_failure_spike": "Repeated rejected second-factor verifications",
+      "auth_success_after_failures": "A successful sign-in immediately following repeated failures",
+      "authorization_probing": "An authenticated account repeatedly refused at privileged surfaces",
+      "privilege_escalation": "A grant of an administrative role",
+      "rate_limit_storm": "Rate limits firing far above the configured threshold",
+      "captcha_storm": "Turnstile failing far above normal: a bot campaign on the forms",
+      "enumeration": "Repeated probing of routes that do not exist",
+      "injection_pattern": "Requests matching known injection / traversal signatures",
+      "upload_abuse": "Repeated rejected uploads",
+      "malware_upload": "A file blocked by the malware-hash check, or the scanner failing",
+      "cron_secret_guessing": "Requests to /api/cron/* with a wrong or missing secret",
+      "rate_limiter_degraded": "The database rate limiter erroring; limits on in-memory fallback",
+      "lockdown_active": "An emergency lockdown switch is refusing requests",
+      "security_spike": "One event type bursting within a single process"
+    },
+    "severity": {
+      "1": "Critical",
+      "2": "High",
+      "3": "Medium",
+      "4": "Info"
+    },
+    "status": {
+      "detected": "Detected",
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "investigating": "Investigating",
+      "mitigating": "Mitigating",
+      "recovered": "Recovered",
+      "closed": "Closed"
+    },
+    "band": {
+      "critical": "critical",
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "risk": "{score} of 100, {band}",
+    "result": {
+      "blocked": "Refused",
+      "failed": "Failed",
+      "success": "Succeeded",
+      "allowed": "Allowed"
+    },
+    "actor": {
+      "anonymous": "Anonymous",
+      "user": "User",
+      "admin": "Admin",
+      "system": "System",
+      "external": "External"
+    },
+    "area_name": {
+      "auth": "Sign-in",
+      "admin": "Admin",
+      "search": "Search",
+      "delivery": "Files",
+      "uploads": "Uploads",
+      "app": "App",
+      "api": "API",
+      "storage": "Storage",
+      "cron": "Scheduled jobs",
+      "ci": "CI"
+    },
+    "category": {
+      "auth_attack": "Sign-in attack",
+      "privilege": "Privilege",
+      "abuse": "Abuse",
+      "injection": "Injection",
+      "upload": "Upload",
+      "malware": "Malware",
+      "availability": "Availability",
+      "edge": "Edge",
+      "other": "Other"
+    },
+    "type": {
+      "auth_forbidden": "Auth forbidden",
+      "mfa_required": "MFA required",
+      "rate_limited": "Rate limited",
+      "captcha_failed": "CAPTCHA failed",
+      "cron_auth_failed": "Cron auth failed",
+      "upload_rejected": "Upload rejected",
+      "virus_scan_blocked": "Virus scan blocked",
+      "virus_scan_error": "Virus scan error",
+      "virus_scan_skipped": "Virus scan skipped",
+      "suspicious_input": "Suspicious input",
+      "rights_blocked": "Rights blocked",
+      "download_blocked": "Download blocked",
+      "csp_violation": "CSP violation",
+      "rate_limiter_degraded": "Rate limiter degraded",
+      "lockdown_blocked": "Lockdown blocked",
+      "security_spike": "Security spike",
+      "security_block_added": "Security block added",
+      "security_block_removed": "Security block removed",
+      "security_block_hit": "Security block hit",
+      "login_failed": "Login failed",
+      "login_succeeded": "Login succeeded",
+      "mfa_failed": "MFA failed",
+      "auth_anomaly": "Auth anomaly",
+      "brute_force": "Brute force",
+      "credential_stuffing": "Credential stuffing",
+      "mfa_failure_spike": "MFA failure spike",
+      "admin_auth_anomaly": "Admin auth anomaly",
+      "privilege_change": "Privilege change",
+      "privilege_escalation": "Privilege escalation",
+      "enumeration": "Enumeration",
+      "injection_pattern": "Injection pattern",
+      "api_abuse": "API abuse",
+      "rate_limit_storm": "Rate limit storm",
+      "captcha_storm": "CAPTCHA storm",
+      "scraping": "Scraping",
+      "download_abuse": "Download abuse",
+      "upload_abuse": "Upload abuse",
+      "malware_upload": "Malware upload",
+      "waf_spike": "WAF spike",
+      "ddos_signal": "DDoS signal",
+      "site_down": "Site down",
+      "dependency_degraded": "Dependency degraded",
+      "backup_failed": "Backup failed",
+      "backup_stale": "Backup stale",
+      "cron_failed": "Cron failed",
+      "deploy_failed": "Deploy failed",
+      "migration_failed": "Migration failed",
+      "ci_failed": "CI failed",
+      "secret_detected": "Secret detected",
+      "dependency_vulnerability": "Dependency vulnerability",
+      "code_scanning_alert": "Code scanning alert",
+      "alert_delivery_failed": "Alert delivery failed",
+      "alert_pipeline_degraded": "Alert pipeline degraded"
+    },
+    "duration": {
+      "d": "{a}d {b}h",
+      "h": "{a}h {b}m",
+      "m": "{a}m {b}s",
+      "s": "{a}s",
+      "ongoing": "{duration} (ongoing)"
+    },
+    "incidents": {
+      "lead": "Times are Phnom Penh.",
+      "count": "{count, plural, one {# incident} other {# incidents}}",
+      "missing": "Incident tables are not present.",
+      "missingBody": "Migration 0127 has not been applied to this database. Events are still written to the application log; nothing is being recorded durably.",
+      "none": "No incidents match these filters.",
+      "noneBody": "With detection running, an empty live list is the state you want."
+    },
+    "filter": {
+      "live": "Still open",
+      "allStatuses": "All statuses",
+      "allLevels": "All levels",
+      "allCategories": "All categories",
+      "allResults": "All results",
+      "allAreas": "All areas",
+      "allTypes": "All types",
+      "onlyDates": "Only {from} to {to}.",
+      "onlyFrom": "Only from {from}.",
+      "onlyTo": "Only up to {to}.",
+      "onlyIncident": "Only the events of one incident.",
+      "onlyRequest": "Only request {id}.",
+      "remove": "Show all"
+    },
+    "col": {
+      "incident": "Incident",
+      "level": "Level",
+      "category": "Category",
+      "area": "Area",
+      "status": "Status",
+      "risk": "Risk",
+      "events": "Events",
+      "detected": "Detected",
+      "duration": "Duration",
+      "when": "When",
+      "type": "Type",
+      "where": "Where",
+      "actor": "Actor",
+      "result": "Result",
+      "detail": "Detail",
+      "client": "Client",
+      "request": "Request"
+    },
+    "events": {
+      "lead": "The raw stream: one row per recorded event. Times are Phnom Penh.",
+      "count": "{count, plural, one {# event} other {# events}}",
+      "missing": "The security_events table is not present.",
+      "missingBody": "Migration 0127 has not been applied.",
+      "none": "No events match these filters.",
+      "trace": "Trace a request id",
+      "traceNote": "Every response carries <c>x-request-id</c> (Cloudflare's cf-ray where present). Paste one to see every security event from that request.",
+      "traceGo": "Trace",
+      "clear": "Clear",
+      "part": "Events of its incident",
+      "privacy": "No email addresses, raw IP addresses or attack payloads appear here, because none are stored: client correlation uses a daily-rotating keyed hash, and only a signature class is recorded for a matched request."
+    },
+    "incident": {
+      "back": "All incidents",
+      "facts": "Facts",
+      "firstSeen": "First seen",
+      "lastSeen": "Last seen",
+      "alerts": "Alerts sent",
+      "why": "Detection reason",
+      "whyNote": "The evidence that crossed a threshold, with the numbers that crossed it.",
+      "noReason": "No detection reason recorded.",
+      "next": "Suggested next step:",
+      "fingerprint": "Fingerprint (dedupe key)",
+      "runbook": "Runbook",
+      "childOf": "Child of",
+      "childQuiet": "No notification was sent for this incident while the parent was open.",
+      "childLinked": "Correlated with the parent incident.",
+      "attacker": "Attacker summary",
+      "attackerNote": "The same facts as the Telegram alert. A client is a four-character handle that changes every day, never an address.",
+      "noAttacker": "No summary was recorded for this incident.",
+      "events": "Correlated events",
+      "eventsNote": "{shown} of {total} events are attached as evidence (newest first, capped at 200).",
+      "explorer": "See them in the event list",
+      "noEvents": "No individual events are attached.",
+      "children": "Related child incidents",
+      "childrenNote": "Opened while this incident was live. Children on the same service are recorded without a second notification; others still alert.",
+      "deliveries": "Notification history",
+      "deliveriesNote": "Every delivery attempt, including the ones that failed.",
+      "quiet": "No notification was attempted yet. A rate-limit storm downgraded to Sev 3 is sent once, without a sound.",
+      "below": "No notification was attempted: this incident is below the Telegram threshold (Sev 3 and Sev 4 stay on the dashboard).",
+      "via": "{kind} via {channel}",
+      "attempt": "attempt {n}",
+      "history": "Response history",
+      "historyNote": "From the admin audit log.",
+      "noHistory": "Nobody has acted on this incident yet.",
+      "admin": "admin {id}…",
+      "system": "admin system",
+      "recovery": "Recovery",
+      "recovered": "Recovered {when}.",
+      "recoveryNote": "Recovery means no further events arrived within the quiet period. It is not a claim that the activity was blocked or remediated."
+    },
+    "kind": {
+      "alert": "Alert",
+      "recovery": "Recovery",
+      "escalation": "Escalation",
+      "digest": "Digest",
+      "test": "Test"
+    },
+    "channel": {
+      "telegram": "Telegram",
+      "email": "email",
+      "github": "GitHub",
+      "log": "log"
+    },
+    "delivery": {
+      "sent": "Sent",
+      "failed": "Failed",
+      "suppressed": "Held back",
+      "skipped": "Skipped"
+    },
+    "action": {
+      "acknowledge": "Acknowledged",
+      "investigate": "Started investigating",
+      "mitigate": "Marked as mitigating",
+      "resolve": "Closed the incident",
+      "silence": "Silenced the alerts",
+      "unsilence": "Turned the alerts back on",
+      "block_client": "Blocked a client",
+      "unblock_client": "Removed a block"
+    },
+    "fact": {
+      "clients": "Clients",
+      "clientsValue": "{count} distinct",
+      "clientsTop": "{count} distinct, top client {share} ({handle})",
+      "rate": "Rate",
+      "rateValue": "peak {peak}/min, average {average}/min",
+      "agents": "Agents",
+      "origin": "Origin",
+      "pattern": "Pattern",
+      "refused": "Refused",
+      "byLimiter": "{share} refused by the rate limiter",
+      "byControl": "{share} refused by an existing control",
+      "concentrated": "one bot (concentrated)",
+      "several": "several clients",
+      "distributed": "distributed",
+      "unknown": "unknown (no client hash recorded)"
+    },
+    "sev": "Sev {n}"
+  },
+  "bookMetrics": {
+    "metaTitle": "Metrics: {title}",
+    "metaDescription": "How often {title} is viewed, read online and downloaded in the PTEC Library, and where its readers are.",
+    "parts": "Parts of this book",
+    "book": "Book",
+    "tab": "Metrics",
+    "rankFirst": "Most viewed book in {subject}",
+    "rank": "Number {rank} of {peers} most viewed books in {subject}",
+    "summary": {
+      "title": "Summary",
+      "since": "Since the book was added on {date}",
+      "views": "Views",
+      "opens": "Opened to read",
+      "downloads": "Downloads",
+      "countries": "Countries",
+      "countriesNote": "where readers are",
+      "monthly": "about {n} a month",
+      "ofViews": "{percent}% of views"
+    },
+    "few": {
+      "title": "Not enough readers yet",
+      "text": "The graph, the map and the other figures appear once this book has {min} views."
+    },
+    "about": {
+      "title": "About these figures",
+      "views": "One view a day",
+      "viewsText": "The same person counts once a day for a book. Known search robots are left out.",
+      "fresh": "Counted every night",
+      "freshText": "The newest views appear the next day.",
+      "privacy": "Your privacy",
+      "privacyText": "No reader is ever named. Countries, sources and devices with fewer than {min} views are not shown. We keep a country, never an address or a city.",
+      "readingText": "How far readers get comes from the furthest page of signed-in readers."
+    }
   }
 }

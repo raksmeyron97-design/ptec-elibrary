@@ -3,21 +3,25 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import ConfirmDialog from "@/components/admin/kit/ConfirmDialog";
 import { unblockClient } from "../actions";
+import { useSecurityError } from "./useSecurityError";
 
 export interface ActiveBlockRow {
   id: string;
   handle: string;
   reason: string;
   incidentReference: string | null;
-  /** Formatted on the server, in Phnom Penh time. */
+  /** Written on the server, in Phnom Penh time and the reader's language. */
   placed: string;
   until: string;
 }
 
 /** The blocks in force, each removable. Removing one is confirmed and audited. */
 export default function ActiveBlocks({ blocks }: { blocks: ActiveBlockRow[] }) {
+  const t = useTranslations("adminSecurity.blocks");
+  const say = useSecurityError();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [target, setTarget] = useState<ActiveBlockRow | null>(null);
@@ -28,7 +32,7 @@ export default function ActiveBlocks({ blocks }: { blocks: ActiveBlockRow[] }) {
     startTransition(async () => {
       const result = await unblockClient(block.id);
       setTarget(null);
-      if (!result.success) setError(result.error ?? "The block was not removed");
+      if (!result.success) setError(result.error ? say(result.error) : t("failed"));
       router.refresh();
     });
   }
@@ -38,50 +42,46 @@ export default function ActiveBlocks({ blocks }: { blocks: ActiveBlockRow[] }) {
       <ConfirmDialog
         open={target !== null}
         tone="brand"
-        title={`Remove the block on ${target?.handle ?? ""}?`}
-        description="Its next request is answered normally. Rate limits still apply."
-        confirmLabel="Remove block"
+        title={t("ask", { handle: target?.handle ?? "" })}
+        description={t("askBody")}
+        confirmLabel={t("confirm")}
         busy={pending}
         onCancel={() => setTarget(null)}
         onConfirm={() => target && remove(target)}
       />
       {error && (
-        <p role="alert" className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+        <p role="alert" className="ains-note ains-note--bad">
           {error}
         </p>
       )}
-      <ul className="divide-y divide-divider">
-        {blocks.map((b) => (
-          <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-            <div className="text-sm">
-              <p className="text-text-heading">
-                <span className="font-mono">{b.handle}</span> until {b.until}
-              </p>
-              <p className="text-xs text-text-muted">
-                {b.incidentReference ? (
-                  <>
-                    From{" "}
-                    <Link
-                      href={`/admin/security/incidents/${b.incidentReference}`}
-                      className="focus-field font-mono text-brand hover:underline"
-                    >
-                      {b.incidentReference}
-                    </Link>
-                  </>
-                ) : (
-                  b.reason
-                )}{" "}
-                · placed {b.placed}
+      <ul className="ains-list">
+        {blocks.map((block) => (
+          <li key={block.id}>
+            <div className="min-w-0">
+              <p className="adm-title">{t("list", { handle: block.handle, until: block.until })}</p>
+              <p className="adm-meta">
+                {block.incidentReference
+                  ? t.rich("from", {
+                      reference: block.incidentReference,
+                      a: (words) => (
+                        <Link href={`/admin/security/incidents/${block.incidentReference}`} className="sec-ref">
+                          {words}
+                        </Link>
+                      ),
+                    })
+                  : block.reason}
+                {" · "}
+                {block.placed}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setTarget(b)}
+              className="adm-link"
+              onClick={() => setTarget(block)}
               disabled={pending}
-              aria-label={`Remove the block on ${b.handle}`}
-              className="focus-field rounded-lg border border-divider px-3 py-1.5 text-xs font-medium text-text-body hover:border-brand/40 disabled:opacity-50"
+              aria-label={t("remove", { handle: block.handle })}
             >
-              Remove
+              {t("confirm")}
             </button>
           </li>
         ))}

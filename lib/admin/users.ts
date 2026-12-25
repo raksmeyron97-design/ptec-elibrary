@@ -15,6 +15,7 @@ import {
   type UserSort,
   type JoinedRange,
   rolesForFilter,
+  STATUS_GROUPS,
 } from "@/lib/admin/users-shared";
 
 /**
@@ -140,6 +141,8 @@ export type GetUsersResult = {
   hasAnyAtAll: boolean;
   /** The directory holds more than USERS_SCAN_CAP accounts — `total` is a floor, not a count. */
   truncated: boolean;
+  /** Accounts per status in the whole directory, before any filter. */
+  statusCounts: Record<AccountStatus, number>;
 };
 
 function joinedCutoff(range: JoinedRange | undefined): number | null {
@@ -182,6 +185,9 @@ export async function getUsers(params: GetUsersParams): Promise<GetUsersResult> 
     };
   });
 
+  const statusCounts: Record<AccountStatus, number> = { active: 0, pending: 0, disabled: 0, blocked: 0 };
+  for (const u of rows) statusCounts[u.status] += 1;
+
   // ── in-memory filtering (correct counts + pagination for every filter) ──
   const q = params.q?.trim().toLowerCase();
   if (q) {
@@ -201,7 +207,8 @@ export async function getUsers(params: GetUsersParams): Promise<GetUsersResult> 
     rows = rows.filter((u) => u.role === params.role);
   }
   if (params.status) {
-    rows = rows.filter((u) => u.status === params.status);
+    const wanted: readonly string[] = STATUS_GROUPS[params.status] ?? [params.status];
+    rows = rows.filter((u) => wanted.includes(u.status));
   }
   const cutoff = joinedCutoff(params.joined);
   if (cutoff !== null) {
@@ -227,7 +234,7 @@ export async function getUsers(params: GetUsersParams): Promise<GetUsersResult> 
   const from = (params.page - 1) * params.pageSize;
   const paged = rows.slice(from, from + params.pageSize);
 
-  return { rows: paged, total, hasAnyAtAll, truncated };
+  return { rows: paged, total, hasAnyAtAll, truncated, statusCounts };
 }
 
 // ── summary / KPI cards ──────────────────────────────────────────────────────

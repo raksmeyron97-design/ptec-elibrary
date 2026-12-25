@@ -33,7 +33,7 @@ export default function StorageItemMenu({
   const updatePosition = useCallback(() => {
     if (!buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
-    const menuWidth = 208; // w-52
+    const menuWidth = 224;
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
     const dropUp = spaceBelow < 320 && spaceAbove > spaceBelow;
@@ -41,6 +41,7 @@ export default function StorageItemMenu({
     setMenuPosition({
       position: "fixed",
       zIndex: 60,
+      right: "auto",
       width: `${menuWidth}px`,
       top: dropUp ? undefined : `${rect.bottom + 4}px`,
       bottom: dropUp ? `${window.innerHeight - rect.top + 4}px` : undefined,
@@ -71,16 +72,31 @@ export default function StorageItemMenu({
     };
   }, [open, updatePosition]);
 
+  // The keyboard goes to the first row; arrows walk the menu.
+  useEffect(() => {
+    if (open && menuPosition) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    // Only when it opens: a scroll moves the menu but must not move the focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  function onMenuKey(e: React.KeyboardEvent) {
+    if (e.key === "Tab") setOpen(false);
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const rows = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = rows.indexOf(document.activeElement as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1);
+    rows.at(at % rows.length)?.focus();
+  }
+
   function run(intent: StorageItemIntent) {
     setOpen(false);
+    // A dialog that opens from here gives the focus back to this button.
+    buttonRef.current?.focus();
     onIntent(intent);
   }
 
-  const item = "focus-field flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40";
-  const dangerItem = "focus-field flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-danger-text transition hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-40";
-
   return (
-    <div className="relative inline-block text-left">
+    <div className="adm-menu">
       <button
         ref={buttonRef}
         type="button"
@@ -92,31 +108,35 @@ export default function StorageItemMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${t("moreActions")}: ${file.originalName}`}
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-paper hover:text-text-heading disabled:opacity-40"
+        className="adm-act"
       >
-        <MoreVertical className="h-4 w-4" />
+        <MoreVertical aria-hidden="true" />
       </button>
       {open && mounted && menuPosition && createPortal(
         <div
           ref={menuRef}
           role="menu"
+          aria-label={file.originalName}
+          onKeyDown={onMenuKey}
           style={menuPosition}
-          className="rounded-xl border border-divider bg-bg-surface p-1.5 shadow-lg"
+          className="adm-pop"
         >
-          <button type="button" role="menuitem" className={item} onClick={() => run("preview")}><Eye className="h-4 w-4" /> {t("preview")}</button>
-          <button type="button" role="menuitem" className={item} onClick={() => run("download")}><Download className="h-4 w-4" /> {t("download")}</button>
-          <button type="button" role="menuitem" className={item} onClick={() => run("copyLink")}><Link2 className="h-4 w-4" /> {t("copyLink")}</button>
+          <div className="adm-pop-list">
+          <button type="button" role="menuitem" className="adm-pop-row" onClick={() => run("preview")}><Eye className="adm-row-ico" aria-hidden="true" /> {t("preview")}</button>
+          <button type="button" role="menuitem" className="adm-pop-row" onClick={() => run("download")}><Download className="adm-row-ico" aria-hidden="true" /> {t("download")}</button>
+          <button type="button" role="menuitem" className="adm-pop-row" onClick={() => run("copyLink")}><Link2 className="adm-row-ico" aria-hidden="true" /> {t("copyLink")}</button>
           {canWrite && (
             <>
-              <div className="my-1 border-t border-divider" />
-              <button type="button" role="menuitem" className={item} onClick={() => run("rename")}><Pencil className="h-4 w-4" /> {t("rename")}</button>
-              <button type="button" role="menuitem" className={item} onClick={() => run("move")}><FolderInput className="h-4 w-4" /> {t("move")}</button>
-              <button type="button" role="menuitem" className={item} onClick={() => run("copy")}><Copy className="h-4 w-4" /> {t("copy")}</button>
-              <button type="button" role="menuitem" className={item} onClick={() => run("replace")}><RefreshCw className="h-4 w-4" /> {t("replace")}</button>
-              <div className="my-1 border-t border-divider" />
-              <button type="button" role="menuitem" className={dangerItem} onClick={() => run("trash")}><Trash2 className="h-4 w-4" /> {t("trash")}</button>
+              <div className="adm-pop-apart" role="separator" />
+              <button type="button" role="menuitem" className="adm-pop-row" onClick={() => run("rename")}><Pencil className="adm-row-ico" aria-hidden="true" /> {t("rename")}</button>
+              <button type="button" role="menuitem" className="adm-pop-row" onClick={() => run("move")}><FolderInput className="adm-row-ico" aria-hidden="true" /> {t("move")}</button>
+              <button type="button" role="menuitem" className="adm-pop-row" onClick={() => run("copy")}><Copy className="adm-row-ico" aria-hidden="true" /> {t("copy")}</button>
+              <button type="button" role="menuitem" className="adm-pop-row" onClick={() => run("replace")}><RefreshCw className="adm-row-ico" aria-hidden="true" /> {t("replace")}</button>
+              <div className="adm-pop-apart" role="separator" />
+              <button type="button" role="menuitem" className="adm-pop-row text-danger-text" onClick={() => run("trash")}><Trash2 className="adm-row-ico" aria-hidden="true" /> {t("trash")}</button>
             </>
           )}
+          </div>
         </div>,
         document.body
       )}

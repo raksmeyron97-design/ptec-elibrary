@@ -2,7 +2,11 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import ConfirmDialog from "@/components/admin/kit/ConfirmDialog";
+import { TEXTAREA_CLASS, LABEL_CLASS } from "@/components/admin/kit/form";
+import { SectionHead } from "@/components/admin/insights/parts";
+import { dateTimeFormat, numberFormat } from "@/components/admin/dashboard/formatters";
 import {
   acknowledgeIncident,
   blockClient,
@@ -19,6 +23,7 @@ import {
 import type { IncidentLinkAction } from "@/lib/security/notify/format";
 import { BLOCK_DURATIONS, type BlockDuration } from "@/lib/security/block-policy";
 import type { BlockCandidate } from "@/lib/security/blocks";
+import { useSecurityError } from "../../_components/useSecurityError";
 
 /**
  * Incident response controls.
@@ -61,6 +66,10 @@ export default function IncidentActions({
   /** Today's busiest clients of this incident, by handle. Never a hash. */
   blocking?: { enabled: boolean; candidates: BlockCandidate[] };
 }) {
+  const t = useTranslations("adminSecurity.response");
+  const tStatus = useTranslations("adminSecurity.status");
+  const locale = useLocale();
+  const say = useSecurityError();
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -89,7 +98,7 @@ export default function IncidentActions({
     startTransition(async () => {
       const result = await fn();
       onDone?.();
-      if (!result.success) setError(result.error ?? "Action failed");
+      if (!result.success) setError(result.error ? say(result.error) : t("failed"));
       else router.refresh();
     });
   }
@@ -97,24 +106,30 @@ export default function IncidentActions({
   const settled = status === "recovered" || status === "closed";
   const canAcknowledge = status === "open" || status === "detected";
   const canSilence = !settled && !silenced;
-  const notice = linkNotice(linkAction, {
-    canAcknowledge,
-    canSilence,
-    canBlock,
-    blockingEnabled: blocking.enabled,
-    onlyCandidateReason: blocking.candidates[0]?.unavailable ?? null,
-    settled,
-    status,
-  });
+
+  /** What to say when a link asks for something this incident cannot do now. */
+  function linkNotice(): string | null {
+    if (linkAction === "block" && !canBlock) {
+      if (!blocking.enabled) return t("notice.blockOff");
+      const reason = blocking.candidates[0]?.unavailable;
+      return reason ? t("notice.nobody", { reason: say(reason) }) : t("notice.nobodySeen");
+    }
+    if (linkAction === "acknowledge" && !canAcknowledge) return t("notice.acked", { status: tStatus(status) });
+    if (linkAction === "silence" && !canSilence) {
+      return settled ? t("notice.settled", { status: tStatus(status) }) : t("notice.silenced");
+    }
+    return null;
+  }
+  const notice = linkNotice();
 
   return (
-    <div className="rounded-xl border border-divider bg-bg-surface p-5">
+    <section aria-labelledby="sec-response">
       <ConfirmDialog
         open={linkAction === "acknowledge" && canAcknowledge}
         tone="brand"
-        title={`Acknowledge ${reference}?`}
-        description="This records that you are looking at it. Detection and recording continue."
-        confirmLabel="Acknowledge"
+        title={t("ackAsk", { reference })}
+        description={t("ackBody")}
+        confirmLabel={t("acknowledge")}
         busy={pending}
         onCancel={closeLinkAction}
         onConfirm={() => run(() => acknowledgeIncident(reference), closeLinkAction)}
@@ -122,16 +137,16 @@ export default function IncidentActions({
       <ConfirmDialog
         open={linkAction === "silence" && canSilence}
         tone="brand"
-        title={`Silence ${reference} for 1 hour?`}
-        description="Telegram messages about this incident pause for one hour, including an escalation. Detection and recording continue."
-        confirmLabel="Silence 1 hour"
+        title={t("silenceAsk", { reference })}
+        description={t("silenceBody")}
+        confirmLabel={t("silenceConfirm")}
         busy={pending}
         onCancel={closeLinkAction}
         onConfirm={() => run(() => silenceIncident(reference, 60), closeLinkAction)}
       />
       <ConfirmDialog
         open={linkAction === "block" && canBlock && blockTarget !== null}
-        title={`Block a client from ${reference}?`}
+        title={t("blockAsk", { reference })}
         description={
           <BlockChoices
             candidates={blocking.candidates}
@@ -141,97 +156,87 @@ export default function IncidentActions({
             onDuration={setBlockDuration}
           />
         }
-        hint="People who share one connection share one handle: blocking a campus or a household blocks everyone on it. You can remove the block at any time on the Security page."
-        confirmLabel={`Block ${blockTarget?.handle ?? "client"}`}
+        hint={t("blockHint")}
+        confirmLabel={t("blockConfirm", { handle: blockTarget?.handle ?? "" })}
         busy={pending}
         onCancel={closeLinkAction}
-        onConfirm={() =>
-          run(() => blockClient(reference, blockTarget!.eventId, blockDuration), closeLinkAction)
-        }
+        onConfirm={() => run(() => blockClient(reference, blockTarget!.eventId, blockDuration), closeLinkAction)}
       />
       {notice && (
-        <div
-          role="status"
-          className="mb-3 flex items-start justify-between gap-3 rounded-lg border border-divider bg-paper px-3 py-2 text-xs text-text-body"
-        >
+        <div role="status" className="ains-note sec-notice">
           <p>{notice}</p>
-          <button
-            type="button"
-            onClick={closeLinkAction}
-            className="focus-field shrink-0 font-medium text-brand hover:underline"
-          >
-            Dismiss
+          <button type="button" onClick={closeLinkAction} className="adm-link">
+            {t("dismiss")}
           </button>
         </div>
       )}
-      <h2 className="mb-1 text-sm font-semibold text-text-heading">Response</h2>
-      <p className="mb-3 text-xs text-text-muted">
-        Actions are recorded in the admin audit log and appear in the history below.
-      </p>
-
+      <SectionHead id="sec-response" title={t("title")} note={t("note")} />
       {error && (
-        <p role="alert" className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+        <p role="alert" className="ains-note ains-note--bad">
           {error}
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {canAcknowledge ? (
-          <ActionButton onClick={() => run(() => acknowledgeIncident(reference))} disabled={pending}>
-            Acknowledge
-          </ActionButton>
-        ) : null}
-
+      <div className="ains-actions">
+        {canAcknowledge && (
+          <button type="button" className="adm-btn" onClick={() => run(() => acknowledgeIncident(reference))} disabled={pending}>
+            {t("acknowledge")}
+          </button>
+        )}
         {(status === "acknowledged" || status === "open") && (
-          <ActionButton onClick={() => run(() => investigateIncident(reference))} disabled={pending}>
-            Start investigating
-          </ActionButton>
+          <button type="button" className="adm-btn" onClick={() => run(() => investigateIncident(reference))} disabled={pending}>
+            {t("investigate")}
+          </button>
         )}
-
         {(status === "investigating" || status === "acknowledged" || status === "open") && (
-          <ActionButton onClick={() => run(() => mitigateIncident(reference))} disabled={pending}>
-            Mitigating
-          </ActionButton>
+          <button type="button" className="adm-btn" onClick={() => run(() => mitigateIncident(reference))} disabled={pending}>
+            {t("mitigate")}
+          </button>
         )}
-
         {canBlock && (
-          <ActionButton onClick={() => setLinkAction("block")} disabled={pending}>
-            Block client…
-          </ActionButton>
+          <button type="button" className="adm-btn sec-danger" onClick={() => setLinkAction("block")} disabled={pending}>
+            {t("block")}
+          </button>
         )}
-
         {status !== "closed" && (
-          <ActionButton onClick={() => setShowResolve((v) => !v)} disabled={pending} primary>
-            Close incident
-          </ActionButton>
+          <button
+            type="button"
+            className="adm-btn adm-btn--main"
+            aria-expanded={showResolve}
+            onClick={() => setShowResolve((now) => !now)}
+            disabled={pending}
+          >
+            {t("close")}
+          </button>
         )}
       </div>
 
       {showResolve && status !== "closed" && (
-        <div className="mt-3 rounded-lg border border-divider p-3">
-          <label htmlFor="resolution" className="block text-xs font-medium text-text-heading">
-            What happened, and what was done? (optional, 500 characters)
+        <div className="sec-close">
+          <label htmlFor="resolution" className={LABEL_CLASS}>
+            {t("closeLabel")}
           </label>
           <textarea
             id="resolution"
             value={resolution}
             onChange={(e) => setResolution(e.target.value)}
             maxLength={500}
-            rows={3}
-            className="focus-field mt-1 w-full rounded-lg border border-divider bg-bg-app p-2 text-sm text-text-body"
-            placeholder="e.g. Confirmed with the account holder — they were locked out and reset their own password."
+            rows={4}
+            className={TEXTAREA_CLASS}
+            placeholder={t("closeExample")}
           />
-          <div className="mt-2 flex gap-2">
-            <ActionButton
+          <div className="ains-actions">
+            <button type="button" className="adm-link" onClick={() => setShowResolve(false)} disabled={pending}>
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              className="adm-btn adm-btn--main"
               onClick={() => run(() => resolveIncident(reference, resolution))}
               disabled={pending}
-              primary
             >
-              Confirm close
-            </ActionButton>
-            <ActionButton onClick={() => setShowResolve(false)} disabled={pending}>
-              Cancel
-            </ActionButton>
+              {t("closeConfirm")}
+            </button>
           </div>
         </div>
       )}
@@ -240,71 +245,40 @@ export default function IncidentActions({
           while somebody works the problem, and changes nothing about
           detection or recording. */}
       {!settled && (
-        <div className="mt-4 border-t border-divider pt-3">
-          <p className="text-xs font-medium text-text-heading">Notifications</p>
-          {silenced ? (
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <p className="text-xs text-text-muted">
-                Silenced until{" "}
-                {new Intl.DateTimeFormat("en-GB", {
-                  timeZone: "Asia/Phnom_Penh",
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }).format(new Date(silencedUntil!))}
-                . Detection and recording continue.
-              </p>
-              <ActionButton onClick={() => run(() => unsilenceIncident(reference))} disabled={pending}>
-                Un-silence
-              </ActionButton>
-            </div>
-          ) : (
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <p className="text-xs text-text-muted">Pause alerts for:</p>
-              {SILENCE_OPTIONS.map((opt) => (
-                <ActionButton
-                  key={opt.minutes}
-                  onClick={() => run(() => silenceIncident(reference, opt.minutes))}
+        <div className="sec-alerts">
+          <h3 className="sec-h3">{t("alerts")}</h3>
+          <p className="adm-meta">
+            {silenced
+              ? t("silencedUntil", {
+                  when: dateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(
+                    new Date(silencedUntil!),
+                  ),
+                })
+              : t("pauseFor")}
+          </p>
+          <div className="ains-actions">
+            {silenced ? (
+              <button type="button" className="adm-link" onClick={() => run(() => unsilenceIncident(reference))} disabled={pending}>
+                {t("unsilence")}
+              </button>
+            ) : (
+              SILENCE_OPTIONS.map(({ minutes }) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  className="adm-link"
+                  onClick={() => run(() => silenceIncident(reference, minutes))}
                   disabled={pending}
                 >
-                  {opt.label}
-                </ActionButton>
-              ))}
-            </div>
-          )}
+                  {t("hours", { count: minutes / 60 })}
+                </button>
+              ))
+            )}
+          </div>
         </div>
       )}
-    </div>
+    </section>
   );
-}
-
-/** What to say when a link asks for something this incident cannot do now. */
-function linkNotice(
-  action: IncidentLinkAction | null,
-  s: {
-    canAcknowledge: boolean;
-    canSilence: boolean;
-    canBlock: boolean;
-    blockingEnabled: boolean;
-    onlyCandidateReason: string | null;
-    settled: boolean;
-    status: IncidentStatus;
-  },
-): string | null {
-  if (action === "block" && !s.canBlock) {
-    if (!s.blockingEnabled) return "Client blocking is turned off on this server. Nothing was changed.";
-    return s.onlyCandidateReason
-      ? `There is nobody to block. ${s.onlyCandidateReason}`
-      : "There is nobody to block: this incident has no client seen since 07:00 today, when client handles change.";
-  }
-  if (action === "acknowledge" && !s.canAcknowledge) {
-    return `This incident is already "${s.status}", so there is nothing to acknowledge.`;
-  }
-  if (action === "silence" && !s.canSilence) {
-    return s.settled
-      ? `This incident is already "${s.status}", so there is nothing to silence.`
-      : "Alerts for this incident are already silenced.";
-  }
-  return null;
 }
 
 /** Which client, and for how long. Plain radios: two questions, one answer each. */
@@ -321,77 +295,41 @@ function BlockChoices({
   duration: BlockDuration;
   onDuration: (duration: BlockDuration) => void;
 }) {
+  const t = useTranslations("adminSecurity.response");
+  const say = useSecurityError();
+  const nf = numberFormat(useLocale());
   return (
-    <div className="space-y-4">
-      <p>Its requests to search, files, downloads and public sign-in are refused. Detection continues.</p>
+    <div className="sec-choices">
+      <p>{t("blockBody")}</p>
       <fieldset>
-        <legend className="text-xs font-semibold text-text-heading">Client</legend>
-        <div className="mt-1 space-y-1">
-          {candidates.map((c) => (
-            <label key={c.eventId} className="flex items-start gap-2 text-sm">
-              <input
-                type="radio"
-                name="block-client"
-                className="mt-1"
-                checked={c.eventId === target}
-                disabled={c.unavailable !== null}
-                onChange={() => onTarget(c.eventId)}
-              />
-              <span className={c.unavailable ? "text-text-muted" : undefined}>
-                <span className="font-mono">{c.handle}</span>{" "}
-                {[`${c.events.toLocaleString("en-US")} events today`, c.uaFamily, c.country].filter(Boolean).join(" · ")}
-                {c.unavailable && <span className="block text-xs">{c.unavailable}</span>}
-              </span>
-            </label>
-          ))}
-        </div>
+        <legend>{t("client")}</legend>
+        {candidates.map((client) => (
+          <label key={client.eventId}>
+            <input
+              type="radio"
+              name="block-client"
+              checked={client.eventId === target}
+              disabled={client.unavailable !== null}
+              onChange={() => onTarget(client.eventId)}
+            />
+            <span>
+              <b>{client.handle}</b>{" "}
+              {[t("eventsToday", { count: nf.format(client.events) }), client.uaFamily, client.country].filter(Boolean).join(" · ")}
+              {client.unavailable && <small>{say(client.unavailable)}</small>}
+            </span>
+          </label>
+        ))}
       </fieldset>
       <fieldset>
-        <legend className="text-xs font-semibold text-text-heading">For</legend>
-        <div className="mt-1 space-y-1">
-          {BLOCK_DURATIONS.map((d) => (
-            <label key={d.id} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="block-duration"
-                checked={d.id === duration}
-                onChange={() => onDuration(d.id)}
-              />
-              {d.label}
-            </label>
-          ))}
-        </div>
-        <p className="mt-1 text-xs text-text-muted">
-          Every block ends by 07:00 Phnom Penh time, because client handles change then.
-        </p>
+        <legend>{t("duration")}</legend>
+        {BLOCK_DURATIONS.map((option) => (
+          <label key={option.id}>
+            <input type="radio" name="block-duration" checked={option.id === duration} onChange={() => onDuration(option.id)} />
+            <span>{option.minutes === null ? t("restOfDay") : t("hours", { count: option.minutes / 60 })}</span>
+          </label>
+        ))}
+        <p className="adm-meta">{t("blockEnds")}</p>
       </fieldset>
     </div>
-  );
-}
-
-function ActionButton({
-  onClick,
-  disabled,
-  primary,
-  children,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  primary?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`focus-field rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
-        primary
-          ? "bg-brand text-white hover:bg-brand/90"
-          : "border border-divider text-text-body hover:border-brand/40"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

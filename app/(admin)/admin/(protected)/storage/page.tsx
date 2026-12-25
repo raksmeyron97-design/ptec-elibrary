@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { getStorageSummaryAction } from "@/app/actions/storage";
 import StorageClient from "./_components/StorageClient";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
+import "@/app/admin-insights.css";
+import "@/app/admin-system.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -29,7 +31,6 @@ export default async function AdminStoragePage() {
   return (
     <StorageClient
       initialSummary={summaryResult.ok ? summaryResult.data : null}
-      summaryUnavailable={!summaryResult.ok}
       canWrite={canWrite}
       canPurge={canPurge}
     />

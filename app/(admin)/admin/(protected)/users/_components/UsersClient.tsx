@@ -3,12 +3,15 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useToast } from "@/components/admin/kit";
+import { Upload, UserPlus } from "lucide-react";
+import { PageHeader, PageTabs, useToast } from "@/components/admin/kit";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/admin/kit/form/styles";
 import Pagination from "@/components/ui/core/Pagination";
 import UserToolbar from "@/components/admin/users/UserToolbar";
 import UserFilters from "@/components/admin/users/UserFilters";
 import UsersTable from "@/components/admin/users/UsersTable";
-import UserMobileCard from "@/components/admin/users/UserMobileCard";
+import UserStats from "@/components/admin/users/UserStats";
+import { count as formatCount } from "@/components/admin/users/parts";
 import BulkUserActionBar from "@/components/admin/users/BulkUserActionBar";
 import UserDetailDrawer from "@/components/admin/users/UserDetailDrawer";
 import AddUserDialog from "@/components/admin/users/AddUserDialog";
@@ -16,7 +19,7 @@ import { ConfirmDialog, RoleDialog } from "@/components/admin/users/dialogs";
 import { UsersEmptyState, UsersNoResultsState } from "@/components/admin/users/states";
 import type { UserActionIntent } from "@/components/admin/users/UserActionsMenu";
 import ExportMenu from "@/components/admin/ExportMenu";
-import { userLabel, type UserRow } from "@/lib/admin/users-shared";
+import { userLabel, type AccountStatus, type UserRow, type UsersSummary } from "@/lib/admin/users-shared";
 import { type AppRole } from "@/lib/types/roles";
 import {
   assignRole, bulkAssignRole, setUserStatus, sendPasswordReset, deleteUser, type ActionResult,
@@ -57,6 +60,8 @@ export default function UsersClient({
   canManageUsers,
   canInviteUsers,
   hasAnyAtAll,
+  summary,
+  statusCounts,
 }: {
   rows: UserRow[];
   total: number;
@@ -79,6 +84,9 @@ export default function UsersClient({
    *  directory is a different act from editing the ones already in it. */
   canInviteUsers: boolean;
   hasAnyAtAll: boolean;
+  summary: UsersSummary;
+  /** Accounts per status in the whole directory, whatever is filtered. */
+  statusCounts: Record<AccountStatus, number>;
 }) {
   const router = useRouter();
   const t = useTranslations("adminUsers");
@@ -183,86 +191,113 @@ export default function UsersClient({
     }
   }
 
+  /* The tabs are the role and status filters under other names, so each has the
+     address the filters would give it, and a combination none of them stands
+     for leaves no tab marked. */
+  const { byRole } = summary;
+  const tabs = [
+    { key: "all", label: t("tabs.all"), count: summary.total, href: "/admin/users" },
+    {
+      key: "team",
+      label: t("tabs.team"),
+      count: byRole.staff + byRole.librarian + byRole.admin + byRole.super_admin,
+      href: "/admin/users?role=team",
+    },
+    { key: "pending", label: t("tabs.pending"), count: statusCounts.pending, href: "/admin/users?status=pending" },
+    { key: "off", label: t("tabs.off"), count: statusCounts.disabled + statusCounts.blocked, href: "/admin/users?status=off" },
+  ];
+  const { role, status } = filterValue;
+  const activeTab =
+    role === "all" && status === "all" ? "all"
+    : role === "team" && status === "all" ? "team"
+    : role === "all" && (status === "pending" || status === "off") ? status
+    : "";
+
   return (
-    <div className="space-y-4">
-      <UserToolbar
-        totalItems={total}
-        canInviteUsers={canInviteUsers}
-        onAddUser={() => setAddMode("invite")}
-        onImport={() => setAddMode("import")}
-        exportMenu={
-          <ExportMenu
-            href={buildExportHref(
-              searchParams.q,
-              filterValue,
-              selectedRows.length ? selectedRows.map((r) => r.id) : undefined,
+    <div className="ppl adm-page">
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          <>
+            <ExportMenu
+              href={buildExportHref(
+                searchParams.q,
+                filterValue,
+                selectedRows.length ? selectedRows.map((r) => r.id) : undefined,
+              )}
+              recordCount={selectedRows.length || total}
+              buttonClassName={BTN_SECONDARY}
+              menuAlign="left"
+            />
+            {canInviteUsers && (
+              <>
+                <button type="button" onClick={() => setAddMode("import")} className={BTN_SECONDARY}>
+                  <Upload size={17} aria-hidden="true" /> {t("toolbar.import")}
+                </button>
+                <button type="button" onClick={() => setAddMode("invite")} className={BTN_PRIMARY}>
+                  <UserPlus size={17} aria-hidden="true" /> {t("toolbar.addUser")}
+                </button>
+              </>
             )}
-            recordCount={selectedRows.length || total}
-            buttonClassName="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-divider bg-bg-surface px-4 text-sm font-semibold text-text-body shadow-sm transition hover:bg-paper disabled:cursor-wait disabled:opacity-60"
-          />
+          </>
         }
       />
-      <UserFilters value={filterValue} hasActiveFilters={hasActiveFilters} />
+      <UserStats summary={summary} active={statusCounts.active} />
+      <PageTabs tabs={tabs} active={activeTab} label={t("tabs.label")} format={formatCount} />
+
+      <UserToolbar totalItems={total} hasActiveFilters={hasActiveFilters}>
+        <UserFilters value={filterValue} />
+      </UserToolbar>
 
       {/* Every control on the bulk bar assigns a role, suspends or deletes. */}
       {canManageUsers && (
-      <BulkUserActionBar
-        count={selectedIds.size}
-        busy={bulkBusy}
-        canAssignAdmin={callerCanAssignAdmin}
-        onAssignRole={(role: AppRole) => runBulk(() => bulkAssignRole(Array.from(selectedIds), role), t("toasts.rolesUpdated"))}
-        onSuspend={() => setPending({ kind: "bulk-suspend", ids: Array.from(selectedIds) })}
-        onDelete={() => setPending({ kind: "bulk-delete", ids: Array.from(selectedIds) })}
-        exportMenu={
-          <ExportMenu
-            href={buildExportHref(searchParams.q, filterValue, selectedRows.map((r) => r.id))}
-            recordCount={selectedRows.length}
-            buttonClassName="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-text-body transition hover:bg-paper disabled:cursor-wait disabled:opacity-50"
-          />
-        }
-        onClear={() => setSelectedIds(new Set())}
-      />
+        <BulkUserActionBar
+          count={selectedIds.size}
+          busy={bulkBusy}
+          canAssignAdmin={callerCanAssignAdmin}
+          onAssignRole={(r: AppRole) => runBulk(() => bulkAssignRole(Array.from(selectedIds), r), t("toasts.rolesUpdated"))}
+          onSuspend={() => setPending({ kind: "bulk-suspend", ids: Array.from(selectedIds) })}
+          onDelete={() => setPending({ kind: "bulk-delete", ids: Array.from(selectedIds) })}
+          exportMenu={
+            <ExportMenu
+              href={buildExportHref(searchParams.q, filterValue, selectedRows.map((r) => r.id))}
+              recordCount={selectedRows.length}
+              buttonClassName="adm-link"
+            />
+          }
+          onClear={() => setSelectedIds(new Set())}
+        />
       )}
 
       {rows.length === 0 ? (
         hasAnyAtAll ? <UsersNoResultsState /> : <UsersEmptyState />
       ) : (
-        <>
-          <UsersTable
-            rows={rows}
-            selectedIds={selectedIds}
-            allSelected={selectedIds.size > 0 && selectedIds.size === rows.length}
-            busyId={busyId}
-            currentUserId={currentUserId}
-            callerCanAssignAdmin={callerCanAssignAdmin}
-            canManageUsers={canManageUsers}
-            onToggleSelect={toggleSelect}
-            onToggleSelectAll={toggleSelectAll}
-            onOpen={setDrawerUser}
-            onIntent={handleIntent}
-          />
-          <UserMobileCard
-            rows={rows}
-            selectedIds={selectedIds}
-            busyId={busyId}
-            currentUserId={currentUserId}
-            callerCanAssignAdmin={callerCanAssignAdmin}
-            canManageUsers={canManageUsers}
-            onToggleSelect={toggleSelect}
-            onOpen={setDrawerUser}
-            onIntent={handleIntent}
-          />
-        </>
+        <UsersTable
+          rows={rows}
+          selectedIds={selectedIds}
+          allSelected={selectedIds.size > 0 && selectedIds.size === rows.length}
+          busyId={busyId}
+          currentUserId={currentUserId}
+          callerCanAssignAdmin={callerCanAssignAdmin}
+          canManageUsers={canManageUsers}
+          onToggleSelect={toggleSelect}
+          onToggleSelectAll={toggleSelectAll}
+          onOpen={setDrawerUser}
+          onIntent={handleIntent}
+        />
       )}
 
-      <Pagination
-        currentPage={currentPage}
-        totalPages={totalPages}
-        totalItems={total}
-        pageSize={pageSize}
-        searchParams={searchParams}
-        basePath="/admin/users"
-      />
+      <div className="ppl-pages">
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={total}
+          pageSize={pageSize}
+          searchParams={searchParams}
+          basePath="/admin/users"
+        />
+      </div>
 
       {/* Drawer */}
       {drawerUser && (

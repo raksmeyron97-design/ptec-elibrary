@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
 /**
- * The modal chrome shared by the review sheet and the conflict resolver:
+ * The frame of every popup with fields or a list on the pages about people:
  * backdrop, scroll lock, Escape, and a real focus trap.
  *
  * The previous review dialog focused its close button and listened for Escape
@@ -21,15 +21,17 @@ export default function DialogShell({
   children,
   footer,
   closeLabel,
+  size,
 }: {
   open: boolean;
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   busy?: boolean;
   onClose: () => void;
   children: React.ReactNode;
   footer: React.ReactNode;
   closeLabel: string;
+  size?: "sm";
 }) {
   const baseId = useId();
   const headingId = `${baseId}-title`;
@@ -91,42 +93,27 @@ export default function DialogShell({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div
-        className="modal-backdrop-in absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={busy ? undefined : onClose}
-      />
+    <div className="adm-dialog" data-state="open" onClick={busy ? undefined : onClose}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
-        className="modal-pop-in relative z-10 flex max-h-[85vh] w-full flex-col rounded-t-2xl border border-divider bg-bg-surface shadow-2xl sm:max-w-xl sm:rounded-2xl"
+        data-size={size}
+        className="adm-dialog-box ppl-box"
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-divider px-5 py-4">
-          <div className="min-w-0">
-            <h2 id={headingId} className="text-base font-semibold text-text-heading">
-              {title}
-            </h2>
-            {subtitle && <p className="mt-0.5 text-xs text-text-muted">{subtitle}</p>}
+        <div className="ppl-box-head">
+          <div>
+            <h2 id={headingId} className="ppl-h">{title}</h2>
+            {subtitle && <div className="ppl-sub">{subtitle}</div>}
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            aria-label={closeLabel}
-            className="focus-field shrink-0 rounded-lg p-1.5 text-text-muted transition hover:bg-paper hover:text-text-body disabled:opacity-40"
-          >
-            <X className="h-5 w-5" />
+          <button ref={closeRef} type="button" onClick={onClose} disabled={busy} aria-label={closeLabel} className="adm-act">
+            <X aria-hidden="true" />
           </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto">{children}</div>
-
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-divider px-5 py-4">
-          {footer}
-        </div>
+        <div className="ppl-box-body">{children}</div>
+        <div className="ppl-box-foot">{footer}</div>
       </div>
     </div>
   );

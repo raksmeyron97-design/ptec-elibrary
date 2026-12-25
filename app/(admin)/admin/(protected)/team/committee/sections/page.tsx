@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-
+import "@/app/admin-form.css";
 import { createServiceClient } from "@/lib/supabase/server";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import CommitteeSectionsClient from "./_components/CommitteeSectionsClient";
@@ -32,17 +30,5 @@ export default async function CommitteeSectionsPage() {
     }
   }
 
-  return (
-    <div className="w-full space-y-6">
-      <Link
-        href="/admin/team/committee"
-        className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-text-muted transition hover:text-text-body"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back to committee
-      </Link>
-
-      <CommitteeSectionsClient sections={sections} seatCounts={seatCounts} />
-    </div>
-  );
+  return <CommitteeSectionsClient sections={sections} seatCounts={seatCounts} />;
 }

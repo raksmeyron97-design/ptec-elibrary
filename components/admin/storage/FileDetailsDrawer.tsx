@@ -1,41 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { X, Download, Link2, Pencil, FolderInput, Copy, RefreshCw, Trash2, FileText, ExternalLink } from "lucide-react";
+import { Copy, Download, ExternalLink, FolderInput, Link2, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import type { StorageFile } from "@/lib/types/storage";
-import { formatBytes, formatDateTime, fileKind, adminStorageDownloadHref } from "@/lib/admin/storage-shared";
-import { getStorageSignedUrlAction, resolveStorageFileUsageAction, type StorageUsageRef } from "@/app/actions/storage";
-import { useToast } from "@/components/admin/kit";
+import { adminStorageDownloadHref, fileKind, formatBytes } from "@/lib/admin/storage-shared";
+import { resolveStorageFileUsageAction, type StorageUsageRef } from "@/app/actions/storage";
+import { dateTimeFormat } from "@/components/admin/dashboard/formatters";
+import FileThumb from "./FileThumb";
+import StorageDialogShell from "./StorageDialogShell";
 import type { StorageItemIntent } from "./StorageItemMenu";
-import StorageTypeIcon from "./StorageTypeIcon";
+import { folderLabel } from "./folders";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="border-t border-divider px-5 py-4">
-      <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-text-muted">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-3 py-1 text-[13px]">
-      <span className="text-text-muted">{label}</span>
-      <span className="max-w-[60%] break-words text-right font-medium text-text-body">{value}</span>
-    </div>
-  );
-}
+const WRITES = [
+  ["rename", Pencil],
+  ["move", FolderInput],
+  ["copy", Copy],
+  ["replace", RefreshCw],
+] as const;
 
 export default function FileDetailsDrawer({
   file,
+  open,
   canWrite,
   uploaderName,
   onClose,
   onIntent,
 }: {
-  file: StorageFile | null;
+  /** The last file opened: it stays while the dialog fades. */
+  file: StorageFile;
+  open: boolean;
   canWrite: boolean;
   /** Resolved display name for `file.uploadedBy`; undefined until the lookup
    *  lands, empty when the account no longer exists. Never a raw id. */
@@ -47,178 +41,139 @@ export default function FileDetailsDrawer({
   const tActions = useTranslations("adminStorage.actions");
   const tCat = useTranslations("adminStorage.categories");
   const tVisibility = useTranslations("adminStorage.visibility");
-  const locale = useLocale();
-  const toast = useToast();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [usage, setUsage] = useState<{ refs: StorageUsageRef[]; checked: boolean } | null>(null);
-  const [copying, setCopying] = useState(false);
-  const [checksumCopied, setChecksumCopied] = useState(false);
+  const time = dateTimeFormat(useLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const [usage, setUsage] = useState<{ key: string; refs: StorageUsageRef[]; checked: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    document.body.style.overflow = "hidden";
-    panelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { onClose(); return; }
-      if (e.key !== "Tab") return;
-      // A modal you can Tab out of leaves the operator driving a page they
-      // cannot see — the same trap the logs drawer already closes.
-      const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      if (!focusables || focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", onKey);
-      previouslyFocused?.focus?.();
-    };
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!file) return;
-    setUsage(null);
     let alive = true;
-    resolveStorageFileUsageAction(file.storageKey).then((res) => {
-      if (!alive) return;
-      if (res.ok) setUsage({ refs: res.data.refs, checked: res.data.checkedAllSources });
-      else setUsage({ refs: [], checked: false });
+    const key = file.storageKey;
+    resolveStorageFileUsageAction(key).then((res) => {
+      if (alive) setUsage(res.ok ? { key, refs: res.data.refs, checked: res.data.checkedAllSources } : { key, refs: [], checked: false });
     });
-    return () => { alive = false; };
-  }, [file]);
+    return () => {
+      alive = false;
+    };
+  }, [file.storageKey]);
 
-  if (!file) return null;
   const kind = fileKind(file.extension);
-
-  async function copyLink() {
-    if (!file) return;
-    setCopying(true);
-    const res = await getStorageSignedUrlAction(file.storageKey);
-    setCopying(false);
-    if (res.ok) {
-      await navigator.clipboard.writeText(res.data.url);
-      toast.success(tActions("linkCopied"));
-    } else {
-      toast.error(res.error.message);
-    }
-  }
+  const known = usage?.key === file.storageKey ? usage : null;
+  const facts: [string, React.ReactNode][] = [
+    [t("filename"), file.name],
+    [t("fileType"), file.extension.toUpperCase()],
+    [t("fileSize"), formatBytes(file.size)],
+    [t("category"), folderLabel(file.folder, tCat)],
+    [t("visibility"), tVisibility(file.visibility)],
+    [t("uploaded"), time.format(new Date(file.createdAt))],
+    [t("modified"), time.format(new Date(file.updatedAt))],
+  ];
+  if (file.uploadedBy) facts.push([t("uploadedBy"), uploaderName || t("unknownUploader")]);
 
   async function copyChecksum(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setChecksumCopied(true);
-      setTimeout(() => setChecksumCopied(false), 1600);
-    } catch { /* clipboard unavailable — the prefix is still selectable */ }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* No clipboard: the start of the hash can still be selected. */
+    }
   }
 
-  const actionBtn = "focus-field inline-flex items-center justify-center gap-1.5 rounded-xl border border-divider bg-bg-surface px-3 py-2 text-[13px] font-semibold text-text-body shadow-sm transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40";
-
   return (
-    <div className="fixed inset-0 z-[100] flex justify-end" role="dialog" aria-modal="true" aria-label={t("title")}>
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div ref={panelRef} tabIndex={-1} className="relative flex h-full w-full max-w-md flex-col overflow-y-auto bg-bg-surface shadow-2xl outline-none sm:max-w-[440px]">
-        {/* The heading said "File details" while the file's own name sat in a
-            `title` attribute nobody sees. Two panels open from two rows looked
-            identical. */}
-        <div className="sticky top-0 z-10 flex items-start gap-3 border-b border-divider bg-bg-surface px-5 py-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("title")}</p>
-            <h2 className="truncate text-base font-bold leading-tight text-text-heading" title={file.originalName}>
-              {file.originalName}
-            </h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label={t("close")} className="focus-field flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-paper hover:text-text-heading">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-center border-b border-divider bg-paper p-6">
-          {kind === "image" ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={adminStorageDownloadHref(file.storageKey, "preview")} alt="" className="max-h-56 max-w-full rounded-lg object-contain shadow-sm" />
-          ) : kind === "pdf" ? (
-            <a href={adminStorageDownloadHref(file.storageKey, "preview")} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 text-text-muted hover:text-brand">
-              <FileText className="h-14 w-14" />
-              <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold">{tActions("preview")} <ExternalLink className="h-3 w-3" /></span>
-            </a>
-          ) : (
-            <div className="flex flex-col items-center gap-2 text-text-muted">
-              <StorageTypeIcon type="file" extension={file.extension} className="h-14 w-14" />
-              <span className="text-[12.5px]">{t("noPreview")}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 px-5 py-4">
-          <a href={adminStorageDownloadHref(file.storageKey, "download")} className={actionBtn}><Download className="h-4 w-4" /> {tActions("download")}</a>
-          <button type="button" className={actionBtn} onClick={copyLink} disabled={copying}><Link2 className="h-4 w-4" /> {tActions("copyLink")}</button>
+    <StorageDialogShell
+      open={open}
+      title={file.originalName}
+      size="l"
+      onClose={onClose}
+      footer={
+        <>
+          <a href={adminStorageDownloadHref(file.storageKey, "download")} className="adm-btn adm-btn--main">
+            <Download aria-hidden="true" />
+            {tActions("download")}
+          </a>
           {canWrite && (
-            <>
-              <button type="button" className={actionBtn} onClick={() => onIntent("rename")}><Pencil className="h-4 w-4" /> {tActions("rename")}</button>
-              <button type="button" className={actionBtn} onClick={() => onIntent("move")}><FolderInput className="h-4 w-4" /> {tActions("move")}</button>
-              <button type="button" className={actionBtn} onClick={() => onIntent("copy")}><Copy className="h-4 w-4" /> {tActions("copy")}</button>
-              <button type="button" className={actionBtn} onClick={() => onIntent("replace")}><RefreshCw className="h-4 w-4" /> {tActions("replace")}</button>
-              <button type="button" className={`${actionBtn} col-span-2 border-danger-line bg-danger-soft text-danger-text`} onClick={() => onIntent("trash")}><Trash2 className="h-4 w-4" /> {tActions("trash")}</button>
-            </>
+            <button type="button" className="adm-link text-danger-text" onClick={() => onIntent("trash")}>
+              <Trash2 aria-hidden="true" />
+              {tActions("trash")}
+            </button>
           )}
-        </div>
-
-        <Section title={t("metadata")}>
-          <Field label={t("filename")} value={file.name} />
-          <Field label={t("originalName")} value={file.originalName} />
-          <Field label={t("fileType")} value={file.extension.toUpperCase()} />
-          <Field label={t("fileSize")} value={formatBytes(file.size)} />
-          <Field label={t("category")} value={tCat.has(file.folder.split("/")[0] ?? "") ? tCat(file.folder.split("/")[0] ?? "") : file.folder} />
-          {/* A stored enum is a key: "private" is not a label. */}
-          <Field label={t("visibility")} value={tVisibility(file.visibility)} />
-          <Field label={t("uploaded")} value={formatDateTime(file.createdAt, locale)} />
-          <Field label={t("modified")} value={formatDateTime(file.updatedAt, locale)} />
-          {file.uploadedBy && <Field label={t("uploadedBy")} value={uploaderName || t("unknownUploader")} />}
-          {file.checksum && (
-            <Field
-              label={t("checksum")}
-              value={
-                /* A truncated hash cannot be compared against anything, which
-                   is the only use a checksum has — so the control copies the
-                   whole value rather than displaying a prefix. */
-                <button
-                  type="button"
-                  onClick={() => copyChecksum(file.checksum as string)}
-                  className="focus-field rounded font-mono text-[11px] text-text-body hover:text-brand"
-                  aria-label={t("copyChecksum")}
-                >
-                  {checksumCopied ? t("copied") : `${file.checksum.slice(0, 16)}…`}
-                </button>
-              }
-            />
-          )}
-        </Section>
-
-        <Section title={t("usedBy")}>
-          {usage === null ? (
-            <div className="animate-pulse space-y-1.5" aria-hidden="true">
-              <div className="h-3 w-4/5 rounded bg-paper" />
-              <div className="h-3 w-3/5 rounded bg-paper" />
-            </div>
-          ) : usage.refs.length === 0 ? (
-            <p className="text-[13px] text-text-muted">{usage.checked ? t("usedByNone") : t("usedByUnknown")}</p>
+        </>
+      }
+    >
+      <div className="asys-details">
+        <div>
+          <div className="asys-preview">
+            {kind === "image" ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the app's own proxy route
+              <img src={adminStorageDownloadHref(file.storageKey, "preview")} alt="" />
+            ) : (
+              <FileThumb file={file} />
+            )}
+          </div>
+          {kind === "other" ? (
+            <p className="adm-meta">{t("noPreview")}</p>
           ) : (
-            <ul className="space-y-1 text-[13px] text-text-body">
-              {usage.refs.map((ref, i) => (
-                <li key={`${ref.table}-${ref.id}-${i}`} className="flex items-center justify-between gap-2">
-                  <span className="truncate">{ref.title ?? ref.id}</span>
-                  <span className="shrink-0 rounded-full bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-text-muted">{ref.table}</span>
+            <a href={adminStorageDownloadHref(file.storageKey, "preview")} target="_blank" rel="noreferrer" className="adm-link">
+              {tActions("preview")}
+              <ExternalLink aria-hidden="true" />
+            </a>
+          )}
+          <div className="asys-details-acts">
+            <button type="button" className="adm-link" onClick={() => onIntent("copyLink")}>
+              <Link2 aria-hidden="true" />
+              {tActions("copyLink")}
+            </button>
+            {canWrite &&
+              WRITES.map(([intent, Icon]) => (
+                <button key={intent} type="button" className="adm-link" onClick={() => onIntent(intent)}>
+                  <Icon aria-hidden="true" />
+                  {tActions(intent)}
+                </button>
+              ))}
+          </div>
+        </div>
+        <div className="min-w-0">
+          <dl className="asys-facts">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+            {file.checksum && (
+              <div>
+                <dt>{t("checksum")}</dt>
+                <dd>
+                  {/* Comparing is all a checksum is for, so the button copies
+                      the whole of it. */}
+                  <button type="button" className="adm-link" onClick={() => copyChecksum(file.checksum as string)} aria-label={t("copyChecksum")}>
+                    {copied ? t("copied") : <code>{`${file.checksum.slice(0, 12)}…`}</code>}
+                  </button>
+                </dd>
+              </div>
+            )}
+          </dl>
+          <h3 className="mt-5 font-bold">{t("usedBy")}</h3>
+          {known === null ? (
+            <div className="dash-wait mt-2 h-5 w-4/5 rounded" aria-hidden="true" />
+          ) : known.refs.length === 0 ? (
+            <p className="adm-meta">{known.checked ? t("usedByNone") : t("usedByUnknown")}</p>
+          ) : (
+            <ul className="ains-list">
+              {known.refs.map((ref, i) => (
+                <li key={`${ref.table}-${ref.id}-${i}`}>
+                  <div className="min-w-0">
+                    <p className="adm-title" dir="auto">
+                      {ref.title ?? ref.id}
+                    </p>
+                    <p className="adm-meta">{t.has(`tables.${ref.table}` as never) ? t(`tables.${ref.table}` as never) : ref.table}</p>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
-        </Section>
+        </div>
       </div>
-    </div>
+    </StorageDialogShell>
   );
 }

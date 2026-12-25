@@ -32,18 +32,6 @@ export function categoryOf(folder: string): StorageCategory | null {
   return (STORAGE_CATEGORIES as readonly string[]).includes(top ?? "") ? (top as StorageCategory) : null;
 }
 
-/** Truncate a long filename in the middle, keeping the extension visible. */
-export function truncateMiddle(name: string, max = 32): string {
-  if (name.length <= max) return name;
-  const dot = name.lastIndexOf(".");
-  const ext = dot > 0 && dot > name.length - 8 ? name.slice(dot) : "";
-  const base = ext ? name.slice(0, dot) : name;
-  const keep = max - ext.length - 1;
-  const head = Math.ceil(keep * 0.6);
-  const tail = Math.floor(keep * 0.4);
-  return `${base.slice(0, head)}…${base.slice(base.length - tail)}${ext}`;
-}
-
 /** Builds a download/preview URL the browser can hit directly through this
  *  app's own proxy route (app/api/admin/storage/[mode]/route.ts) — the
  *  storage service's own URL and service token are never exposed to the
@@ -51,14 +39,4 @@ export function truncateMiddle(name: string, max = 32): string {
  *  lib/storage-client.ts which is "server-only". */
 export function adminStorageDownloadHref(storageKey: string, mode: "download" | "preview" = "download") {
   return `/api/admin/storage/${mode}?key=${encodeURIComponent(storageKey)}`;
-}
-
-export function formatDateTime(iso: string, locale: string): string {
-  try {
-    return new Date(iso).toLocaleString(locale === "km" ? "km-KH" : "en-US", {
-      year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
 }
