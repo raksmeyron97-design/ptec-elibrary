@@ -8,10 +8,11 @@
 //     re-validates every value, so nothing here is trusted for writes;
 //   • progress is real (per completed batch), never simulated.
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 // Admin routes are outside the locale scheme — use plain next/navigation here.
 import { useRouter } from "next/navigation";
-import { IMPORT_LIMITS, type ImportRowResult } from "@/lib/catalog-import";
+import type { ImportRowResult } from "@/lib/catalog-import";
 import {
   wizardReducer,
   INITIAL_STATE,
@@ -37,12 +38,17 @@ import {
   titleAuthorKey,
   type ValidatedRow,
 } from "@/lib/catalog-import";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { Upload } from "lucide-react";
 import { ConfirmDialog } from "@/components/admin/kit";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import CatalogDialog from "../_components/CatalogDialog";
 import StepUpload from "./StepUpload";
 import StepMapping from "./StepMapping";
 import StepValidate from "./StepValidate";
 import StepImport from "./StepImport";
+
+const noChange = () => () => {};
 
 const STEP_KEYS = ["upload", "mapping", "validate", "import"] as const;
 
@@ -51,8 +57,8 @@ export default function CsvImportWizard() {
   const [open, setOpen] = useState(false);
   const [state, dispatch] = useReducer(wizardReducer, INITIAL_STATE);
   const t = useTranslations("adminCatalog.import.wizard");
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const locale = useLocale();
+  const nf = numberFormat(locale);
   const cancelRef = useRef(false);
   const importRunningRef = useRef(false);
 
@@ -74,63 +80,24 @@ export default function CsvImportWizard() {
 
   // Never dismiss a running import (or a half-built setup) silently.
   const [closeConfirm, setCloseConfirm] = useState<null | "importing" | "discard">(null);
-  const closeConfirmRef = useRef(closeConfirm);
-  closeConfirmRef.current = closeConfirm;
+  // Kept while the question fades, so its text does not change on the way out.
+  const [asked, setAsked] = useState<"importing" | "discard">("discard");
 
   const actuallyClose = useCallback(() => {
+    // The state is cleared on the next opening: clearing it here would show
+    // the first step again while the dialog fades.
     setOpen(false);
-    dispatch({ type: "RESET" });
-    triggerRef.current?.focus();
   }, []);
 
   const requestClose = useCallback(() => {
-    if (state.phase === "importing") {
-      setCloseConfirm("importing");
-      return;
-    }
-    if (hasWorkInProgress) {
-      setCloseConfirm("discard");
+    if (state.phase === "importing" || hasWorkInProgress) {
+      const question = state.phase === "importing" ? "importing" : "discard";
+      setAsked(question);
+      setCloseConfirm(question);
       return;
     }
     actuallyClose();
   }, [state.phase, hasWorkInProgress, actuallyClose]);
-
-  // Body scroll lock + Escape + initial focus.
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialogRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        // The confirm layer owns Escape while it is open.
-        if (closeConfirmRef.current) setCloseConfirm(null);
-        else requestClose();
-      }
-      // Minimal focus trap: keep Tab inside the dialog.
-      if (e.key === "Tab" && dialogRef.current) {
-        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.body.style.overflow = previous;
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, [open, requestClose]);
 
   // Guard against tab close while importing.
   useEffect(() => {
@@ -202,10 +169,10 @@ export default function CsvImportWizard() {
     } catch (e) {
       dispatch({
         type: "VALIDATION_FAILED",
-        error: e instanceof Error ? e.message : "Validation failed — check your connection and try again.",
+        error: e instanceof Error && locale === "en" ? e.message : t("validationFailed"),
       });
     }
-  }, [state.parsed, state.mappings, state.refs, state.options]);
+  }, [state.parsed, state.mappings, state.refs, state.options, locale, t]);
 
   // ── Step 3 → 4: run the import ───────────────────────────────────────────────
 
@@ -230,7 +197,7 @@ export default function CsvImportWizard() {
         force,
       });
       if (!start.ok) {
-        dispatch({ type: "START_FAILED", error: start.error, duplicateSubmission: start.code === "DUPLICATE_SUBMISSION" });
+        dispatch({ type: "START_FAILED", error: start.code === "DUPLICATE_SUBMISSION" ? t("sameFile") : start.error, duplicateSubmission: start.code === "DUPLICATE_SUBMISSION" });
         return;
       }
 
@@ -293,12 +260,12 @@ export default function CsvImportWizard() {
       dispatch({
         type: "IMPORT_FINISHED",
         finalStatus,
-        errorMessage: hadBatchFailure ? "The import stopped after a failed batch. Rows below show exactly what was written." : undefined,
+        errorMessage: hadBatchFailure ? t("batchFailed") : undefined,
       });
     } finally {
       importRunningRef.current = false;
     }
-  }, [state.parsed, state.fileName, state.sourceType, state.options, state.rows, importSet]);
+  }, [state.parsed, state.fileName, state.sourceType, state.options, state.rows, importSet, t]);
 
   // ── Footer actions per phase ─────────────────────────────────────────────────
 
@@ -311,23 +278,15 @@ export default function CsvImportWizard() {
 
   const handleDone = useCallback(() => {
     setOpen(false);
-    dispatch({ type: "RESET" });
-    triggerRef.current?.focus();
     router.refresh();
   }, [router]);
 
   function footer() {
     const backBtn = (onClick: () => void, label = t("back")) => (
-      <button type="button" onClick={onClick}
-        className="inline-flex h-11 items-center rounded-xl border border-divider px-5 text-sm font-semibold text-text-body transition hover:bg-paper">
-        {label}
-      </button>
+      <button type="button" onClick={onClick} className="adm-link">{label}</button>
     );
     const primaryBtn = (onClick: () => void, label: string, disabled = false) => (
-      <button type="button" onClick={onClick} disabled={disabled}
-        className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-6 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40">
-        {label}
-      </button>
+      <button type="button" onClick={onClick} disabled={disabled} className="adm-btn adm-btn--main">{label}</button>
     );
 
     switch (state.phase) {
@@ -335,9 +294,6 @@ export default function CsvImportWizard() {
       case "parse_failed":
         return (
           <>
-            <span className="mr-auto text-xs text-text-muted">
-              Limits: {Math.round(IMPORT_LIMITS.maxFileBytes / (1024 * 1024))} MB · {IMPORT_LIMITS.maxRows.toLocaleString()} rows
-            </span>
             {backBtn(requestClose, t("cancel"))}
             {primaryBtn(() => dispatch({ type: "GO_TO_MAPPING" }), t("continue"), !state.parsed)}
           </>
@@ -345,11 +301,6 @@ export default function CsvImportWizard() {
       case "mapping":
         return (
           <>
-            {missingRequired.length > 0 && (
-              <span className="mr-auto text-xs font-semibold text-red-500" role="status">
-                Required not mapped: {missingRequired.join(", ")}
-              </span>
-            )}
             {backBtn(() => dispatch({ type: "BACK_TO_UPLOAD" }))}
             {primaryBtn(() => void runValidation(), t("validateRows"), missingRequired.length > 0)}
           </>
@@ -381,7 +332,7 @@ export default function CsvImportWizard() {
             {primaryBtn(
               () => void runImport(false),
               importSet && importSet.toUpdate > 0
-                ? t("importNewUpdate", { create: importSet.toCreate, update: importSet.toUpdate })
+                ? t("importNewUpdate", { create: nf.format(importSet.toCreate), update: nf.format(importSet.toUpdate) })
                 : t("importBooks", { count: importSet?.toCreate ?? 0 }),
               n === 0,
             )}
@@ -390,138 +341,80 @@ export default function CsvImportWizard() {
       }
       case "importing":
         return (
-          <button type="button"
-            onClick={handleCancelImport}
-            disabled={state.progress.cancelRequested}
-            className="inline-flex h-11 items-center rounded-xl border border-red-200 px-5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">
+          <button type="button" onClick={handleCancelImport} disabled={state.progress.cancelRequested} className="adm-link cat-menu-bad">
             {state.progress.cancelRequested ? t("finishingBatch") : t("cancelImport")}
           </button>
         );
       case "done":
         return (
           <>
-            <button type="button" onClick={() => dispatch({ type: "RESET" })}
-              className="mr-auto inline-flex h-11 items-center rounded-xl border border-divider px-5 text-sm font-semibold text-text-body transition hover:bg-paper">
-              Import another file
-            </button>
+            {backBtn(() => dispatch({ type: "RESET" }), t("another"))}
             {primaryBtn(handleDone, t("done"))}
           </>
         );
     }
   }
 
+  // The button sits in the page's band, which has its own colours and its own
+  // layer; the popup belongs over the whole page.
+  const mounted = useSyncExternalStore(noChange, () => true, () => false);
+
+  const steps = (
+    <ol className="cat-wizard-steps" aria-label={t("stepsAria")}>
+      {STEP_KEYS.map((label, i) => (
+        <li key={label} aria-current={i + 1 === step ? "step" : undefined} data-done={i + 1 < step || undefined}>
+          {nf.format(i + 1)}. {t(`steps.${label}`)}
+        </li>
+      ))}
+    </ol>
+  );
+
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
     <>
       <button
-        ref={triggerRef}
         type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex h-10 items-center gap-2 rounded-lg border border-divider bg-bg-surface px-5 text-sm font-semibold text-text-body transition hover:bg-paper"
+        aria-haspopup="dialog"
+        onClick={() => {
+          dispatch({ type: "RESET" });
+          setOpen(true);
+        }}
+        className="adm-btn border-divider"
       >
-        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="17 8 12 3 7 8" />
-          <line x1="12" y1="3" x2="12" y2="15" />
-        </svg>
+        <Upload aria-hidden="true" />
         {t("importCsv")}
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) requestClose(); }}
-        >
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="csv-wizard-title"
-            tabIndex={-1}
-            className="flex h-[100dvh] w-full flex-col bg-bg-surface shadow-2xl outline-none sm:h-auto sm:max-h-[92dvh] sm:max-w-[980px] sm:rounded-2xl"
-          >
-            {/* Header — sticky by construction (flex column layout) */}
-            <div className="flex items-center justify-between gap-4 border-b border-divider bg-paper px-4 py-3.5 sm:rounded-t-2xl sm:px-6">
-              <div className="min-w-0">
-                <h2 id="csv-wizard-title" className="text-base font-bold text-text-heading">
-                  {t("dialogTitle")}
-                </h2>
-                {/* Step indicator */}
-                <ol className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]" aria-label={t("stepsAria")}>
-                  {STEP_KEYS.map((label, i) => {
-                    const num = (i + 1) as 1 | 2 | 3 | 4;
-                    const current = num === step;
-                    const complete = num < step;
-                    return (
-                      <li key={label} className="flex items-center gap-1.5" aria-current={current ? "step" : undefined}>
-                        <span
-                          className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold ${
-                            current ? "bg-brand text-white" : complete ? "bg-emerald-500 text-white" : "bg-paper border border-divider text-text-muted"
-                          }`}
-                          aria-hidden
-                        >
-                          {complete ? "✓" : num}
-                        </span>
-                        <span className={current ? "font-bold text-text-heading" : "text-text-muted"}>{t(`steps.${label}`)}</span>
-                        {i < STEP_KEYS.length - 1 && <span aria-hidden className="text-text-muted/50">→</span>}
-                      </li>
-                    );
-                  })}
-                </ol>
+      {mounted &&
+        createPortal(
+          <div className="adm-page cat-portal" lang={locale}>
+            <CatalogDialog open={open} onClose={requestClose} size="lg" title={t("dialogTitle")} note={steps} foot={footer()}>
+              <div key={step} className="cat-wizard">
+                {(state.phase === "upload" || state.phase === "parse_failed") && <StepUpload state={state} dispatch={dispatch} />}
+                {state.phase === "mapping" && <StepMapping state={state} dispatch={dispatch} />}
+                {(state.phase === "validating" || state.phase === "preview") && (
+                  <StepValidate state={state} dispatch={dispatch} importSet={importSet} />
+                )}
+                {(state.phase === "importing" || state.phase === "done") && <StepImport state={state} importSet={importSet} />}
               </div>
-              <button type="button" onClick={requestClose} aria-label={t("closeWizard")}
-                className="rounded-lg p-1.5 text-text-muted transition hover:bg-bg-surface hover:text-text-body">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                  <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Scrollable body */}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-              {(state.phase === "upload" || state.phase === "parse_failed") && (
-                <StepUpload state={state} dispatch={dispatch} />
-              )}
-              {state.phase === "mapping" && <StepMapping state={state} dispatch={dispatch} />}
-              {(state.phase === "validating" || state.phase === "preview") && (
-                <StepValidate state={state} dispatch={dispatch} importSet={importSet} />
-              )}
-              {(state.phase === "importing" || state.phase === "done") && (
-                <StepImport state={state} importSet={importSet} />
-              )}
-            </div>
-
-            {/* Sticky footer */}
-            <div className="flex items-center justify-end gap-3 border-t border-divider bg-paper px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-b-2xl sm:px-6">
-              {footer()}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={closeConfirm !== null}
-        title={closeConfirm === "importing" ? "Stop the running import?" : "Discard this import setup?"}
-        description={
-          closeConfirm === "importing"
-            ? "Closing stops the import after the current batch — books already imported stay in the catalog."
-            : "Your uploaded file, column mapping, and validation results will be lost."
-        }
-        confirmLabel={closeConfirm === "importing" ? "Stop import" : "Discard setup"}
-        onCancel={() => setCloseConfirm(null)}
-        onConfirm={() => {
-          if (closeConfirm === "importing") {
-            cancelRef.current = true;
-            dispatch({ type: "REQUEST_CANCEL" });
-            // The import loop ends the run; keep the wizard open for the summary.
-            setCloseConfirm(null);
-          } else {
-            setCloseConfirm(null);
-            actuallyClose();
-          }
-        }}
-      />
+            </CatalogDialog>
+            <ConfirmDialog
+              open={closeConfirm !== null}
+              title={t(`leave.${asked}.title`)}
+              description={t(`leave.${asked}.body`)}
+              confirmLabel={t(`leave.${asked}.confirm`)}
+              onCancel={() => setCloseConfirm(null)}
+              onConfirm={() => {
+                setCloseConfirm(null);
+                // The import loop ends the run; the dialog stays open for the summary.
+                if (closeConfirm === "importing") handleCancelImport();
+                else actuallyClose();
+              }}
+            />
+          </div>,
+          document.querySelector(".admin-ui") ?? document.body,
+        )}
     </>
   );
 }

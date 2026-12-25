@@ -1,5 +1,5 @@
-import AdminFormSkeleton from '@/components/ui/skeletons/AdminFormSkeleton'
+import FormLoading from "../_components/record/FormLoading";
 
 export default function Loading() {
-  return <AdminFormSkeleton />
+  return <FormLoading />;
 }

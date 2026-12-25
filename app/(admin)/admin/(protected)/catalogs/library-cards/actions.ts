@@ -19,17 +19,27 @@ import { KohaError } from "@/lib/koha/errors";
 export type Reader = { profileId: string; name: string | null; email: string; linkedCard: string | null };
 /** What the desk is shown of a Koha patron (lib/koha/patrons.ts summarisePatron — nothing more). */
 export type CardPatron = PatronSummary;
-export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+/** Lets the page say a refusal in the reader's language; `error` holds the full English text. */
+export type CardError =
+  | "off" | "forbidden" | "noAnswer" | "kohaFailed" | "badEmail" | "readFailed" | "badCard"
+  | "noCard" | "readerGone" | "cardTaken" | "readerHasCard" | "linkFailed" | "unlinkFailed" | "notLinked";
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; code: CardError };
 
 const PAGE = "/admin/catalogs/library-cards";
-const off = { ok: false as const, error: "Library cards are not switched on (KOHA_READ_PATRONS)." };
+const off = { ok: false as const, error: "Library cards are not switched on (KOHA_READ_PATRONS).", code: "off" as const };
 
-function kohaMessage(e: unknown): string {
+function kohaRefusal(e: unknown): { ok: false; error: string; code: CardError } {
   if (e instanceof KohaError && e.kind === "forbidden") {
-    return "Koha refused: the e-Library's Koha account may not read patrons. The Koha administrator sets PTEC_API_LEVEL=patrons and runs scripts/ptec-configure.sh.";
+    return {
+      ok: false,
+      code: "forbidden",
+      error: "Koha refused: the e-Library's Koha account may not read patrons. The Koha administrator sets PTEC_API_LEVEL=patrons and runs scripts/ptec-configure.sh.",
+    };
   }
-  if (e instanceof KohaError && e.failureKind === "transient") return "Koha did not answer. Try again in a moment.";
-  return `Koha could not be asked: ${e instanceof Error ? e.message : String(e)}`;
+  if (e instanceof KohaError && e.failureKind === "transient") {
+    return { ok: false, code: "noAnswer", error: "Koha did not answer. Try again in a moment." };
+  }
+  return { ok: false, code: "kohaFailed", error: `Koha could not be asked: ${e instanceof Error ? e.message : String(e)}` };
 }
 
 /** The e-Library reader with exactly this email (case-insensitive; no partial matches). */
@@ -37,12 +47,12 @@ export async function findReader(email: string): Promise<Result<Reader | null>> 
   await requireAction("catalog.library-cards.manage");
   if (!kohaReadsPatrons()) return off;
   const e = email.trim();
-  if (!e || !e.includes("@") || e.length > 254) return { ok: false, error: "Enter the reader's full email address." };
+  if (!e || !e.includes("@") || e.length > 254) return { ok: false, error: "Enter the reader's full email address.", code: "badEmail" };
   const db = createServiceClient();
   // ilike without wildcards = case-insensitive exact; % and _ are escaped so they stay literal.
   const { data, error } = await db.from("profiles").select("id, email, full_name")
     .ilike("email", e.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(2);
-  if (error) return { ok: false, error: `The reader could not be looked up: ${error.message}` };
+  if (error) return { ok: false, error: `The reader could not be looked up: ${error.message}`, code: "readFailed" };
   if (!data?.length) return { ok: true, value: null };
   const p = data[0];
   const { data: link } = await db.from("koha_patron_links").select("card_hint").eq("profile_id", p.id).maybeSingle();
@@ -54,12 +64,12 @@ export async function findCard(cardnumber: string): Promise<Result<{ patron: Pat
   const { userId } = await requireAction("catalog.library-cards.manage");
   if (!kohaReadsPatrons()) return off;
   const card = cardnumber.trim();
-  if (!card || card.length > 32) return { ok: false, error: "Enter the card number exactly as printed." };
+  if (!card || card.length > 32) return { ok: false, error: "Enter the card number exactly as printed.", code: "badCard" };
   let patron: PatronSummary | null;
   try {
     patron = await lookupCard(card);
   } catch (e) {
-    return { ok: false, error: kohaMessage(e) };
+    return kohaRefusal(e);
   }
   await logAdminAction(userId, "koha_card_lookup", "koha_patron_links", undefined, { card: cardHint(card), found: !!patron });
   if (!patron) return { ok: true, value: null };
@@ -81,12 +91,12 @@ export async function linkCard(profileId: string, cardnumber: string): Promise<R
   try {
     patron = await lookupCard(cardnumber);
   } catch (e) {
-    return { ok: false, error: kohaMessage(e) };
+    return kohaRefusal(e);
   }
-  if (!patron) return { ok: false, error: "Koha has no card with that number." };
+  if (!patron) return { ok: false, error: "Koha has no card with that number.", code: "noCard" };
   const db = createServiceClient();
   const { data: reader } = await db.from("profiles").select("id").eq("id", profileId).maybeSingle();
-  if (!reader) return { ok: false, error: "That reader no longer exists." };
+  if (!reader) return { ok: false, error: "That reader no longer exists.", code: "readerGone" };
 
   const hint = cardHint(patron.cardnumber);
   const { data, error } = await db.from("koha_patron_links")
@@ -94,13 +104,13 @@ export async function linkCard(profileId: string, cardnumber: string): Promise<R
     .select("profile_id");
   if (error) {
     if (error.code === "23505") {
-      return { ok: false, error: /koha_patron_id|patron_key/.test(error.message)
-        ? "That card is already linked to another reader. Unlink it there first."
-        : "This reader already has a card linked. Unlink it first." };
+      return /koha_patron_id|patron_key/.test(error.message)
+        ? { ok: false, error: "That card is already linked to another reader. Unlink it there first.", code: "cardTaken" }
+        : { ok: false, error: "This reader already has a card linked. Unlink it first.", code: "readerHasCard" };
     }
-    return { ok: false, error: `The link could not be saved: ${error.message}` };
+    return { ok: false, error: `The link could not be saved: ${error.message}`, code: "linkFailed" };
   }
-  if (!data?.length) return { ok: false, error: "The link could not be saved." };
+  if (!data?.length) return { ok: false, error: "The link could not be saved.", code: "linkFailed" };
   await logAdminAction(userId, "koha_card_link", "koha_patron_links", profileId, { card: hint, kohaPatronId: patron.patronId });
   forgetPatron(patron.patronId);
   revalidatePath(PAGE);
@@ -112,8 +122,8 @@ export async function unlinkCard(profileId: string): Promise<Result<string>> {
   const { userId } = await requireAction("catalog.library-cards.manage");
   const db = createServiceClient();
   const { data, error } = await db.from("koha_patron_links").delete().eq("profile_id", profileId).select("koha_patron_id, card_hint");
-  if (error) return { ok: false, error: `The link could not be removed: ${error.message}` };
-  if (!data?.length) return { ok: false, error: "That reader had no card linked." };
+  if (error) return { ok: false, error: `The link could not be removed: ${error.message}`, code: "unlinkFailed" };
+  if (!data?.length) return { ok: false, error: "That reader had no card linked.", code: "notLinked" };
   await logAdminAction(userId, "koha_card_unlink", "koha_patron_links", profileId, { card: data[0].card_hint, kohaPatronId: data[0].koha_patron_id });
   forgetPatron(data[0].koha_patron_id);
   revalidatePath(PAGE);

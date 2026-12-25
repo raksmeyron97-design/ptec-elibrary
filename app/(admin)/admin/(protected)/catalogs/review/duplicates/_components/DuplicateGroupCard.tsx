@@ -1,31 +1,48 @@
 "use client";
 // One possible-duplicate group (docs/CATALOG-REVIEW.md, Slice 6). Shows the
-// evidence and the records side by side; the only write is "Keep as separate
-// editions" (a waiver per record). Nothing merges — opening a record is how a
-// librarian fixes one, and "review later" is simply leaving the group here.
+// evidence and the records side by side; the only write is "Keep them", a
+// waiver per record, and taking it back. Nothing merges: opening a record is
+// how a librarian fixes one, and "review later" is leaving the group here.
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Badge, type BadgeTone } from "@/components/admin/kit";
-import { BTN_SECONDARY } from "@/components/admin/kit/form";
-import { keepAsSeparateEditions } from "../../actions";
+import { Check, Undo2 } from "lucide-react";
+import { useToast } from "@/components/admin/kit";
+import CatalogBookCell from "../../../_components/CatalogBookCell";
+import { keepAsSeparateEditions, unwaiveCatalogTask } from "../../actions";
 
-export type DuplicateCardRecord = {
+const FACTS = ["callNumber", "isbn", "year", "publisher", "copies", "language", "koha"] as const;
+type Fact = (typeof FACTS)[number];
+
+export type DuplicateRecord = {
   id: string;
   href: string;
   title: string;
   author: string | null;
-  isbn: string | null;
-  year: number | null;
-  callNumber: string | null;
-  languageLabel: string;
+  cover: string | null;
+  seed: string;
+  category: string | null;
+  listed: boolean;
+  facts: Record<Fact, string | null>;
   version: number;
   waived: boolean;
 };
 
-const TONE: Record<string, BadgeTone> = { high: "danger", medium: "warning", low: "neutral" };
+const LABEL: Record<Fact, "callNumber" | "isbn" | "year" | "publisher" | "copies" | "language" | "kohaRecord"> = {
+  callNumber: "callNumber",
+  isbn: "isbn",
+  year: "year",
+  publisher: "publisher",
+  copies: "copies",
+  language: "language",
+  koha: "kohaRecord",
+};
+/** Two records always have two Koha numbers, and copies are counted, not compared. */
+const NOT_COMPARED: Fact[] = ["copies", "koha"];
+
+const TONE = { high: "", medium: "adm-word--wait", low: "adm-meta" };
 
 export default function DuplicateGroupCard({
   confidence,
@@ -35,65 +52,121 @@ export default function DuplicateGroupCard({
 }: {
   confidence: "high" | "medium" | "low";
   signals: string[];
-  records: DuplicateCardRecord[];
+  records: DuplicateRecord[];
   canReview: boolean;
 }) {
-  const t = useTranslations("adminCatalog.review");
-  const td = useTranslations("adminDuplicates");
+  const t = useTranslations("adminCatalog.duplicates");
+  const tu = useTranslations("adminCatalog.ui");
+  const toast = useToast();
   const router = useRouter();
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
-  const open = records.filter((r) => !r.waived);
+  const waived = records.filter((r) => r.waived);
+  const kept = waived.length === records.length;
+
+  function report(refused: number, done: string) {
+    if (refused) toast.warning(t("refused", { count: refused }));
+    else toast.success(done);
+    router.refresh();
+  }
 
   function keep() {
     startTransition(async () => {
-      let res;
-      try {
-        res = await keepAsSeparateEditions(records.map((r) => ({ id: r.id, version: r.version })));
-      } catch {
-        res = { ok: false as const, error: "invalid" as const };
+      const res = await keepAsSeparateEditions(records.map((r) => ({ id: r.id, version: r.version }))).catch(() => null);
+      if (!res?.ok) toast.error(tu("failed"));
+      else report(res.refused.length, t("kept"));
+    });
+  }
+
+  function undo() {
+    startTransition(async () => {
+      let refused = 0;
+      for (const r of waived) {
+        const res = await unwaiveCatalogTask(r.id, r.version, "duplicate").catch(() => null);
+        if (!res?.ok) refused += 1;
       }
-      if (!res.ok) return setMessage({ tone: "error", text: t(`error.${res.error === "disabled" ? "disabled" : "invalid"}`) });
-      setMessage({ tone: res.refused.length ? "error" : "ok", text: t("keptSeparate", { done: res.done, refused: res.refused.length }) });
-      router.refresh();
+      report(refused, t("undone"));
     });
   }
 
   return (
-    <li className="rounded-xl border border-divider bg-bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={TONE[confidence]}>{td(`confidence.${confidence}`)}</Badge>
-        {signals.map((s) => (
-          <span key={s} className="rounded-full border border-divider px-2 py-0.5 text-[11px] text-text-body">
-            {td(`signals.${s}`)}
-          </span>
-        ))}
-        {confidence === "low" && <span className="text-[11px] text-text-muted">{t("weakSignal")}</span>}
+    <li className="cat-group">
+      <div className="cat-group-why">
+        <h2 className={TONE[confidence]}>{t(`group.${confidence}`)}</h2>
+        <ul>
+          {signals.map((s) => (
+            <li key={s}>
+              <Check aria-hidden="true" />
+              {t.has(`signal.${s}`) ? t(`signal.${s}`) : s}
+            </li>
+          ))}
+        </ul>
+        {kept ? (
+          <>
+            <p className="adm-word adm-word--ok">{t("keptApart")}</p>
+            {canReview && (
+              <button type="button" className="adm-link" disabled={pending} onClick={undo}>
+                <Undo2 aria-hidden="true" />
+                {t("undo")}
+              </button>
+            )}
+          </>
+        ) : confidence === "low" ? (
+          <p className="adm-meta">{t("weakHint")}</p>
+        ) : (
+          canReview && (
+            <>
+              <button type="button" className="adm-btn" disabled={pending} onClick={keep}>
+                {t("keep", { count: records.length })}
+              </button>
+              <p className="adm-meta">{t("keepHint")}</p>
+            </>
+          )
+        )}
       </div>
-      <ul className="mt-3 grid gap-2 md:grid-cols-2">
-        {records.map((r) => (
-          <li key={r.id} className="rounded-lg border border-divider bg-paper/40 p-3 text-sm">
-            <Link href={r.href} className="font-semibold text-text-heading hover:text-brand">
-              {r.title}
-            </Link>
-            <p className="text-xs text-text-muted">{[r.author, r.year, r.isbn].filter(Boolean).join(" · ") || "—"}</p>
-            <p className="text-xs text-text-muted">
-              <span className="font-mono">{r.callNumber || "—"}</span> · {r.languageLabel}
-              {r.waived && <span className="ml-1 font-semibold text-success-text">· {t("separateEdition")}</span>}
-            </p>
-          </li>
-        ))}
-      </ul>
-      {canReview && confidence !== "low" && open.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" disabled={pending} onClick={keep} className={BTN_SECONDARY}>
-            {t("keepSeparate")}
-          </button>
-          <span className="text-xs text-text-muted">{t("reviewLaterHint")}</span>
-        </div>
-      )}
-      <div role="status" aria-live="polite">
-        {message && <p className={`mt-2 text-sm ${message.tone === "error" ? "text-danger-text" : "text-success-text"}`}>{message.text}</p>}
+
+      <div className="cat-compare" tabIndex={records.length > 2 ? 0 : undefined} role="group" aria-label={t("compare")}>
+        <table style={{ "--n": records.length } as React.CSSProperties}>
+          <caption className="sr-only">{t("compare")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="sr-only">{t("fact")}</span>
+              </th>
+              {records.map((r) => (
+                <th key={r.id} scope="col">
+                  <CatalogBookCell book={r} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {FACTS.map((fact) => {
+              const differs = !NOT_COMPARED.includes(fact) && new Set(records.map((r) => r.facts[fact])).size > 1;
+              return (
+                <tr key={fact} data-differs={differs || undefined}>
+                  <th scope="row">{LABEL[fact] === "isbn" ? "ISBN" : t(LABEL[fact])}</th>
+                  {records.map((r) => (
+                    <td key={r.id}>
+                      {r.facts[fact] ?? <span className="cat-missing">{fact === "koha" ? t("notLinked") : t("missing")}</span>}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+            {canReview && (
+              <tr>
+                <td />
+                {records.map((r) => (
+                  <td key={r.id}>
+                    <Link href={r.href} className="adm-link" aria-label={t("openTitle", { title: r.title })}>
+                      {t("open")}
+                    </Link>
+                  </td>
+                ))}
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </li>
   );

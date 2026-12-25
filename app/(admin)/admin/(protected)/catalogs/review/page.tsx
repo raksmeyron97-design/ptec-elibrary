@@ -1,22 +1,19 @@
 // app/admin/catalogs/review/page.tsx
 // The two language review queues of the Physical Library (docs/CATALOG-REVIEW.md):
 // Khmer books (BK) and English & other languages (BKEN). One read of the
-// catalogue and the review rows gives the counts on both cards AND the list of
-// the chosen queue, so they cannot disagree about a record.
+// catalogue and the review rows gives the counts of both queues AND the list of
+// the chosen one, so they cannot disagree about a record.
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-import { CheckCircle2, ChevronRight } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
+import { CheckCircle2, CircleAlert, ClipboardCheck } from "lucide-react";
 import { createServiceClient } from "@/lib/supabase/server";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import { catalogReviewEnabled } from "@/lib/catalogs/review-flag";
 import { loadProfileNames, loadReviewIndex } from "@/lib/catalogs/review-server";
 import {
-  ASSIGNEE_FILTERS,
   REVIEW_QUEUES,
-  REVIEW_SORTS,
-  STATUS_FILTERS,
   claimState,
   matchesReviewQuery,
   parseReviewQuery,
@@ -28,15 +25,20 @@ import {
   statusOf,
   type ReviewRow,
 } from "@/lib/catalogs/review";
+import { openBlockingTasks, openTasks } from "@/lib/catalogs/review-tasks";
 import { EmptyState, PageHeader } from "@/components/admin/kit";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
 import Pagination from "@/components/ui/core/Pagination";
+import CatalogStats from "../_components/CatalogStats";
+import CatalogTabs from "../_components/CatalogTabs";
+import QueueTabs from "../_components/QueueTabs";
+import ExportListButton from "./_components/ExportListButton";
+import ReviewFilters from "./_components/ReviewFilters";
 import ReviewListTable, { type ReviewListRow } from "./_components/ReviewListTable";
-import { REVIEW_TASK_IDS, openBlockingTasks, openTasks } from "@/lib/catalogs/review-tasks";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;
-
 
 export default async function CatalogReviewPage({
   searchParams,
@@ -46,12 +48,18 @@ export default async function CatalogReviewPage({
   if (!catalogReviewEnabled()) notFound();
   const { userId, can } = await requireRouteAccess("catalog.review");
   const canReview = can("catalog.review.transition");
+  const canCards = can("catalog.create");
   const t = await getTranslations("adminCatalog.review");
+  const tu = await getTranslations("adminCatalog.ui");
+  const nf = numberFormat(await getLocale());
 
   const sp = (await searchParams) ?? {};
-  const query = parseReviewQuery(sp);
+  const parsed = parseReviewQuery(sp);
+  // The page always shows a queue: Khmer, unless the address names the other.
+  const queue = parsed.language ?? "km";
+  const query = { ...parsed, language: queue };
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]?.[0] : (sp[k] as string | undefined));
-  const page = Math.max(1, Number(one("page") ?? "1") || 1);
+  const asked = Math.max(1, Number(one("page") ?? "1") || 1);
   const done = one("done") === "1";
 
   const supabase = createServiceClient();
@@ -59,9 +67,10 @@ export default async function CatalogReviewPage({
 
   if (!index.ok) {
     return (
-      <div className="w-full space-y-6">
-        <PageHeader title={t("pageTitle")} description={t("pageDescription")} />
-        <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-text">
+      <div className="adm-page cat">
+        <PageHeader title={t("title")} description={t("intro")} />
+        <CatalogTabs active="review" canCards={canCards} />
+        <p role="alert" className="cat-hint adm-word--bad">
           {index.missingTable ? t("missingTable") : t("loadFailed")}
         </p>
       </div>
@@ -73,180 +82,147 @@ export default async function CatalogReviewPage({
   const counts = reviewCounts(index.items, rows);
 
   const now = new Date();
-  const list = query.language
-    ? sortQueue(index.items, query.sort).filter((item) => matchesReviewQuery(item, query, userId, now))
-    : [];
+  const mine = index.items.filter((item) => claimState(item.review, userId, now) === "mine").length;
+  const list = sortQueue(index.items, query.sort).filter((item) => matchesReviewQuery(item, query, userId, now));
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  const pageItems = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const names = await loadProfileNames(supabase, pageItems.map((i) => i.review?.assignedTo ?? i.review?.reviewedBy));
-  const first = list[0];
+  const page = Math.min(asked, totalPages);
+  const from = (page - 1) * PAGE_SIZE;
+  const pageItems = list.slice(from, from + PAGE_SIZE);
+  const ids = pageItems.map((i) => i.id);
+  const [names, { data: covers }] = await Promise.all([
+    loadProfileNames(supabase, pageItems.map((i) => (statusOf(i.review) === "verified" ? i.review?.reviewedBy : i.review?.assignedTo))),
+    ids.length
+      ? supabase.from("catalog_books").select("id, slug, cover_url, category").in("id", ids)
+      : Promise.resolve({ data: [] as { id: string; slug: string; cover_url: string | null; category: string | null }[] }),
+  ]);
+  const coverOf = new Map((covers ?? []).map((c) => [c.id, c]));
 
-  const selectCls = "focus-field h-10 rounded-lg border border-divider bg-bg-surface px-3 text-sm text-text-body";
+  const sum = (key: "total" | "needsReview" | "inReview" | "verified" | "blocked") => counts.km[key] + counts.en[key];
+  const all = index.items.length;
+  const share = (n: number) => t("stats.share", { n: nf.format(all ? Math.round((n / all) * 100) : 0) });
+
+  const tableRows = pageItems.map((item): ReviewListRow => {
+    const status = statusOf(item.review);
+    const claim = claimState(item.review, userId, now);
+    const person = status === "verified" ? item.review?.reviewedBy : item.review?.assignedTo;
+    const name = person ? (person === userId ? t("you") : names.get(person) ?? t("someoneElse")) : null;
+    const open = openTasks(item.tasks);
+    const words = [...open].sort((a, b) => Number(b.tier === "blocking") - Number(a.tier === "blocking")).map((x) => t(`task.${x.id}`));
+    const shown = words.slice(0, 2).join(", ");
+    const blocking = openBlockingTasks(item.tasks).length;
+    const extra = coverOf.get(item.id);
+    return {
+      id: item.id,
+      href: reviewRecordHref(item.id, query),
+      title: item.title,
+      author: item.author,
+      cover: extra?.cover_url ?? null,
+      seed: extra?.slug ?? item.id,
+      category: extra?.category ?? null,
+      callNumber: item.callNumber,
+      isActive: item.isActive,
+      status,
+      version: item.review?.version ?? 0,
+      claim,
+      who:
+        status === "blocked"
+          ? item.review?.blockedReason ? t(`blockReason.${item.review.blockedReason}`) : null
+          : claim === "stale" && name
+            ? t("expired", { name })
+            : name ?? (status === "needs_review" ? t("notTaken") : null),
+      needs: words.length === 0 ? t("nothingLeft") : words.length > 2 ? t("andMore", { tasks: shown, n: nf.format(words.length - 2) }) : shown,
+      required: blocking ? t("required", { count: blocking }) : null,
+      duplicate: open.some((x) => x.id === "duplicate"),
+    };
+  });
 
   return (
-    <div className="w-full space-y-6">
+    <div className="adm-page cat">
       <PageHeader
-        breadcrumb={
-          <Link href="/admin/catalogs" className="text-xs font-semibold text-text-muted hover:text-brand">
-            {t("breadcrumbCatalog")}
-          </Link>
+        title={t("title")}
+        description={t("intro")}
+        actions={
+          <>
+            {canReview && list[0] && (
+              <Link href={reviewRecordHref(list[0].id, query)} className="adm-btn bg-brand">
+                <ClipboardCheck aria-hidden="true" />
+                {t("continueReview")}
+              </Link>
+            )}
+            <ExportListButton queryString={reviewQueryString(query)} />
+          </>
         }
-        title={t("pageTitle")}
-        description={t("pageDescription")}
+      />
+      <CatalogStats
+        label={t("stats.label")}
+        unknown={tu("unknown")}
+        items={[
+          { label: t("stats.records"), value: nf.format(all), note: t("stats.recordsNote") },
+          { label: t("status.needs_review"), value: nf.format(sum("needsReview")), note: share(sum("needsReview")) },
+          { label: t("status.in_review"), value: nf.format(sum("inReview")), note: t("stats.mine", { n: nf.format(mine) }) },
+          { label: t("status.verified"), value: nf.format(sum("verified")), note: t("stats.verifiedNote") },
+          { label: t("status.blocked"), value: nf.format(sum("blocked")), note: t("stats.blockedNote") },
+        ]}
+      />
+      <CatalogTabs active="review" canCards={canCards} />
+      <QueueTabs
+        label={t("queuesAria")}
+        active={queue}
+        tabs={REVIEW_QUEUES.map((q) => {
+          const c = counts[q];
+          return {
+            key: q,
+            href: reviewListHref({ ...query, language: q }),
+            label: t(`queue.${q}`),
+            todo: t("toReview", { n: nf.format(c.needsReview + c.inReview) }),
+            done: t("nVerified", { n: nf.format(c.verified) }),
+            share: c.total ? c.verified / c.total : 0,
+          };
+        })}
       />
 
-      {/* The two queues. A card is a link: choosing a language is navigation, and the URL keeps it. */}
-      <nav aria-label={t("queuesAria")} className="grid gap-4 sm:grid-cols-2">
-        {REVIEW_QUEUES.map((queue) => {
-          const c = counts[queue];
-          const selected = query.language === queue;
-          return (
-            <Link
-              key={queue}
-              href={reviewListHref({ ...query, language: queue })}
-              aria-current={selected ? "page" : undefined}
-              className={`focus-field block rounded-xl border bg-bg-surface p-5 shadow-sm transition-colors motion-reduce:transition-none ${
-                selected ? "border-admin-accent ring-1 ring-admin-accent" : "border-divider hover:border-admin-accent/60"
-              }`}
-            >
-              <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">{t(`queueShort.${queue}`)}</p>
-              <p className="mt-1 text-lg font-semibold text-text-heading">{t(`queue.${queue}`)}</p>
-              <p className="mt-2 text-sm text-text-body">
-                {t("cardTotal", { count: c.total })} · <span className="font-semibold">{t("cardNeedsReview", { count: c.needsReview })}</span>
-              </p>
-              <p className="mt-1 text-xs text-text-muted">
-                {t("cardBreakdown", { inReview: c.inReview, verified: c.verified, blocked: c.blocked })}
-              </p>
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-admin-accent-text">
-                {t(`open.${queue}`)}
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </Link>
-          );
-        })}
-      </nav>
-
       {counts.noLanguage > 0 && (
-        <p role="status" className="rounded-xl border border-warning-line bg-warning-soft px-4 py-2.5 text-sm text-warning-text">
-          {t("noLanguage", { count: counts.noLanguage })}
+        <p className="cat-warn">
+          <CircleAlert aria-hidden="true" />
+          <Link href="/admin/catalogs?need=nolang" className="cat-word-link">
+            {t("noLanguage", { count: counts.noLanguage, n: nf.format(counts.noLanguage) })}
+          </Link>
+        </p>
+      )}
+      {done && (
+        <p role="status" className="cat-warn cat-warn--ok">
+          <CheckCircle2 aria-hidden="true" />
+          {t("queueEnd")}
         </p>
       )}
 
-      {query.language && (
-        <section aria-labelledby="review-queue-heading" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="review-queue-heading" className="text-lg font-semibold text-text-heading">
-              {t(`queue.${query.language}`)} · {t("listCount", { count: list.length })}
-            </h2>
-            <Link
-              href={`/admin/catalogs/review/duplicates?language=${query.language}`}
-              className="focus-field inline-flex h-10 items-center rounded-lg border border-divider bg-bg-surface px-4 text-sm font-semibold text-text-body hover:bg-paper"
-            >
-              {t("openDuplicates")}
-            </Link>
-            {canReview && first && (
-              <Link href={reviewRecordHref(first.id, query)} className="focus-field inline-flex h-10 items-center gap-2 rounded-lg bg-admin-accent px-5 text-sm font-semibold text-white hover:bg-admin-accent-hover">
-                {t(`continue.${query.language}`)}
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            )}
-          </div>
+      <ReviewFilters query={query} count={t("count", { count: list.length, n: nf.format(list.length) })} />
 
-          {done && (
-            <p role="status" className="flex items-center gap-2 rounded-xl border border-success-line bg-success-soft px-4 py-2.5 text-sm text-success-text">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              {t("queueEnd")}
-            </p>
-          )}
-
-          {/* A GET form: the filters are the URL, and work without JavaScript. */}
-          <form method="get" action="/admin/catalogs/review" className="flex flex-wrap items-end gap-3">
-            <input type="hidden" name="language" value={query.language} />
-            <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
-              {t("filterStatus")}
-              <select name="status" defaultValue={query.status} className={selectCls}>
-                {STATUS_FILTERS.map((s) => (
-                  <option key={s} value={s}>{t(`filter.status.${s}`)}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
-              {t("filterAssignee")}
-              <select name="assignee" defaultValue={query.assignee} className={selectCls}>
-                {ASSIGNEE_FILTERS.map((a) => (
-                  <option key={a} value={a}>{t(`filter.assignee.${a}`)}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
-              {t("filterTask")}
-              <select name="task" defaultValue={query.task ?? ""} className={selectCls}>
-                <option value="">{t("filter.task.any")}</option>
-                {REVIEW_TASK_IDS.map((id) => (
-                  <option key={id} value={id}>{t("filter.task.open", { task: t(`task.${id}`) })}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
-              {t("filterOrder")}
-              <select name="sort" defaultValue={query.sort} className={selectCls}>
-                {REVIEW_SORTS.map((o) => (
-                  <option key={o} value={o}>{t(`filter.sort.${o}`)}</option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="focus-field h-10 rounded-lg border border-divider bg-bg-surface px-4 text-sm font-semibold text-text-body hover:bg-paper">
-              {t("applyFilters")}
-            </button>
-          </form>
-
-          {pageItems.length === 0 ? (
-            <EmptyState title={t("emptyTitle")} description={t("emptyBody")} />
-          ) : (
-            <ReviewListTable
-              queue={query.language}
-              queueLabel={t(`queue.${query.language}`)}
-              canReview={canReview}
-              queryString={reviewQueryString(query)}
-              rows={pageItems.map((item): ReviewListRow => {
-                const status = statusOf(item.review);
-                const claim = claimState(item.review, userId, now);
-                const who =
-                  status === "in_review" && item.review?.assignedTo
-                    ? claim === "mine"
-                      ? t("you")
-                      : names.get(item.review.assignedTo) ?? t("someoneElse")
-                    : status === "verified" && item.review?.reviewedBy
-                      ? names.get(item.review.reviewedBy) ?? t("someoneElse")
-                      : "—";
-                return {
-                  id: item.id,
-                  href: reviewRecordHref(item.id, query),
-                  title: item.title,
-                  author: item.author,
-                  callNumber: item.callNumber,
-                  isActive: item.isActive,
-                  status,
-                  version: item.review?.version ?? 0,
-                  staleClaim: claim === "stale",
-                  who,
-                  openTasks: openTasks(item.tasks).length,
-                  blockingTasks: openBlockingTasks(item.tasks).length,
-                };
-              })}
-            />
-          )}
-
-          <Pagination
-            currentPage={Math.min(page, totalPages)}
-            totalPages={totalPages}
-            totalItems={list.length}
-            pageSize={PAGE_SIZE}
-            searchParams={{ ...Object.fromEntries(new URLSearchParams(reviewListHref(query).split("?")[1] ?? "")), page: String(page) }}
-            basePath="/admin/catalogs/review"
-          />
-        </section>
+      {tableRows.length === 0 ? (
+        <EmptyState title={t("emptyTitle")} description={t("emptyBody")} />
+      ) : (
+        <ReviewListTable
+          queue={queue}
+          queueLabel={t(`queue.${queue}`)}
+          canReview={canReview}
+          duplicatesHref={`/admin/catalogs/review/duplicates?language=${queue}`}
+          rows={tableRows}
+        />
       )}
+
+      <div className="cat-pages">
+        <Pagination
+          variant="bar"
+          currentPage={page}
+          totalPages={totalPages}
+          totalItems={list.length}
+          pageSize={PAGE_SIZE}
+          searchParams={{ ...Object.fromEntries(new URLSearchParams(reviewQueryString(query))), page: String(page) }}
+          basePath="/admin/catalogs/review"
+          formatNumber={(n) => nf.format(n)}
+          summary={tu("range", { from: nf.format(from + 1), to: nf.format(from + pageItems.length), total: nf.format(list.length) })}
+        />
+      </div>
     </div>
   );
 }

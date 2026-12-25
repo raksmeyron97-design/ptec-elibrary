@@ -5,6 +5,7 @@ import {
   claimState,
   compareShelf,
   fingerprintInput,
+  REVIEW_SEARCH_MAX,
   matchesReviewQuery,
   parseReviewQuery,
   planReviewTransition,
@@ -112,6 +113,22 @@ describe("the URL carries the whole review context", () => {
 
   it("reads the first value of a repeated parameter", () => {
     expect(parseReviewQuery({ language: ["en", "km"] }).language).toBe("en");
+  });
+});
+
+describe("searching a queue", () => {
+  it("travels in the address, trimmed and with a length limit", () => {
+    expect(parseReviewQuery({ q: "  physics " }).q).toBe("physics");
+    expect(parseReviewQuery({ q: "   " }).q).toBeUndefined();
+    expect(parseReviewQuery({ q: "x".repeat(500) }).q).toHaveLength(REVIEW_SEARCH_MAX);
+    expect(parseReviewQuery(new URLSearchParams(reviewQueryString(q({ q: "រូបវិទ្យា 12" })))).q).toBe("រូបវិទ្យា 12");
+  });
+
+  it("matches the call number in any case, and never leaves the queue's language", () => {
+    const km = item("km", "530 LYC");
+    expect(matchesReviewQuery(km, q({ q: "lyc" }), ME, NOW)).toBe(true);
+    expect(matchesReviewQuery(km, q({ q: "zzz" }), ME, NOW)).toBe(false);
+    expect(matchesReviewQuery(item("en", "530 LYC"), q({ q: "lyc" }), ME, NOW)).toBe(false);
   });
 });
 

@@ -1,16 +1,22 @@
 "use client";
-// app/admin/catalogs/CatalogAdminActions.tsx
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import type { CatalogBook } from "@/lib/catalog";
-import Icon from "@/components/ui/core/Icon";
+import { useTranslations } from "next-intl";
+import { ClipboardCheck, EllipsisVertical, ExternalLink, EyeOff, LibraryBig, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ConfirmDialog, useToast } from "@/components/admin/kit";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
+import TopbarMenu from "@/components/admin/shell/TopbarMenu";
 import { deleteCatalogBook, restoreCatalogBook, hardDeleteCatalogBook } from "../actions";
+import { useCopiesDialog, type CopiesBook } from "./copies/CopiesHost";
 
-export default function CatalogAdminActions({ book, copyCount, kohaOwned = false }: {
-  book: CatalogBook;
-  copyCount?: number;
+export default function CatalogAdminActions({
+  book,
+  reviewHref,
+  kohaOwned = false,
+}: {
+  book: CopiesBook & { slug: string; listed: boolean };
+  reviewHref: string | null;
   /**
    * The record comes from Koha: deleting the e-Library's row would only have
    * the next sync create it again, so there is no permanent Delete (the server
@@ -18,164 +24,133 @@ export default function CatalogAdminActions({ book, copyCount, kohaOwned = false
    */
   kohaOwned?: boolean;
 }) {
+  const t = useTranslations("adminCatalog.list");
+  const tu = useTranslations("adminCatalog.ui");
+  const toast = useToast();
   const canWrite = useCan("catalog.edit");
-  const [isPending, startTransition] = useTransition();
+  const openCopies = useCopiesDialog();
+  const [menu, setMenu] = useState(false);
   const [confirming, setConfirming] = useState<"unlist" | "purge" | null>(null);
+  // Kept while the dialog fades, so its text does not change on the way out.
+  const [asked, setAsked] = useState<"unlist" | "purge">("unlist");
+  const [busy, startTransition] = useTransition();
+  const { title } = book;
 
-  function handleUnlist() {
+  function ask(kind: "unlist" | "purge") {
+    setMenu(false);
+    setAsked(kind);
+    setConfirming(kind);
+  }
+
+  function run(action: (id: string) => Promise<void>, done: string) {
     startTransition(async () => {
-      await deleteCatalogBook(book.id);
+      try {
+        await action(book.id);
+        toast.success(done);
+      } catch {
+        toast.error(tu("failed"));
+      }
       setConfirming(null);
+      setMenu(false);
     });
   }
 
-  function handleRestore() {
-    startTransition(async () => {
-      await restoreCatalogBook(book.id);
-    });
-  }
+  const publicPage = `/catalogs/${book.slug}`;
 
-  function handlePurge() {
-    startTransition(async () => {
-      await hardDeleteCatalogBook(book.id);
-      setConfirming(null);
-    });
-  }
-
-  if (confirming) {
-    const isPurge = confirming === "purge";
-    return (
-      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-        <span className="text-[10px] font-semibold text-text-muted">
-          {isPurge ? "Delete permanently (copies too)?" : "Remove from public catalog?"}
-        </span>
-        <button
-          type="button"
-          onClick={isPurge ? handlePurge : handleUnlist}
-          disabled={isPending}
-          className="rounded-lg bg-red-500 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-red-600 disabled:opacity-50"
-        >
-          {isPending ? "…" : "Confirm"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setConfirming(null)}
-          className="rounded-lg border border-divider px-2 py-1 text-xs text-text-muted transition hover:bg-paper"
-        >
-          Cancel
-        </button>
-      </div>
-    );
-  }
-
-  /* Every control here mutates the physical catalog — edit, manage copies,
-     unlist, restore, purge — so a `catalog: read` viewer gets the row and no
-     actions rather than five buttons that all end in a refusal. The public-page
-     link is the one exception and stays below.
-
-     `catalog`, not `books`: this is a different collection with its own row on
-     /admin/roles, and every action file behind these buttons checks `catalog`. */
+  /* Everything but the public page changes the physical catalog, so a viewer
+     with `catalog: read` gets that link alone and no buttons that end in a
+     refusal. `catalog`, not `books`: a different row on /admin/roles. */
   if (!canWrite) {
+    if (!book.listed) return null;
     return (
-      <div className="flex items-center justify-end gap-3 text-text-muted">
-        {book.is_active && (
-          <a
-            href={`/catalogs/${book.slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-text-muted transition hover:text-brand"
-            title="View public page"
-            aria-label={`View public page of ${book.title}`}
-          >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M15 3h6v6M10 14 21 3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </a>
-        )}
+      <div className="cat-acts">
+        <a href={publicPage} target="_blank" rel="noopener noreferrer" className="adm-act" aria-label={t("menu.viewOf", { title })}>
+          <ExternalLink aria-hidden="true" />
+        </a>
       </div>
     );
   }
 
   return (
-    <div className="flex items-center justify-end gap-3 text-text-muted">
-      {/* Edit book info */}
-      <Link
-        href={`/admin/catalogs/edit/${book.id}`}
-        className="text-text-muted transition hover:text-brand"
-        title="Edit book information"
-        aria-label={`Edit ${book.title}`}
-      >
-        <Icon name="edit" className="h-5 w-5" />
+    <div className="cat-acts">
+      <Link href={`/admin/catalogs/edit/${book.id}`} className="adm-act" aria-label={t("menu.edit", { title })}>
+        <Pencil aria-hidden="true" />
       </Link>
-
-      {/* Manage physical copies */}
-      <Link
-        href={`/admin/catalogs/edit/${book.id}?tab=copies`}
-        className="relative text-text-muted transition hover:text-brand"
-        title="Manage physical copies"
-        aria-label={`Manage physical copies of ${book.title}`}
+      <button
+        type="button"
+        className="adm-act"
+        aria-haspopup="dialog"
+        aria-label={t("menu.copies", { title })}
+        onClick={() => openCopies(book)}
       >
-        <Icon name="library" className="h-5 w-5" />
-        {typeof copyCount === "number" && copyCount > 0 && (
-          <span aria-hidden className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand px-0.5 text-[8px] font-bold text-white ring-2 ring-bg-surface">
-            {copyCount}
-          </span>
-        )}
-      </Link>
-
-      {/* Preview public page */}
-      {book.is_active && (
-        <a
-          href={`/catalogs/${book.slug}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-text-muted transition hover:text-brand"
-          title="View public page"
-          aria-label={`View public page of ${book.title}`}
-        >
-          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M15 3h6v6M10 14 21 3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </a>
-      )}
-
-      {book.is_active ? (
-        <button
-          type="button"
-          onClick={() => setConfirming("unlist")}
-          disabled={isPending}
-          className="text-text-muted transition hover:text-red-500 disabled:opacity-50"
-          title="Remove from public catalog (kept in admin)"
-          aria-label={`Remove ${book.title} from the public catalog`}
-        >
-          <Icon name="trash" className="h-5 w-5" />
-        </button>
-      ) : (
-        <>
-          <button
-            type="button"
-            onClick={handleRestore}
-            disabled={isPending}
-            className="rounded-lg border border-emerald-300 px-2 py-1 text-[10px] font-bold text-emerald-600 transition hover:bg-emerald-50 disabled:opacity-50"
-            title="Restore to the public catalog"
-          >
-            Restore
-          </button>
-          {!kohaOwned && (
-            <button
-              type="button"
-              onClick={() => setConfirming("purge")}
-              disabled={isPending}
-              className="rounded-lg border border-red-200 px-2 py-1 text-[10px] font-bold text-red-500 transition hover:bg-red-50 disabled:opacity-50"
-              title="Delete permanently"
-            >
-              Delete
-            </button>
+        <LibraryBig aria-hidden="true" />
+      </button>
+      <TopbarMenu
+        open={menu}
+        onOpenChange={setMenu}
+        label={t("menu.more", { title })}
+        buttonClassName="adm-act"
+        panelClassName="cat-menu"
+        button={<EllipsisVertical aria-hidden="true" />}
+      >
+        <ul className="adm-pop-list">
+          {reviewHref && (
+            <li>
+              <Link href={reviewHref} className="adm-pop-row">
+                <ClipboardCheck className="adm-row-ico" aria-hidden="true" />
+                {t("menu.review")}
+              </Link>
+            </li>
           )}
-        </>
-      )}
+          {book.listed && (
+            <li>
+              <a href={publicPage} target="_blank" rel="noopener noreferrer" className="adm-pop-row">
+                <ExternalLink className="adm-row-ico" aria-hidden="true" />
+                {t("menu.view")}
+              </a>
+            </li>
+          )}
+          {book.listed ? (
+            <li className="adm-pop-apart">
+              <button type="button" className="adm-pop-row" onClick={() => ask("unlist")}>
+                <EyeOff className="adm-row-ico" aria-hidden="true" />
+                {t("menu.unlist")}
+              </button>
+            </li>
+          ) : (
+            <>
+              <li>
+                <button type="button" className="adm-pop-row" disabled={busy} onClick={() => run(restoreCatalogBook, t("restored"))}>
+                  <RotateCcw className="adm-row-ico" aria-hidden="true" />
+                  {t("menu.restore")}
+                </button>
+              </li>
+              {kohaOwned ? (
+                <li className="adm-pop-apart cat-menu-note">{t("menu.koha")}</li>
+              ) : (
+                <li className="adm-pop-apart">
+                  <button type="button" className="adm-pop-row cat-menu-bad" onClick={() => ask("purge")}>
+                    <Trash2 className="adm-row-ico" aria-hidden="true" />
+                    {t("menu.delete")}
+                  </button>
+                </li>
+              )}
+            </>
+          )}
+        </ul>
+      </TopbarMenu>
+
+      <ConfirmDialog
+        open={confirming !== null}
+        busy={busy}
+        title={t(`${asked}.title`)}
+        description={t(`${asked}.body`, { title })}
+        confirmLabel={t(`${asked}.confirm`)}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() =>
+          asked === "purge" ? run(hardDeleteCatalogBook, t("purge.done")) : run(deleteCatalogBook, t("unlist.done"))
+        }
+      />
     </div>
   );
 }

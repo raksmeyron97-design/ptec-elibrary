@@ -10,14 +10,17 @@ import { requireAction } from "@/lib/admin/route-guard";
 import { logAdminAction } from "@/app/actions/audit";
 import { isFreshFullPreview, readKohaSyncState, startKohaSync } from "@/lib/koha/sync-server";
 
-export type KohaSyncActionResult = { ok: true; message: string } | { ok: false; error: string };
+/** `code` lets the page say it in the reader's language; `message` and `error` stay for everything else. */
+export type KohaSyncActionResult =
+  | { ok: true; message: string; code: "previewStarted" | "fullStarted" | "recentStarted" }
+  | { ok: false; error: string; code?: "unknownMode" | "previewFirst" | "previewStale" };
 
 /** Read both sides and plan, writing nothing to the catalogue. */
 export async function previewKohaSync(): Promise<KohaSyncActionResult> {
   const { userId } = await requireAction("catalog.koha-sync.preview");
   const r = await startKohaSync({ mode: "full", apply: false, actorId: userId, trigger: "admin" });
   revalidatePath("/admin/catalogs/koha-sync");
-  return r.started ? { ok: true, message: "Preview started. It reads all of Koha and takes a few minutes." } : { ok: false, error: r.reason };
+  return r.started ? { ok: true, message: "Preview started. It reads all of Koha and takes a few minutes.", code: "previewStarted" } : { ok: false, error: r.reason };
 }
 
 /**
@@ -27,13 +30,13 @@ export async function previewKohaSync(): Promise<KohaSyncActionResult> {
  */
 export async function applyKohaSync(mode: "full" | "incremental"): Promise<KohaSyncActionResult> {
   const { userId } = await requireAction("catalog.koha-sync.apply");
-  if (mode !== "full" && mode !== "incremental") return { ok: false, error: "Unknown sync mode." };
+  if (mode !== "full" && mode !== "incremental") return { ok: false, error: "Unknown sync mode.", code: "unknownMode" };
 
   if (mode === "full") {
     const state = await readKohaSyncState();
-    if (state === "missing_table" || !state) return { ok: false, error: "Run a preview first." };
+    if (state === "missing_table" || !state) return { ok: false, error: "Run a preview first.", code: "previewFirst" };
     if (!isFreshFullPreview(state)) {
-      return { ok: false, error: "Applying needs a successful full preview from the last 24 hours. Run a preview, check it, then apply." };
+      return { ok: false, error: "Applying needs a successful full preview from the last 24 hours. Run a preview, check it, then apply.", code: "previewStale" };
     }
   }
 
@@ -41,6 +44,6 @@ export async function applyKohaSync(mode: "full" | "incremental"): Promise<KohaS
   if (r.started) await logAdminAction(userId, "koha_sync.apply", "catalog_books", undefined, { mode });
   revalidatePath("/admin/catalogs/koha-sync");
   return r.started
-    ? { ok: true, message: mode === "full" ? "Sync started. The Physical Library updates as it runs." : "Sync of recent changes started." }
+    ? { ok: true, message: mode === "full" ? "Sync started. The Physical Library updates as it runs." : "Sync of recent changes started.", code: mode === "full" ? "fullStarted" : "recentStarted" }
     : { ok: false, error: r.reason };
 }

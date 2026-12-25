@@ -16,7 +16,9 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { ImageUp } from "lucide-react";
 import GeneratedBookCover from "@/components/ui/books/GeneratedBookCover";
+import { Field, FormSection, BTN_DANGER, BTN_QUIET, BTN_SECONDARY, ERROR_CLASS } from "@/components/admin/kit/form";
 import { isSafeImageSrc } from "@/lib/safe-image-src";
 import {
   COVER_ACCEPT_ATTR,
@@ -45,6 +47,10 @@ type Props = {
   onChanged?: () => void;
   /** A cover Add by ISBN found (an allow-listed source URL). Offers a fourth option, preselected. */
   importFrom?: string | null;
+  /** The cover as it stands now, for a preview elsewhere on the page. Null: the generated one. */
+  onPreview?: (src: string | null) => void;
+  /** What the server said about the cover. */
+  error?: string;
 };
 
 type SelectedFile = { file: File; objectUrl: string; width: number; height: number };
@@ -68,6 +74,8 @@ export default function CatalogCoverField({
   disabled = false,
   onChanged,
   importFrom = null,
+  onPreview,
+  error,
 }: Props) {
   const t = useTranslations("adminCatalogCover");
   const uid = useId();
@@ -163,26 +171,12 @@ export default function CatalogCoverField({
     void acceptFile(file);
   }
 
-  const segBtn = (key: Segment, label: string) => (
-    <button
-      key={key}
-      type="button"
-      role="radio"
-      aria-checked={segment === key}
-      disabled={disabled}
-      onClick={() => { setSegment(key); setFileError(null); onChanged?.(); }}
-      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/40 ${
-        segment === key
-          ? "bg-brand text-white shadow-sm"
-          : "text-text-muted hover:bg-paper hover:text-text-body"
-      }`}
-    >
-      {label}
-    </button>
-  );
-
-  const figureCls = "relative h-[128px] w-[92px] overflow-hidden rounded-lg border border-divider bg-bg-surface";
-  const captionCls = "mt-1 text-center text-[9px] font-semibold text-text-muted";
+  const choices: [Segment, string][] = [
+    ["upload", t("modeUpload")],
+    ["external", t("modeExternal")],
+    ["generated", t("modeGenerated")],
+  ];
+  if (importSource) choices.unshift(["import", t("modeImport")]);
 
   // Bound once and reused at both the isSafeImageSrc() check and the <img
   // src>: re-evaluating `selected.objectUrl` / `externalUrl.trim()`
@@ -194,249 +188,196 @@ export default function CatalogCoverField({
   const selectedObjectUrl = selected?.objectUrl ?? null;
   const trimmedExternalUrl = externalUrl.trim();
 
-  return (
-    <fieldset className="rounded-xl border border-divider bg-paper/30 p-4">
-      <legend className="px-1 text-xs font-bold uppercase tracking-wider text-text-muted">
-        {t("label")}
-      </legend>
+  const externalSrc = !externalBroken && isSafeImageSrc(trimmedExternalUrl) ? trimmedExternalUrl : null;
+  const importSrc = importSource && !importBroken ? `/api/admin/catalogs/cover-preview?src=${encodeURIComponent(importSource)}` : null;
 
-      {/* Hidden intent field read by the server action */}
+  const previewSrc =
+    segment === "import" ? importSrc
+    : segment === "external" ? externalSrc
+    : segment === "upload" ? selectedObjectUrl ?? (hasStoredCover ? initialCoverUrl : null)
+    : null;
+  useEffect(() => {
+    onPreview?.(previewSrc);
+    // Only a different picture is news, not a new callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewSrc]);
+
+  const generated = <GeneratedBookCover title={title || t("untitled")} author={author} category={category} variant="card" />;
+
+  return (
+    <FormSection title={t("label")}>
+      {/* What the server action is asked to do. */}
       <input type="hidden" name="cover_mode" value={coverMode} />
 
-      {/* Source selector */}
-      <div
-        role="radiogroup"
-        aria-label={t("modeGroupLabel")}
-        className="inline-flex flex-wrap gap-1 rounded-xl border border-divider bg-bg-surface p-1"
-      >
-        {importSource && segBtn("import", t("modeImport"))}
-        {segBtn("upload", t("modeUpload"))}
-        {segBtn("external", t("modeExternal"))}
-        {segBtn("generated", t("modeGenerated"))}
-      </div>
+      <fieldset className="ccf-modes" disabled={disabled}>
+        <legend className="sr-only">{t("modeGroupLabel")}</legend>
+        {choices.map(([key, label]) => (
+          <label key={key} className="af-choice">
+            <input
+              type="radio"
+              name={`${uid}-cover-source`}
+              checked={segment === key}
+              onChange={() => {
+                setSegment(key);
+                setFileError(null);
+                onChanged?.();
+              }}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
 
-      {/* ── Found cover panel (Add by ISBN) ── */}
+      {/* ── A cover the ISBN lookup found ── */}
       {importSource && (
-        <div hidden={segment !== "import"} className="mt-3">
+        <div hidden={segment !== "import"}>
           <input type="hidden" name="cover_import_url" value={importSource} />
-          <div className="flex flex-wrap items-start gap-4 rounded-xl border border-divider bg-bg-surface p-3" aria-live="polite">
-            <figure className="w-[92px]">
-              <div className={figureCls}>
-                {!importBroken && (
-                  // Same-origin proxy, so the CSP never sees the provider's host.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/admin/catalogs/cover-preview?src=${encodeURIComponent(importSource)}`}
-                    alt={t("coverPreviewAlt")}
-                    className="h-full w-full object-cover"
-                    onError={() => setImportBroken(true)}
-                  />
-                )}
-              </div>
-              <figcaption className={captionCls}>{t("importCaption")}</figcaption>
-            </figure>
-            <div className="min-w-[160px] flex-1 space-y-2">
-              <p className="text-[11px] leading-relaxed text-text-muted">{t("importInfo")}</p>
-              {importBroken && <p role="alert" className="text-[11px] font-semibold text-danger">{t("importBroken")}</p>}
+          <div className="ccf-pick" aria-live="polite">
+            <div className="ccf-cover">
+              {importSrc ? (
+                // Same-origin proxy, so the CSP never sees the provider's host.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={importSrc} alt={t("coverPreviewAlt")} onError={() => setImportBroken(true)} />
+              ) : (
+                generated
+              )}
+            </div>
+            <div>
+              <p>{t("importInfo")}</p>
+              {importBroken && <p role="alert" className={ERROR_CLASS}>{t("importBroken")}</p>}
             </div>
           </div>
         </div>
       )}
 
-      {/* ── Upload panel ── */}
-      <div hidden={segment !== "upload"} className="mt-3 space-y-3">
-        {/* The real input stays mounted (and inside the form) in every segment
-            so a chosen file survives tab switches; cover_mode decides whether
-            the server uses it. */}
-        <input
-          ref={fileInputRef}
-          id={`${uid}-cover-file`}
-          name="cover_file"
-          type="file"
-          accept={COVER_ACCEPT_ATTR}
-          disabled={disabled}
-          className="peer sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void acceptFile(file);
-          }}
-        />
-
-        {selected ? (
-          <div className="flex flex-wrap items-start gap-4 rounded-xl border border-divider bg-bg-surface p-3">
-            <figure className="w-[92px]">
-              <div className={figureCls}>
-                {isSafeImageSrc(selectedObjectUrl) && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={selectedObjectUrl} alt={t("coverPreviewAlt")} className="h-full w-full object-cover" />
-                )}
-              </div>
-              <figcaption className={captionCls}>{t("selectedFile")}</figcaption>
-            </figure>
-            <div className="min-w-[160px] flex-1 space-y-2">
-              <p className="break-all text-xs font-semibold text-text-body">{selected.file.name}</p>
-              <p className="text-[11px] text-text-muted">
-                {(selected.file.size / 1024 / 1024).toFixed(2)} MB · {selected.width}×{selected.height}px
-              </p>
-              <p className="text-[11px] text-text-muted">{t("uploadOnSave")}</p>
-              {hasStoredCover && (
-                <p className="text-[11px] font-semibold text-amber-600">{t("replaceOnSaveNote")}</p>
+      {/* ── Upload ── */}
+      <div hidden={segment !== "upload"}>
+        <div className="ccf-pick">
+          {(selectedObjectUrl || hasStoredCover) && (
+            <div className="ccf-cover">
+              {isSafeImageSrc(selectedObjectUrl) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={selectedObjectUrl} alt={t("coverPreviewAlt")} />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={initialCoverUrl!} alt={t("coverPreviewAlt")} />
               )}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="rounded-lg border border-divider px-3 py-1.5 text-xs font-semibold text-text-body transition hover:border-brand hover:text-brand"
-                >
-                  {t("replace")}
-                </button>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={removeSelection}
-                  className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
-                >
-                  {t("removeSelection")}
-                </button>
-              </div>
             </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-start gap-4">
-            {hasStoredCover && (
-              <figure className="w-[92px]">
-                <div className={figureCls}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={initialCoverUrl!} alt={t("coverPreviewAlt")} className="h-full w-full object-cover" />
-                </div>
-                <figcaption className={captionCls}>{t("currentCover")}</figcaption>
-              </figure>
-            )}
-            <label
-              htmlFor={`${uid}-cover-file`}
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={onDrop}
-              className={`flex min-h-[128px] min-w-[220px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-6 text-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring/40 ${
-                dragOver ? "border-brand bg-brand/5" : "border-divider bg-bg-surface hover:border-brand/50"
-              } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
-            >
-              <svg className="h-6 w-6 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M17 8l-5-5-5 5M12 3v12" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="text-sm font-semibold text-text-body">{t("dropHere")}</span>
-              <span className="text-xs font-semibold text-brand underline underline-offset-2">{t("orBrowse")}</span>
-              <span className="mt-1 text-[10px] text-text-muted">{t("constraints")}</span>
-              {hasStoredCover && (
-                <span className="text-[10px] text-text-muted">{t("keepCurrentHint")}</span>
-              )}
-            </label>
-          </div>
-        )}
-
-        <div aria-live="polite">
-          {fileError && (
-            <p role="alert" className="text-[11px] font-semibold text-red-500">{fileError}</p>
           )}
-        </div>
-      </div>
-
-      {/* ── External URL panel ── */}
-      <div hidden={segment !== "external"} className="mt-3 space-y-3">
-        <label htmlFor={`${uid}-cover-url`} className="block text-xs font-bold uppercase tracking-wider text-text-muted">
-          {t("externalLabel")}
-        </label>
-        <div className="flex gap-2">
-          <input
-            id={`${uid}-cover-url`}
-            name="cover_url"
-            type="url"
-            value={externalUrl}
-            disabled={disabled}
-            placeholder="https://…"
-            className="w-full rounded-xl border border-divider bg-paper/50 px-3.5 py-2.5 text-sm text-text-heading placeholder:text-text-muted outline-none transition focus:border-brand/50 focus:bg-bg-surface focus:ring-2 focus:ring-focus-ring/15"
-            onChange={(e) => {
-              let next = e.target.value;
-              const match = next.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-              if (match) next = `https://lh3.googleusercontent.com/d/${match[1]}`;
-              setExternalUrl(next);
-              setExternalBroken(false); // re-probe the new URL
-            }}
-          />
-          {externalUrl && (
-            <button
-              type="button"
+          <div>
+            {/* The real input stays mounted, inside the form, whatever source is
+                chosen: a picked file survives a change of mind, and cover_mode
+                decides whether the server uses it. */}
+            <input
+              ref={fileInputRef}
+              id={`${uid}-cover-file`}
+              name="cover_file"
+              type="file"
+              accept={COVER_ACCEPT_ATTR}
               disabled={disabled}
-              onClick={() => { setExternalUrl(""); onChanged?.(); }}
-              className="shrink-0 rounded-xl border border-divider px-3 py-1.5 text-xs font-semibold text-text-body transition hover:border-brand hover:text-brand"
-            >
-              {t("clearUrl")}
-            </button>
-          )}
-        </div>
-        <p className="text-[11px] text-text-muted">{t("externalHelp")}</p>
-
-        {externalUrl.trim() && (
-          <div className="flex flex-wrap items-start gap-4 rounded-xl border border-divider bg-bg-surface p-3" aria-live="polite">
-            <figure className="w-[92px]">
-              <div className={figureCls}>
-                {externalBroken || !isSafeImageSrc(trimmedExternalUrl) ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
-                    <svg className="h-5 w-5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                      <circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" strokeLinecap="round" />
-                    </svg>
-                    <span className="text-[9px] font-bold leading-tight text-red-600">{t("urlBrokenCaption")}</span>
-                  </div>
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    ref={brokenProbeRef}
-                    src={trimmedExternalUrl}
-                    alt={t("coverPreviewAlt")}
-                    className="h-full w-full object-cover"
-                    onError={() => setExternalBroken(true)}
-                  />
-                )}
-              </div>
-              <figcaption className={captionCls}>
-                {externalBroken ? t("urlBrokenCaption") : t("urlPreviewCaption")}
-              </figcaption>
-            </figure>
-            {externalBroken && (
-              <p role="alert" className="min-w-[160px] flex-1 text-[11px] font-semibold text-red-600">
-                {t("urlBroken")}
-              </p>
+              aria-label={t("dropHere")}
+              className="af-file sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void acceptFile(file);
+              }}
+            />
+            {selected ? (
+              <>
+                <p className="adm-title">{selected.file.name}</p>
+                <p className="adm-meta">
+                  {(selected.file.size / 1024 / 1024).toFixed(2)} MB · {selected.width}×{selected.height}px
+                </p>
+                <p className="adm-meta">{t("uploadOnSave")}</p>
+                {hasStoredCover && <p className="af-note af-note--wait mt-3">{t("replaceOnSaveNote")}</p>}
+                <div className="ccf-acts">
+                  <button type="button" disabled={disabled} onClick={() => fileInputRef.current?.click()} className={BTN_SECONDARY}>
+                    {t("replace")}
+                  </button>
+                  <button type="button" disabled={disabled} onClick={removeSelection} className={BTN_DANGER}>
+                    {t("removeSelection")}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <label
+                htmlFor={`${uid}-cover-file`}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={onDrop}
+                data-over={dragOver ? "" : undefined}
+                className="af-drop"
+              >
+                <ImageUp aria-hidden="true" />
+                <b>{t("dropHere")}</b>
+                <span>{t("orBrowse")}</span>
+                <span>{t("constraints")}</span>
+                {hasStoredCover && <span>{t("keepCurrentHint")}</span>}
+              </label>
             )}
-          </div>
-        )}
-      </div>
-
-      {/* ── Generated panel ── */}
-      <div hidden={segment !== "generated"} className="mt-3">
-        <div className="flex flex-wrap items-start gap-4 rounded-xl border border-divider bg-bg-surface p-3">
-          <figure className="w-[92px]">
-            <div className="relative h-[128px] w-[92px] overflow-hidden rounded-lg border border-divider">
-              <GeneratedBookCover
-                title={title || "Book title"}
-                author={author}
-                category={category}
-                variant="card"
-              />
+            <div aria-live="polite">
+              {fileError && <p role="alert" className={ERROR_CLASS}>{fileError}</p>}
             </div>
-            <figcaption className={captionCls}>{t("generatedCaption")}</figcaption>
-          </figure>
-          <div className="min-w-[160px] flex-1 space-y-2">
-            <p className="text-[11px] leading-relaxed text-text-muted">{t("generatedInfo")}</p>
-            {hasStoredCover && (
-              <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-700">
-                {t("deleteOnSaveWarning")}
-              </p>
-            )}
           </div>
         </div>
       </div>
-    </fieldset>
+
+      {/* ── An address on another site ── */}
+      <div hidden={segment !== "external"}>
+        <div className="ccf-pick" aria-live="polite">
+          {externalSrc && (
+            <div className="ccf-cover">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img ref={brokenProbeRef} src={externalSrc} alt={t("coverPreviewAlt")} onError={() => setExternalBroken(true)} />
+            </div>
+          )}
+          <div>
+            <Field label={t("externalLabel")} hint={t("externalHelp")} error={externalBroken && trimmedExternalUrl ? t("urlBroken") : undefined}>
+              {(p) => (
+                <span className="ccf-line">
+                  <input
+                    {...p}
+                    name="cover_url"
+                    type="url"
+                    value={externalUrl}
+                    disabled={disabled}
+                    placeholder="https://…"
+                    onChange={(e) => {
+                      let next = e.target.value;
+                      const match = next.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+                      if (match) next = `https://lh3.googleusercontent.com/d/${match[1]}`;
+                      setExternalUrl(next);
+                      setExternalBroken(false); // re-probe the new URL
+                    }}
+                  />
+                  {externalUrl && (
+                    <button type="button" disabled={disabled} onClick={() => { setExternalUrl(""); onChanged?.(); }} className={BTN_QUIET}>
+                      {t("clearUrl")}
+                    </button>
+                  )}
+                </span>
+              )}
+            </Field>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Generated ── */}
+      <div hidden={segment !== "generated"}>
+        <div className="ccf-pick">
+          <div className="ccf-cover">{generated}</div>
+          <div>
+            <p>{t("generatedInfo")}</p>
+            {hasStoredCover && <p role="alert" className="af-note af-note--wait mt-3">{t("deleteOnSaveWarning")}</p>}
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div data-invalid="true">
+          <p role="alert" tabIndex={-1} className={ERROR_CLASS}>{error}</p>
+        </div>
+      )}
+    </FormSection>
   );
 }

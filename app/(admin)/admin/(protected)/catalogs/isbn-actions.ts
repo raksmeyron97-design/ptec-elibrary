@@ -28,6 +28,9 @@ export type LocalIsbnMatch = {
   author: string | null;
   isActive: boolean;
   copiesTotal: number;
+  /** For the cover beside the title, where the caller shows one. */
+  coverUrl?: string | null;
+  category?: string | null;
 };
 
 export type KohaIsbnCheck =
@@ -77,7 +80,7 @@ export async function lookupCatalogIsbn(
   //    (lib/catalog.ts normalizeIsbn), in either form.
   const { data: localRows, error: localError } = await supabase
     .from("catalog_books")
-    .select("id, slug, title, author, is_active, copies_total")
+    .select("id, slug, title, author, is_active, copies_total, cover_url, category")
     .in("isbn", isbn10 ? [isbn13, isbn10] : [isbn13])
     .limit(10);
   if (localError) return { status: "error", message: `Could not check the catalogue for this ISBN (${localError.message}).` };
@@ -88,6 +91,8 @@ export async function lookupCatalogIsbn(
     author: r.author,
     isActive: r.is_active,
     copiesTotal: r.copies_total ?? 0,
+    coverUrl: r.cover_url,
+    category: r.category,
   }));
 
   // 2. Already in Koha? Only when the integration can read; otherwise say so.

@@ -3,7 +3,9 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { CATALOG_SCAN_CAP } from "@/lib/catalog";
 import { pagedScan } from "@/lib/db/paged-scan";
 
+import { Suspense } from "react";
 import AddCatalogRecord from "./_components/AddCatalogRecord";
+import RecentlyAdded from "./_components/RecentlyAdded";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import { kohaSyncInitialized } from "@/lib/koha/sync-server";
 import { kohaWritesRecords } from "@/lib/koha/catalog-writes";
@@ -41,5 +43,16 @@ export default async function AddCatalogBookPage() {
   const catRows = catScan.error || catScan.truncated ? [] : catScan.data;
   const categories = [...new Set(catRows.map((r) => r.category).filter(Boolean) as string[])].sort();
 
-  return <AddCatalogRecord categories={categories} followsKoha={followsKoha} writesToKoha={kohaWritesRecords()} />;
+  return (
+    <AddCatalogRecord
+      categories={categories}
+      followsKoha={followsKoha}
+      writesToKoha={kohaWritesRecords()}
+      recent={
+        <Suspense fallback={null}>
+          <RecentlyAdded supabase={supabase} />
+        </Suspense>
+      }
+    />
+  );
 }

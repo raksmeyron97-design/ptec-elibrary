@@ -10,14 +10,17 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { AlertCircle, CheckCircle2, Circle, ClipboardList, Lock, MinusCircle, RotateCcw, ShieldCheck, TriangleAlert, Unlock } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { Lock, RotateCcw, ShieldCheck, TriangleAlert, Unlock } from "lucide-react";
 import type { ReviewTask, ReviewTaskId } from "@/lib/catalogs/review-tasks";
-import type { ProvenanceView } from "@/lib/catalogs/provenance";
 import EditBookWizard from "../../../edit/[id]/_components/EditBookWizard";
 import type { CatalogEditorData } from "../../../edit/[id]/load-record";
-import { Badge, ConfirmDialog, type BadgeTone } from "@/components/admin/kit";
-import { BTN_SECONDARY } from "@/components/admin/kit/form";
+import { ConfirmDialog } from "@/components/admin/kit";
+import { dateTimeFormat } from "@/components/admin/dashboard/formatters";
+import CatalogDialog from "../../../_components/CatalogDialog";
+import { REVIEW_WORD } from "../../../_components/words";
+import RecordSources, { type SourceView } from "./RecordSources";
+import RecordTasks from "./RecordTasks";
 import {
   BLOCK_NOTE_MAX,
   BLOCK_REASONS,
@@ -66,13 +69,6 @@ let arrivalTimer: ReturnType<typeof setTimeout> | null = null;
 
 const UNHELD = { claim: "none" as const, holderName: null, claimedAt: null };
 
-const STATUS_TONE: Record<ReviewStatus, BadgeTone> = {
-  needs_review: "warning",
-  in_review: "info",
-  verified: "success",
-  blocked: "danger",
-};
-
 export default function ReviewWorkspace({
   editor,
   query,
@@ -106,10 +102,13 @@ export default function ReviewWorkspace({
   /** Other records sharing this one's ISBN, or its title and author. */
   duplicates: { id: string; title: string; author: string | null; isbn: string | null }[];
   /** Where each value came from (lib/catalogs/provenance.ts); null when it could not be read. */
-  provenance: (ProvenanceView & { byName: string | null })[] | null;
+  provenance: SourceView[] | null;
 }) {
   const t = useTranslations("adminCatalog.review");
   const router = useRouter();
+  const locale = useLocale();
+  const day = (iso: string | null) =>
+    iso ? dateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)) : "";
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [stale, setStale] = useState(false);
   const [state, setState] = useState(initial);
@@ -212,6 +211,8 @@ export default function ReviewWorkspace({
     });
   }
 
+  const closeBlock = useCallback(() => setBlockOpen(false), []);
+
   function unblock() {
     startTransition(async () => {
       await run(() => unblockCatalogReview(editor.book.id, state.version), () => ({ blockedReason: null, blockedNote: null }), t("unblocked"));
@@ -254,7 +255,6 @@ export default function ReviewWorkspace({
       ? task
       : { ...task, state: state.waivedTasks.includes(task.id) ? ("waived" as const) : ("open" as const) },
   );
-  const open = tasks.filter((x) => x.state === "open");
 
   function setWaiver(task: ReviewTaskId, waive: boolean) {
     startTransition(async () => {
@@ -267,250 +267,106 @@ export default function ReviewWorkspace({
   }
   const disabled = pending || stateUnavailable;
 
+  const undecided = state.status === "needs_review" || state.status === "in_review";
+  const holder = state.holderName ?? t("someoneElse");
+
   const panel = (
-    <section aria-labelledby="review-record-heading" className="rounded-xl border border-divider bg-paper/50">
-      <div className="flex items-start gap-2 border-b border-divider px-4 py-3">
-        <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-text-muted">{queueLabel}</p>
-          <h2 id="review-record-heading" ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-text-heading focus:outline-none">
-            {positionText}
-          </h2>
+    <section aria-labelledby="review-record-heading" className="cat-side">
+      <p className="cat-side-queue">{queueLabel}</p>
+      <h2 id="review-record-heading" ref={headingRef} tabIndex={-1} className="af-h">
+        {positionText}
+      </h2>
+
+      {stateUnavailable && <p role="alert" className="cat-side-bad">{t("stateUnavailable")}</p>}
+      {recordQueue && query.language && recordQueue !== query.language && (
+        <p className="cat-side-wait">{t("languageMoved", { queue: t(`queue.${recordQueue}`) })}</p>
+      )}
+
+      <dl className="cat-side-facts">
+        <div>
+          <dt>{t("statusLabel")}</dt>
+          <dd className={`adm-word ${REVIEW_WORD[state.status]}`}>{t(`status.${state.status}`)}</dd>
         </div>
-      </div>
+        <div>
+          <dt>{t("kohaLabel")}</dt>
+          <dd>{kohaBiblioId !== null ? t("kohaRecord", { id: kohaBiblioId }) : t("kohaNotLinked")}</dd>
+        </div>
+        <div>
+          <dt>{t("itemTypeLabel")}</dt>
+          <dd>{t("itemTypeCode", { name: t(itemType === "BK" ? "itemType.BK" : "itemType.BKEN"), code: itemType })}</dd>
+        </div>
+      </dl>
 
-      <div className="space-y-3 p-4 text-[13px]">
-        {stateUnavailable && (
-          <p role="alert" className="text-danger-text">{t("stateUnavailable")}</p>
+      {state.status === "in_review" && state.claim !== "none" && (
+        <p>
+          {state.claim === "mine" ? t("heldByYou") : t(state.claim === "stale" ? "heldStale" : "heldBy", { name: holder })}
+        </p>
+      )}
+      {state.status === "verified" && (
+        <p>{t("verifiedBy", { name: state.reviewerName ?? t("someoneElse"), date: day(state.reviewedAt) })}</p>
+      )}
+      {state.changedSinceVerified && state.status === "verified" && <p className="cat-side-wait">{t("changedSinceVerified")}</p>}
+      {state.status === "blocked" && (
+        <p>
+          {t("blockedBecause", { reason: t(`blockReason.${state.blockedReason ?? "other"}`) })}
+          {state.blockedNote && <span className="cat-side-note">{state.blockedNote}</span>}
+        </p>
+      )}
+
+      <div className="cat-side-acts">
+        {undecided && state.claim !== "mine" && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => (state.claim === "other" ? setConfirmTakeover(true) : take())}
+            className="adm-link"
+          >
+            <Lock aria-hidden="true" />
+            {state.claim === "other" || state.claim === "stale" ? t("takeOver") : t("take")}
+          </button>
         )}
-        {recordQueue && query.language && recordQueue !== query.language && (
-          <p className="flex items-start gap-1.5 text-warning-text">
-            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {t("languageMoved", { queue: t(`queue.${recordQueue}`) })}
-          </p>
-        )}
-
-        <dl className="space-y-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-text-muted">{t("statusLabel")}</dt>
-            <dd><Badge tone={STATUS_TONE[state.status]}>{t(`status.${state.status}`)}</Badge></dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-text-muted">{t("kohaLabel")}</dt>
-            <dd className="text-right font-medium text-text-body">
-              {kohaBiblioId !== null ? t("kohaLinked", { id: kohaBiblioId }) : t("kohaNotLinked")}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-text-muted">{t("itemTypeLabel")}</dt>
-            <dd className="text-right font-medium text-text-body">
-              {itemType} · {t(itemType === "BK" ? "itemType.BK" : "itemType.BKEN")}
-            </dd>
-          </div>
-        </dl>
-
-        {/* Who holds the record. Never colour alone: every state is words. */}
-        {state.status === "in_review" && state.claim !== "none" && (
-          <p className="text-text-body">
-            {state.claim === "mine"
-              ? t("heldByYou")
-              : state.claim === "stale"
-                ? t("heldStale", { name: state.holderName ?? t("someoneElse") })
-                : t("heldBy", { name: state.holderName ?? t("someoneElse") })}
-          </p>
+        {state.claim === "mine" && state.status === "in_review" && (
+          <button type="button" disabled={disabled} onClick={release} className="adm-link">
+            <Unlock aria-hidden="true" />
+            {t("release")}
+          </button>
         )}
         {state.status === "verified" && (
-          <p className="text-text-body">
-            {t("verifiedBy", {
-              name: state.reviewerName ?? t("someoneElse"),
-              // The ISO date: the same on the server and in the browser, so no hydration drift.
-              date: state.reviewedAt ? state.reviewedAt.slice(0, 10) : "—",
-            })}
-          </p>
-        )}
-        {state.changedSinceVerified && state.status === "verified" && (
-          <p className="flex items-start gap-1.5 font-medium text-warning-text">
-            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {t("changedSinceVerified")}
-          </p>
+          <button type="button" disabled={disabled} onClick={reopen} className="adm-link">
+            <RotateCcw aria-hidden="true" />
+            {t("reopen")}
+          </button>
         )}
         {state.status === "blocked" && (
-          <p className="text-text-body">
-            {t("blockedBecause", { reason: t(`blockReason.${state.blockedReason ?? "other"}`) })}
-            {state.blockedNote && <span className="mt-1 block text-text-muted">{state.blockedNote}</span>}
+          <button type="button" disabled={disabled} onClick={unblock} className="adm-link">
+            <ShieldCheck aria-hidden="true" />
+            {t("unblock")}
+          </button>
+        )}
+        {undecided && state.claim !== "other" && (
+          <button type="button" aria-haspopup="dialog" disabled={disabled} onClick={() => setBlockOpen(true)} className="adm-link">
+            <TriangleAlert aria-hidden="true" />
+            {t("block")}
+          </button>
+        )}
+      </div>
+
+      {/* Results of the panel's own buttons; the editor's save bar reports its own. */}
+      <div role="status" aria-live="polite">
+        {message && !blockOpen && (
+          <p className={message.tone === "error" ? "cat-side-bad" : "cat-side-ok"}>
+            {message.text}{" "}
+            {stale && (
+              <button type="button" onClick={() => router.refresh()} className="adm-link">
+                {t("reload")}
+              </button>
+            )}
           </p>
         )}
-
-        <div className="flex flex-wrap gap-2">
-          {(state.status === "needs_review" || state.status === "in_review") && state.claim !== "mine" && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => (state.claim === "other" ? setConfirmTakeover(true) : take())}
-              className={BTN_SECONDARY}
-            >
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              {state.claim === "other" || state.claim === "stale" ? t("takeOver") : t("take")}
-            </button>
-          )}
-          {state.claim === "mine" && state.status === "in_review" && (
-            <button type="button" disabled={disabled} onClick={release} className={BTN_SECONDARY}>
-              <Unlock className="h-4 w-4" aria-hidden="true" />
-              {t("release")}
-            </button>
-          )}
-          {state.status === "verified" && (
-            <button type="button" disabled={disabled} onClick={reopen} className={BTN_SECONDARY}>
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              {t("reopen")}
-            </button>
-          )}
-          {state.status === "blocked" && (
-            <button type="button" disabled={disabled} onClick={unblock} className={BTN_SECONDARY}>
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              {t("unblock")}
-            </button>
-          )}
-          {(state.status === "needs_review" || state.status === "in_review") && state.claim !== "other" && !blockOpen && (
-            <button type="button" disabled={disabled} onClick={() => setBlockOpen(true)} className={BTN_SECONDARY}>
-              <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-              {t("block")}
-            </button>
-          )}
-        </div>
-
-        {blockOpen && (
-          <div id="review-block-form" className="space-y-2 rounded-lg border border-divider bg-bg-surface p-3">
-            <label className="block text-xs font-semibold text-text-body" htmlFor="review-block-reason">{t("blockReasonLabel")}</label>
-            <select
-              id="review-block-reason"
-              value={blockReason}
-              onChange={(e) => setBlockReason(e.target.value as BlockReason)}
-              className="focus-field h-10 w-full rounded-lg border border-divider bg-bg-surface px-3 text-sm"
-            >
-              {BLOCK_REASONS.map((r) => (
-                <option key={r} value={r}>{t(`blockReason.${r}`)}</option>
-              ))}
-            </select>
-            <label className="block text-xs font-semibold text-text-body" htmlFor="review-block-note">
-              {blockReason === "other" ? t("blockNoteRequired") : t("blockNote")}
-            </label>
-            <textarea
-              id="review-block-note"
-              value={blockNote}
-              maxLength={BLOCK_NOTE_MAX}
-              onChange={(e) => setBlockNote(e.target.value)}
-              rows={2}
-              className="focus-field w-full rounded-lg border border-divider bg-bg-surface px-3 py-2 text-sm"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={disabled} onClick={block} className={BTN_SECONDARY}>{t("blockConfirm")}</button>
-              <button type="button" disabled={pending} onClick={() => setBlockOpen(false)} className={BTN_SECONDARY}>{t("cancel")}</button>
-            </div>
-          </div>
-        )}
-
-        {/* Tasks — "Needs 3 tasks", never a percentage. As last SAVED: a fix
-            typed into the form counts once it is saved. */}
-        <div className="border-t border-divider pt-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
-            {open.length ? t("needsTasks", { count: open.length }) : t("noOpenTasks")}
-          </h3>
-          <ul className="mt-2 space-y-1.5">
-            {tasks.map((task) => {
-              const Icon = task.state === "done" ? CheckCircle2 : task.state === "waived" ? MinusCircle : task.tier === "blocking" ? AlertCircle : Circle;
-              const tone =
-                task.state === "done" ? "text-success-text" : task.state === "waived" ? "text-text-muted" : task.tier === "blocking" ? "text-danger-text" : "text-warning-text";
-              return (
-                <li key={task.id} className="flex items-start gap-2">
-                  <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${tone}`} aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <span className={task.state === "open" ? "text-text-body" : "text-text-muted"}>
-                      {t(`task.${task.id}`)}
-                    </span>
-                    {/* The state in words, so it never rests on the icon's colour. */}
-                    <span className="ml-1.5 text-[11px] text-text-muted">
-                      {task.state === "done"
-                        ? t("taskDone")
-                        : task.state === "waived"
-                          ? t("taskWaived")
-                          : task.tier === "blocking"
-                            ? t("taskBlocking")
-                            : t("taskOpen")}
-                    </span>
-                    {task.id === "duplicate" && task.state !== "done" && duplicates.length > 0 && (
-                      <ul className="mt-1 space-y-0.5">
-                        {duplicates.map((d) => (
-                          <li key={d.id}>
-                            <a href={`/admin/catalogs/review/${d.id}`} className="text-xs font-semibold text-admin-accent-text underline">
-                              {d.title}
-                            </a>
-                            {d.author && <span className="text-xs text-text-muted"> · {d.author}</span>}
-                            {d.isbn && <span className="font-mono text-[11px] text-text-muted"> · {d.isbn}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  {task.waivable && task.state !== "done" && state.claim !== "other" && (
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => setWaiver(task.id, task.state === "open")}
-                      className="focus-field inline-flex min-h-10 shrink-0 items-center rounded-md px-2 text-[11px] font-semibold text-admin-accent-text underline-offset-2 hover:underline disabled:opacity-50"
-                    >
-                      {task.state === "open" ? t(`waive.${task.id}`) : t("undoWaive")}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        {/* Where the values came from — source, who accepted it, and whether it
-            changed since. As SAVED: an unsaved fetch is not a source yet. */}
-        <div className="border-t border-divider pt-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">{t("provenanceHeading")}</h3>
-          {provenance === null ? (
-            <p className="mt-2 text-xs text-text-muted">{t("provenanceUnavailable")}</p>
-          ) : (
-            <dl className="mt-2 space-y-1.5 text-xs">
-              {provenance.map((v) => (
-                <div key={v.field} className="flex items-baseline justify-between gap-3">
-                  <dt className="shrink-0 text-text-muted">{t(`provenanceField.${v.field}`)}</dt>
-                  <dd className="min-w-0 text-right text-text-body">
-                    <span className="font-medium">{t(`provenanceSource.${v.source}`)}</span>
-                    {v.host && <span className="text-text-muted"> · {v.host}</span>}
-                    <span className={`ml-1.5 ${v.state === "changed" ? "font-semibold text-warning-text" : "text-text-muted"}`}>
-                      ·{" "}
-                      {v.state === "changed"
-                        ? t("provenanceChanged", { source: t(`provenanceSource.${v.previousSource ?? "librarian"}`) })
-                        : v.state === "accepted"
-                          ? t("provenanceAccepted", { name: v.byName ?? t("someoneElse"), date: (v.at ?? "").slice(0, 10) })
-                          : t(`provenanceState.${v.state}`)}
-                    </span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-
-        {/* Results of the panel's own buttons; the editor's save bar reports its own. */}
-        <div role="status" aria-live="polite" className="min-h-[1em]">
-          {message && (
-            <p className={message.tone === "error" ? "text-danger-text" : "text-success-text"}>
-              {message.text}
-              {stale && (
-                <button type="button" onClick={() => router.refresh()} className="ml-2 font-semibold underline">
-                  {t("reload")}
-                </button>
-              )}
-            </p>
-          )}
-        </div>
       </div>
+
+      <RecordTasks tasks={tasks} duplicates={duplicates} canWaive={state.claim !== "other"} disabled={disabled} onWaive={setWaiver} />
+      <RecordSources views={provenance} day={day} />
     </section>
   );
 
@@ -527,6 +383,44 @@ export default function ReviewWorkspace({
           take();
         }}
       />
+      {/* Outside the editor, so choosing a reason is not an edit of the record. */}
+      <CatalogDialog
+        open={blockOpen}
+        onClose={closeBlock}
+        size="sm"
+        title={t("blockReasonLabel")}
+        note={<p className="adm-meta">{t("blockHint")}</p>}
+        foot={
+          <>
+            <button type="button" disabled={pending} onClick={closeBlock} className="adm-link">{t("cancel")}</button>
+            <button type="button" disabled={disabled || (blockReason === "other" && !blockNote.trim())} onClick={block} className="adm-btn adm-btn--main">
+              {t("blockConfirm")}
+            </button>
+          </>
+        }
+      >
+        <fieldset className="cat-reasons">
+          <legend className="sr-only">{t("blockReasonLabel")}</legend>
+          {BLOCK_REASONS.map((r) => (
+            <label key={r} className="cat-check">
+              <input type="radio" name="block-reason" checked={blockReason === r} onChange={() => setBlockReason(r)} />
+              {t(`blockReason.${r}`)}
+            </label>
+          ))}
+        </fieldset>
+        <div className="cat-field">
+          <label htmlFor="review-block-note">{blockReason === "other" ? t("blockNoteRequired") : t("blockNote")}</label>
+          <textarea
+            id="review-block-note"
+            className="cat-input"
+            value={blockNote}
+            maxLength={BLOCK_NOTE_MAX}
+            onChange={(e) => setBlockNote(e.target.value)}
+            rows={3}
+          />
+        </div>
+        {message?.tone === "error" && <p role="alert" className="cat-message adm-word adm-word--bad">{message.text}</p>}
+      </CatalogDialog>
       <EditBookWizard
         book={editor.book}
         coverSource={editor.coverSource}

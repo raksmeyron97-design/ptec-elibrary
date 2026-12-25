@@ -5,149 +5,110 @@
 
 // Admin routes are outside the locale scheme — plain next/link is correct here.
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import {
-  buildFailedRowsCsv,
-  buildImportReportCsv,
-} from "@/lib/catalog-import";
+import { useLocale, useTranslations } from "next-intl";
+import { Download } from "lucide-react";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import { buildFailedRowsCsv, buildImportReportCsv } from "@/lib/catalog-import";
 import { downloadTextFile, type ImportSet, type WizardState } from "./wizard-state";
+
+const FAILURES_SHOWN = 5;
 
 export default function StepImport({ state, importSet }: { state: WizardState; importSet: ImportSet | null }) {
   const t = useTranslations("adminCatalog.import.progress");
+  const nf = numberFormat(useLocale());
   const p = state.progress;
-  const pct = p.totalRows > 0 ? Math.round((p.processedRows / p.totalRows) * 100) : 0;
   const rows = importSet?.rows ?? state.rows;
-  const today = new Date().toISOString().slice(0, 10);
+
+  const figures = (items: [string, number][]) => (
+    <dl className="cat-tally">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{nf.format(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 
   if (state.phase === "importing") {
+    const share = p.totalRows > 0 ? p.processedRows / p.totalRows : 0;
     return (
-      <div className="mx-auto max-w-lg space-y-5 py-6" role="status" aria-live="polite">
-        <div className="text-center">
-          <p className="text-lg font-bold text-text-heading">{t("importing")}</p>
-          <p className="mt-1 text-sm text-text-muted">
-            {t("rowsProcessed", { processed: p.processedRows, total: p.totalRows })}
-            {p.totalBatches > 1 && <> · {t("batchOf", { current: Math.min(p.batchesDone + 1, p.totalBatches), total: p.totalBatches })}</>}
-          </p>
-        </div>
-
+      <>
+        <p role="status">
+          <b>{t("importing")}</b> {t("rowsProcessed", { processed: nf.format(p.processedRows), total: nf.format(p.totalRows) })}
+        </p>
         <div
-          className="h-3 w-full overflow-hidden rounded-full bg-paper"
+          className="cat-progress"
           role="progressbar"
-          aria-valuenow={pct}
+          aria-valuenow={Math.round(share * 100)}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={t("progressAria")}
         >
-          <div className="h-full rounded-full bg-brand transition-all duration-300" style={{ width: `${pct}%` }} />
+          <i style={{ transform: `scaleX(${share})` }} />
         </div>
-        <p className="text-center text-2xl font-bold text-brand">{pct}%</p>
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            { label: t("created"), value: p.created, tone: "text-emerald-600" },
-            { label: t("updated"), value: p.updated, tone: "text-sky-600" },
-            { label: t("skipped"), value: p.skippedDuplicates, tone: "text-text-muted" },
-            { label: t("failed"), value: p.failed, tone: "text-red-500" },
-          ].map((c) => (
-            <div key={c.label} className="rounded-xl border border-divider bg-bg-surface p-3 text-center">
-              <p className="text-[11px] font-semibold text-text-muted">{c.label}</p>
-              <p className={`text-lg font-bold ${c.tone}`}>{c.value.toLocaleString()}</p>
-            </div>
-          ))}
-        </div>
-
-        <p className="text-center text-xs text-text-muted">
-          {p.cancelRequested ? t("cancelling") : t("keepOpen")}
-        </p>
-      </div>
+        {figures([[t("created"), p.created], [t("updated"), p.updated], [t("skipped"), p.skippedDuplicates], [t("failed"), p.failed]])}
+        <p className="cat-hint">{p.cancelRequested ? t("cancelling") : t("keepOpen")}</p>
+      </>
     );
   }
 
-  // ── Done ────────────────────────────────────────────────────────────────────
-
   const status = p.finalStatus ?? "completed";
-  const heading =
-    status === "completed"
-      ? p.failed > 0 ? t("completedWithFailures") : t("completed")
-      : status === "cancelled"
-        ? t("cancelled")
-        : t("stopped");
-  const headTone =
-    status === "completed" && p.failed === 0 ? "text-emerald-600" : status === "failed" ? "text-red-600" : "text-amber-600";
+  const clean = status === "completed" && p.failed === 0;
+  const today = new Date().toISOString().slice(0, 10);
+  const failures = [...state.results.values()].filter((r) => r.status === "failed");
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 py-4">
-      <div className="text-center">
-        <p className={`text-xl font-bold ${headTone}`} role="status">{heading}</p>
-        {p.errorMessage && <p className="mt-1 text-sm text-red-600">{p.errorMessage}</p>}
-        {status === "cancelled" && (
-          <p className="mt-1 text-sm text-text-muted">
-            {t("cancelledNote")}
-          </p>
-        )}
-      </div>
+    <>
+      <p role="status" className={`cat-done adm-word ${clean ? "adm-word--ok" : status === "failed" ? "adm-word--bad" : "adm-word--wait"}`}>
+        {status === "completed" ? (p.failed > 0 ? t("completedWithFailures") : t("completed")) : status === "cancelled" ? t("cancelled") : t("stopped")}
+      </p>
+      {p.errorMessage && <p>{p.errorMessage}</p>}
+      {status === "cancelled" && <p>{t("cancelledNote")}</p>}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {[
-          { label: t("booksCreated"), value: p.created, tone: "text-emerald-600" },
-          { label: t("booksUpdated"), value: p.updated, tone: "text-sky-600" },
-          { label: t("copiesCreated"), value: p.copiesCreated, tone: "text-emerald-600" },
-          { label: t("duplicatesSkipped"), value: p.skippedDuplicates, tone: "text-text-muted" },
-          { label: t("rowsFailed"), value: p.failed, tone: p.failed > 0 ? "text-red-500" : "text-text-muted" },
-          { label: t("rowsExcluded"), value: p.excluded, tone: "text-text-muted" },
-        ].map((c) => (
-          <div key={c.label} className="rounded-xl border border-divider bg-bg-surface p-3.5 text-center">
-            <p className="text-[11px] font-semibold text-text-muted">{c.label}</p>
-            <p className={`mt-0.5 text-2xl font-bold ${c.tone}`}>{c.value.toLocaleString()}</p>
-          </div>
-        ))}
-      </div>
+      {figures([
+        [t("booksCreated"), p.created],
+        [t("booksUpdated"), p.updated],
+        [t("copiesCreated"), p.copiesCreated],
+        [t("duplicatesSkipped"), p.skippedDuplicates],
+        [t("rowsFailed"), p.failed],
+        [t("rowsExcluded"), p.excluded],
+      ])}
 
-      {/* Failed row details (first few, full list in the report) */}
       {p.failed > 0 && (
-        <div className="rounded-xl border border-red-200 bg-red-50/60 p-3 text-xs text-red-700">
-          <p className="font-bold">{t("failedRows")}</p>
-          <ul className="mt-1 space-y-0.5">
-            {[...state.results.values()]
-              .filter((r) => r.status === "failed")
-              .slice(0, 5)
-              .map((r) => (
-                <li key={r.rowNumber}>{t("rowError", { row: r.rowNumber, message: r.message ?? t("failedShort") })}</li>
-              ))}
-            {p.failed > 5 && <li className="italic">{t("andMore", { count: p.failed - 5 })}</li>}
+        <div className="cat-errors">
+          <p className="adm-word adm-word--bad">{t("failedRows")}</p>
+          <ul>
+            {failures.slice(0, FAILURES_SHOWN).map((r) => (
+              <li key={r.rowNumber}>{t("rowError", { row: r.rowNumber, message: r.message ?? t("failedShort") })}</li>
+            ))}
+            {p.failed > FAILURES_SHOWN && <li>{t("andMore", { count: p.failed - FAILURES_SHOWN })}</li>}
           </ul>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <p className="cat-count">
+        <Link href="/admin/catalogs?sort=newest" className="adm-link">{t("viewImported")}</Link>
         <button
           type="button"
+          className="adm-link"
           onClick={() => downloadTextFile(`ptec-book-import-report-${today}.csv`, buildImportReportCsv(rows, state.results), false)}
-          className="rounded-xl border border-divider px-4 py-2 text-xs font-semibold text-text-body transition hover:bg-paper"
         >
+          <Download aria-hidden="true" />
           {t("downloadReport")}
         </button>
         {p.failed > 0 && (
           <button
             type="button"
+            className="adm-link"
             onClick={() => downloadTextFile(`ptec-book-import-errors-${today}.csv`, buildFailedRowsCsv(rows, state.results), false)}
-            className="rounded-xl border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
           >
+            <Download aria-hidden="true" />
             {t("downloadFailed")}
           </button>
         )}
-        <Link
-          href="/admin/catalogs?sort=newest"
-          className="rounded-xl border border-divider px-4 py-2 text-xs font-semibold text-brand transition hover:bg-paper"
-        >
-          {t("viewImported")}
-        </Link>
-      </div>
-
-      <p className="text-center text-[11px] text-text-muted">
-        {t("recordedNote")}
-        {state.importId && <> ({t("importId")} <span className="font-mono">{state.importId.slice(0, 8)}</span>)</>}.
       </p>
-    </div>
+      <p className="adm-meta">{t("recordedNote")}</p>
+    </>
   );
 }

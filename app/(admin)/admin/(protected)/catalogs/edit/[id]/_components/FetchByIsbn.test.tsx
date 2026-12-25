@@ -96,6 +96,22 @@ describe("About this book on the edit form", () => {
   });
 });
 
+describe("Unsaved edits on the edit form", () => {
+  it("stay when another tab is opened, with Save still in reach on Physical Copies", () => {
+    const { input } = renderForm();
+    fireEvent.change(input("publisher"), { target: { value: "SAGE" } });
+    fireEvent.click(screen.getByRole("tab", { name: /Physical Copies/ }));
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    expect(input("publisher").value).toBe("SAGE");
+  });
+
+  it("are not claimed for a lookup box, which saves nothing", () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Fetch from Publisher Link"), { target: { value: "https://example.com/book" } });
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+});
+
 describe("Fetch by ISBN on the edit form", () => {
   it("waits for a valid ISBN", () => {
     const { input, button } = renderForm();

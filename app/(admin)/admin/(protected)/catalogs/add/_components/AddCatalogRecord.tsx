@@ -3,10 +3,9 @@
 // by hand. Either way the record is created by the same AddBookWizard and its
 // unchanged server action — Add by ISBN only decides the starting values.
 
+import "@/app/admin-catalogform.css";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Info } from "lucide-react";
-import { BTN_SECONDARY } from "@/components/admin/kit/form";
 import AddBookWizard from "./AddBookWizard";
 import AddByIsbnPanel from "./AddByIsbnPanel";
 import { candidateToPrefill, type CatalogPrefill } from "@/lib/isbn/prefill";
@@ -19,12 +18,14 @@ const EMPTY: CatalogPrefill = {
   title: "", author: "", isbn: "", publisher: "", year: "", language: "km", keywords: [], description: "", coverImportUrl: null,
 };
 
-export default function AddCatalogRecord({ categories, followsKoha = false, writesToKoha = false }: {
+export default function AddCatalogRecord({ categories, followsKoha = false, writesToKoha = false, recent }: {
   categories: string[];
   /** The first Koha build has been applied: new physical books belong in Koha (docs/KOHA-SYNC.md). */
   followsKoha?: boolean;
   /** KOHA_INTEGRATION=write: saving here creates the record in Koha first (docs/KOHA-WRITES.md). */
   writesToKoha?: boolean;
+  /** The newest records, for the first step. */
+  recent?: React.ReactNode;
 }) {
   const t = useTranslations("adminCatalog.isbn");
   const tk = useTranslations("adminCatalog.koha");
@@ -35,16 +36,14 @@ export default function AddCatalogRecord({ categories, followsKoha = false, writ
   const [chosen, setChosen] = useState<Chosen | null>(null);
 
   const kohaNotice = followsKoha || writesToKoha ? (
-    <p className="flex items-start gap-2 rounded-xl border border-warning-line bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning-text">
-      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{writesToKoha ? tk("addNoticeWrite") : tk("addNotice")}</span>
-    </p>
+    <p className="af-note af-note--wait">{writesToKoha ? tk("addNoticeWrite") : tk("addNotice")}</p>
   ) : null;
 
   if (view === "isbn") {
     return (
       <AddByIsbnPanel
         notice={kohaNotice}
+        recent={recent}
         input={input}
         onInput={setInput}
         result={result}
@@ -68,23 +67,22 @@ export default function AddCatalogRecord({ categories, followsKoha = false, writ
       categories={categories}
       initial={chosen?.prefill}
       writesToKoha={writesToKoha}
-      headerActions={
-        <button type="button" className={BTN_SECONDARY} onClick={() => setView("isbn")}>
-          {result ? t("backToResults") : t("lookupByIsbn")}
-        </button>
-      }
+      backToIsbn={{ label: result ? t("backToResults") : t("lookupByIsbn"), go: () => setView("isbn") }}
+      onAnother={() => {
+        setInput("");
+        setResult(null);
+        setChosen(null);
+        setView("isbn");
+      }}
       notice={
-        followsKoha || chosen?.provider ? (
-          <>
-            {kohaNotice}
-            {chosen?.provider && (
-              <p className="flex items-start gap-2 rounded-xl border border-info-line bg-info-soft px-3 py-2 text-xs leading-relaxed text-info-text">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t("prefilledFrom", { provider: t(`provider.${chosen.provider}`), isbn: chosen.prefill.isbn })}</span>
-              </p>
-            )}
-          </>
-        ) : undefined
+        <>
+          {kohaNotice}
+          {chosen?.provider && (
+            <p className="af-note">
+              {t("prefilledFrom", { provider: t(`provider.${chosen.provider}`), isbn: chosen.prefill.isbn })}
+            </p>
+          )}
+        </>
       }
     />
   );

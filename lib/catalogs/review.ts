@@ -137,7 +137,11 @@ export type ReviewQuery = {
   sort: ReviewSort;
   /** Only records where this task is OPEN (not done, not waived). */
   task: ReviewTaskId | null;
+  /** Words to find in the title, the author or the call number. */
+  q?: string;
 };
+
+export const REVIEW_SEARCH_MAX = 100;
 
 export const DEFAULT_REVIEW_QUERY: Omit<ReviewQuery, "language"> = { status: "open", assignee: "any", sort: "shelf", task: null };
 
@@ -156,12 +160,14 @@ function oneOf<T extends string>(values: readonly T[], raw: string | undefined, 
 /** Read the review context from a URL. Anything unrecognised falls back to the default, never to "everything". */
 export function parseReviewQuery(sp: SearchParamsLike): ReviewQuery {
   const lang = param(sp, "language");
+  const q = (param(sp, "q") ?? "").trim().slice(0, REVIEW_SEARCH_MAX);
   return {
     language: isReviewQueue(lang) ? lang : null,
     status: oneOf(STATUS_FILTERS, param(sp, "status"), DEFAULT_REVIEW_QUERY.status),
     assignee: oneOf(ASSIGNEE_FILTERS, param(sp, "assignee"), DEFAULT_REVIEW_QUERY.assignee),
     sort: oneOf(REVIEW_SORTS, param(sp, "sort"), DEFAULT_REVIEW_QUERY.sort),
     task: isReviewTaskId(param(sp, "task")) ? (param(sp, "task") as ReviewTaskId) : null,
+    ...(q ? { q } : {}),
   };
 }
 
@@ -173,6 +179,7 @@ export function reviewQueryString(q: ReviewQuery): string {
   if (q.assignee !== DEFAULT_REVIEW_QUERY.assignee) out.set("assignee", q.assignee);
   if (q.sort !== DEFAULT_REVIEW_QUERY.sort) out.set("sort", q.sort);
   if (q.task) out.set("task", q.task);
+  if (q.q) out.set("q", q.q);
   return out.toString();
 }
 
@@ -238,13 +245,18 @@ export function comparatorFor(sort: ReviewSort): (a: QueueItem, b: QueueItem) =>
 
 /** Does this record belong in the list the URL describes? The language is always part of the answer. */
 export function matchesReviewQuery(
-  item: Pick<QueueItem, "language" | "review"> & { tasks?: readonly ReviewTask[] },
+  item: Pick<QueueItem, "language" | "review"> &
+    Partial<Pick<QueueItem, "title" | "author" | "callNumber">> & { tasks?: readonly ReviewTask[] },
   q: ReviewQuery,
   viewerId: string,
   now: Date,
 ): boolean {
   if (!q.language || reviewQueueOf(item.language) !== q.language) return false;
   if (q.task && !(item.tasks ?? []).some((t) => t.id === q.task && t.state === "open")) return false;
+  if (q.q) {
+    const words = q.q.toLowerCase();
+    if (![item.title, item.author, item.callNumber].some((v) => v?.toLowerCase().includes(words))) return false;
+  }
   const status = statusOf(item.review);
   switch (q.status) {
     case "open":
