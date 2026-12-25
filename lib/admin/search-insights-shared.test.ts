@@ -12,6 +12,8 @@ import {
   resolveRangeWindow,
   serializeSearchInsightsFilters,
   DEFAULT_SEARCH_FILTERS,
+  searchViewOf,
+  searchViewQuery,
 } from "./search-insights-shared";
 
 const NOW = new Date("2026-08-27T12:00:00.000Z");
@@ -179,5 +181,26 @@ describe("languageOf", () => {
     expect(languageOf("fr", "bonjour")).toBe("other");
     expect(languageOf(null, "ការស្រាវជ្រាវ")).toBe("km");
     expect(languageOf(undefined, "psychology")).toBe("en");
+  });
+});
+
+describe("search views", () => {
+  it("opens the tab the address names, and falls back to the overview", () => {
+    expect(searchViewOf({ view: "log" })).toBe("log");
+    expect(searchViewOf({ view: "nonsense" })).toBe("overview");
+    expect(searchViewOf({})).toBe("overview");
+  });
+
+  it("opens the right table for an address saved before there were tabs", () => {
+    expect(searchViewOf({ status: "pending" })).toBe("zero");
+    expect(searchViewOf({ alang: "km" })).toBe("log");
+    expect(searchViewOf({ range: "7d" })).toBe("overview");
+  });
+
+  it("carries the dates to every tab and a table's filters only to its own", () => {
+    const params = { range: "7d", q: "stem", aq: "math" };
+    expect(searchViewQuery(params, "overview")).toBe("range=7d");
+    expect(searchViewQuery(params, "zero")).toBe("range=7d&q=stem&view=zero");
+    expect(searchViewQuery(params, "log")).toBe("range=7d&aq=math&view=log");
   });
 });

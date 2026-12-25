@@ -4,15 +4,17 @@ import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Badge, useToast } from "@/components/admin/kit";
+import DashCover from "@/components/admin/dashboard/DashCover";
+import { useToast } from "@/components/admin/kit";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
 import { confirmBookRights } from "@/app/actions/book-rights";
 import { RIGHTS_BASES } from "@/lib/books/rights";
-import { INPUT_CLASS, LABEL_CLASS } from "@/components/admin/kit/form";
+import { FormSelect, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/kit/form";
 
 export type UIRightsRow = {
   bookId: string;
   title: string;
+  coverUrl: string | null;
   slug: string | null;
   publisher: string | null;
   author: string | null;
@@ -33,7 +35,6 @@ export default function RightsReviewRow({ row }: { row: UIRightsRow }) {
   const [basis, setBasis] = useState(row.basis ?? row.draftBasis ?? "unknown");
   const [evidence, setEvidence] = useState(row.evidence ?? "");
   const [pending, startTransition] = useTransition();
-  const selectId = useId();
   const evidenceId = useId();
 
   function confirm() {
@@ -55,64 +56,59 @@ export default function RightsReviewRow({ row }: { row: UIRightsRow }) {
   ].filter(Boolean);
 
   return (
-    <li className="space-y-3 rounded-xl border border-divider bg-bg-surface p-4">
-      <div className="min-w-0 space-y-1">
-        <p className="font-khmer-serif text-sm font-semibold text-text-heading">
-          <Link href={`/admin/edit/${row.bookId}`} className="focus-field rounded hover:text-brand">
-            {row.title}
-          </Link>
-        </p>
-        {facts.length > 0 && <p className="text-xs text-text-muted">{facts.join(" · ")}</p>}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {row.draftBasis && (
-            <Badge tone="info">
-              {t("draftLabel")}: {t(`basis.${row.draftBasis}`)}
-              {row.draftSource ? ` · ${t(`source.${row.draftSource.replace("rule:", "")}`)}` : ""}
-            </Badge>
+    <li>
+      <DashCover coverUrl={row.coverUrl} seed={row.bookId} />
+      <div className="min-w-0">
+        <h2 className="adm-title" dir="auto">
+          <Link href={`/admin/edit/${row.bookId}`}>{row.title}</Link>
+        </h2>
+        {facts.length > 0 && <p className="ains-facts">{facts.map((fact) => <span key={String(fact)}>{fact}</span>)}</p>}
+        <p className="ains-facts">
+          {row.basis && (
+            <b className="adm-word adm-word--ok">
+              {t("confirmedLabel")}: {t(`basis.${row.basis}`)}
+            </b>
           )}
-          {row.basis && <Badge tone="success">{t("confirmedLabel")}: {t(`basis.${row.basis}`)}</Badge>}
-          {!row.published && <Badge>{t("unpublished")}</Badge>}
-        </div>
-      </div>
+          {row.draftBasis && (
+            <span>
+              <b className="adm-word adm-word--go">
+                {t("draftLabel")}: {t(`basis.${row.draftBasis}`)}
+              </b>
+              {row.draftSource ? ` (${t(`source.${row.draftSource.replace("rule:", "")}`)})` : ""}
+            </span>
+          )}
+          {!row.published && <span>{t("unpublished")}</span>}
+        </p>
 
-      {allowed && (
-        <div className="grid gap-3 border-t border-divider pt-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-end">
-          <div>
-            <label htmlFor={selectId} className={`${LABEL_CLASS} mb-1.5 block`}>
-              {t("basisLabel")}
-            </label>
-            <select id={selectId} value={basis} onChange={(e) => setBasis(e.target.value)} className={INPUT_CLASS}>
-              {RIGHTS_BASES.map((b) => (
-                <option key={b} value={b}>
-                  {t(`basis.${b}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor={evidenceId} className={`${LABEL_CLASS} mb-1.5 block`}>
-              {t("evidenceLabel")}
-            </label>
-            <input
-              id={evidenceId}
-              type="text"
-              value={evidence}
-              maxLength={2000}
-              onChange={(e) => setEvidence(e.target.value)}
-              placeholder={t("evidencePlaceholder")}
-              className={INPUT_CLASS}
+        {allowed && (
+          <div className="ains-form" style={{ "--ains-cols": "minmax(0, 14rem) minmax(0, 1fr) auto" } as React.CSSProperties}>
+            <FormSelect
+              name=""
+              label={t("basisLabel")}
+              value={basis}
+              onChange={setBasis}
+              options={RIGHTS_BASES.map((b) => ({ value: b, label: t(`basis.${b}`) }))}
             />
+            <div>
+              <label htmlFor={evidenceId} className={LABEL_CLASS}>
+                {t("evidenceLabel")}
+              </label>
+              <input
+                id={evidenceId}
+                type="text"
+                value={evidence}
+                maxLength={2000}
+                onChange={(e) => setEvidence(e.target.value)}
+                placeholder={t("evidencePlaceholder")}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <button type="button" onClick={confirm} disabled={pending} className={`adm-btn ${row.basis ? "" : "adm-btn--main"}`}>
+              {row.basis ? t("actions.update") : t("actions.confirm")}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={confirm}
-            disabled={pending}
-            className="focus-field inline-flex h-10 items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-brand-contrast transition hover:bg-brand-hover disabled:opacity-50"
-          >
-            {row.basis ? t("actions.update") : t("actions.confirm")}
-          </button>
-        </div>
-      )}
+        )}
+      </div>
     </li>
   );
 }

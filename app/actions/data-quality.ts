@@ -187,6 +187,7 @@ export async function getMetadataQualityReport(): Promise<{
       id: book.id,
       type: "book",
       title: book.title,
+      coverUrl: book.cover_url,
       completeness,
       tier: tierOf(completeness),
       missing,
@@ -199,6 +200,7 @@ export async function getMetadataQualityReport(): Promise<{
       id: thesis.id,
       type: "research",
       title: thesis.title,
+      coverUrl: thesis.cover_url,
       completeness,
       tier: tierOf(completeness),
       missing,
@@ -264,6 +266,7 @@ export interface BrokenFile {
   url: string;
   httpStatus: number | null;
   title: string | null;
+  coverUrl: string | null;
   editUrl: string;
   checkedAt: string;
 }
@@ -288,10 +291,10 @@ export async function getBrokenFiles(): Promise<BrokenFile[]> {
   }
 
   const [{ data: books }, { data: theses }] = await Promise.all([
-    bookIds.length ? supabase.from("books").select("id, title").in("id", bookIds) : Promise.resolve({ data: [] }),
-    researchIds.length ? supabase.from("research_reports").select("id, title").in("id", researchIds) : Promise.resolve({ data: [] }),
+    bookIds.length ? supabase.from("books").select("id, title, cover_url").in("id", bookIds) : Promise.resolve({ data: [] }),
+    researchIds.length ? supabase.from("research_reports").select("id, title, cover_url").in("id", researchIds) : Promise.resolve({ data: [] }),
   ]);
-  const titleMap = new Map([...(books ?? []), ...(theses ?? [])].map((r) => [r.id, r.title]));
+  const byId = new Map([...(books ?? []), ...(theses ?? [])].map((r) => [r.id, r]));
 
   return data.map((r) => ({
     recordType: r.record_type as ContentType,
@@ -299,7 +302,8 @@ export async function getBrokenFiles(): Promise<BrokenFile[]> {
     field: r.field,
     url: r.url,
     httpStatus: r.http_status,
-    title: titleMap.get(r.record_id) ?? null,
+    title: byId.get(r.record_id)?.title ?? null,
+    coverUrl: byId.get(r.record_id)?.cover_url ?? null,
     editUrl: r.record_type === "book" ? `/admin/edit/${r.record_id}` : `/admin/theses/edit/${r.record_id}`,
     checkedAt: r.checked_at,
   }));

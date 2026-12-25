@@ -41,26 +41,18 @@ export default function ActivityExportButton({ filters }: { filters: ExportSearc
     });
   };
 
+  const busy = state === "busy" || pending;
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={run}
-        disabled={state === "busy" || pending}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-divider px-2.5 py-1.5 text-[11.5px] font-semibold text-text-body transition hover:border-brand/40 hover:text-brand disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-      >
-        {state === "busy" || pending ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        ) : (
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        )}
-        {state === "busy" || pending ? t("exporting") : t("exportCsv")}
+    <>
+      <button type="button" className="adm-link" onClick={run} disabled={busy}>
+        {busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+        {busy ? t("exporting") : t("exportCsv")}
       </button>
-      <span role="status" aria-live="polite" className="text-[11px]">
+      <span role="status" aria-live="polite">
         {state === "done" && <span className="text-success-text">{t("exportDone")}</span>}
         {state === "empty" && <span className="text-warning-text">{t("exportEmpty")}</span>}
         {state === "error" && <span className="text-danger-text">{t("exportError")}</span>}
       </span>
-    </div>
+    </>
   );
 }

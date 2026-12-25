@@ -14,6 +14,8 @@ export type ScoredRecord = {
   id: string;
   type: QualityRecordType;
   title: string;
+  /** For the lists only; a missing cover is scored in `missing`. */
+  coverUrl?: string | null;
   completeness: number;
   tier: MetadataQualityTier;
   missing: { key: string; label: string }[];

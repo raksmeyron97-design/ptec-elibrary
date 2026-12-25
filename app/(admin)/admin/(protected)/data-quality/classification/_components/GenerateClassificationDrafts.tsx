@@ -33,7 +33,7 @@ export default function GenerateClassificationDrafts({ pending: undrafted }: { p
       type="button"
       onClick={run}
       disabled={busy}
-      className="focus-field inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-contrast transition hover:bg-brand-hover disabled:opacity-50"
+      className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 font-bold disabled:opacity-50"
     >
       {busy ? t("actions.generating") : t("actions.generate", { count: undrafted })}
     </button>

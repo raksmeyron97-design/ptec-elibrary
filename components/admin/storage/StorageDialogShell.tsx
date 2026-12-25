@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { usePresence } from "@/components/admin/shell/usePresence";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
+import "@/app/admin-insights.css";
 
-/** Shared modal shell (focus trap, Escape, backdrop click) for the storage
- *  module's small form dialogs (new folder / rename / move) — the same
- *  a11y behavior as components/admin/kit/ConfirmDialog.tsx, generalized to
- *  hold an arbitrary form body instead of a fixed confirm/cancel layout. */
+/** Shared modal shell (focus trap, Escape, backdrop click) for small form
+ *  dialogs: the storage module's and the search-insights one. The behaviour of
+ *  components/admin/kit/ConfirmDialog.tsx, around an arbitrary form body. */
 export default function StorageDialogShell({
   open,
   title,
+  note,
+  size = "m",
   onClose,
   busy = false,
   children,
@@ -17,56 +23,59 @@ export default function StorageDialogShell({
 }: {
   open: boolean;
   title: string;
+  note?: React.ReactNode;
+  size?: "m" | "l";
   onClose: () => void;
   busy?: boolean;
   children: React.ReactNode;
-  footer: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
-  const baseId = useId();
-  const headingId = `${baseId}-title`;
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const firstFieldRef = useRef<HTMLDivElement>(null);
+  const t = useTranslations("adminStorage.dialog");
+  const headingId = useId();
+  const { mounted, state } = usePresence(open);
+  const boxRef = useFocusTrap<HTMLDivElement>(open, { initialFocus: ".ains-dialog-body :is(input, textarea, button)" });
 
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = "hidden";
-    const focusTimer = window.setTimeout(() => {
-      const target = firstFieldRef.current?.querySelector<HTMLElement>("input, select, textarea, button");
-      target?.focus();
-    }, 0);
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) return onClose();
-      if (e.key !== "Tab") return;
-      const focusables = dialogRef.current?.querySelectorAll<HTMLElement>("button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])");
-      if (!focusables || focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !busy) onClose();
+    };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = "";
       document.removeEventListener("keydown", onKeyDown);
-      window.clearTimeout(focusTimer);
     };
   }, [open, busy, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
-  return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={() => !busy && onClose()} role="dialog" aria-modal="true" aria-labelledby={headingId}>
-      <div ref={dialogRef} onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-bg-surface p-6 shadow-2xl">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 id={headingId} className="text-lg font-bold text-text-heading">{title}</h2>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="rounded-full p-1 text-text-muted hover:bg-paper hover:text-text-heading disabled:opacity-40">
-            <X className="h-4 w-4" />
+  return createPortal(
+    <div className="adm-dialog" data-state={state} inert={!open} onClick={(e) => e.target === e.currentTarget && open && !busy && onClose()}>
+      <div
+        ref={boxRef}
+        role={open ? "dialog" : undefined}
+        aria-modal={open || undefined}
+        aria-labelledby={headingId}
+        tabIndex={-1}
+        className="adm-dialog-box ains-dialog"
+        data-size={size}
+      >
+        <div className="ains-dialog-head">
+          <div className="min-w-0">
+            <h2 id={headingId} className="ains-h" dir="auto">
+              {title}
+            </h2>
+            {note && <p className="ains-sub">{note}</p>}
+          </div>
+          <button type="button" className="adm-act" onClick={onClose} disabled={busy} aria-label={t("close")} title={t("close")}>
+            <X aria-hidden="true" />
           </button>
         </div>
-        <div ref={firstFieldRef}>{children}</div>
-        <div className="mt-5 flex justify-end gap-3">{footer}</div>
+        <div className="ains-dialog-body">{children}</div>
+        {footer && <div className="ains-dialog-foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

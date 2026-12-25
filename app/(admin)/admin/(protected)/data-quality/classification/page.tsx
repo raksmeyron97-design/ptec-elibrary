@@ -1,6 +1,10 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
-import { PageHeader, EmptyState } from "@/components/admin/kit";
+import { getLocale, getTranslations } from "next-intl/server";
+import { PageHeader, PageTabs } from "@/components/admin/kit";
+import BackTrail from "@/components/admin/insights/BackTrail";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import Pagination from "@/components/ui/core/Pagination";
+import { Nothing, SectionHead } from "@/components/admin/insights/parts";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import { pagedScan } from "@/lib/db/paged-scan";
 import { draftKey } from "@/lib/books/classification/draft";
@@ -8,6 +12,7 @@ import { rightsReviewRank } from "@/lib/books/rights-draft";
 import ClassificationRow, { type UIClassificationRow } from "./_components/ClassificationRow";
 import BulkConfirmClassification from "./_components/BulkConfirmClassification";
 import GenerateClassificationDrafts from "./_components/GenerateClassificationDrafts";
+import "@/app/admin-insights.css";
 
 // Type, grade and part as confirmed data (migration 0175, SEO audit 2026-10
 // WI-6). A rule reads the title into a private draft; a librarian edits and
@@ -22,6 +27,7 @@ type Book = {
   id: string;
   title: string | null;
   slug: string | null;
+  cover_url: string | null;
   resource_type: string | null;
   grade_from: number | null;
   grade_to: number | null;
@@ -47,7 +53,13 @@ const href = (sp: SP) => {
 
 export default async function ClassificationPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, can } = await requireRouteAccess("books.classification");
-  const [sp, t] = await Promise.all([searchParams, getTranslations("adminDataQuality.classification")]);
+  const [sp, t, tq, locale] = await Promise.all([
+    searchParams,
+    getTranslations("adminDataQuality.classification"),
+    getTranslations("adminDataQuality"),
+    getLocale(),
+  ]);
+  const nf = numberFormat(locale);
   const canReview = can("books.classification.review");
 
   const [books, drafts] = await Promise.all([
@@ -55,7 +67,7 @@ export default async function ClassificationPage({ searchParams }: { searchParam
       (from, to) =>
         supabase
           .from("books")
-          .select("id, title, slug, resource_type, grade_from, grade_to, part_no, classification_status")
+          .select("id, title, slug, cover_url, resource_type, grade_from, grade_to, part_no, classification_status")
           .order("id")
           .range(from, to),
       50_000,
@@ -98,7 +110,8 @@ export default async function ClassificationPage({ searchParams }: { searchParam
     const confirmedValues = b.classification_status === "confirmed";
     return {
       bookId: b.id,
-      title: b.title ?? "—",
+      title: b.title ?? "–",
+      coverUrl: b.cover_url,
       status: (b.classification_status as UIClassificationRow["status"]) ?? "none",
       rule: d?.rule ?? null,
       resourceType: confirmedValues ? b.resource_type : (d?.resource_type ?? null),
@@ -114,52 +127,48 @@ export default async function ClassificationPage({ searchParams }: { searchParam
       d.part_no !== null ? t("part", { n: d.part_no }) : null,
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(", ");
 
   return (
-    <div className="w-full space-y-6">
+    <div className="adm-page ains">
       <PageHeader
+        breadcrumb={<BackTrail href="/admin/data-quality" label={tq("title")} />}
         title={t("title")}
         description={t("subtitle")}
         actions={canReview && undrafted > 0 ? <GenerateClassificationDrafts pending={undrafted} /> : undefined}
       />
 
       {(books.error || drafts.error) && (
-        <p role="alert" className="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-[13px] text-warning-text">
+        <p role="alert" className="ains-note ains-note--bad">
           {t("errorFailed")}
         </p>
       )}
 
-      <nav className="flex flex-wrap gap-2" aria-label={t("viewsLabel")}>
-        {(["drafts", "confirmed"] as const).map((v) => (
-          <Link
-            key={v}
-            href={href({ view: v === "drafts" ? undefined : v })}
-            aria-current={v === view ? "page" : undefined}
-            className={`focus-field rounded-full border px-3 py-1.5 text-[13px] font-semibold ${
-              v === view ? "border-brand bg-brand text-white" : "border-divider text-text-body hover:border-brand/40"
-            }`}
-          >
-            {t(`view.${v}`, { count: v === "drafts" ? pending.length : confirmed.length })}
-          </Link>
-        ))}
-      </nav>
+      <PageTabs
+        label={t("viewsLabel")}
+        active={view}
+        format={(n) => nf.format(n)}
+        tabs={(["drafts", "confirmed"] as const).map((v) => ({
+          key: v,
+          label: t(`view.${v}`),
+          count: v === "drafts" ? pending.length : confirmed.length,
+          href: href({ view: v === "drafts" ? undefined : v }),
+        }))}
+      />
 
       {view === "drafts" && sets.size > 0 && (
-        <section aria-labelledby="classification-sets" className="space-y-2">
-          <h2 id="classification-sets" className="text-sm font-semibold text-text-heading">
-            {t("setsTitle")}
-          </h2>
-          <ul className="divide-y divide-divider rounded-xl border border-divider bg-bg-surface">
+        <section aria-labelledby="classification-sets" className="pt-5">
+          <SectionHead id="classification-sets" title={t("setsTitle")} />
+          <ul className="ains-list">
             {[...sets.values()]
               .sort((a, b) => b.count - a.count)
               .slice(0, 30)
               .map((s) => (
-                <li key={s.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                  <Link href={href({ key: s.key })} className="focus-field rounded text-sm text-text-body hover:text-brand">
-                    <span className="font-semibold">{describe(s.draft)}</span>{" "}
-                    <span className="tabular-nums text-text-muted">· {s.count}</span>
+                <li key={s.key}>
+                  <Link href={href({ key: s.key })} className="ains-rank-name">
+                    {describe(s.draft)}
                   </Link>
+                  <b className="tabular-nums">{nf.format(s.count)}</b>
                   {canReview && s.count > 1 && (
                     <BulkConfirmClassification setKey={s.key} label={describe(s.draft)} count={s.count} />
                   )}
@@ -170,21 +179,18 @@ export default async function ClassificationPage({ searchParams }: { searchParam
       )}
 
       {sp.key && (
-        <p className="text-sm text-text-muted">
-          {t("filtered", { count: list.length })}{" "}
-          <Link href={href({ view: sp.view })} className="focus-field rounded text-brand">
+        <p className="ains-status">
+          {t("filtered", { count: list.length })}
+          <Link href={href({ view: sp.view })} className="adm-link">
             {t("clearFilter")}
           </Link>
         </p>
       )}
 
       {rows.length === 0 ? (
-        <EmptyState
-          title={view === "drafts" ? t("empty.drafts") : t("empty.confirmed")}
-          description={undrafted ? t("empty.undrafted", { count: undrafted }) : undefined}
-        />
+        <Nothing title={view === "drafts" ? t("empty.drafts") : t("empty.confirmed")}>{undrafted ? t("empty.undrafted", { count: undrafted }) : null}</Nothing>
       ) : (
-        <ul className="space-y-3">
+        <ul className="ains-review">
           {rows.map((row) => (
             <ClassificationRow key={row.bookId} row={row} />
           ))}
@@ -192,11 +198,16 @@ export default async function ClassificationPage({ searchParams }: { searchParam
       )}
 
       {totalPages > 1 && (
-        <nav className="flex items-center justify-between text-[13px]" aria-label={t("pagination")}>
-          {page > 1 ? <Link href={href({ ...sp, page: String(page - 1) })} className="focus-field rounded-sm text-brand">←</Link> : <span />}
-          <span className="text-text-muted">{page} / {totalPages}</span>
-          {page < totalPages ? <Link href={href({ ...sp, page: String(page + 1) })} className="focus-field rounded-sm text-brand">→</Link> : <span />}
-        </nav>
+        <div className="ains-pager">
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={list.length}
+            pageSize={PAGE_SIZE}
+            searchParams={sp}
+            basePath={PAGE}
+          />
+        </div>
       )}
     </div>
   );

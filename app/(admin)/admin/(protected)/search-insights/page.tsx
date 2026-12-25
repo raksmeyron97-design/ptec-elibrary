@@ -1,220 +1,214 @@
-import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
-import { LineChart } from "lucide-react";
+import { cache, Suspense } from "react";
+import { getLocale, getTranslations } from "next-intl/server";
 import {
-  getSearchInsightsOverview,
   getSearchActivityPage,
+  getSearchInsightsOverview,
   getSearchResourceTypes,
   getZeroResultWorkspace,
 } from "@/app/actions/search-insights";
 import {
   parseSearchInsightsFilters,
-  serializeSearchInsightsFilters,
+  searchViewOf,
+  searchViewQuery,
+  SEARCH_VIEWS,
   type SearchInsightsFilters,
+  type SearchView,
 } from "@/lib/admin/search-insights-shared";
-import { PageHeader } from "@/components/admin/kit";
+import DashCover from "@/components/admin/dashboard/DashCover";
+import { numberFormat } from "@/components/admin/dashboard/formatters";
+import { BarList, Nothing, SectionHead } from "@/components/admin/insights/parts";
+import { PageHeader, PageTabs } from "@/components/admin/kit";
 import InsightsToolbar from "./_components/InsightsToolbar";
 import KpiGrid from "./_components/KpiGrid";
-import SearchActivityChart from "./_components/SearchActivityChart";
-import SearchQualityCard from "./_components/SearchQualityCard";
-import LanguageDistribution from "./_components/LanguageDistribution";
 import PopularSearches from "./_components/PopularSearches";
-import ZeroResultWorkspace from "./_components/ZeroResultWorkspace";
+import SearchActivityChart from "./_components/SearchActivityChart";
 import SearchActivityTable from "./_components/SearchActivityTable";
-import { ChartSkeleton, KpiSkeleton, PanelSkeleton, TableSkeleton } from "./_components/Skeletons";
+import { FiguresWait, OverviewWait, TableWait } from "./_components/Skeletons";
+import ZeroResultWorkspace from "./_components/ZeroResultWorkspace";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
+import "@/app/admin-insights.css";
 
 export const dynamic = "force-dynamic";
 
 const BASE_PATH = "/admin/search-insights";
+const INCOMPLETE_AFTER_MS = 60_000;
 
-/**
- * A quiet divider naming the question the block below answers, so the page
- * reads as an ordered enquiry rather than a stack of analytics sections.
- */
-function ZoneHeader({ label, hint }: { label: string; hint: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-      <span className="h-3.5 w-[3px] shrink-0 rounded-full bg-accent" aria-hidden="true" />
-      <h2 className="text-[10.5px] font-bold uppercase tracking-[0.11em] text-[var(--ptec-accent-text)]">{label}</h2>
-      <p className="text-[11.5px] leading-4 text-text-muted">{hint}</p>
-    </div>
-  );
-}
+type Params = Record<string, string | undefined>;
 
-/** Zone 1 — how much, and how well. Streams as one unit: the KPI row and the
- *  chart share a query and should never disagree about the window. */
-async function ActivityZone({ filters }: { filters: SearchInsightsFilters }) {
-  const [t, overview] = await Promise.all([
+// The numbers, the tabs and the open tab stream apart but share their queries:
+// the row of numbers and the chart must never disagree about the window.
+const loadOverview = cache(getSearchInsightsOverview);
+const loadFailed = cache(getZeroResultWorkspace);
+
+const hrefOf = (params: Params, view: SearchView, extra?: Record<string, string>) => {
+  const query = searchViewQuery(params, view, extra);
+  return query ? `${BASE_PATH}?${query}` : BASE_PATH;
+};
+
+async function Numbers({ filters }: { filters: SearchInsightsFilters }) {
+  const [t, locale, overview] = await Promise.all([
     getTranslations("adminSearchInsights"),
-    getSearchInsightsOverview(filters),
+    getLocale(),
+    loadOverview(filters),
   ]);
-  const qs = serializeSearchInsightsFilters(filters);
-  const activityHref = `${BASE_PATH}${qs ? `?${qs}` : ""}#search-activity`;
-
+  const { kpis } = overview;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <ZoneHeader label={t("zones.activityLabel")} hint={t("zones.activityHint")} />
-        <InsightsToolbar range={filters.range} compare={filters.compare} generatedAt={overview.generatedAt} />
-      </div>
-
+    <>
+      <KpiGrid kpis={kpis} previous={overview.previousKpis} days={overview.window.days} />
       {!overview.aggregatesAvailable && (
-        <p role="status" className="rounded-xl border border-warning-line bg-warning-soft px-4 py-2.5 text-[11.5px] leading-4 text-warning-text">
+        <p role="status" className="ains-note">
           {t("aggregatesPending")}
         </p>
       )}
+      {kpis.unmeasured > 0 && (
+        <p className="ains-note">{t("kpi.unmeasured", { count: numberFormat(locale).format(kpis.unmeasured) })}</p>
+      )}
+    </>
+  );
+}
 
-      <KpiGrid kpis={overview.kpis} previous={overview.previousKpis} days={overview.window.days} />
+async function Tabs({ view, params, count }: { view: SearchView; params: Params; count?: number }) {
+  const t = await getTranslations("adminSearchInsights.tabs");
+  return (
+    <PageTabs
+      label={t("label")}
+      active={view}
+      tabs={SEARCH_VIEWS.map((key) => ({
+        key,
+        label: t(key),
+        href: hrefOf(params, key),
+        count: key === "zero" ? count : undefined,
+      }))}
+    />
+  );
+}
 
-      <section aria-labelledby="activity-chart-title" className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm">
-        <h3 id="activity-chart-title" className="flex items-center gap-2 text-[15px] font-bold text-text-heading">
-          <LineChart className="h-4 w-4 text-brand" aria-hidden="true" />
-          {t("chart.title")}
-        </h3>
-        <p className="mb-3 mt-1 text-[12px] text-text-muted">{t("chart.subtitle")}</p>
-        <SearchActivityChart points={overview.trend} bucketDays={overview.bucketDays} />
-      </section>
+async function CountedTabs({ filters, ...rest }: { filters: SearchInsightsFilters; view: SearchView; params: Params }) {
+  const { statusCounts } = await loadFailed(filters);
+  return <Tabs {...rest} count={statusCounts.needsReview} />;
+}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
-        <PopularSearches
-          items={overview.topTerms}
-          totalSearches={overview.kpis.searches}
-          viewAllHref={activityHref}
+async function Overview({ filters, params }: { filters: SearchInsightsFilters; params: Params }) {
+  const [t, locale, overview] = await Promise.all([
+    getTranslations("adminSearchInsights"),
+    getLocale(),
+    loadOverview(filters),
+  ]);
+  const nf = numberFormat(locale);
+  const now = Date.parse(overview.generatedAt);
+  const total = overview.kpis.searches;
+  const share = (count: number) => (total > 0 ? Math.round((count / total) * 100) : 0);
+  const kind = (type: string) => (t.has(`kind.${type}`) ? t(`kind.${type}`) : type);
+  const bar = (key: string, name: string, count: number) => ({
+    key,
+    name,
+    detail: nf.format(count),
+    value: `${nf.format(share(count))}%`,
+    percent: share(count),
+  });
+
+  return (
+    <>
+      <div className="ains-two">
+        <SearchActivityChart
+          points={overview.trend}
+          previous={overview.previousTrend}
+          bucketDays={overview.bucketDays}
+          running={now - Date.parse(overview.window.until) < INCOMPLETE_AFTER_MS}
         />
-        <div className="grid gap-4">
-          <SearchQualityCard kpis={overview.kpis} />
-          <LanguageDistribution usage={overview.languageUsage} />
+        <div className="ains-side">
+          <section aria-labelledby="ains-language">
+            <SectionHead id="ains-language" title={t("language.title")} />
+            {total === 0 ? (
+              <p className="ains-none">{t("language.empty")}</p>
+            ) : (
+              <BarList items={(["km", "en", "other"] as const).map((key) => bar(key, t(`language.${key}`), overview.languageUsage[key]))} />
+            )}
+          </section>
+          {overview.typeUsage.length > 0 && (
+            <section aria-labelledby="ains-kind">
+              <SectionHead id="ains-kind" title={t("kind.title")} />
+              <BarList items={overview.typeUsage.map(({ type, count }) => bar(type, kind(type), count))} />
+            </section>
+          )}
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="ains-half">
         <PopularSearches
-          items={overview.zeroResultTerms}
-          totalSearches={overview.kpis.searches}
-          viewAllHref={`${BASE_PATH}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(qs)), astatus: "noResults" }).toString()}#search-activity`}
-          variant="zero"
+          items={overview.topTerms}
+          totalSearches={total}
+          now={now}
+          viewAllHref={hrefOf(params, "log")}
+          termHref={(term) => hrefOf(params, "log", { aq: term })}
         />
-        <section aria-labelledby="clicked-results-title" className="rounded-2xl border border-divider bg-bg-surface shadow-sm">
-          <div className="border-b border-divider p-5">
-            <h3 id="clicked-results-title" className="text-[15px] font-bold text-text-heading">{t("clicked.title")}</h3>
-            <p className="mt-1 text-[12px] text-text-muted">{t("clicked.subtitle")}</p>
-          </div>
-          {overview.clickedResults.length === 0 ? (
-            <div className="px-5 py-12 text-center">
-              <p className="text-[13.5px] font-semibold text-text-heading">{t("clicked.emptyTitle")}</p>
-              <p className="mt-1 text-[12px] text-text-muted">{t("clicked.emptyBody")}</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-left">
-                <caption className="sr-only">{t("clicked.caption")}</caption>
-                <thead className="bg-paper text-[11px] font-bold uppercase tracking-wide text-text-muted">
-                  <tr>
-                    <th scope="col" className="px-4 py-2.5">{t("clicked.colResult")}</th>
-                    <th scope="col" className="px-4 py-2.5">{t("clicked.colType")}</th>
-                    <th scope="col" className="px-4 py-2.5 text-end">{t("clicked.colClicks")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview.clickedResults.map((item) => (
-                    <tr key={item.url} className="border-t border-divider transition hover:bg-paper/50">
-                      <td className="px-4 py-2">
-                        <a
-                          href={item.url}
-                          className="line-clamp-1 text-[13px] font-semibold text-text-heading hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                          dir="auto"
-                        >
-                          {item.term}
-                        </a>
-                      </td>
-                      <td className="px-4 py-2 text-[12px] text-text-muted">{item.type}</td>
-                      <td className="px-4 py-2 text-end text-[13px] font-bold tabular-nums text-text-heading">{item.count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        <PopularSearches
+          variant="zero"
+          items={overview.zeroResultTerms}
+          totalSearches={total}
+          now={now}
+          viewAllHref={hrefOf(params, "zero")}
+          termHref={(term) => hrefOf(params, "zero", { q: term })}
+        />
       </div>
-    </div>
+
+      <section className="ains-row" aria-labelledby="ains-clicked">
+        <SectionHead id="ains-clicked" title={t("clicked.title")} note={t("clicked.subtitle")} />
+        {overview.clickedResults.length === 0 ? (
+          <Nothing title={t("clicked.emptyTitle")}>{t("clicked.emptyBody")}</Nothing>
+        ) : (
+          <ol className="ains-shelf">
+            {overview.clickedResults.map((item) => (
+              <li key={item.url}>
+                <a href={item.url} dir="auto">
+                  <DashCover coverUrl={item.coverUrl} seed={item.url} />
+                  <strong>{item.term}</strong>
+                </a>
+                <span>
+                  {kind(item.type)}, {t("clicked.count", { count: nf.format(item.count) })}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </>
   );
 }
 
-/** Zone 2 — what failed, and what was done about it. */
-async function ZeroResultZone({
-  filters,
-  searchParams,
-}: {
-  filters: SearchInsightsFilters;
-  searchParams: Record<string, string | undefined>;
-}) {
-  const [t, data] = await Promise.all([
-    getTranslations("adminSearchInsights"),
-    getZeroResultWorkspace(filters),
-  ]);
+async function Failed({ filters, params }: { filters: SearchInsightsFilters; params: Params }) {
+  const data = await loadFailed(filters);
+  return <ZeroResultWorkspace data={data} filters={filters} searchParams={params} basePath={BASE_PATH} now={await clock()} />;
+}
+
+async function Log({ filters, params }: { filters: SearchInsightsFilters; params: Params }) {
+  const [page, resourceTypes] = await Promise.all([getSearchActivityPage(filters), getSearchResourceTypes()]);
+  const { aq, alang, astatus, atype, asize, range, from, to } = filters;
   return (
-    <div className="space-y-4">
-      <ZoneHeader label={t("zones.zeroLabel")} hint={t("zones.zeroHint")} />
-      <ZeroResultWorkspace data={data} filters={filters} searchParams={searchParams} basePath={BASE_PATH} />
-    </div>
+    <SearchActivityTable
+      page={page}
+      filters={{ aq, alang, astatus, atype, asize }}
+      exportFilters={{ range, from, to, aq, alang, astatus, atype }}
+      resourceTypes={resourceTypes}
+      searchParams={params}
+      basePath={BASE_PATH}
+    />
   );
 }
 
-/** Zone 3 — the raw log, for the question a chart cannot answer. */
-async function ActivityLogZone({
-  filters,
-  searchParams,
-}: {
-  filters: SearchInsightsFilters;
-  searchParams: Record<string, string | undefined>;
-}) {
-  const [t, page, resourceTypes] = await Promise.all([
-    getTranslations("adminSearchInsights"),
-    getSearchActivityPage(filters),
-    getSearchResourceTypes(),
-  ]);
-  return (
-    <div className="space-y-4">
-      <ZoneHeader label={t("zones.logLabel")} hint={t("zones.logHint")} />
-      <SearchActivityTable
-        page={page}
-        filters={{
-          aq: filters.aq,
-          alang: filters.alang,
-          astatus: filters.astatus,
-          atype: filters.atype,
-          asize: filters.asize,
-        }}
-        exportFilters={{
-          range: filters.range,
-          from: filters.from,
-          to: filters.to,
-          aq: filters.aq,
-          alang: filters.alang,
-          astatus: filters.astatus,
-          atype: filters.atype,
-        }}
-        resourceTypes={resourceTypes}
-        searchParams={searchParams}
-        basePath={BASE_PATH}
-      />
-    </div>
-  );
+/** One moment for the server and the browser, so "2 days ago" reads the same. */
+async function clock() {
+  return Date.now();
 }
 
 /**
- * Search Intelligence.
+ * Search Insights: the numbers, then three tabs (what is searched, what found
+ * nothing, the raw log).
  *
  * All page state lives in the URL and is parsed through one whitelisting
  * parser (lib/admin/search-insights-shared.ts), so a filtered view is
  * shareable and nothing from the query string reaches a query unvalidated.
- * Every section is scoped by the SAME window — the previous page had no date
- * control at all and each block carried its own hard-coded period.
- *
- * The three zones stream independently: a slow zero-result hydration can no
- * longer hold up the KPI row, and each has a layout-stable skeleton.
+ * Every section is scoped by the SAME window.
  */
 export default async function SearchInsightsPage({
   searchParams,
@@ -226,35 +220,42 @@ export default async function SearchInsightsPage({
   const raw = await searchParams;
   const filters = parseSearchInsightsFilters(raw);
   const t = await getTranslations("adminSearchInsights");
-  const flat = Object.fromEntries(
+  const params: Params = Object.fromEntries(
     Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]),
-  ) as Record<string, string | undefined>;
+  );
+  const view = searchViewOf(params);
 
   return (
-    <div className="w-full space-y-8">
-      <PageHeader title={t("title")} description={t("description")} />
-
-      <Suspense
-        fallback={
-          <div className="space-y-4">
-            <KpiSkeleton />
-            <ChartSkeleton />
-            <div className="grid gap-4 xl:grid-cols-2">
-              <PanelSkeleton />
-              <PanelSkeleton />
-            </div>
-          </div>
+    <div className="adm-page ains">
+      <PageHeader
+        title={t("title")}
+        description={
+          <>
+            <p className="ains-lead">{t("description")}</p>
+            <InsightsToolbar
+              range={filters.range}
+              from={filters.from}
+              to={filters.to}
+              compare={filters.compare}
+              generatedAt={new Date(await clock()).toISOString()}
+            />
+          </>
         }
-      >
-        <ActivityZone filters={filters} />
+      />
+      <Suspense fallback={<FiguresWait />}>
+        <Numbers filters={filters} />
       </Suspense>
-
-      <Suspense fallback={<TableSkeleton rows={10} />}>
-        <ZeroResultZone filters={filters} searchParams={flat} />
+      <Suspense fallback={<Tabs view={view} params={params} />}>
+        <CountedTabs filters={filters} view={view} params={params} />
       </Suspense>
-
-      <Suspense fallback={<TableSkeleton rows={10} />}>
-        <ActivityLogZone filters={filters} searchParams={flat} />
+      <Suspense key={view} fallback={view === "overview" ? <OverviewWait /> : <TableWait />}>
+        {view === "zero" ? (
+          <Failed filters={filters} params={params} />
+        ) : view === "log" ? (
+          <Log filters={filters} params={params} />
+        ) : (
+          <Overview filters={filters} params={params} />
+        )}
       </Suspense>
     </div>
   );

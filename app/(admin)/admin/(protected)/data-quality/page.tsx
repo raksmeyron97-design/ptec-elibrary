@@ -1,60 +1,55 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { ChevronRight, Copyright, Pencil, Tags, TextQuote } from "lucide-react";
 import {
-  AlertTriangle,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Clock3,
-  FileWarning,
-  GraduationCap,
-  LinkIcon,
-  ShieldAlert,
-  Sparkles,
-  Wrench,
-} from "lucide-react";
-import {
-  getMetadataQualityReport,
-  getFileHealthSummary,
   getBrokenFiles,
-  getResourceStatsReconciliation,
   getCanonicalBackfillReconciliation,
-  getSeoHealth,
   getContributorTrustReport,
+  getFileHealthSummary,
+  getMetadataQualityReport,
+  getResourceStatsReconciliation,
+  getSeoHealth,
 } from "@/app/actions/data-quality";
-import {
-  filterGaps,
-  TIER_ORDER,
-  type QualityRecordType,
-} from "@/lib/admin/metadata-quality-report";
+import { filterGaps, TIER_ORDER, type QualityRecordType } from "@/lib/admin/metadata-quality-report";
 import type { MetadataQualityTier } from "@/lib/admin/thesis-metadata-quality";
 import ResourceCountAudit from "@/components/admin/ResourceCountAudit";
 import CanonicalBackfillAudit from "@/components/admin/CanonicalBackfillAudit";
 import SeoHealthAudit from "@/components/admin/SeoHealthAudit";
 import ContributorTrustAudit from "@/components/admin/ContributorTrustAudit";
 import CatalogueTextAudit from "@/components/admin/CatalogueTextAudit";
+import DashCover from "@/components/admin/dashboard/DashCover";
+import { dateTimeFormat, numberFormat } from "@/components/admin/dashboard/formatters";
+import BrokenFiles from "@/components/admin/data-quality/BrokenFiles";
+import { checksToLookAt } from "@/components/admin/data-quality/checks";
 import MetadataAnalysis from "@/components/admin/data-quality/MetadataAnalysis";
 import RepairQueue from "@/components/admin/data-quality/RepairQueue";
-import { PageHeader } from "@/components/admin/kit";
+import { BarList, Figures, SectionHead } from "@/components/admin/insights/parts";
+import { PageHeader, PageTabs } from "@/components/admin/kit";
 import { canRoute, requireRouteAccess } from "@/lib/admin/route-guard";
+import "@/app/admin-insights.css";
 
 export const dynamic = "force-dynamic";
 
 const BASE_PATH = "/admin/data-quality";
 const DEFAULT_PAGE_SIZE = 15;
 const PAGE_SIZES = [15, 30, 60];
+const VIEWS = ["overview", "queue", "files", "checks"] as const;
+type View = (typeof VIEWS)[number];
 
 type T = (key: string, values?: Record<string, string | number>) => string;
+type SP = Partial<Record<"view" | "page" | "size" | "type" | "tier" | "field" | "q", string>>;
 
-type SP = {
-  page?: string;
-  size?: string;
-  type?: string;
-  tier?: string;
-  field?: string;
-};
+/** `view` names the tab; an address saved before the page had tabs carries
+ *  only the queue's filters, and still opens the queue. */
+function viewOf(sp: SP): View {
+  if (sp.view) return (VIEWS as readonly string[]).includes(sp.view) ? (sp.view as View) : "overview";
+  return sp.type || sp.tier || sp.field || sp.q || sp.page || sp.size ? "queue" : "overview";
+}
 
-function timeAgo(iso: string | null, t: T): string {
+const queueHref = (filter: Record<string, string> = {}) =>
+  `${BASE_PATH}?${new URLSearchParams({ view: "queue", ...filter }).toString()}`;
+
+function timeAgo(iso: string | null, t: T, locale: string): string {
   if (!iso) return t("time.never");
   const timestamp = new Date(iso).getTime();
   if (!Number.isFinite(timestamp)) return t("time.unknown");
@@ -62,63 +57,18 @@ function timeAgo(iso: string | null, t: T): string {
   if (days === 0) return t("time.today");
   if (days === 1) return t("time.yesterday");
   if (days < 30) return t("time.daysAgo", { count: days });
-  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "UTC" });
-}
-
-/**
- * A quiet divider naming the intent of the block below it, so the page reads
- * as three jobs rather than one long scroll: what state is the collection in,
- * what work is queued, and do the underlying numbers reconcile.
- */
-function ZoneHeader({ label, hint }: { label: string; hint: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-      <span className="h-3.5 w-[3px] shrink-0 rounded-full bg-accent" aria-hidden="true" />
-      <p className="text-[10.5px] font-bold uppercase tracking-[0.11em] text-[var(--ptec-accent-text)]">{label}</p>
-      <p className="text-[11.5px] leading-4 text-text-muted">{hint}</p>
-    </div>
-  );
-}
-
-function MetricCard({
-  icon,
-  label,
-  value,
-  detail,
-  tone = "neutral",
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string | number;
-  detail: string;
-  /** Only the two counters that can represent outstanding work take a tone. */
-  tone?: "neutral" | "warning" | "danger";
-}) {
-  const accent =
-    tone === "danger" ? "var(--ptec-danger)" : tone === "warning" ? "var(--ptec-amber)" : "var(--ptec-series-views)";
-  return (
-    <div className="relative overflow-hidden rounded-2xl border border-divider bg-bg-surface p-4 shadow-sm">
-      <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: accent, opacity: 0.9 }} aria-hidden="true" />
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-text-muted">{label}</p>
-        <span style={{ color: accent }}>{icon}</span>
-      </div>
-      {/* Proportional figures: a standalone value at 28px reads gappy with
-          equal-width digits. Tabular is for columns that must align. */}
-      <p className="mt-3 text-[28px] font-bold text-text-heading">{value}</p>
-      <p className="mt-0.5 text-[11.5px] text-text-muted">{detail}</p>
-    </div>
-  );
+  return dateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
 }
 
 export default async function DataQualityPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requireRouteAccess("insights.dataQuality");
-  // The rights review opens at books: write — link it only for those it admits.
+  // The rights review opens at books: write, so it is linked only for those it admits.
   const canRights = await canRoute("books.rights");
 
-  const sp = await searchParams;
-  const [t, metadata, fileHealth, brokenFiles, resourceStats, backfill, seoHealth, contributors] =
+  const [sp, locale, t, metadata, fileHealth, brokenFiles, resourceStats, backfill, seoHealth, contributors] =
     await Promise.all([
+      searchParams,
+      getLocale(),
       getTranslations("adminDataQuality"),
       getMetadataQualityReport(),
       getFileHealthSummary(),
@@ -129,302 +79,221 @@ export default async function DataQualityPage({ searchParams }: { searchParams: 
       getContributorTrustReport(),
     ]);
 
-  const report = metadata.report;
+  const nf = numberFormat(locale);
+  const view = viewOf(sp);
+  const { report } = metadata;
+  const urgent = report.gaps.filter((gap) => gap.completeness < 50).length;
+  const lastSweep = timeAgo(fileHealth.checkedAt, t, locale);
 
-  // ── URL state ──────────────────────────────────────────────────────────
-  const activeType: QualityRecordType | "all" =
-    sp.type === "book" || sp.type === "research" ? sp.type : "all";
-  const activeTier: MetadataQualityTier | "all" = TIER_ORDER.includes(sp.tier as MetadataQualityTier)
-    ? (sp.tier as MetadataQualityTier)
-    : "all";
-  const activeField = report.fields.some((field) => field.key === sp.field) ? sp.field : undefined;
-  const pageSize = PAGE_SIZES.includes(Number(sp.size)) ? Number(sp.size) : DEFAULT_PAGE_SIZE;
-
-  const filtered = filterGaps(report.gaps, { type: activeType, tier: activeTier, field: activeField });
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  // Clamp rather than 404: a filter change can shrink the set under the page
-  // number already in the URL, and dropping the reader on an empty page there
-  // looks like data loss.
-  const page = Math.min(Math.max(1, Number(sp.page ?? "1") || 1), totalPages);
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-  const activeFieldLabel = (() => {
-    const field = report.fields.find((entry) => entry.key === activeField);
-    if (!field) return undefined;
-    return t.has(`fields.${field.key}`) ? t(`fields.${field.key}`) : field.label;
-  })();
-
-  const percent = (count: number) =>
-    fileHealth.checkedFileCount > 0 ? (count / fileHealth.checkedFileCount) * 100 : 0;
-  const urgentCount =
-    brokenFiles.length + report.gaps.filter((gap) => gap.completeness < 50).length;
-  const lastSweep = timeAgo(fileHealth.checkedAt, t);
-  const searchParamsRecord = sp as Record<string, string | undefined>;
+  const tabs: { key: View; count?: number }[] = [
+    { key: "overview" },
+    { key: "queue", count: report.gaps.length },
+    { key: "files", count: brokenFiles.length },
+    {
+      key: "checks",
+      count: checksToLookAt({ stats: resourceStats.reconciliation, backfill, seo: seoHealth, contributors, text: metadata.text }),
+    },
+  ];
 
   return (
-    <div className="w-full space-y-8">
+    <div className="adm-page ains">
       <PageHeader
         title={t("title")}
         description={t("description")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/admin/data-quality/descriptions"
-            className="inline-flex items-center gap-1.5 rounded-full border border-divider px-3 py-1.5 text-[12px] font-semibold text-brand hover:border-brand/40"
-          >
-            {t("descriptions.link")} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-          <Link
-            href="/admin/data-quality/classification"
-            className="inline-flex items-center gap-1.5 rounded-full border border-divider px-3 py-1.5 text-[12px] font-semibold text-brand hover:border-brand/40"
-          >
-            {t("classification.link")} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-          {canRights && (
+          report.gaps.length > 0 ? (
             <Link
-              href="/admin/data-quality/rights"
-              className="inline-flex items-center gap-1.5 rounded-full border border-divider px-3 py-1.5 text-[12px] font-semibold text-brand hover:border-brand/40"
+              href={report.gaps[0].editUrl}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 font-bold"
             >
-              {t("rights.link")} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              {t("fixNext")}
             </Link>
-          )}
-          <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-semibold ${
-            urgentCount > 0
-              ? "border-danger/25 bg-danger/5 text-danger"
-              : "border-success/25 bg-success/5 text-success"
-          }`}>
-            {urgentCount > 0
-              ? <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
-            {urgentCount > 0 ? t("urgent", { count: urgentCount }) : t("noUrgent")}
-          </div>
-          </div>
+          ) : undefined
         }
+      />
+      <Figures
+        label={t("metrics.aria")}
+        items={[
+          {
+            key: "average",
+            number: `${nf.format(report.averageCompleteness)}%`,
+            label: t("figures.average"),
+            note: t("figures.averageNote", { count: nf.format(report.completeCount) }),
+          },
+          {
+            key: "gaps",
+            number: nf.format(report.gaps.length),
+            label: t("figures.gaps"),
+            note: t("figures.gapsNote", { count: nf.format(report.scoredCount) }),
+          },
+          { key: "urgent", number: nf.format(urgent), label: t("figures.half"), note: urgent > 0 ? t("figures.halfNote") : t("figures.halfNone") },
+          {
+            key: "files",
+            number: nf.format(brokenFiles.length),
+            label: t("figures.files"),
+            note: brokenFiles.length > 0 ? t("figures.filesNote") : t("metrics.lastSweep", { time: lastSweep }),
+          },
+        ]}
+      />
+      <PageTabs
+        label={t("tabs.label")}
+        active={view}
+        format={(n) => nf.format(n)}
+        tabs={tabs.map(({ key, count }) => ({
+          key,
+          count,
+          label: t(`tabs.${key}`),
+          href: key === "overview" ? BASE_PATH : `${BASE_PATH}?view=${key}`,
+        }))}
       />
 
       {!metadata.available && (
-        <div role="alert" className="flex items-start gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-warning-text">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <div>
-            <p className="text-[12.5px] font-semibold">{t("alert.title")}</p>
-            <p className="mt-0.5 text-[11.5px]">{t("alert.body")}</p>
-          </div>
+        <div role="alert" className="ains-note ains-note--bad">
+          <b>{t("alert.title")}</b>
+          <p>{t("alert.body")}</p>
         </div>
       )}
 
-      {/* ── Zone 1 · State of the collection ──────────────────────────── */}
-      <div className="space-y-4">
-        <ZoneHeader label={t("zones.stateLabel")} hint={t("zones.stateHint")} />
-
-        <section aria-labelledby="collection-health-title" className="overflow-hidden rounded-2xl border border-divider bg-bg-surface shadow-sm">
-          <div className="grid lg:grid-cols-[1.25fr_1fr]">
-            <div className="border-b border-divider p-5 lg:border-b-0 lg:border-r">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand">{t("health.eyebrow")}</p>
-                  <h2 id="collection-health-title" className="mt-1 text-[18px] font-bold text-text-heading">
-                    {t("health.completeness", { percent: report.averageCompleteness })}
-                  </h2>
-                </div>
-                <Sparkles className="h-5 w-5 text-accent" aria-hidden="true" />
-              </div>
-              <div
-                className="mt-5 h-3 overflow-hidden rounded-full bg-paper"
-                aria-label={t("health.barLabel", { percent: report.averageCompleteness })}
-                role="img"
-              >
-                <div
-                  className="h-full rounded-full transition-[width]"
-                  style={{ width: `${report.averageCompleteness}%`, background: "var(--ptec-brand)" }}
-                />
-              </div>
-              <div className="mt-3 flex flex-wrap justify-between gap-2 text-[11.5px] text-text-muted">
-                <span>{t("health.needMeta", { count: report.gaps.length, total: report.scoredCount })}</span>
-                <span>{t("health.complete", { count: report.completeCount })}</span>
-              </div>
-            </div>
-
-            <div className="p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-text-muted">{t("sweep.eyebrow")}</p>
-                  <p className="mt-1 text-[14px] font-semibold text-text-heading">
-                    {fileHealth.available
-                      ? t("sweep.checked", { count: fileHealth.checkedFileCount })
-                      : t("sweep.unavailable")}
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-[11.5px] text-text-muted">
-                  <Clock3 className="h-3.5 w-3.5" aria-hidden="true" /> {lastSweep}
-                </span>
-              </div>
-              {fileHealth.available && fileHealth.checkedFileCount > 0 ? (
-                <>
-                  <div
-                    className="mt-5 flex h-3 gap-px overflow-hidden rounded-full bg-paper"
-                    role="img"
-                    aria-label={t("sweep.barLabel", {
-                      healthy: fileHealth.healthyFileCount,
-                      unknown: fileHealth.unknownFileCount,
-                      broken: fileHealth.brokenFileCount,
-                    })}
-                  >
-                    <div style={{ width: `${percent(fileHealth.healthyFileCount)}%`, background: "var(--ptec-success)" }} />
-                    <div style={{ width: `${percent(fileHealth.unknownFileCount)}%`, background: "var(--ptec-amber)" }} />
-                    <div style={{ width: `${percent(fileHealth.brokenFileCount)}%`, background: "var(--ptec-danger)" }} />
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-text-muted">
-                    <span className="inline-flex items-center gap-1.5">
-                      <i className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--ptec-success)" }} />
-                      {t("sweep.healthy", { count: fileHealth.healthyFileCount })}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <i className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--ptec-amber)" }} />
-                      {t("sweep.unknown", { count: fileHealth.unknownFileCount })}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <i className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--ptec-danger)" }} />
-                      {t("sweep.broken", { count: fileHealth.brokenFileCount })}
-                    </span>
-                  </div>
-                </>
+      {view === "overview" && (
+        <>
+          <MetadataAnalysis report={report} queueHref={queueHref} />
+          <div className="ains-half">
+            <section aria-labelledby="quality-first">
+              <SectionHead id="quality-first" title={t("first.title")} note={t("first.note")}>
+                <Link href={queueHref()} className="adm-link" scroll={false}>
+                  {t("viewAll")}
+                </Link>
+              </SectionHead>
+              {report.gaps.length === 0 ? (
+                <p className="ains-none">{t("gaps.completeTitle")}</p>
               ) : (
-                <p className="mt-4 rounded-xl bg-paper px-3 py-2.5 text-[12px] leading-5 text-text-muted">
-                  {fileHealth.available ? t("sweep.noBaseline") : t("sweep.applyMigration")}
-                </p>
+                <ul className="ains-list">
+                  {report.gaps.slice(0, 5).map((gap) => (
+                    <li key={`${gap.type}-${gap.id}`}>
+                      <DashCover coverUrl={gap.coverUrl ?? null} seed={gap.id} />
+                      <div className="min-w-0">
+                        <p className="adm-title" dir="auto">
+                          {gap.title}
+                        </p>
+                        <p className="adm-meta">
+                          <b>{nf.format(gap.completeness)}%</b>,{" "}
+                          {t("gaps.missingField", {
+                            field: gap.missing.map((f) => (t.has(`fields.${f.key}`) ? t(`fields.${f.key}`) : f.label)).join(", "),
+                          })}
+                        </p>
+                      </div>
+                      <Link href={gap.editUrl} className="adm-act" title={t("gaps.edit")} aria-label={t("gaps.editAria", { title: gap.title })}>
+                        <Pencil aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               )}
+            </section>
+
+            <div className="ains-side">
+              <section aria-labelledby="quality-sweep">
+                <SectionHead
+                  id="quality-sweep"
+                  title={t("sweep.eyebrow")}
+                  note={
+                    fileHealth.available
+                      ? t("sweep.checked", { count: nf.format(fileHealth.checkedFileCount), time: lastSweep })
+                      : t("sweep.unavailable")
+                  }
+                >
+                  <Link href={`${BASE_PATH}?view=files`} className="adm-link" scroll={false}>
+                    {t("sweep.view")}
+                  </Link>
+                </SectionHead>
+                {fileHealth.available && fileHealth.checkedFileCount > 0 ? (
+                  <BarList
+                    items={(
+                      [
+                        ["healthy", fileHealth.healthyFileCount, "var(--ptec-success)"],
+                        ["unknown", fileHealth.unknownFileCount, "var(--ptec-amber)"],
+                        ["broken", fileHealth.brokenFileCount, "var(--ptec-danger)"],
+                      ] as const
+                    ).map(([key, count, color]) => ({
+                      key,
+                      name: t(`sweep.${key}`),
+                      value: nf.format(count),
+                      percent: (count / fileHealth.checkedFileCount) * 100,
+                      color,
+                    }))}
+                  />
+                ) : (
+                  <p className="ains-sub">{fileHealth.available ? t("sweep.noBaseline") : t("sweep.applyMigration")}</p>
+                )}
+              </section>
+              <section aria-labelledby="quality-reviews">
+                <SectionHead id="quality-reviews" title={t("reviews.title")} />
+                <div className="mt-1">
+                  {(
+                    [
+                      ["descriptions", TextQuote],
+                      ["classification", Tags],
+                      ...(canRights ? ([["rights", Copyright]] as const) : []),
+                    ] as const
+                  ).map(([key, Icon]) => (
+                    <Link key={key} href={`${BASE_PATH}/${key}`} className="ains-goto">
+                      <Icon aria-hidden="true" />
+                      <span>
+                        <b>{t(`${key}.title`)}</b>
+                        <small>{t(`reviews.${key}`)}</small>
+                      </span>
+                      <ChevronRight aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
-        </section>
+        </>
+      )}
 
-        <section aria-label={t("metrics.aria")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard
-            icon={<BookOpen className="h-4 w-4" />}
-            label={t("metrics.books")}
-            value={`${report.byType.book.average}%`}
-            detail={t("metrics.publishedRecords", { count: report.byType.book.count })}
-          />
-          <MetricCard
-            icon={<GraduationCap className="h-4 w-4" />}
-            label={t("metrics.theses")}
-            value={`${report.byType.research.average}%`}
-            detail={t("metrics.publishedRecords", { count: report.byType.research.count })}
-          />
-          <MetricCard
-            icon={<Wrench className="h-4 w-4" />}
-            label={t("metrics.metadataQueue")}
-            value={report.gaps.length}
-            detail={t("metrics.needingEdits")}
-            tone={report.gaps.length > 0 ? "warning" : "neutral"}
-          />
-          <MetricCard
-            icon={<LinkIcon className="h-4 w-4" />}
-            label={t("metrics.brokenLinks")}
-            value={fileHealth.brokenFileCount}
-            detail={t("metrics.lastSweep", { time: lastSweep })}
-            tone={fileHealth.brokenFileCount > 0 ? "danger" : "neutral"}
-          />
-        </section>
-
-        <MetadataAnalysis
-          report={report}
-          activeField={activeField}
-          activeTier={activeTier === "all" ? undefined : activeTier}
-          basePath={BASE_PATH}
-          searchParams={searchParamsRecord}
-        />
-      </div>
-
-      {/* ── Zone 2 · Work queued ──────────────────────────────────────── */}
-      <div className="space-y-4">
-        <ZoneHeader label={t("zones.repairLabel")} hint={t("zones.repairHint")} />
-
-        <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
-          <RepairQueue
-            gaps={pageItems}
-            totalGaps={filtered.length}
-            page={page}
-            pageSize={pageSize}
-            activeType={activeType}
-            activeTier={activeTier}
-            activeField={activeField}
-            activeFieldLabel={activeFieldLabel}
-            basePath={BASE_PATH}
-            searchParams={searchParamsRecord}
-          />
-
-          <aside aria-labelledby="broken-files-title" className="rounded-2xl border border-divider bg-bg-surface shadow-sm">
-            <div className="border-b border-divider p-5">
-              <div className="flex items-center gap-2">
-                <FileWarning className={`h-4 w-4 ${brokenFiles.length ? "text-danger" : "text-success"}`} aria-hidden="true" />
-                <h2 id="broken-files-title" className="text-[15px] font-bold text-text-heading">{t("files.title")}</h2>
-              </div>
-              <p className="mt-1 text-[12px] text-text-muted">{t("files.subtitle")}</p>
-            </div>
-
-            {brokenFiles.length === 0 ? (
-              <div className="px-5 py-10 text-center">
-                {fileHealth.available && fileHealth.checkedAt ? (
-                  <>
-                    <CheckCircle2 className="mx-auto h-7 w-7 text-success" aria-hidden="true" />
-                    <p className="mt-3 text-[14px] font-semibold text-text-heading">{t("files.noneTitle")}</p>
-                    <p className="mt-1 text-[12px] text-text-muted">{t("files.noneBody", { time: lastSweep })}</p>
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle className="mx-auto h-7 w-7 text-warning" aria-hidden="true" />
-                    <p className="mt-3 text-[14px] font-semibold text-text-heading">{t("files.noBaselineTitle")}</p>
-                    <p className="mt-1 text-[12px] leading-5 text-text-muted">{t("files.noBaselineBody")}</p>
-                  </>
-                )}
-              </div>
-            ) : (
-              <ul className="max-h-[640px] divide-y divide-divider overflow-y-auto">
-                {brokenFiles.map((file) => (
-                  <li key={`${file.recordType}-${file.recordId}-${file.field}`} className="p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="mt-0.5 rounded-lg bg-danger/5 p-2 text-danger"><FileWarning className="h-4 w-4" aria-hidden="true" /></span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-semibold text-text-heading" dir="auto">{file.title ?? t("files.deleted")}</p>
-                        <p className="mt-0.5 text-[11.5px] text-danger">
-                          {file.field === "file_url" ? t("files.pdf") : t("files.cover")} · {file.httpStatus ?? t("files.unreachable")}
-                        </p>
-                        <p className="mt-1 truncate text-[10.5px] text-text-muted" title={file.url}>{file.url}</p>
-                        <Link href={file.editUrl} className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                          {t("files.repair")} <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                        </Link>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="border-t border-divider bg-paper/60 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("files.refresh")}</p>
-              <code className="mt-2 block overflow-x-auto rounded-lg border border-divider bg-bg-surface px-3 py-2 text-[10.5px] text-text-body">npx tsx scripts/check-file-health.ts</code>
-            </div>
-          </aside>
+      {view === "queue" && <Queue sp={sp} report={report} />}
+      {view === "files" && <BrokenFiles files={brokenFiles} health={fileHealth} lastSweep={lastSweep} />}
+      {view === "checks" && (
+        <div>
+          <SeoHealthAudit data={seoHealth} />
+          <ContributorTrustAudit data={contributors} />
+          <CatalogueTextAudit data={metadata.text} />
+          {/* Keyed on the reconciliation timestamp: the panel seeds client state
+              from this prop, so a fresh server fetch must remount it rather than
+              leave the previous result on screen. */}
+          <ResourceCountAudit key={resourceStats.reconciliation.checkedAt} initial={resourceStats} />
+          <CanonicalBackfillAudit data={backfill} />
         </div>
-      </div>
-
-      {/* ── Zone 3 · Integrity checks ─────────────────────────────────────
-          Diagnostics, not KPIs: do the public totals, the canonical backfill
-          and the SEO metadata still reconcile with the records themselves?
-          They sit last because they are consulted, not worked through. */}
-      <div className="space-y-4">
-        <ZoneHeader label={t("zones.integrityLabel")} hint={t("zones.integrityHint")} />
-
-        {/* Keyed on the reconciliation timestamp: the panel seeds client state
-            from this prop, so a fresh server fetch must remount it rather than
-            leave the previous result on screen. */}
-        <ResourceCountAudit key={resourceStats.reconciliation.checkedAt} initial={resourceStats} />
-        <CanonicalBackfillAudit data={backfill} />
-        <SeoHealthAudit data={seoHealth} />
-        <ContributorTrustAudit data={contributors} />
-
-        <CatalogueTextAudit data={metadata.text} />
-      </div>
+      )}
     </div>
+  );
+}
+
+/** Reads the queue's filters off the URL and shows one page of it. */
+function Queue({ sp, report }: { sp: SP; report: Awaited<ReturnType<typeof getMetadataQualityReport>>["report"] }) {
+  const type: QualityRecordType | "all" = sp.type === "book" || sp.type === "research" ? sp.type : "all";
+  const tier = TIER_ORDER.includes(sp.tier as MetadataQualityTier) ? (sp.tier as MetadataQualityTier) : "all";
+  const field = report.fields.some((entry) => entry.key === sp.field) ? sp.field : undefined;
+  const query = (typeof sp.q === "string" ? sp.q : "").slice(0, 120).trim();
+  const pageSize = PAGE_SIZES.includes(Number(sp.size)) ? Number(sp.size) : DEFAULT_PAGE_SIZE;
+
+  const filtered = filterGaps(report.gaps, { type, tier, field, query });
+  // Clamp rather than 404: a filter change can shrink the set under the page
+  // number already in the URL, and an empty page there looks like data loss.
+  const page = Math.min(Math.max(1, Number(sp.page ?? "1") || 1), Math.max(1, Math.ceil(filtered.length / pageSize)));
+
+  return (
+    <RepairQueue
+      gaps={filtered.slice((page - 1) * pageSize, page * pageSize)}
+      totalGaps={filtered.length}
+      page={page}
+      pageSize={pageSize}
+      filters={{ type, tier, field: field ?? "all", query }}
+      fields={report.fields}
+      basePath={BASE_PATH}
+      searchParams={{ ...sp, view: "queue" }}
+    />
   );
 }
