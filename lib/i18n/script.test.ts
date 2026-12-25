@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasKhmer, langFor, splitBilingual } from "./script";
+import { hasKhmer, inLocale, langFor, splitBilingual } from "./script";
 
 describe("hasKhmer", () => {
   it("detects Khmer letters, subscripts and vowel signs", () => {
@@ -52,5 +52,15 @@ describe("splitBilingual", () => {
   it("handles empty input", () => {
     expect(splitBilingual(null)).toEqual({ km: null, en: null });
     expect(splitBilingual("  ")).toEqual({ km: null, en: null });
+  });
+});
+
+describe("inLocale", () => {
+  it("gives the page's half, or the only half there is", () => {
+    const both = "គ្រូថ្នាក់ទី១ / Grade 1 Teachers";
+    expect(inLocale(both, "en")).toBe("Grade 1 Teachers");
+    expect(inLocale(both, "km")).toBe("គ្រូថ្នាក់ទី១");
+    expect(inLocale("គណិតវិទ្យា", "en")).toBe("គណិតវិទ្យា");
+    expect(inLocale(null, "en")).toBeNull();
   });
 });

@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { adminGetPathDetail, type AdminPathRow, type LearningPathDetail } from "@/app/actions/learning-paths";
 import Popup from "@/components/admin/content/Popup";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/admin/kit/form";
+import { inLocale } from "@/lib/i18n/script";
 import StepCover from "./StepCover";
 import { usePathWords } from "./usePathWords";
 
 /** A path opened from the list: what it is, and every module with its books. */
 export default function PathPreview({ row, open, canEdit, onClose }: { row: AdminPathRow | null; open: boolean; canEdit: boolean; onClose: () => void }) {
   const t = useTranslations("adminPaths");
+  const locale = useLocale();
   const words = usePathWords();
   const [detail, setDetail] = useState<LearningPathDetail | null>(null);
   const id = open ? row?.id : undefined;
@@ -60,7 +62,7 @@ export default function PathPreview({ row, open, canEdit, onClose }: { row: Admi
             {row.description && <p className="mt-2" dir="auto">{row.description}</p>}
             <dl className="ct-facts mt-4">
               <dt>{t("columns.audience")}</dt>
-              <dd>{row.audience ?? "–"}</dd>
+              <dd>{inLocale(row.audience, locale) ?? "–"}</dd>
               <dt>{t("preview.level")}</dt>
               <dd>{[row.difficulty && t(`difficultyOpt.${row.difficulty}`), row.language && t(`language.${row.language}`)].filter(Boolean).join(", ") || "–"}</dd>
               <dt>{t("columns.duration")}</dt>
@@ -76,7 +78,7 @@ export default function PathPreview({ row, open, canEdit, onClose }: { row: Admi
                 {shown.modules.map((module, i) => (
                   <li key={module.id}>
                     <h4>
-                      <span className="ct-gold">{i + 1}</span> {module.title}
+                      <span className="ct-gold">{i + 1}</span> {(locale === "km" && module.title_km) || module.title}
                     </h4>
                     <ul>
                       {module.steps.map((step) => (

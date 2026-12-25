@@ -21,6 +21,7 @@ import { useUrlSearch } from "@/components/admin/ebooks/useUrlSearch";
 import { ConfirmDialog, EmptyState, PageTabs, SearchField, useToast } from "@/components/admin/kit";
 import { BTN_PRIMARY, BTN_QUIET, Field } from "@/components/admin/kit/form";
 import Pagination from "@/components/ui/core/Pagination";
+import { inLocale } from "@/lib/i18n/script";
 import PathPreview from "./PathPreview";
 import { usePathWords } from "./usePathWords";
 
@@ -223,9 +224,9 @@ export default function PathsAdminClient({ paths: initial, canCreate }: { paths:
       <div className="adm-tools ct-tools">
         <SearchField value={query} onChange={setQuery} placeholder={t("searchPlaceholder")} />
         <Pick name="audience" label={t("filters.audience")} value={audience} onChange={(v) => setParams({ audience: v })}
-          options={[{ value: "", label: t("filters.allAudiences") }, ...audiences.map((a) => ({ value: a, label: a }))]} />
+          options={[{ value: "", label: t("filters.allAudiences") }, ...audiences.map((a) => ({ value: a, label: inLocale(a, locale) ?? a }))]} />
         <Pick name="subject" label={t("filters.subject")} value={subject} onChange={(v) => setParams({ subject: v })}
-          options={[{ value: "", label: t("filters.allSubjects") }, ...subjects.map((a) => ({ value: a, label: a }))]} />
+          options={[{ value: "", label: t("filters.allSubjects") }, ...subjects.map((a) => ({ value: a, label: inLocale(a, locale) ?? a }))]} />
         <Pick name="language" label={t("filters.language")} value={language} onChange={(v) => setParams({ language: v })}
           options={[{ value: "", label: t("filters.allLanguages") }, ...languages.map((l) => ({ value: l, label: t(`language.${l}`) }))]} />
         <Pick name="sort" label={t("sortLabel")} value={sort} onChange={(v) => setParams({ sort: v === "updated" ? "" : v })}
@@ -275,7 +276,7 @@ export default function PathsAdminClient({ paths: initial, canCreate }: { paths:
                 )}
                 <th scope="col">{t("columns.path")}</th>
                 <th scope="col" style={{ width: 146 }}>{t("columns.status")}</th>
-                <th scope="col" style={{ width: 130 }}>{t("columns.audience")}</th>
+                <th scope="col" style={{ width: 190 }}>{t("columns.audience")}</th>
                 <th scope="col" style={{ width: 182 }}>{t("columns.structure")}</th>
                 <th scope="col" style={{ width: 116 }}>{t("columns.updated")}</th>
                 <th scope="col" style={{ width: canWrite ? 116 : 44 }}><span className="sr-only">{t("columns.actions")}</span></th>
@@ -284,7 +285,8 @@ export default function PathsAdminClient({ paths: initial, canCreate }: { paths:
             <tbody>
               {pageRows.map((row) => {
                 const busy = busyId === row.id;
-                const about = [row.subject, row.difficulty && t(`difficultyOpt.${row.difficulty}`)].filter(Boolean).join(", ");
+                const audienceName = inLocale(row.audience, locale);
+                const about = [inLocale(row.subject, locale), row.difficulty && t(`difficultyOpt.${row.difficulty}`)].filter(Boolean).join(", ");
                 const time = words.time(row.durationMinutes);
                 return (
                   <tr key={row.id} data-selected={selected.has(row.id) || undefined} aria-busy={busy || undefined}>
@@ -312,7 +314,9 @@ export default function PathsAdminClient({ paths: initial, canCreate }: { paths:
                       <span className={`ct-stack ${STATUS_WORD[row.status]}`}>{t(`tabs.${row.status}`)}</span>
                       {row.status === "scheduled" && row.scheduled_at && <span className="ct-stack adm-meta">{dayTime(row.scheduled_at, locale)}</span>}
                     </td>
-                    <td className="ct-c-line ct-soft">{row.audience ?? "–"}</td>
+                    <td className="ct-c-line ct-soft">
+                      <span className="line-clamp-2" title={audienceName ?? undefined}>{audienceName ?? "–"}</span>
+                    </td>
                     <td className="ct-c-line ct-soft">
                       <span className="ct-stack">{words.shape(row.moduleCount, row.stepCount)}</span>
                       {time && <span className="ct-stack adm-meta">{time}</span>}
