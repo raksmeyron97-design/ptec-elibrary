@@ -25,7 +25,7 @@ bucketing is **Asia/Phnom_Penh** (UTC+7, no DST), storage is UTC.
 | Event | Table | Written by | Notes |
 |---|---|---|---|
 | Content detail view | `view_logs` | detail-page pings via `logContentView` | Anonymous included since 0090; bot-filtered (UA), rate-limited 60/min/IP; `session_hash` = daily-rotating HMAC(ip, ua, secret) — no raw IP stored; `locale` from `x-locale` |
-| Reader open | `reader_open_logs` (0090) | `PDFReaderLauncher` open click + `/books/[slug]/read` mount | sessionStorage dedupe per tab; new event — "collecting" until data exists |
+| Reader open | `reader_open_logs` (0090) | `/books/[slug]/read` mount | sessionStorage dedupe per tab; new event — "collecting" until data exists |
 | Download | `download_logs` | `/api/books/[slug]/download`, thesis download action | auth-required route; `session_hash` added by 0090 |
 | Save | `saved_books` | existing save action | funnel stage only |
 | Search | `search_queries` | `/api/search/native` (0058/0064/0080/0087) | has `result_count`, `query_language`, `session_hash` |

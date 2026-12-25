@@ -40,9 +40,9 @@ export default function BookOnThisPage({
     variant === "rail"
       ? [
           { id: "about", label: t("aboutThisBook") },
-          { id: "book-details", label: t("details") },
           ...(hasPdf ? [{ id: "reader", label: t("preview") }] : []),
-          ...(hasCopies ? [{ id: "copies", label: t("physicalCopies") }] : []),
+          { id: "book-details", label: t("details") },
+          ...(hasCopies ? [{ id: "copies", label: t("inTheLibrary") }] : []),
           ...(hasReviews
             ? [
                 { id: "reviews", label: t("reviews") },

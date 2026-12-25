@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef } from "react";
 import { saveBookNote } from "@/app/actions/book-notes";
 import Link from "next/link";
+import { Lock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -59,8 +60,9 @@ export default function BookNotes({
   return (
     <div>
       <h3>{t("notesTitle")}</h3>
-      <p className="bkp-small">
-        {t("notesPrivate")}{" "}
+      <p className="bkp-small bkp-private">
+        <Lock aria-hidden="true" />
+        {t("notesPrivate")}
         <span role="status" className={status === "error" ? "bkp-bad" : status === "saved" ? "bkp-good" : undefined}>
           {status === "saving" && t("notesSaving")}
           {status === "saved" && t("notesSaved")}

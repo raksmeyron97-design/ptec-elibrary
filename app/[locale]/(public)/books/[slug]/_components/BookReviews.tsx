@@ -4,6 +4,8 @@ import type { Review } from "@/app/actions/reviews";
 import { shortDate } from "@/lib/short-date";
 import Stars from "./Stars";
 
+const SHOWN = 3;
+
 /** The average and its spread on one side, what readers wrote on the other. */
 export default async function BookReviews({ reviews, form }: { reviews: Review[]; form: ReactNode }) {
   const [t, tActions, locale] = await Promise.all([
@@ -12,7 +14,19 @@ export default async function BookReviews({ reviews, form }: { reviews: Review[]
     getLocale(),
   ]);
   const total = reviews.length;
+  const shown = total > SHOWN + 1 ? SHOWN : total;
   const average = total > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / total : 0;
+
+  const item = (review: Review) => (
+    <li key={review.id}>
+      <p>
+        <strong>{review.profiles?.full_name || tActions("reviewerFallback")}</strong>
+        <time dateTime={review.created_at}>{shortDate(new Date(review.created_at), locale)}</time>
+      </p>
+      <Stars rating={review.rating} label={t("ratingOutOf", { rating: review.rating })} />
+      {review.content && <p className="bkp-review-text">{review.content}</p>}
+    </li>
+  );
 
   return (
     <div className="bkp-reviews" data-empty={total === 0 ? "" : undefined}>
@@ -45,18 +59,15 @@ export default async function BookReviews({ reviews, form }: { reviews: Review[]
         {form}
       </div>
       {total > 0 && (
-        <ul className="bkp-review-list">
-          {reviews.map((review) => (
-            <li key={review.id}>
-              <p>
-                <strong>{review.profiles?.full_name || tActions("reviewerFallback")}</strong>
-                <time dateTime={review.created_at}>{shortDate(new Date(review.created_at), locale)}</time>
-              </p>
-              <Stars rating={review.rating} label={t("ratingOutOf", { rating: review.rating })} />
-              {review.content && <p className="bkp-review-text">{review.content}</p>}
-            </li>
-          ))}
-        </ul>
+        <div>
+          <ul className="bkp-review-list">{reviews.slice(0, shown).map(item)}</ul>
+          {shown < total && (
+            <details>
+              <summary className="bkp-link">{t("showAllReviews", { count: total })}</summary>
+              <ul className="bkp-review-list">{reviews.slice(shown).map(item)}</ul>
+            </details>
+          )}
+        </div>
       )}
     </div>
   );

@@ -6,8 +6,7 @@ import { landingEntryClass } from "@/lib/analytics/entry-class";
 
 /**
  * Logs a "reader opened" funnel event when a reading surface mounts
- * (full-page /read route). The inline PDFReaderLauncher logs on its open
- * click instead. sessionStorage guard: one event per content per tab.
+ * (full-page /read route). sessionStorage guard: one event per content per tab.
  */
 export default function ReaderOpenPing({
   contentType,
