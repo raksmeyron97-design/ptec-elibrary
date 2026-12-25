@@ -51,6 +51,24 @@ configured"** — an accurate report of having no verified database restore
 point. If that card ever says that again, this timer is the thing to check
 first (`systemctl list-timers ptec-db-backup.timer`).
 
+**Node runs in a container.** ZimaOS ships no Node, and both backups stopped on
+2026-12-21 when the copy on the box disappeared: `env: 'node': No such file or
+directory`, every night, with no alert, because the alert lives in the script
+that never started. Both units now go through `deploy/run-node.sh`, which uses
+`node:22-alpine` and sends the Sev 2 alert itself when the container cannot
+start. A change to a unit file reaches the box only when it is copied there:
+
+```bash
+cd /DATA/AppData/ptec-elibrary/app
+sudo install -m 644 deploy/ptec-db-backup.service deploy/ptec-storage-backup.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start ptec-db-backup.service
+```
+
+The box's archives are in `/DATA/AppData/ptec-elibrary/app/ptec-backups/db`
+(systemd sets no `HOME`, so `~/ptec-backups` never applied there). The folder
+is git-ignored; it holds personal data and must never be committed.
+
 Retention pruning is still manual — see the note below.
 
 Still on cron, on the operator machine or the box (values illustrative — keep
@@ -78,7 +96,7 @@ second run at a mounted remote target with `--encrypt`
 (AES-256-GCM via `BACKUP_PASSPHRASE`).
 
 Retention pruning: keep the newest 7 daily dirs, first-of-week for 4 weeks,
-first-of-month for 6 months; delete the rest (`ls ~/ptec-backups/db`). This is
+first-of-month for 6 months; delete the rest (`ls ptec-backups/db`). This is
 the one leg still done by hand, and the nightly timer now grows that directory
 unattended — check it during §M13 (monthly storage capacity review).
 
@@ -90,7 +108,7 @@ unattended — check it during §M13 (monthly storage capacity review).
   passphrase lives in the password manager, **not** in the repo. Unencrypted
   runs print a warning.
 - **Access**: archives live under the operator account (`~/ptec-backups`),
-  never inside the repo (no accidental commits) and never on the production
+  or on the box in the git-ignored `ptec-backups/` (no accidental commits) and never on the production
   app account. The app itself has no credentials that can read or delete
   backups — a compromised app cannot destroy them.
 - **No secrets in artifacts**: DB rows contain no env secrets;

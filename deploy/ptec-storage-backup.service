@@ -14,7 +14,8 @@ After=network-online.target docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=/DATA/AppData/ptec-elibrary/app
-ExecStart=/usr/bin/env node scripts/backup/backup-storage-files.mjs
+# Node comes from a container: ZimaOS has none (deploy/run-node.sh).
+ExecStart=/DATA/AppData/ptec-elibrary/app/deploy/run-node.sh scripts/backup/backup-storage-files.mjs
 # Backups yield to the site: this box also serves every PDF.
 Nice=10
 IOSchedulingClass=idle
