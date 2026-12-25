@@ -24,6 +24,8 @@ import { useStorageTrash } from "./useStorageTrash";
 
 type View = "files" | "space" | "trash";
 
+const NO_CATEGORIES: StorageSummary["categories"] = [];
+
 function Waiting({ label }: { label: string }) {
   return (
     <div role="status" className="asys-wait">
@@ -68,7 +70,7 @@ export default function StorageClient({
     if (res.ok) setSummary(res.data);
   }, []);
 
-  const files = useStorageFiles(view === "files");
+  const files = useStorageFiles(view === "files", summary?.categories ?? NO_CATEGORIES);
   const trash = useStorageTrash(view === "trash", refreshSummary);
   const actions = useStorageActions({
     folder: files.folder,

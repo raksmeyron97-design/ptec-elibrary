@@ -6,15 +6,13 @@ import {
   resolveStorageUploadersAction,
   searchStorageFilesAction,
 } from "@/app/actions/storage";
-import { sortFiles } from "@/components/admin/storage/folders";
+import { sortFiles, topFolders } from "@/components/admin/storage/folders";
 import type { StorageFilters } from "@/components/admin/storage/StorageToolbar";
-import type { StorageActionError, StorageFile, StorageFolderEntry, StorageListItem, StoragePagination } from "@/lib/types/storage";
+import type { StorageActionError, StorageCategorySummary, StorageFile, StorageFolderEntry, StorageListItem, StoragePagination } from "@/lib/types/storage";
 
 export type LoadError = "forbidden" | "unauthorized" | "unavailable" | "error";
 
 const PAGE_SIZE = 40;
-/** The library has nine top folders; this is only a ceiling. */
-const ROOT_FOLDERS = 100;
 
 function errorOf({ code }: StorageActionError): LoadError {
   if (code === "FORBIDDEN") return "forbidden";
@@ -30,11 +28,15 @@ function errorOf({ code }: StorageActionError): LoadError {
  * the uploader itself but has no order; inside a folder it orders them but has
  * no filters. What the service cannot do is done here on the loaded rows, and
  * `partial` says so while there are more to load.
+ *
+ * The top folders come from the summary, never from listing the top: the
+ * library's storage key may open named folders only, and the service answers
+ * 403 to a request for the folder above them.
  */
-export function useStorageFiles(active: boolean) {
+export function useStorageFiles(active: boolean, categories: StorageCategorySummary[]) {
   const [folder, setFolder] = useState("");
   const [filters, setFilters] = useState<StorageFilters>({ q: "", extension: "", uploadedBy: "", sortBy: "modified", order: "desc" });
-  const [folders, setFolders] = useState<StorageFolderEntry[]>([]);
+  const [subfolders, setSubfolders] = useState<StorageFolderEntry[]>([]);
   const [loaded, setLoaded] = useState<StorageFile[]>([]);
   const [pagination, setPagination] = useState<StoragePagination | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,41 +60,37 @@ export function useStorageFiles(active: boolean) {
       const q = f.q.trim();
       const wide = !targetFolder || q !== "";
       const page = { cursor: opts.cursor ?? 0, limit: PAGE_SIZE };
-      const [result, root] = await Promise.all([
-        wide
-          ? searchStorageFilesAction({
-              q: q || undefined,
-              extension: f.extension || undefined,
-              uploadedBy: f.uploadedBy || undefined,
-              status: "active",
-              ...page,
-            })
-          : listStorageFilesAction(targetFolder, { sortBy: f.sortBy, order: f.order, ...page }),
-        !targetFolder && !append ? listStorageFilesAction("", { sortBy: "name", order: "asc", limit: ROOT_FOLDERS }) : null,
-      ]);
+      const result = wide
+        ? await searchStorageFilesAction({
+            q: q || undefined,
+            extension: f.extension || undefined,
+            uploadedBy: f.uploadedBy || undefined,
+            status: "active",
+            ...page,
+          })
+        : await listStorageFilesAction(targetFolder, { sortBy: f.sortBy, order: f.order, ...page });
 
       if (gen !== requestGen.current) return; // a newer request superseded this one
       setLoading(false);
       setRefreshing(false);
       setLoadingMore(false);
 
-      const failed = !result.ok ? result.error : root && !root.ok ? root.error : null;
-      if (failed || !result.ok) {
-        setLoadError(errorOf(failed!));
+      if (!result.ok) {
+        setLoadError(errorOf(result.error));
         return;
       }
 
       const items = result.data.items as (StorageListItem | StorageFile)[];
       const isFolder = (i: StorageListItem | StorageFile): i is StorageFolderEntry => "type" in i && i.type === "folder";
       const files = items.filter((i): i is StorageFile => !isFolder(i));
-      const subfolders = root?.ok ? root.data.items.filter(isFolder) : items.filter(isFolder);
+      const inside = items.filter(isFolder);
       const merge = <T,>(old: T[], next: T[], key: (v: T) => string) => {
         // A page can overlap the one before it after an upload.
         const seen = new Set(old.map(key));
         return [...old, ...next.filter((v) => !seen.has(key(v)))];
       };
       setLoaded((prev) => (append ? merge(prev, files, (v) => v.storageKey) : files));
-      setFolders((prev) => (append ? merge(prev, subfolders, (v) => v.path) : subfolders));
+      setSubfolders((prev) => (append ? merge(prev, inside, (v) => v.path) : inside));
       setPagination(result.data.pagination);
     },
     [],
@@ -121,6 +119,9 @@ export function useStorageFiles(active: boolean) {
       alive = false;
     };
   }, [loaded, uploaderNames]);
+
+  const top = useMemo(() => topFolders(categories), [categories]);
+  const folders = folder ? subfolders : top;
 
   const files = useMemo(() => {
     if (everywhere) return sortFiles(loaded, filters.sortBy, filters.order);
