@@ -340,6 +340,9 @@ describe("every public [slug] route is gated, or exempt with a reason", () => {
     "books/[slug]/read": "child of books/[slug], gated by the parent",
     // Behind PUBLIC_METRICS. No loading.tsx, so its own notFound() sets the status.
     "books/[slug]/metrics": "child of books/[slug]; notFound() before anything streams",
+    "theses/[slug]/metrics": "child of theses/[slug]; notFound() before anything streams",
+    "journals/[slug]/metrics": "child of journals/[slug]; notFound() before anything streams",
+    "journals/articles/[slug]/metrics": "child of journals/articles/[slug]; notFound() before anything streams",
   };
 
   function slugRoutes(dir: string, prefix = "", out: string[] = []): string[] {

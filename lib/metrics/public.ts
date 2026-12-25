@@ -34,11 +34,11 @@ function publicReach({ reach }: MetricReading): PublicMetrics["reading"] {
 }
 
 /**
- * The part of a book's metrics that any visitor may have. It runs on the
+ * The part of a record's metrics that any visitor may have. It runs on the
  * server: what it drops never reaches the browser.
  *
  * Totals per day stay as they are; they say how many, not who. The hour goes,
- * and so does everything but the totals of a book that few people opened.
+ * and so does everything but the totals of a record that few people opened.
  */
 export function toPublicMetrics(metrics: ContentMetrics): PublicMetrics {
   const { totals } = metrics;
@@ -61,6 +61,41 @@ export function toPublicMetrics(metrics: ContentMetrics): PublicMetrics {
     busiestHour: null,
     related: enough ? metrics.related.filter((r: RelatedRecord) => r.readers >= MIN_GROUP) : [],
   };
+}
+
+/**
+ * The public figures of a journal: its articles added up.
+ *
+ * Each article has a public page too. A country with 6 views in the journal
+ * and 5 on one article's page would say that one came from the other article.
+ * So the sum may go past what the articles' own pages show only by a whole
+ * group; otherwise it stays at what they show and the rest is folded.
+ */
+export function toPublicSum(total: ContentMetrics, each: ContentMetrics[]): PublicMetrics {
+  const shown = each.map(toPublicMetrics);
+  const safe = <P extends MetricPart, S extends { parts: P[]; recorded: number }>(
+    split: S,
+    name: "entry" | "device" | "locale" | "countries",
+  ): S => {
+    const known = new Map<string, number>();
+    for (const article of shown) {
+      for (const part of article[name].parts) known.set(part.key, (known.get(part.key) ?? 0) + part.count);
+    }
+    return {
+      ...split,
+      parts: split.parts.map((part) => {
+        const already = known.get(part.key) ?? 0;
+        return part.count - already >= MIN_GROUP ? part : { ...part, count: already };
+      }),
+    };
+  };
+  return toPublicMetrics({
+    ...total,
+    entry: safe(total.entry, "entry"),
+    device: safe(total.device, "device"),
+    locale: safe(total.locale, "locale"),
+    countries: safe(total.countries, "countries"),
+  });
 }
 
 /** "Number 2 of 9 most viewed": only in the upper half of a shelf that is long

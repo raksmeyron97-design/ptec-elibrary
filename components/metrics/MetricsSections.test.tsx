@@ -20,7 +20,7 @@ const base: ContentMetrics = {
   countries: { parts: [], recorded: 0, since: null },
   reading: null,
   busiestHour: null,
-  related: [{ id: "b2", slug: "second-book", title: "Second book", author: null, coverUrl: null, readers: 4 }],
+  related: [{ kind: "book" as const, id: "b2", slug: "second-book", title: "Second book", author: null, coverUrl: null, readers: 4 }],
 };
 const show = (more: Partial<SharedMetrics> = {}) =>
   render(

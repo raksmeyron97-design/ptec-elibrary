@@ -19,6 +19,7 @@
 .cmc-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 20px; margin: 14px 0 12px; }
 .cmc-legend > div { display: flex; flex-wrap: wrap; gap: 0 26px; }
 .cmc-legend button { display: inline-flex; align-items: center; gap: 9px; min-height: 36px; padding: 0; color: var(--cm-ink); }
+.cmc-legend .cmc-one { display: flex; align-items: center; gap: 9px; min-height: 36px; }
 .cmc-legend button:hover span, .cmc .cmc-flip:hover { color: var(--cm-navy); }
 .cmc-legend i, .cmc-card span > i { flex: none; width: 18px; height: 3px; border-radius: 2px; }
 .cmc-legend b { font-variant-numeric: tabular-nums; }

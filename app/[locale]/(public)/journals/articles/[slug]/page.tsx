@@ -77,6 +77,7 @@ import type { OrgIdentity } from "@/lib/system-settings/org-identity";
 import { publicationContributorViews } from "@/lib/publications/contributors";
 import { getArticleJournalContext, getIssue, type ArticleJournalContext as JournalContext } from "@/lib/journals/data";
 import { issueNeighbours } from "@/lib/journals/order";
+import MetricsLink from "@/components/metrics/public/MetricsLink";
 import { articlePath, issuePath, journalFilterPath, journalPath, JOURNALS_PATH } from "@/lib/journals/urls";
 import { formatJournalDate, issueLabel, issueYear, journalTitle, languageName, officialTitleKm } from "@/lib/journals/types";
 import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
@@ -597,6 +598,7 @@ export default async function PublicationDetailPage({ params }: PageProps) {
                 citationLine={citationLine}
                 doiHref={doiHref}
               />
+              <MetricsLink kind="article" slug={pub.slug} />
             </div>
 
             <aside className="order-2 mt-5 min-w-0 lg:sticky lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]">

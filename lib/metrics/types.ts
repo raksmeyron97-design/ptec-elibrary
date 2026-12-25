@@ -6,6 +6,22 @@
 
 export type MetricContentType = "book" | "research_report" | "publication";
 
+/** What a metrics page is about. The messages choose their words by it. */
+export type MetricsKind = "book" | "thesis" | "article" | "journal";
+
+export const KIND_OF_TYPE = { book: "book", research_report: "thesis", publication: "article" } as const;
+
+export type Measure = "views" | "opens" | "downloads";
+
+/** What is counted per day. Opening and downloading an article only raise a
+ *  lifetime counter, so a zero for them would be a false claim. */
+export const MEASURES: Record<MetricsKind, readonly Measure[]> = {
+  book: ["views", "opens", "downloads"],
+  thesis: ["views", "opens", "downloads"],
+  article: ["views"],
+  journal: ["views"],
+};
+
 /** One Phnom Penh day. Days with nothing on them are left out. */
 export type MetricDay = {
   /** YYYY-MM-DD */
@@ -53,6 +69,7 @@ export type PublicMetrics = Omit<ContentMetrics, "reading"> & { reading: Pick<Me
 export type SharedMetrics = Omit<ContentMetrics, "reading"> & { reading: ReachShares | null };
 
 export type RelatedRecord = {
+  kind: Exclude<MetricsKind, "journal">;
   id: string;
   slug: string;
   title: string;

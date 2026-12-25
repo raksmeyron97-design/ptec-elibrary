@@ -2,7 +2,7 @@
 
 Migration `0193_content_metrics.sql`. The data for the metrics pages in
 `docs/admin-redesign/PLAN.md` (steps B2 to B4). `lib/metrics/content-metrics.ts` reads it for
-`/admin/books/[id]/analytics` and, reduced, for `/books/[slug]/metrics`.
+`/admin/books/[id]/analytics` and, reduced, for the public metrics pages.
 
 ## What a view records
 
@@ -58,15 +58,33 @@ whose raw logs have been reduced: the row would shrink to what is left.
   with that date, rather than drawing zeros before it.
 - Reading time and citations are not recorded. Leave those sections out.
 
-## The public page
+## The public pages
 
-`/books/[slug]/metrics` and `/km/books/[slug]/metrics`, step B3. Off unless
-`PUBLIC_METRICS=on` (exactly): the page then answers 404 and neither the book
-page nor the admin links to it. The variable is read on every request, so on the
-server set it in `.env` and restart; no new build is needed.
+| Record | Address (Khmer under `/km`) | Counted |
+|---|---|---|
+| Book | `/books/[slug]/metrics` | views, opens, downloads, reading |
+| Thesis | `/theses/[slug]/metrics` | views, opens, downloads |
+| Article | `/journals/articles/[slug]/metrics` | views |
+| Journal | `/journals/[slug]/metrics` | views of its published articles |
+
+Steps B3 and B4. Off unless `PUBLIC_METRICS=on` (exactly): the pages then answer
+404 and neither the record pages nor the admin link to them. The variable is read on every request, so on the
+server set it in `.env` and restart; no new build is needed. Record pages are
+cached for an hour, so the link on one can appear or go up to an hour later.
 
 - **Which books.** Published ones, as on the book page. A members-only book has
   its page, without the "Read online" button.
+  Theses, articles and journals follow their own pages in the same way. A record
+  with a new address redirects (308) to the metrics there.
+- **What is left out.** Opening an article or going to its publisher is not
+  counted per day, and reading progress exists for books only, so those pages do
+  not mention them. A thesis or article shows "Also opened" only when it has
+  records to name.
+- **A journal is a sum.** Its figures add up its published articles
+  (`lib/metrics/public-journal.ts`). Someone who opens two articles on one day
+  counts twice, and views of the journal's own page are not recorded; the page
+  says both. A country or source goes past what the articles' own pages show
+  only by a whole group of 5 (`toPublicSum()`), so subtraction finds nobody.
 - **What leaves the server.** `toPublicMetrics()` in `lib/metrics/public.ts`
   builds it field by field, inside the cached read:
   - countries, sources, devices and languages with fewer than 5 views join the
@@ -81,7 +99,7 @@ server set it in `.env` and restart; no new build is needed.
   can be one person on five days. It cannot tell, by design.
 - **Rank.** "Number 2 of 9" uses `books.view_count` within the category. It shows
   only for the first ten, in the upper half, among five books or more.
-- **Cache.** One hour, tag `books`, like the book page.
+- **Cache.** One hour, with the tags of every collection the page names.
 - **Search engines.** `noindex, follow`, canonical to itself, not in a sitemap,
   no structured data, and no hreflang, as for every noindex page
   (`lib/seo/alternates.ts`).

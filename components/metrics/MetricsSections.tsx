@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { dateTimeFormat, middayOf, numberFormat } from "@/components/admin/dashboard/formatters";
 import SmartBookCover from "@/components/ui/books/SmartBookCover";
 import { metricSectionId } from "@/lib/metrics/sections";
-import { MIN_GROUP, type SharedMetrics, type MetricSplit, type RelatedRecord } from "@/lib/metrics/types";
+import { MEASURES, MIN_GROUP, type MetricsKind, type SharedMetrics, type MetricSplit, type RelatedRecord } from "@/lib/metrics/types";
 import CountryMap from "./CountryMap";
 import ReachChart from "./ReachChart";
 import ViewsChart from "./ViewsChart";
@@ -12,20 +12,25 @@ import ViewsChart from "./ViewsChart";
 const FULL_DAY = { day: "numeric", month: "short", year: "numeric" } as const;
 
 /**
- * How one book is read, from the graph down to how it is counted. The admin
+ * How one record is read, from the graph down to how it is counted. The admin
  * page and the public one draw this same block inside their own head.
  */
 export default function MetricsSections({
+  kind = "book",
   metrics,
   relatedHref,
   about,
+  children,
 }: {
+  kind?: MetricsKind;
   metrics: SharedMetrics;
-  /** Where a related book's own figures are. */
-  relatedHref: (book: RelatedRecord) => string;
+  /** Where a related record's own figures are. */
+  relatedHref: (record: RelatedRecord) => string;
   /** Public pages: their own words on how the figures are made. They also
    *  leave out the reading section until it has enough readers. */
   about?: ReactNode;
+  /** Sections of one kind only, before the last. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("contentMetrics.sections");
   const locale = useLocale();
@@ -35,7 +40,7 @@ export default function MetricsSections({
   return (
     <div className="cm cmp">
       <section id={metricSectionId("views")} className="cmp-section" aria-label={t("views")}>
-        <ViewsChart metrics={metrics} locale={locale} />
+        <ViewsChart metrics={metrics} locale={locale} measures={MEASURES[kind]} />
       </section>
 
       {(!about || metrics.reading) && <section id={metricSectionId("reading")} className="cmp-section" aria-labelledby="metrics-reading-title">
@@ -61,7 +66,7 @@ export default function MetricsSections({
       <section id={metricSectionId("places")} className="cmp-section" aria-labelledby="metrics-places-title">
         <h2 id="metrics-places-title">{t("placesTitle")}</h2>
         {countries.recorded === 0 ? (
-          <p className="cmp-quiet">{countries.other === undefined ? t("noCountries") : t("fewCountries", { min: nf.format(MIN_GROUP) })}</p>
+          <p className="cmp-quiet">{countries.other === undefined ? t("noCountries", { kind }) : t("fewCountries", { min: nf.format(MIN_GROUP) })}</p>
         ) : (
           <CountryMap countries={countries} total={metrics.totals.views} locale={locale} />
         )}
@@ -76,8 +81,8 @@ export default function MetricsSections({
         </div>
       </section>
 
-      <section id={metricSectionId("related")} className="cmp-section" aria-labelledby="metrics-related-title">
-        <h2 id="metrics-related-title">{t("relatedTitle")}</h2>
+      {(kind === "book" || related.length > 0) && <section id={metricSectionId("related")} className="cmp-section" aria-labelledby="metrics-related-title">
+        <h2 id="metrics-related-title">{t("relatedTitle", { kind })}</h2>
         {related.length === 0 ? (
           <p className="cmp-quiet">{t("noRelated")}</p>
         ) : (
@@ -98,8 +103,9 @@ export default function MetricsSections({
             </ul>
           </>
         )}
-      </section>
+      </section>}
 
+      {children}
       {about ?? <HowWeCount since={countries.since} />}
     </div>
   );
