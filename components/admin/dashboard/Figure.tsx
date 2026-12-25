@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { TrendInfo } from "@/lib/admin/dashboard-shared";
 import type { TrendPoint } from "@/lib/admin/dashboard";
-import type { KpiAccent } from "./KpiCard";
+import type { KpiAccent } from "./SparkLine";
 import InfoTip from "./InfoTip";
 import SparkLine from "./SparkLine";
 

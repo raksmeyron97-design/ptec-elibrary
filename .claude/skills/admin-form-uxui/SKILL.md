@@ -78,7 +78,7 @@ Follow in order. Do not skip step 1 — most "add a form" tasks are really
    | `Field` | Every labelled control. Render-prop form (`{(p) => <input {...p} …/>}`) hands the control its `id`, `className`, `aria-invalid`, `aria-describedby` and `required`; plain-children form for composites like `TagInput` or a dropzone |
    | `FormSection` | A named group with an optional one-line explanation |
    | `focusFirstInvalid` / `focusFirstInvalidAfterPaint` | Send the user to the problem after a failed submit. The `AfterPaint` variant is for stepped forms, where the field is not in the DOM until the new step renders. Both skip `[hidden]` subtrees |
-   | `INPUT_CLASS` `LABEL_CLASS` `TEXTAREA_CLASS` `MONO_INPUT_CLASS` `INPUT_INVALID_CLASS` `HINT_CLASS` `ERROR_CLASS` | The canonical control styling. `theses/_components/form-styles.ts` re-exports the first two for its existing importers |
+   | `INPUT_CLASS` `LABEL_CLASS` `TEXTAREA_CLASS` `MONO_INPUT_CLASS` `INPUT_INVALID_CLASS` `HINT_CLASS` `ERROR_CLASS` | The canonical control styling. |
 5. **Apply the standard** — `references/form-layout.md`,
    `references/create-edit-patterns.md`, `references/validation.md`,
    `references/loading-states.md`, `references/file-upload.md`.

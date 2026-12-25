@@ -3699,39 +3699,6 @@
       "dismissed": "Dismissed",
       "dismissFailed": "Could not dismiss this term."
     },
-    "contentPanel": {
-      "title": "Content performance",
-      "subtitle": "How individual records performed in this period",
-      "openTable": "Full table",
-      "presetLabel": "Content view",
-      "preset": {
-        "top": "Most viewed",
-        "rising": "Rising",
-        "viewedNotOpened": "Viewed, not opened",
-        "openedNotDownloaded": "Opened, not downloaded",
-        "incomplete": "Needs work"
-      },
-      "empty": {
-        "top": "No content recorded views in this period.",
-        "rising": "No record grew against the previous period.",
-        "viewedNotOpened": "Every well-viewed record was also opened.",
-        "openedNotDownloaded": "Every opened record was also downloaded.",
-        "incomplete": "Every record with activity has complete metadata and a healthy file."
-      },
-      "draft": "Draft",
-      "fileBroken": "File broken",
-      "views": "{count} views",
-      "rowDetails": "Show details for {title}",
-      "metric": {
-        "visitors": "Visitors",
-        "readerOpens": "Reader opens",
-        "downloads": "Downloads",
-        "engagement": "Engagement"
-      },
-      "missingMeta": "Missing metadata: {fields}",
-      "edit": "Edit",
-      "viewPublic": "View public page"
-    },
     "activity": {
       "title": "Recent admin activity",
       "subtitle": "The latest changes made in the admin panel",

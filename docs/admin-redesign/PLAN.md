@@ -1,5 +1,8 @@
 # Admin redesign and content metrics: build plan
 
+Every step below is built. New admin pages follow the same shell, parts and
+styles.
+
 The approved mockup is a design canvas kept outside this repository. Match its
 layout, colour and motion with the app's own components. Never copy its markup,
 inline styles or sample data into the app.
@@ -43,3 +46,14 @@ The thesis pages, public and admin, belong to the thesis redesign
 - Admin addresses, and the filters kept in them.
 - Indexing, structured data and the `/km` addresses of public pages.
 - Reduced motion: every animation has an off state.
+
+## Where the styles live
+
+| File | Used by |
+|---|---|
+| `app/admin.css` | colour, size and chart tokens, tables, forms, uploads |
+| `app/admin-shell.css` | sidebar, top bar, page header, buttons, dialogs, badges |
+| `app/admin-<area>.css` | one area each, loaded by the pages of that area |
+
+Some class names are put together in code from a size, such as
+`cat-box--${size}`. Search for the first part of a name before deleting it.

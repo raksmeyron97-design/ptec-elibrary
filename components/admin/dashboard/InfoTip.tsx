@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 
 /**
  * Keyboard-accessible definition popover for dense labels (table headers,
- * metric names). Native <details> — same pattern as the KpiCard ⓘ — so it
+ * metric names). Native <details>, so it
  * opens with Enter/Space, needs no JS, and works for mouse users on click.
  * Never rely on a hover-only `title` attribute for information that matters.
  */

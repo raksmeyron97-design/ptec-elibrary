@@ -15,8 +15,6 @@ import MetricDetailsDrawer, {
   type MetricDetailPayload,
 } from "./MetricDetailsDrawer";
 import NeedsAttentionPanel from "./NeedsAttentionPanel";
-import ContentPerformancePanel from "./ContentPerformancePanel";
-import type { TopContentRow } from "@/lib/admin/intelligence";
 
 // next/navigation is only reached by components not under test here, but the
 // panels import Link, which needs the app-router context in jsdom.
@@ -527,77 +525,5 @@ describe("NeedsAttentionPanel", () => {
     );
     expect(screen.getByText("ត្រូវការការយកចិត្តទុកដាក់")).toBeInTheDocument();
     expect(screen.queryByText(/adminDashboard\./)).not.toBeInTheDocument();
-  });
-});
-
-const contentRow = (over: Partial<TopContentRow> & { id: string; title: string }): TopContentRow => ({
-  type: "book",
-  coverUrl: null,
-  published: true,
-  language: "en",
-  department: "Science",
-  views: 10,
-  prevViews: 5,
-  readerOpens: 4,
-  downloads: 1,
-  visitors: 8,
-  engagementPct: 50,
-  fileBroken: false,
-  missing: [],
-  editHref: `/admin/edit/${over.id}`,
-  publicHref: null,
-  ...over,
-});
-
-describe("ContentPerformancePanel", () => {
-  const rows: TopContentRow[] = [
-    contentRow({ id: "1", title: "Popular but unread", views: 40, readerOpens: 0, prevViews: 40 }),
-    contentRow({ id: "2", title: "Steady climber", views: 30, prevViews: 5 }),
-    contentRow({ id: "3", title: "Needs metadata", views: 2, missing: ["cover", "description"] }),
-  ];
-
-  it("ranks by views by default and switches preset without a request", () => {
-    render(
-      <Wrapper>
-        <ContentPerformancePanel rows={rows} contentHref="/admin?view=content" compare />
-      </Wrapper>,
-    );
-
-    expect(screen.getByText("Popular but unread")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Viewed, not opened" }));
-    expect(screen.getByText("Popular but unread")).toBeInTheDocument();
-    expect(screen.queryByText("Steady climber")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Needs work" }));
-    expect(screen.getByText("Needs metadata")).toBeInTheDocument();
-    expect(screen.queryByText("Popular but unread")).not.toBeInTheDocument();
-  });
-
-  it("moves secondary metrics into an expandable detail rather than a wide table", () => {
-    render(
-      <Wrapper>
-        <ContentPerformancePanel rows={rows} contentHref="/admin?view=content" compare />
-      </Wrapper>,
-    );
-
-    expect(screen.queryByText("Reader opens")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Show details for Popular but unread/ }));
-    expect(screen.getByText("Reader opens")).toBeInTheDocument();
-  });
-
-  it("shows a preset-specific empty state instead of a blank card", () => {
-    render(
-      <Wrapper>
-        <ContentPerformancePanel
-          rows={[contentRow({ id: "9", title: "Healthy", views: 9, readerOpens: 9, downloads: 9, prevViews: 20 })]}
-          contentHref="/admin?view=content"
-          compare
-        />
-      </Wrapper>,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Rising" }));
-    expect(screen.getByText("No record grew against the previous period.")).toBeInTheDocument();
   });
 });

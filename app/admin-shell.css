@@ -94,8 +94,7 @@ html.admin-ui :is(.font-body, .font-sans, .font-serif, .font-khmer-serif, .font-
   padding: var(--adm-pad-y) var(--adm-pad-x);
 }
 /* Undo the page padding, then put it back inside. */
-.adm-bleed,
-.adm-bleed-x {
+.adm-bleed {
   margin-inline: calc(-1 * var(--adm-pad-x));
   padding-inline: var(--adm-pad-x);
 }

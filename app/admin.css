@@ -1,27 +1,4 @@
-/* ── Admin form card & chips ───────────────────────────────────── */
-.form-card-accent { position: relative; }
-.form-card-accent::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  border-radius: 16px 16px 0 0;
-  background: linear-gradient(90deg, var(--ptec-brand), var(--ptec-indigo), var(--ptec-cyan), var(--ptec-emerald), var(--ptec-amber), var(--ptec-accent));
-}
-
-.sec-chip {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  flex: none;
-  box-shadow: 0 8px 16px -8px rgba(0,0,0,.35);
-}
-.sec-chip--files { background: linear-gradient(135deg, var(--ptec-navy-700), var(--ptec-navy-950)); }
-.sec-chip--details { background: linear-gradient(135deg, var(--ptec-violet), var(--ptec-indigo)); }
-.sec-chip--summary { background: linear-gradient(135deg, var(--ptec-emerald), #0c7a55); }
+/* ── Admin file chips ──────────────────────────────────────────── */
 
 .dz-chip {
   width: 54px;
@@ -34,7 +11,6 @@
   transition: transform .2s;
 }
 .dz-chip--pdf { background: linear-gradient(135deg, #d23f57, #a01f33); }
-.dz-chip--img { background: linear-gradient(135deg, var(--ptec-violet), var(--ptec-indigo)); }
 
 /* .btn-brand-gradient moved to globals.css — it is used on public pages
    (publications/theses detail, search bar) which never load admin.css. */
@@ -219,47 +195,6 @@
 .dash-shell > * { position: relative; }
 
 /* ── Level 2 / 3: cards ── */
-/* Flat: a hairline border carries the edge, no drop shadow. With fifteen
-   panels on the Overview, fifteen shadows read as fifteen floating objects;
-   one border colour on one ground reads as one page. */
-.dash-card {
-  background: var(--color-bg-surface, #fff);
-  border-radius: var(--dash-r-md);
-  border: 1px solid var(--dash-line);
-  box-shadow: none;
-}
-/* Interactive / drill-down cards lift on hover (Level 3). */
-.dash-card--interactive {
-  transition: box-shadow .16s ease, border-color .16s ease, transform .16s ease;
-}
-.dash-card--interactive:hover {
-  box-shadow: var(--dash-elev-3);
-  border-color: color-mix(in srgb, var(--dash-blue) 30%, transparent);
-  transform: translateY(-2px);
-}
-.dash-card--interactive:focus-within {
-  border-color: color-mix(in srgb, var(--dash-blue) 34%, transparent);
-}
-
-/* ── Branded command header ──────────────────────────────────────────
-   Warm-white panel, thin gold brand line, restrained seal watermark. */
-.dash-header {
-  position: relative;
-  border-radius: var(--dash-r-lg);
-  background:
-    radial-gradient(130% 150% at 100% -20%, color-mix(in srgb, var(--dash-blue) 8%, #fff) 0%, #fff 52%),
-    var(--dash-ivory);
-  border: 1px solid color-mix(in srgb, var(--dash-blue) 14%, var(--ptec-divider));
-  box-shadow: var(--dash-elev-2);
-}
-.dash-header::before {   /* thin gold + blue brand line */
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  border-radius: var(--dash-r-lg) var(--dash-r-lg) 0 0;
-  background: linear-gradient(90deg, var(--dash-blue) 0%, var(--dash-gold) 42%, color-mix(in srgb, var(--dash-gold) 30%, transparent) 70%, transparent 100%);
-}
 /* ── The uppercase micro-label, once ──────────────────────────────────────
    This appeared with five different size/weight/tracking recipes (11/700/.1em,
    10/700/.025em, 9/700/.025em, 10.5/600/.025em, 10.5/700/.11em). Tailwind's
@@ -366,100 +301,11 @@
    scoped, so the ring clears the rail's 3px padding. */
 .dash-seg-btn:focus-visible { outline-offset: 1px; }
 
-/* Horizontal overflow without a visible scrollbar.
-
-   `.dash-seg` already did this inline; the view-tab <nav> beside it did not,
-   so at widths where the tab row overflowed the browser painted a raw grey
-   scrollbar track directly under the tabs — next to a sibling control that
-   scrolls invisibly. Same behaviour for both now. */
-.dash-scroll-x {
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.dash-scroll-x::-webkit-scrollbar { display: none; }
-
-/* ── View tabs: page-level underline tabs, gold 3px indicator ─────────────
-   The tabs used to sit in a tinted, bordered, shadowed rail with a white pill
-   on the active tab — a control drawn as a card, stacked right under the
-   page's real cards. As underline tabs they read as the page's own sections,
-   and the range controls beside them stay the only boxed controls on the row. */
-.dash-tabrail {
-  display: inline-flex;
-  align-items: stretch;
-  gap: 2px;
-}
-.dash-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: var(--dash-r-sm) var(--dash-r-sm) 0 0;
-  padding: 10px 12px 12px;
-  font-size: var(--dash-t-lg);
-  line-height: var(--dash-lh-lg);
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--dash-ink-2);
-  transition: color .15s ease, background .15s ease;
-}
-.dash-tab:hover { color: var(--dash-ink); background: color-mix(in srgb, var(--dash-blue) 5%, transparent); }
-/* No font-weight change on the active tab: bolding one item in a horizontal
-   row widens it and re-flows every tab to its right, so the target a user is
-   about to click moves under the cursor. Ink, the indicator and aria-current
-   carry the state. */
-.dash-tab[aria-current="page"] { color: var(--dash-blue); }
-.dash-tab[aria-current="page"]::after {   /* gold indicator */
-  content: "";
-  position: absolute;
-  inset-inline: 10px;
-  bottom: 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--dash-gold);
-}
-.dash-tab:focus-visible { outline: 2px solid var(--dash-blue); outline-offset: 2px; }
-
 /* ── Icon tiles: royal-blue container by default, per-metric tints ──── */
 /* One tile recipe, two variables. A variant only names its hue (the mark
    colour) and its ink (the AA-on-white step of the same hue); the wash and
    the inset hairline are derived, so a variant can never drift out of the
    family the way eight hand-written triplets did. */
-/* A glyph, not a tile. Every panel header used to open with a 38px tinted
-   square in one of six hues, so a view showed a dozen coloured boxes before a
-   single number — decoration competing with the data for the eye. The glyph
-   stays (it helps scanning) at the same weight as the text beside it; the hue
-   stays only where it means something (the metric and status tints keep
-   their ink). Sizes keep their footprint small so headers do not jump. */
-.dash-ico {
-  display: grid;
-  place-items: center;
-  flex: none;
-  border-radius: var(--dash-r-sm);
-  color: var(--dash-ico-ink, var(--dash-ink-3));
-  background: transparent;
-}
-.dash-ico--brand { --dash-ico-ink: var(--dash-ink-3); }
-.dash-ico--gold  { --dash-ico-ink: var(--dash-ink-3); }
-.dash-ico--sm { width: 20px; height: 20px; }
-.dash-ico--md { width: 22px; height: 22px; }
-.dash-ico--lg { width: 28px; height: 28px; }
-/* Metric and status tints keep their own ink: there the colour says which
-   series or which state, so it is information rather than decoration. */
-.dash-ico--visitors { --dash-ico-hue: var(--ptec-series-visitors);    --dash-ico-ink: var(--ptec-series-visitors-ink); }
-.dash-ico--views    { --dash-ico-hue: var(--ptec-series-views);       --dash-ico-ink: var(--ptec-series-views-ink); }
-.dash-ico--reader   { --dash-ico-hue: var(--ptec-series-reader);      --dash-ico-ink: var(--ptec-series-reader-ink); }
-.dash-ico--downloads{ --dash-ico-hue: var(--ptec-series-downloads);   --dash-ico-ink: var(--ptec-series-downloads-ink); }
-.dash-ico--emerald  { --dash-ico-hue: var(--ptec-success);            --dash-ico-ink: var(--ptec-success); }
-/* Tone-based icon tints — pair with the .dash-kpi--{ok,warn,crit,unknown}
-   strip variants below, so a KPI whose accent communicates a THRESHOLD
-   (good/attention/bad/no-data) rather than a fixed metric identity tints its
-   icon tile and its top strip from the same token. Used by KpiCard's
-   trendTone-driven accents (e.g. search-insights' zero-result-rate card). */
-.dash-ico--ok      { --dash-ico-hue: var(--ptec-success);       --dash-ico-ink: var(--ptec-success); }
-.dash-ico--warn    { --dash-ico-hue: var(--ptec-amber);         --dash-ico-ink: var(--ptec-amber); }
-.dash-ico--crit    { --dash-ico-hue: var(--ptec-danger);        --dash-ico-ink: var(--ptec-danger); }
-.dash-ico--unknown { --dash-ico-hue: var(--dash-ink-decorative); --dash-ico-ink: var(--dash-ink-decorative); }
 
 /* Per-metric top accent strip on supporting KPI cards.
 
@@ -467,33 +313,6 @@
    near data: it puts two colours on a mark whose whole job is to say "this
    card is that series", and the lighter end drifts out of the validated
    palette. One token, full width. */
-/* No `overflow: hidden` here.
-
-   It was there to stop the 3px strip from spilling past the card's rounded top
-   corners — but the strip is the only thing that needed clipping, and the
-   clip applied to the whole card, so every definition popover a KPI card opens
-   (`<details>`, absolutely positioned, deliberately outside the card box) was
-   cut off at the card's edge. The strip clips itself with its own radius
-   instead, and the card can let a popover out again. */
-.dash-kpi { position: relative; }
-.dash-kpi::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  border-radius: var(--dash-r-lg) var(--dash-r-lg) 0 0;
-  background: var(--dash-kpi-accent, transparent);
-  opacity: .9;
-  transition: opacity .16s ease, height .16s ease;
-}
-/* The strip is drawn only for a STATE (ok / warn / crit / unknown), where it
-   is a severity edge. For a metric's identity it was one more coloured shape
-   on every card; the series colour now rides on the card's icon and line. */
-.dash-kpi:not(.dash-kpi--ok, .dash-kpi--warn, .dash-kpi--crit, .dash-kpi--unknown)::before { display: none; }
-.dash-kpi--visitors  { --dash-kpi-accent: var(--ptec-series-visitors); }
-.dash-kpi--views     { --dash-kpi-accent: var(--ptec-series-views); }
-.dash-kpi--reader    { --dash-kpi-accent: var(--ptec-series-reader); }
-.dash-kpi--downloads { --dash-kpi-accent: var(--ptec-series-downloads); }
 
 /* The dark-navy hero KPI that used to live here has been removed. It was
    reachable only through KpiCard's `emphasis` prop, which no call site in the
@@ -501,35 +320,6 @@
    render branch, rendering nowhere. Emphasis on a KPI now comes from grid span
    and the numeral scale (--dash-t-num-lg), not from a second, darker surface
    competing with the one the data actually sits on. */
-
-/* Health card strips reuse semantic status colours rather than a metric hue. */
-.dash-kpi--ok      { --dash-kpi-accent: var(--ptec-success); }
-.dash-kpi--warn    { --dash-kpi-accent: var(--ptec-amber); }
-.dash-kpi--crit    { --dash-kpi-accent: var(--ptec-danger); }
-.dash-kpi--unknown { --dash-kpi-accent: var(--dash-ink-decorative); }
-
-/* ── Interactive metric card ─────────────────────────────────────────────
-   The whole card is a control: selecting it drives the chart below. Selection
-   shows as a ring + a fully opaque accent strip, alongside aria-pressed. */
-.dash-metric-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  background: var(--color-bg-surface, #fff);
-  border-radius: var(--dash-r-md);
-  border: 1px solid var(--dash-line);
-  transition: box-shadow .16s ease, border-color .16s ease;
-}
-.dash-metric-card:hover { border-color: color-mix(in srgb, var(--dash-ink) 22%, var(--dash-line)); }
-.dash-metric-card > :first-child { flex: 1 1 auto; }
-
-/* Unselected metric cards keep their strip at half strength; the selected
-   one is the only card wearing its series colour at full weight, so the row
-   reads as "one of these is charted below" at a glance. Selection is also
-   carried by the ring, the "Charted" chip and aria-pressed — never by
-   colour alone. */
-.dash-metric-card::before { opacity: .45; }
-.dash-metric-card.is-selected::before { opacity: 1; height: 4px; }
 
 /* ── Shared popover surface (definitions, menus) ─────────────────────────── */
 .dash-popover {
@@ -620,19 +410,6 @@
 }
 
 /* The three shapes a status is ever drawn as. */
-.dash-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: var(--dash-r-sm);
-  padding: 4px 8px;
-  font-size: var(--dash-t-sm);
-  line-height: var(--dash-lh-sm);
-  font-weight: 600;
-  background: var(--dash-status-bg, var(--dash-line-subtle));
-  color: var(--dash-status-fg, var(--dash-ink-2));
-  box-shadow: inset 0 0 0 1px var(--dash-status-line, var(--dash-line));
-}
 .dash-mark { color: var(--dash-status-mark, var(--dash-ink-3)); }
 
 /* ── Insight surface: warm gold / ivory — distinct from red/amber alerts ─ */
@@ -662,149 +439,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash-card--interactive,
-  .dash-tab,
   .dash-seg-btn { transition: none; }
-  .dash-card--interactive:hover { transform: none; }
 }
 
 /* ── Manage E-books: table + command bar ───────────────────────────────────
    Three rules that Tailwind utilities can't express safely on their own. */
 
-/* A horizontally scrollable strip (the KPI breakdown pills) should not paint
-   a scrollbar over its own content on desktop. */
-.no-scrollbar { scrollbar-width: none; }
-.no-scrollbar::-webkit-scrollbar { display: none; }
-
-/* Row actions reveal on hover — but ONLY where hovering is possible. As a
-   Tailwind pair (`[@media(hover:hover)]:opacity-0` + `group-hover:opacity-100`)
-   the winner depends on utility sort order, and losing that race hides the
-   edit/menu buttons outright on the 768–1024px tablet range, which has the
-   table but no hover. Expressed here, the media query is unambiguous.
-   `:focus-within` keeps them reachable by keyboard. */
-.row-actions { opacity: 1; }
-@media (hover: hover) {
-  .row-actions { opacity: 0; transition: opacity .15s ease; }
-  tr:hover .row-actions,
-  tr:focus-within .row-actions { opacity: 1; }
-}
-
-/* Popovers and the bulk-selection bar enter from their own top edge. */
-@keyframes admin-pop-in {
-  from { opacity: 0; transform: scale(.95); }
-  to   { opacity: 1; transform: scale(1); }
-}
-.admin-pop {
-  transform-origin: top;
-  animation: admin-pop-in .1s cubic-bezier(.4, 0, .2, 1) both;
-}
+/* The side drawer stays still for readers who ask for reduced motion. */
 
 @media (prefers-reduced-motion: reduce) {
-  .row-actions { transition: none; }
-  .admin-pop { animation-duration: .01ms; }
+  .dash-drawer, .dash-drawer-scrim { animation: none; }
 }
-
-/* ── Activity & Security (/admin/logs) ───────────────────────────────────── */
-
-/* Refresh affordance. Motion is the only thing distinguishing "fetching" from
-   "idle" on a button whose label also changes, so it is redundant by design —
-   and it is dropped entirely for readers who ask for reduced motion. */
-.logs-spin { animation: logs-spin 1s linear infinite; }
-@keyframes logs-spin { to { transform: rotate(360deg); } }
-
-/* Row activation. The whole row is one investigation target, so the hover
-   affordance belongs to the row rather than to a link inside it. */
-.logs-row { transition: background-color .12s ease; }
-.logs-row:hover { background: var(--dash-line-subtle); }
-.logs-row:focus-within { background: var(--dash-line-subtle); }
-
-/* Filter/segmented controls and the mobile event list must be able to scroll
-   sideways rather than force the page to. */
-@media (prefers-reduced-motion: reduce) {
-  .logs-spin { animation: none; }
-  .logs-row { transition: none; }
-}
-
-/* Two representations of the same page of events, one shown at a time.
-   `display: none` removes the hidden one from the accessibility tree too, so
-   a screen reader is never offered both. The table is not merely shrunk on a
-   phone: six columns at 375px is a horizontal scroll nobody performs. */
-.logs-table-view { display: none; }
-.logs-list-view { display: block; }
-@media (min-width: 860px) {
-  .logs-table-view { display: block; }
-  .logs-list-view { display: none; }
-}
-
-/* ── Khmer on /admin/logs ───────────────────────────────────────────────────
-   This page is built entirely from INLINE styles, and an inline style beats a
-   stylesheet — including `globals.css`'s own
-   `:lang(km) { text-transform: none; letter-spacing: normal; }`. So Khmer here
-   was being uppercased and letter-spaced by the eyebrow and table-header
-   styles, and the 28px `lineHeight: 1.2` heading squeezed its own stacked
-   subscripts (measured: a 37px text box inside a 34px line box on
-   "សកម្មភាព និងសុវត្ថិភាព"). Khmer stacks marks BELOW the baseline, so a line
-   box tuned for Latin puts them into the row beneath.
-
-   `!important` is the only declaration that outranks a style attribute, so it
-   is used deliberately rather than as a shortcut; the alternative is rewriting
-   every inline style on the page into a class. Scoped to `.logs-page` and to
-   `:lang(km)`, so English is untouched and no other page is affected.
-
-   The values follow the `.paths-page` precedent in globals.css: 1.4 for
-   headings, and the FACE is not set here — Khmer is Hanuman via the
-   `html:lang("km") body` rule, like everywhere else on the site. */
-.logs-page:lang(km) :is(h1, h2, h3) {
-  line-height: 1.4 !important;
-}
-
-/* Khmer has no letter case, and letter-spacing breaks its consonant clusters
-   apart — the micro-caps treatment is a Latin convention only. */
-.logs-page:lang(km) * {
-  text-transform: none !important;
-  letter-spacing: normal !important;
-}
-
-/* NOT sticky, deliberately. A `position: sticky` thead here pins to nothing:
-   `.logs-table-view` sets `overflow-x: auto`, which computes `overflow-y` to
-   `auto` and makes it a scroll container, and its `.dash-card` parent is
-   `overflow: hidden`. The header would stick to the top of a box that never
-   scrolls vertically — a rule that looks like a feature and does nothing.
-   Making it work means giving the wrapper a max-height and a second scrollbar
-   inside the page, for a table that is one page of twenty rows. */
-
-/* Event drawer. A 440px side panel is right on a laptop and wrong on a phone,
-   where it leaves a 60px strip of unusable page beside a cramped column — so
-   below 640px it becomes a bottom sheet the thumb can actually reach. */
-@media (max-width: 639px) {
-  .logs-drawer {
-    inset-block: auto 0;
-    inset-inline: 0;
-    width: 100%;
-    max-height: 88vh;
-    border-radius: var(--dash-r-xl) var(--dash-r-xl) 0 0;
-    border-inline-start: none;
-    border-top: 1px solid var(--ptec-divider);
-    box-shadow: 0 -18px 48px -24px rgba(11, 21, 48, .5);
-    animation: logs-sheet-in .18s ease-out;
-  }
-}
-@keyframes logs-sheet-in { from { transform: translateY(6%); opacity: .6 } to { transform: none; opacity: 1 } }
-@media (prefers-reduced-motion: reduce) {
-  .logs-drawer, .dash-drawer, .dash-drawer-scrim { animation: none; }
-}
-
-/* Inline counterparts of the view switch above. Separate classes on purpose:
-   the block versions set `display: block`, which would turn a <span> inside a
-   sentence into its own line. */
-.logs-desktop-inline { display: none; }
-.logs-mobile-inline { display: inline; }
-@media (min-width: 860px) {
-  .logs-desktop-inline { display: inline; }
-  .logs-mobile-inline { display: none; }
-}
-.logs-desktop-flex { display: none; }
-@media (min-width: 860px) { .logs-desktop-flex { display: flex; } }
 
 /* ── Upload progress (components/admin/kit/form/UploadProgress.tsx) ────────
    Motion in an upload panel is not decoration in the usual sense: it is the
@@ -903,75 +548,6 @@
     width: 100%;
     opacity: .45;
   }
-}
-
-/* The confirmation the upload panel hands over to. It is on screen only for as
-   long as `router.push` takes to resolve, so the entrance has to read at a
-   glance: the plate settles with a slight overshoot and a single ring leaves
-   it. `forwards` is required — the ripple ends invisible, and without the fill
-   it would snap back to visible. It is a decorative ::after with no positioned
-   descendants, so the stacking context it leaves behind costs nothing. */
-.upl-done { animation: upl-in .24s cubic-bezier(.4, 0, .2, 1) backwards; }
-.upl-done-mark { animation: upl-mark .38s cubic-bezier(.34, 1.56, .64, 1) backwards; }
-@keyframes upl-mark {
-  from { transform: scale(.6); opacity: 0; }
-  to   { transform: none; opacity: 1; }
-}
-.upl-done-mark::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border-radius: inherit;
-  border: 2px solid var(--ptec-success);
-  animation: upl-ripple .7s cubic-bezier(.4, 0, .2, 1) forwards;
-}
-@keyframes upl-ripple {
-  from { opacity: .45; transform: scale(.86); }
-  to   { opacity: 0; transform: scale(1.2); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .upl-done,
-  .upl-done-mark { animation-duration: .01ms; }
-  .upl-done-mark::after { animation: none; opacity: 0; }
-}
-
-/* Status chips (record state: Published, Waiting, …). A soft tinted label —
-   no outline ring and no full pill — so a list of rows does not become a
-   column of bordered capsules. */
-.dash-chip {
-  min-height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--dash-status-bg, var(--dash-well));
-  box-shadow: none;
-}
-a.dash-chip:hover { text-decoration: underline; }
-button.dash-chip:not(:disabled):hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dash-status-fg, var(--dash-blue)) 35%, transparent); }
-
-/* ── KPI card (selectable): name, figure, comparison, sparkline ─────────
-   The metric's identity is ONE mark — a dot in its series colour — plus the
-   sparkline in the same colour. The filled 40px disc and the 3px top strip it
-   replaced said the same thing twice more on every card. */
-.dash-kpi--visitors  { --dash-kpi-accent-ink: var(--ptec-series-visitors-ink); }
-.dash-kpi--views     { --dash-kpi-accent-ink: var(--ptec-series-views-ink); }
-.dash-kpi--reader    { --dash-kpi-accent-ink: var(--ptec-series-reader-ink); }
-.dash-kpi--downloads { --dash-kpi-accent-ink: var(--ptec-series-downloads-ink); }
-.dash-kpi-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 99px;
-  background: var(--dash-kpi-accent, var(--dash-blue));
-}
-/* No top strip on the selectable card — selection is the ring below. */
-.dash-metric-card::before,
-.dash-metric-card.is-selected::before { display: none; }
-/* Selection wears the metric's own colour, so the card and the line it
-   selects say the same thing. The ring, aria-pressed and the chart glyph
-   still carry it for anyone who cannot tell the hues apart. */
-.dash-metric-card.is-selected {
-  border-color: var(--dash-kpi-accent, var(--dash-blue));
-  box-shadow: 0 0 0 1px var(--dash-kpi-accent, var(--dash-blue));
 }
 
 /* ── Motion in the journal and article forms ─────────────────────────────
