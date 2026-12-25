@@ -1380,8 +1380,8 @@ export async function getActionCenter(filters: DashboardFilters): Promise<Action
 
   const [
     brokenRes,
-    storageRes,
-    aiRes,
+    storageRows,
+    aiRows,
     booksRes,
     postsDraftRes,
     thesesDraftRes,
@@ -1393,16 +1393,16 @@ export async function getActionCenter(filters: DashboardFilters): Promise<Action
     catalogLowRes,
   ] = await Promise.all([
     supabase.from("file_health").select("record_type, record_id", { count: "exact" }).eq("status", "broken").limit(500),
-    supabase
-      .from("app_events")
-      .select("created_at, status")
-      .eq("kind", "storage_operation")
-      .gte("created_at", win.start.toISOString()),
-    supabase
-      .from("app_events")
-      .select("status", { count: "exact" })
-      .eq("kind", "ai_request")
-      .gte("created_at", win.start.toISOString()),
+    // Read whole, like the searches below: a month holds thousands of storage
+    // operations, and an error outside the first 1,000 was not on the list.
+    fetchRowsBetween<{ created_at: string; status: string }>(
+      supabase, "app_events", "created_at, status", "created_at", win.start, win.end,
+      { kind: "storage_operation" },
+    ),
+    fetchRowsBetween<{ status: string }>(
+      supabase, "app_events", "status, created_at", "created_at", win.start, win.end,
+      { kind: "ai_request" },
+    ),
     // Paged for the same reason as loadContentCatalog: one select stopped at
     // 1,000 of the library's books, so "missing metadata" and the draft
     // counts described a sample and read like a census.
@@ -1500,8 +1500,6 @@ export async function getActionCenter(filters: DashboardFilters): Promise<Action
     ],
   });
 
-  type StorageRow = { created_at: string; status: string };
-  const storageRows = (storageRes.data ?? []) as StorageRow[];
   const storageErrors = storageRows.filter((r) => r.status === "error" || r.status === "timeout");
   push({
     key: "storageErrors",
@@ -1522,8 +1520,6 @@ export async function getActionCenter(filters: DashboardFilters): Promise<Action
     module: "storage",
   });
 
-  type AiRow = { status: string };
-  const aiRows = (aiRes.data ?? []) as AiRow[];
   const aiFailures = aiRows.filter((r) => r.status === "error" || r.status === "timeout").length;
   // Only alarm when failures are both frequent and a meaningful share.
   push({
@@ -2275,17 +2271,16 @@ export async function getAudienceData(filters: DashboardFilters): Promise<Audien
   const now = new Date();
   const win = buildWindow({ range: filters.range, from: filters.from, to: filters.to }, now);
 
-  const [catalog, internalIds, viewRowsAll, readerRowsAll, downloadRowsAll, profilesRes, usersTotalRes] = await Promise.all([
+  type ProfileRow = { id: string; created_at: string };
+  const [catalog, internalIds, viewRowsAll, readerRowsAll, downloadRowsAll, profileRows, usersTotalRes] = await Promise.all([
     loadContentCatalog(supabase),
     getInternalUserIds(supabase),
     fetchViewRows(supabase, win),
     fetchReaderOpenRows(supabase, win),
     fetchDownloadRows(supabase, win),
-    supabase
-      .from("profiles")
-      .select("id, created_at")
-      .gte("created_at", win.prevStart.toISOString())
-      .lte("created_at", win.end.toISOString()),
+    // Paged: one response stops at 1,000 accounts, and a term's intake is more
+    // than that. The card read "12 new, 988 previously", which is 1,000 rows.
+    fetchRowsBetween<ProfileRow>(supabase, "profiles", "id, created_at", "created_at", win.prevStart, win.end),
     supabase.from("profiles").select("*", { count: "exact", head: true }),
   ]);
 
@@ -2299,8 +2294,7 @@ export async function getAudienceData(filters: DashboardFilters): Promise<Audien
     ...excludeInternal(downloadRowsAll.filter(passes), internalIds),
   ];
 
-  type ProfileRow = { id: string; created_at: string };
-  const signups = ((profilesRes.data ?? []) as ProfileRow[]).map((p) => ({
+  const signups = profileRows.map((p) => ({
     bucketKey: win.keyOf(new Date(p.created_at)),
     count: 1,
     current: rowIsCurrent(win, p.created_at),
