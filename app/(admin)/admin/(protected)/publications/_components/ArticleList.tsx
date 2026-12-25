@@ -160,8 +160,10 @@ export default function ArticleList({
     const done = targets.length - failed.length;
     setBusy(null);
     setConfirming(false);
-    // What could not be changed stays ticked, so it can be tried again.
-    setTicked(new Set(failed.map((r) => r.id)));
+    // Only what was changed loses its tick: the rest can be tried again, and an
+    // action from one row's menu leaves the other ticks alone.
+    const changed = new Set(targets.filter((r) => !failed.includes(r)).map((r) => r.id));
+    setTicked((prev) => new Set([...prev].filter((id) => !changed.has(id))));
     if (done > 0) toast.success(t(DONE[action], { count: done }));
     if (failed.length > 0) toast.error(t(FAILED[action], { count: failed.length }));
     router.refresh();
