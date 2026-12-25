@@ -1,231 +1,98 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useCallback } from "react";
-import { createPortal } from "react-dom";
 import {
-  MoreVertical,
-  Copy,
-  Link2,
-  Download,
-  CheckCircle2,
-  XCircle,
   Archive,
   ArchiveRestore,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  Download,
+  Eye,
+  Link2,
+  Pencil,
   ShieldCheck,
   ShieldOff,
-  ClipboardCheck,
   Trash2,
+  XCircle,
 } from "lucide-react";
+import ActionMenu from "@/components/admin/content/ActionMenu";
+import { useToast } from "@/components/admin/kit";
 import { thesisHref } from "@/lib/theses";
 import type { ThesisListRow } from "@/lib/admin/theses-shared";
 
-/**
- * Keyboard-accessible row action menu — same pattern as
- * components/admin/posts/PostActionsMenu.tsx (no generic dropdown primitive
- * exists yet in this codebase).
- */
-export default function ThesisActionsMenu({
-  thesis,
-  busy,
-  onPublish,
-  onUnpublish,
-  onArchive,
-  onUnarchive,
-  onDuplicate,
-  onSubmitForReview,
-  onVerify,
-  onUnverify,
-  onDelete,
-}: {
-  thesis: ThesisListRow;
-  busy: boolean;
-  onPublish: () => void;
-  onUnpublish: () => void;
-  onArchive: () => void;
-  onUnarchive: () => void;
-  onDuplicate: () => void;
-  onSubmitForReview: () => void;
-  onVerify: () => void;
-  onUnverify: () => void;
-  onDelete: () => void;
-}) {
+export type ThesisRowActions = {
+  onDetails: (thesis: ThesisListRow) => void;
+  onPublish: (id: string) => void;
+  onUnpublish: (id: string) => void;
+  onArchive: (id: string) => void;
+  onUnarchive: (id: string) => void;
+  onDuplicate: (id: string) => void;
+  onSubmitForReview: (id: string) => void;
+  onVerify: (id: string) => void;
+  onUnverify: (id: string) => void;
+  onDeleteRequest: (id: string, title: string) => void;
+};
+
+/** Everything that can be done with one thesis. Edit and View are also in the row. */
+export default function ThesisActionsMenu({ thesis, busy, actions }: { thesis: ThesisListRow; busy: boolean; actions: ThesisRowActions }) {
   const t = useTranslations("adminTheses.actions");
-  const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [menuPosition, setMenuPosition] = useState<React.CSSProperties | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const toast = useToast();
+  const { id } = thesis;
+  const live = thesis.status === "published";
+  const verified = Boolean(thesis.verifiedAt);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    const menuWidth = 240;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const dropUp = spaceBelow < 320 && spaceAbove > spaceBelow;
-
-    setMenuPosition({
-      position: "fixed",
-      zIndex: 60,
-      width: `${menuWidth}px`,
-      top: dropUp ? undefined : `${rect.bottom + 4}px`,
-      bottom: dropUp ? `${window.innerHeight - rect.top + 4}px` : undefined,
-      left: `${Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth))}px`,
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    updatePosition();
-    function onClick(e: MouseEvent) {
-      if (menuRef.current?.contains(e.target as Node) || buttonRef.current?.contains(e.target as Node)) return;
-      setOpen(false);
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${thesisHref(thesis)}`);
+      toast.success(t("linkCopied"));
+    } catch {
+      toast.error(t("linkCopyFailed"));
     }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
-    }
-    const handleScrollOrResize = () => updatePosition();
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
-    };
-  }, [open, updatePosition]);
-
-  function run(fn: () => void) {
-    setOpen(false);
-    // A dialog that opens from here gives the focus back to this button.
-    buttonRef.current?.focus();
-    fn();
   }
 
-  const itemClass =
-    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-text-body transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50";
-
-  const publicPath = thesisHref(thesis);
-  const isPublished = thesis.status === "published";
-  const isArchived = thesis.status === "archived";
-  const isVerified = Boolean(thesis.verifiedAt);
-  const inReviewQueue = thesis.status === "pending_review";
-
   return (
-    <div className="relative inline-block text-left">
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={() => {
-          if (!open) updatePosition();
-          setOpen((v) => !v);
-        }}
-        disabled={busy}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("menuFor", { title: thesis.title })}
-        className="focus-field flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-paper hover:text-text-heading disabled:opacity-50"
-      >
-        <MoreVertical className="h-4 w-4" />
-      </button>
-
-      {open && mounted && menuPosition && createPortal(
-        <div
-          ref={menuRef}
-          role="menu"
-          style={menuPosition}
-          aria-label={t("menuFor", { title: thesis.title })}
-          className="rounded-xl border border-divider bg-bg-surface p-1.5 shadow-xl"
-        >
-          {/* Edit and View are inline icon buttons in the row (ThesesTable) —
-              duplicating them here gave the same action two homes. */}
-          <button type="button" role="menuitem" className={itemClass} onClick={() => run(onDuplicate)}>
-            <Copy className="h-4 w-4 text-text-muted" /> {t("duplicate")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={itemClass}
-            onClick={() => run(() => {
-              navigator.clipboard?.writeText(`${window.location.origin}${publicPath}`);
-            })}
-          >
-            <Link2 className="h-4 w-4 text-text-muted" /> {t("copyLink")}
-          </button>
-          {/* The public file route only serves published rows (drafts must never be
-              publicly downloadable) — so this link only appears once published. */}
-          {isPublished && thesis.fileUrl && (
-            <a
-              href={`/api/theses/${thesis.id}/file?download=1`}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-            >
-              <Download className="h-4 w-4 text-text-muted" /> {t("downloadPdf")}
-            </a>
-          )}
-
-          <div className="my-1 h-px bg-divider" />
-
-          {/* Verification is a separate axis from publication: a thesis can be
-              live-but-unverified (everything predating the review workflow) or
-              verified-but-still-draft. */}
-          {isVerified ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onUnverify)}>
-              <ShieldOff className="h-4 w-4 text-text-muted" /> {t("unverifyMetadata")}
-            </button>
-          ) : (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onVerify)}>
-              <ShieldCheck className="h-4 w-4 text-text-muted" /> {t("verifyMetadata")}
-            </button>
-          )}
-          {!isVerified && !inReviewQueue && (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onSubmitForReview)}>
-              <ClipboardCheck className="h-4 w-4 text-text-muted" /> {t("submitForReview")}
-            </button>
-          )}
-
-          <div className="my-1 h-px bg-divider" />
-
-          {isPublished ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onUnpublish)}>
-              <XCircle className="h-4 w-4 text-text-muted" /> {t("unpublish")}
-            </button>
-          ) : (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onPublish)}>
-              <CheckCircle2 className="h-4 w-4 text-text-muted" /> {t("publish")}
-            </button>
-          )}
-          {isArchived ? (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onUnarchive)}>
-              <ArchiveRestore className="h-4 w-4 text-text-muted" /> {t("restore")}
-            </button>
-          ) : (
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onArchive)}>
-              <Archive className="h-4 w-4 text-text-muted" /> {t("archive")}
-            </button>
-          )}
-
-          <div className="my-1 h-px bg-divider" />
-
-          <button
-            type="button"
-            role="menuitem"
-            className={`${itemClass} text-danger hover:bg-danger-soft`}
-            onClick={() => run(onDelete)}
-          >
-            <Trash2 className="h-4 w-4" /> {t("delete")}
-          </button>
-        </div>,
-        document.body
-      )}
-    </div>
+    <ActionMenu
+      label={t("menuFor", { title: thesis.title })}
+      busy={busy}
+      groups={[
+        [
+          live && { key: "view", label: t("viewPublic"), icon: Eye, href: thesisHref(thesis), newTab: true },
+          { key: "edit", label: t("edit"), icon: Pencil, href: `/admin/theses/edit/${id}` },
+          { key: "duplicate", label: t("duplicate"), icon: Copy, run: () => actions.onDuplicate(id) },
+          { key: "copy", label: t("copyLink"), icon: Link2, run: copyLink },
+          // Only a published file can be read there. Not a link: the menu's
+          // links are fetched ahead of a click, and this one counts a download.
+          live && Boolean(thesis.fileUrl) && {
+            key: "download",
+            label: t("downloadPdf"),
+            icon: Download,
+            run: () => window.location.assign(`/api/theses/${id}/file?download=1`),
+          },
+        ],
+        // Checked and published are separate: a thesis can be either without the other.
+        [
+          verified
+            ? { key: "verify", label: t("unverifyMetadata"), icon: ShieldOff, run: () => actions.onUnverify(id) }
+            : { key: "verify", label: t("verifyMetadata"), icon: ShieldCheck, run: () => actions.onVerify(id) },
+          !verified &&
+            thesis.status !== "pending_review" && {
+              key: "review",
+              label: t("submitForReview"),
+              icon: ClipboardCheck,
+              run: () => actions.onSubmitForReview(id),
+            },
+        ],
+        [
+          live
+            ? { key: "publish", label: t("unpublish"), icon: XCircle, run: () => actions.onUnpublish(id) }
+            : { key: "publish", label: t("publish"), icon: CheckCircle2, run: () => actions.onPublish(id) },
+          thesis.status === "archived"
+            ? { key: "archive", label: t("restore"), icon: ArchiveRestore, run: () => actions.onUnarchive(id) }
+            : { key: "archive", label: t("archive"), icon: Archive, run: () => actions.onArchive(id) },
+        ],
+        [{ key: "delete", label: t("delete"), icon: Trash2, danger: true, run: () => actions.onDeleteRequest(id, thesis.title) }],
+      ]}
+    />
   );
 }

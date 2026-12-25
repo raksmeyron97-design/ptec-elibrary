@@ -6,9 +6,8 @@ import { useTranslations } from "next-intl";
 
 import { addJournalAlias } from "@/app/actions/journals";
 import { useToast } from "@/components/admin/kit";
-import { ButtonBusy, LABEL_CLASS } from "@/components/admin/kit/form";
+import { BTN_QUIET, ButtonBusy, LABEL_CLASS } from "@/components/admin/kit/form";
 import SearchableSelect from "@/components/ui/search/SearchableSelect";
-import { SECONDARY } from "./styles";
 
 /**
  * "This name means …" for one unmatched journal name. The name is saved as an
@@ -57,7 +56,7 @@ export default function AliasAssign({ name, journals }: { name: string; journals
             noResultsText={t("noOptions")}
           />
         </div>
-        <button type="button" className={SECONDARY.replace("h-12 sm:h-11", "h-11")} disabled={!journalId || busy} onClick={add}>
+        <button type="button" className={BTN_QUIET} disabled={!journalId || busy} onClick={add}>
           {busy ? <ButtonBusy label={t("saving")} /> : t("link")}
           <span className="sr-only">: {name}</span>
         </button>

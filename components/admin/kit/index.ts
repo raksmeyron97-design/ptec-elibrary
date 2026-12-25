@@ -5,6 +5,7 @@ export { default as PageHeader } from "./PageHeader";
 export { default as PageTabs } from "./PageTabs";
 export type { PageTab } from "./PageTabs";
 export { default as SearchField } from "./SearchField";
+export { default as LongTitle } from "./LongTitle";
 export { default as EmptyState } from "./EmptyState";
 export { default as AdminErrorState } from "./ErrorState";
 export { default as StatusBadge } from "./StatusBadge";

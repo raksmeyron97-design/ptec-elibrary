@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChartLine, Pencil, Trash2 } from "lucide-react";
 import EbookActionsMenu from "@/components/admin/ebooks/EbookActionsMenu";
 import { languageLabel } from "@/components/admin/ebooks/language-label";
+import { LongTitle } from "@/components/admin/kit";
 import { numberFormat } from "@/components/admin/dashboard/formatters";
 import { scoreEbookQuality } from "@/lib/admin/ebook-quality";
 import {
@@ -43,9 +44,11 @@ export type EbookRowsProps = {
 /** The title opens the editor, or the figures for someone who may only look. */
 export function BookTitle({ book, canWrite }: { book: EbookListClientRow; canWrite: boolean }) {
   return (
-    <Link href={canWrite ? `/admin/edit/${book.id}` : `/admin/books/${book.id}/analytics`} className="adm-title ebk-title" dir="auto">
-      {book.title}
-    </Link>
+    <LongTitle title={book.title}>
+      <Link href={canWrite ? `/admin/edit/${book.id}` : `/admin/books/${book.id}/analytics`} className="adm-title ebk-title" dir="auto">
+        <span className="adm-clamp">{book.title}</span>
+      </Link>
+    </LongTitle>
   );
 }
 

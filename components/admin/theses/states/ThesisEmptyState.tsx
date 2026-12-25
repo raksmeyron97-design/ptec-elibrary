@@ -10,16 +10,16 @@ export function ThesisEmptyState() {
   const t = useTranslations("adminTheses.states");
   return (
     <EmptyState
-      icon={<FileText className="h-6 w-6" />}
+      icon={<FileText />}
       title={t("emptyTitle")}
       description={t("emptyBody")}
       action={
         <CanDo action="theses.create">
           <Link
             href="/admin/theses/create"
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover"
+            className="adm-btn adm-btn--main"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" /> {t("uploadCta")}
+            <Plus aria-hidden="true" /> {t("uploadCta")}
           </Link>
         </CanDo>
       }
@@ -31,13 +31,13 @@ export function ThesisNoResultsState() {
   const t = useTranslations("adminTheses.states");
   return (
     <EmptyState
-      icon={<SearchX className="h-6 w-6" />}
+      icon={<SearchX />}
       title={t("noResultsTitle")}
       description={t("noResultsBody")}
       action={
         <Link
           href="/admin/theses"
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-divider bg-bg-surface px-5 text-sm font-semibold text-text-body shadow-sm transition hover:bg-paper"
+          className="adm-btn"
         >
           {t("clearFilters")}
         </Link>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import PostActionsMenu, { type PostRowActions } from "@/components/admin/posts/PostActionsMenu";
+import { LongTitle } from "@/components/admin/kit";
 import Thumb from "@/components/admin/content/Thumb";
 import { day, dayTime } from "@/components/admin/content/dates";
 import { numberFormat } from "@/components/admin/dashboard/formatters";
@@ -86,9 +87,11 @@ export default function PostsTable({
                   <div className="ct-item">
                     <Thumb url={post.coverUrl} />
                     <div>
-                      <button type="button" className="adm-title" dir="auto" onClick={() => actions.onPreview(post)}>
-                        {post.title}
-                      </button>
+                      <LongTitle title={post.title}>
+                        <button type="button" className="adm-title" dir="auto" onClick={() => actions.onPreview(post)}>
+                          <span className="adm-clamp">{post.title}</span>
+                        </button>
+                      </LongTitle>
                       <div className="adm-meta">{t("by", { name: post.author })}</div>
                     </div>
                   </div>

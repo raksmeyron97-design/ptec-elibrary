@@ -132,6 +132,10 @@ export function summarizeBackfill(rows: readonly BackfillRow[]): BackfillCoverag
 }
 export type FileStatusFilter = (typeof FILE_STATUS_OPTIONS)[number];
 
+/** Records the "Missing details" figure counts: the two lower tiers together. */
+export const UNFINISHED = "unfinished";
+export const isUnfinished = (tier: string) => tier === "needs_review" || tier === "incomplete";
+
 export const METADATA_QUALITY_OPTIONS = ["complete", "good", "needs_review", "incomplete"] as const;
 export type MetadataQualityFilter = (typeof METADATA_QUALITY_OPTIONS)[number];
 
@@ -144,22 +148,11 @@ export const STATUS_LABELS: Record<ThesisStatus, string> = {
   rejected: "Rejected",
 };
 
-export const STATUS_BADGE_STYLES: Record<ThesisStatus, string> = {
-  draft: "bg-paper text-text-muted border border-divider",
-  pending_review: "bg-orange-50 text-orange-700 border border-orange-200",
-  published: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  scheduled: "bg-violet-50 text-violet-700 border border-violet-200",
-  archived: "bg-amber-50 text-amber-700 border border-amber-200",
-  rejected: "bg-red-50 text-red-700 border border-red-200",
-};
-
 /**
  * Status → semantic tone for `components/admin/kit/StatusBadge`.
  *
- * `STATUS_BADGE_STYLES` above predates the token palette and still hardcodes
- * orange/emerald/violet/amber/red; new surfaces should use this map with the
- * shared badge instead. Draft and Archived share the neutral tone on purpose —
- * the label carries the difference, and status is never colour-only.
+ * Draft and Archived share the neutral tone on purpose: the label carries the
+ * difference, and status is never colour-only.
  */
 export const STATUS_TONES: Record<ThesisStatus, "success" | "warning" | "danger" | "info" | "neutral"> = {
   draft: "neutral",

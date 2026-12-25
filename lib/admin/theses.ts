@@ -6,8 +6,10 @@ import { scoreMetadataQuality } from "@/lib/admin/thesis-metadata-quality";
 import {
   applyBackfillFilter,
   BACKFILL_TOP_N,
+  isUnfinished,
   normalizeStatus,
   summarizeBackfill,
+  UNFINISHED,
   type BackfillCoverage,
   type BackfillRow,
   type ThesisListRow,
@@ -239,7 +241,11 @@ export async function getTheses(
 
   let rows = (data ?? []).map(toRow);
   if (params.metadataQuality && params.metadataQuality !== "all") {
-    rows = rows.filter((r) => qualityOf(r).tier === params.metadataQuality);
+    const wanted = params.metadataQuality;
+    rows = rows.filter((r) => {
+      const { tier } = qualityOf(r);
+      return wanted === UNFINISHED ? isUnfinished(tier) : tier === wanted;
+    });
   }
   sortRowsInPlace(rows, params.sort);
 
@@ -312,10 +318,7 @@ export async function getThesesSummary(): Promise<ThesesSummary> {
     totalDownloads = (allDownloads ?? []).reduce((sum: number, r: { download_count: number | null }) => sum + (r.download_count ?? 0), 0);
   }
 
-  const missingMetadata = (scoringRows.data ?? []).map(toRow).filter((r) => {
-    const { tier } = qualityOf(r);
-    return tier === "needs_review" || tier === "incomplete";
-  }).length;
+  const missingMetadata = (scoringRows.data ?? []).map(toRow).filter((r) => isUnfinished(qualityOf(r).tier)).length;
 
   return {
     total: total.count ?? 0,

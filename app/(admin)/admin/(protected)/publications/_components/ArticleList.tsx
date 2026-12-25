@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Search } from "lucide-react";
+import { CheckCircle2, Download, Eye, Pencil, Trash2, XCircle } from "lucide-react";
 
 import { publishPublicationValidated } from "@/app/actions/publication-workspace";
 import { deletePublication, togglePublicationPublishStatus } from "@/app/actions/publications";
 import { useCan } from "@/components/admin/access/AdminCapabilities";
-import { ConfirmDialog, useToast } from "@/components/admin/kit";
-import { ButtonBusy, INPUT_CLASS } from "@/components/admin/kit/form";
-import SearchableSelect from "@/components/ui/search/SearchableSelect";
+import ActionMenu from "@/components/admin/content/ActionMenu";
+import BulkBar from "@/components/admin/content/BulkBar";
+import Pick from "@/components/admin/content/Pick";
+import { useUrlSearch } from "@/components/admin/ebooks/useUrlSearch";
+import { ConfirmDialog, EmptyState, LongTitle, SearchField, useToast } from "@/components/admin/kit";
+import Pagination from "@/components/ui/core/Pagination";
 import { articlePath } from "@/lib/journals/urls";
 import type { PublicationReviewResult } from "@/lib/publications/review";
-import { StatusDot } from "../../journals/_components/PageParts";
-import { DANGER, LINK, MUTED, PANEL, RECORD_TITLE, SECONDARY } from "../../journals/_components/styles";
 
 export type ArticleRow = {
   id: string;
@@ -41,16 +42,12 @@ export type ArticleRow = {
 const TYPES = ["article", "review", "account", "editorial"] as const;
 const CSV_TYPE: Record<string, string> = { article: "Article", review: "Review", account: "Account", editorial: "Editorial" };
 
-const COLUMNS = ["journal", "type", "views", "downloads"] as const;
-type Column = (typeof COLUMNS)[number];
-const COLUMN_LABEL = { journal: "colJournal", type: "colType", views: "colViews", downloads: "colDownloads" } as const;
-const HIDDEN_KEY = "ptec.admin.articles.hidden-columns";
+/** The orders on offer. The first is the plain address. */
+const ORDERS = ["created-desc", "created-asc", "title-asc", "title-desc", "views-desc", "views-asc", "downloads-desc", "downloads-asc"] as const;
 
 type BulkAction = "publish" | "unpublish" | "delete";
 const FAILED = { publish: "publishFailed", unpublish: "unpublishFailed", delete: "deleteFailed" } as const;
 const DONE = { publish: "publishDone", unpublish: "unpublishDone", delete: "deleteDone" } as const;
-
-const CHECKBOX = "focus-field h-[18px] w-[18px] cursor-pointer rounded border-divider accent-admin-accent";
 
 /** The rows on this page as a spreadsheet, with every author. */
 function exportCsv(rows: ArticleRow[]) {
@@ -99,60 +96,27 @@ export default function ArticleList({
   const canOpenJournal = useCan("journals.edit");
   const canSelect = canEdit || canDelete;
 
-  const [text, setText] = useState(filters.q);
-  // Back, forward and "Show every article" change the search from outside the field.
-  const [searched, setSearched] = useState(filters.q);
-  if (searched !== filters.q) {
-    setSearched(filters.q);
-    setText(filters.q);
-  }
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<BulkAction | null>(null);
+  const [deleting, setDeleting] = useState<ArticleRow[]>([]);
   const [confirming, setConfirming] = useState(false);
   /** Articles that were not published, each with the first thing to fix. */
   const [blocked, setBlocked] = useState<{ id: string; title: string; reason: string }[]>([]);
-  const [hidden, setHidden] = useState<ReadonlySet<Column>>(new Set(["downloads"]));
 
-  useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "null");
-      if (Array.isArray(saved)) setHidden(new Set(COLUMNS.filter((c) => saved.includes(c))));
-    } catch {
-      // Unreadable or blocked storage: the default columns.
-    }
-  }, []);
-
-  function toggleColumn(column: Column) {
-    const next = new Set(hidden);
-    if (!next.delete(column)) next.add(column);
-    setHidden(next);
-    try {
-      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next]));
-    } catch {
-      // The choice still holds until the page is left.
-    }
+  const params = {
+    q: filters.q || undefined,
+    status: filters.status || undefined,
+    type: filters.type || undefined,
+    sort: sort.column === "created" ? undefined : sort.column,
+    dir: sort.dir === "asc" ? "asc" : undefined,
+  };
+  function go(change: Partial<Record<keyof typeof params, string>>) {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries({ ...params, ...change })) if (value) next.set(key, value);
+    const qs = next.toString();
+    router.push(qs ? `/admin/publications?${qs}` : "/admin/publications", { scroll: false });
   }
-  const shows = (column: Column) => !hidden.has(column);
-
-  function href(change: { q?: string; status?: string; type?: string; sort?: string; dir?: string; page?: number }) {
-    const next = {
-      q: text.trim(),
-      status: filters.status,
-      type: filters.type,
-      sort: sort.column === "created" ? "" : sort.column,
-      dir: sort.dir === "asc" ? "asc" : "",
-      page: 1,
-      ...change,
-    };
-    const params = new URLSearchParams();
-    for (const key of ["q", "status", "type", "sort", "dir"] as const) if (next[key]) params.set(key, next[key]);
-    if (next.page > 1) params.set("page", String(next.page));
-    const qs = params.toString();
-    return qs ? `/admin/publications?${qs}` : "/admin/publications";
-  }
-  // Links lead to the list as it is, not to what is half-typed in the search field.
-  const pageHref = (page: number) => href({ q: filters.q, page });
-  const sortHref = (change: { sort: string; dir: string }) => href({ q: filters.q, ...change });
+  const [query, setQuery] = useUrlSearch(filters.q, (q) => go({ q }));
 
   const chosen = rows.filter((r) => ticked.has(r.id));
   const allTicked = rows.length > 0 && chosen.length === rows.length;
@@ -163,6 +127,11 @@ export default function ArticleList({
     const next = new Set(ticked);
     if (!next.delete(id)) next.add(id);
     setTicked(next);
+  }
+
+  function askDelete(targets: ArticleRow[]) {
+    setDeleting(targets);
+    setConfirming(true);
   }
 
   async function run(action: BulkAction, targets: ArticleRow[]) {
@@ -198,310 +167,255 @@ export default function ArticleList({
     router.refresh();
   }
 
-  const statusOptions = [
-    { value: "", label: t("statusAll", { count: counts.all }) },
-    { value: "live", label: t("statusPublished", { count: counts.live }) },
-    { value: "draft", label: t("statusDraft", { count: counts.all - counts.live }) },
-  ];
-  const typeOptions = [{ value: "", label: t("typeAll") }, ...TYPES.map((v) => ({ value: v as string, label: tj(`articleType.${v}`) }))];
   const typeLabel = (v: string) => (TYPES.some((x) => x === v) ? tj(`articleType.${v as (typeof TYPES)[number]}`) : v);
-  const current = (options: { value: string; label: string }[], v: string) => options.find((o) => o.value === v)?.label ?? "";
-
-  const title = (r: ArticleRow) =>
-    canEdit ? (
-      <Link href={`/admin/publications/edit/${r.id}`} className={`focus-field rounded-sm hover:text-admin-accent-text ${RECORD_TITLE}`}>
-        {r.title}
-      </Link>
-    ) : (
-      <span className={RECORD_TITLE}>{r.title}</span>
-    );
-  const journal = (r: ArticleRow) =>
-    r.journalName === null ? (
-      <span className="text-text-muted">{t("noJournal")}</span>
-    ) : r.journalId && canOpenJournal ? (
-      <Link href={`/admin/journals/${r.journalId}`} className={LINK}>
-        {r.journalName}
-      </Link>
-    ) : (
-      <span className="text-text-body">{r.journalName}</span>
-    );
-  const actions = (r: ArticleRow) => (
-    <>
-      {r.isPublished && (
-        <a href={articlePath(r.slug)} target="_blank" rel="noopener noreferrer" className={`${LINK} inline-flex min-h-11 items-center gap-1.5 text-sm`}>
-          {tj("view")}
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="sr-only">
-            : {r.title}, {tj("newTab")}
-          </span>
-        </a>
-      )}
-      {canEdit && (
-        <Link href={`/admin/publications/edit/${r.id}`} className={`${LINK} inline-flex min-h-11 items-center text-sm`}>
-          {tj("editArticle")}
-          <span className="sr-only">: {r.title}</span>
-        </Link>
-      )}
-    </>
-  );
-  const status = (r: ArticleRow) => <StatusDot on={r.isPublished} label={r.isPublished ? tj("published") : tj("draft")} />;
-  const box = (r: ArticleRow) => (
-    <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
-      <input type="checkbox" className={CHECKBOX} checked={ticked.has(r.id)} disabled={busy !== null} onChange={() => tick(r.id)} aria-label={t("selectOne", { title: r.title })} />
-    </label>
-  );
-  const boxAll = (
-    <input
-      type="checkbox"
-      className={CHECKBOX}
-      checked={allTicked}
-      disabled={busy !== null}
-      ref={(el) => {
-        if (el) el.indeterminate = chosen.length > 0 && !allTicked;
-      }}
-      onChange={() => setTicked(allTicked ? new Set() : new Set(rows.map((r) => r.id)))}
-      aria-label={t("selectAll")}
-    />
-  );
-
-  const th = "px-3 py-3 font-semibold";
-  const td = "px-3 py-3.5 align-top";
-  const from = (paging.page - 1) * paging.pageSize + 1;
+  const filtered = Boolean(filters.q || filters.status || filters.type);
 
   return (
-    <div>
+    <>
+      <div className="adm-tools ct-tools">
+        <SearchField value={query} onChange={setQuery} placeholder={t("searchPlaceholder")} />
+        <Pick
+          name="status"
+          label={tj("colStatus")}
+          value={filters.status || "all"}
+          onChange={(v) => go({ status: v === "all" ? "" : v })}
+          options={[
+            { value: "all", label: t("statusAll", { count: counts.all }) },
+            { value: "live", label: t("statusPublished", { count: counts.live }) },
+            { value: "draft", label: t("statusDraft", { count: counts.all - counts.live }) },
+          ]}
+        />
+        <Pick
+          name="type"
+          label={t("colType")}
+          value={filters.type || "all"}
+          onChange={(v) => go({ type: v === "all" ? "" : v })}
+          options={[{ value: "all", label: t("typeAll") }, ...TYPES.map((v) => ({ value: v as string, label: typeLabel(v) }))]}
+        />
+        <Pick
+          name="sort"
+          label={t("order")}
+          value={`${sort.column}-${sort.dir}`}
+          onChange={(v) => {
+            const [column, dir] = v.split("-");
+            go({ sort: column === "created" ? "" : column, dir: dir === "asc" ? "asc" : "" });
+          }}
+          options={ORDERS.map((v) => ({ value: v, label: t(`orders.${v}`) }))}
+        />
+      </div>
+
       {blocked.length > 0 && (
-        <section role="alert" className="mb-5 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm leading-6 text-warning-text [&:lang(km)]:leading-[1.75]">
-          <h2 className="font-semibold">{t("publishBlockedTitle", { count: blocked.length })}</h2>
+        <section role="alert" className="ct-blocked">
+          <h2>{t("publishBlockedTitle", { count: blocked.length })}</h2>
           <p>{t("publishBlockedHint")}</p>
-          <ul className="mt-1">
+          <ul>
             {blocked.map((b) => (
-              <li key={b.id} className="break-words py-1.5">
-                <Link href={`/admin/publications/edit/${b.id}`} className="focus-field rounded-sm font-medium underline underline-offset-2">
+              <li key={b.id}>
+                <Link href={`/admin/publications/edit/${b.id}`} className="adm-link">
                   {b.title}
                 </Link>
                 : {b.reason}
               </li>
             ))}
           </ul>
-          <button type="button" className={`${SECONDARY} mt-2`} onClick={() => setBlocked([])}>
+          <button type="button" className="adm-link" onClick={() => setBlocked([])}>
             {t("closeList")}
           </button>
         </section>
       )}
-      <div className={`${PANEL} @container`}>
-        <div className="flex flex-col gap-3 p-4 @4xl:flex-row">
-          <form
-            method="get"
-            action="/admin/publications"
-            role="search"
-            className="relative min-w-0 flex-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              router.push(href({}));
-            }}
-          >
-            <button
-              type="submit"
-              aria-label={t("searchLabel")}
-              className="focus-field absolute inset-y-0 left-0 flex w-11 items-center justify-center rounded-lg text-text-muted hover:text-text-heading"
-            >
-              <Search className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <input
-              name="q"
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              aria-label={t("searchLabel")}
-              placeholder={t("searchPlaceholder")}
-              className={`${INPUT_CLASS} pl-11 max-sm:text-base`}
-            />
-          </form>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="min-w-0 sm:flex-1 @4xl:w-52 @4xl:flex-none">
-              <SearchableSelect
-                menuClassName="adm-menu"
-                name="status"
-                options={statusOptions}
-                value={filters.status}
-                onChange={(v) => router.push(href({ status: v }))}
-                ariaLabel={`${tj("colStatus")}: ${current(statusOptions, filters.status)}`}
-                chevron="down"
-                placement="bottom"
-                searchPlaceholder={tj("searchOptions")}
-                searchLabel={tj("searchIn", { field: tj("colStatus") })}
-                noResultsText={tj("noOptions")}
-              />
-            </div>
-            <div className="min-w-0 sm:flex-1 @4xl:w-44 @4xl:flex-none">
-              <SearchableSelect
-                menuClassName="adm-menu"
-                name="type"
-                options={typeOptions}
-                value={filters.type}
-                onChange={(v) => router.push(href({ type: v }))}
-                ariaLabel={`${t("colType")}: ${current(typeOptions, filters.type)}`}
-                chevron="down"
-                placement="bottom"
-                searchPlaceholder={tj("searchOptions")}
-                searchLabel={tj("searchIn", { field: t("colType") })}
-                noResultsText={tj("noOptions")}
-              />
-            </div>
-            <ColumnMenu label={t("columns")} columns={COLUMNS.map((c) => ({ key: c, label: t(COLUMN_LABEL[c]), on: shows(c) }))} onToggle={toggleColumn} />
-            <button type="button" className={SECONDARY} disabled={rows.length === 0} onClick={() => exportCsv(rows)}>
-              {t("exportCsv")}
-            </button>
-          </div>
-        </div>
 
-        {rows.length === 0 ? (
-          <p className={`border-t border-divider px-4 py-10 text-center ${MUTED}`}>
-            {filters.q || filters.status || filters.type ? (
-              <>
-                {t("noMatches")}{" "}
-                <Link href="/admin/publications" className={LINK}>
-                  {t("showAll")}
-                </Link>
-              </>
-            ) : (
-              t("empty")
-            )}
-          </p>
-        ) : (
-          <>
-            <table className="hidden w-full text-sm @4xl:table">
-              <thead className="border-y border-divider bg-paper text-left text-[13px] text-text-body">
-                <tr>
-                  {canSelect && (
-                    <th scope="col" className="w-11 pl-1">
-                      <label className="flex h-11 w-11 cursor-pointer items-center justify-center">{boxAll}</label>
-                    </th>
-                  )}
-                  <SortHeader column="title" label={t("colArticle")} sort={sort} href={sortHref} className={th} />
-                  {shows("journal") && <th scope="col" className={th}>{t("colJournal")}</th>}
-                  {shows("type") && <th scope="col" className={th}>{t("colType")}</th>}
-                  {shows("views") && <SortHeader column="views" label={t("colViews")} sort={sort} href={sortHref} className={`${th} text-right`} />}
-                  {shows("downloads") && <SortHeader column="downloads" label={t("colDownloads")} sort={sort} href={sortHref} className={`${th} text-right`} />}
-                  <th scope="col" className={th}>{tj("colStatus")}</th>
-                  <th scope="col" className={`${th} pr-4 text-right`}>{tj("colActions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-divider">
-                {rows.map((r) => (
-                  <tr key={r.id} className={ticked.has(r.id) ? "bg-paper" : undefined}>
-                    {canSelect && <td className="py-1 pl-1 align-top">{box(r)}</td>}
-                    <th scope="row" className={`${td} min-w-[260px] max-w-[440px] text-left font-normal`}>
-                      {title(r)}
-                      {r.byline && <span className="mt-0.5 block text-[13px] leading-5 text-text-muted [&:lang(km)]:leading-[1.75]">{r.byline}</span>}
-                    </th>
-                    {shows("journal") && (
-                      <td className={`${td} max-w-[260px]`}>
-                        {journal(r)}
-                        {r.issueLine && <span className="mt-0.5 block text-[13px] leading-5 text-text-muted [&:lang(km)]:leading-[1.75]">{r.issueLine}</span>}
-                      </td>
-                    )}
-                    {shows("type") && <td className={`${td} text-text-body`}>{typeLabel(r.articleType)}</td>}
-                    {shows("views") && <td className={`${td} text-right tabular-nums`}>{r.viewCount}</td>}
-                    {shows("downloads") && <td className={`${td} text-right tabular-nums`}>{r.downloadCount}</td>}
-                    <td className={`${td} whitespace-nowrap`}>
-                      {status(r)}
-                      <span className="mt-0.5 block text-[13px] leading-5 text-text-muted">{r.dateLine}</span>
-                    </td>
-                    <td className="py-1 pl-3 pr-4 align-top">
-                      <span className="flex justify-end gap-4">{actions(r)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="border-t border-divider @4xl:hidden">
-              {canSelect && (
-                <label className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-divider bg-paper px-4 text-sm font-medium text-text-body">
-                  {boxAll}
-                  <span aria-hidden="true">{t("selectAll")}</span>
-                </label>
-              )}
-              <ul className="divide-y divide-divider">
-                {rows.map((r) => (
-                  <li key={r.id} className={`flex pb-1.5 pr-4 text-sm ${canSelect ? "pl-0.5" : "pl-4"} ${ticked.has(r.id) ? "bg-paper" : ""}`}>
-                    {canSelect && box(r)}
-                    <div className="min-w-0 flex-1 pt-2.5">
-                      {title(r)}
-                      {r.byline && <p className="mt-0.5 text-text-muted">{r.byline}</p>}
-                      <p className="mt-1.5">{journal(r)}</p>
-                      <p className="mt-0.5 text-text-muted">{[r.issueLine, typeLabel(r.articleType)].filter(Boolean).join(" · ")}</p>
-                      <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-4">
-                        <span className="flex flex-wrap items-center gap-x-3">
-                          {status(r)}
-                          <span className="text-text-muted">{r.dateLine}</span>
-                        </span>
-                        <span className="flex gap-5">{actions(r)}</span>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <nav aria-label={t("pagesLabel")} className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3">
-              <p className="text-sm tabular-nums text-text-body">
-                {t("range", { from, to: from + rows.length - 1, total: paging.totalItems })}
-              </p>
-              {paging.totalPages > 1 && (
-                <div className="flex gap-2.5">
-                  <PageLink href={paging.page > 1 ? pageHref(paging.page - 1) : null} rel="prev" label={t("previous")} />
-                  <PageLink href={paging.page < paging.totalPages ? pageHref(paging.page + 1) : null} rel="next" label={t("next")} />
-                </div>
-              )}
-            </nav>
-          </>
-        )}
-      </div>
-
-      {canSelect && rows.length > 0 && chosen.length === 0 && <p className={`mt-3 ${MUTED}`}>{t("bulkHint")}</p>}
-
-      {chosen.length > 0 && (
-        <div
-          role="group"
-          aria-label={t("bulkLabel")}
-          className="sticky bottom-4 z-30 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-divider bg-bg-surface px-4 py-3 shadow-lg"
+      {chosen.length > 0 ? (
+        <BulkBar
+          label={t("bulkLabel")}
+          selected={t("selected", { count: chosen.length })}
+          clearLabel={t("clearSelection")}
+          onClear={() => setTicked(new Set())}
         >
-          <p className="text-sm font-medium text-text-heading">
-            <span aria-live="polite">{t("selected", { count: chosen.length })}</span>
-            <button type="button" className={`${LINK} ml-3 inline-flex min-h-11 items-center`} disabled={busy !== null} onClick={() => setTicked(new Set())}>
-              {t("clearSelection")}
+          {canEdit && toPublish.length > 0 && (
+            <button type="button" className="adm-link" disabled={busy !== null} onClick={() => run("publish", toPublish)}>
+              <CheckCircle2 aria-hidden="true" /> {busy === "publish" ? t("working") : t("publish")}
             </button>
-          </p>
-          <div className="flex flex-wrap gap-2.5 max-sm:w-full max-sm:*:flex-1 max-sm:*:px-2">
-            {canEdit && toPublish.length > 0 && (
-              <button type="button" className={SECONDARY} disabled={busy !== null} onClick={() => run("publish", toPublish)}>
-                {busy === "publish" ? <ButtonBusy label={t("working")} /> : t("publish")}
-              </button>
-            )}
-            {canEdit && toUnpublish.length > 0 && (
-              <button type="button" className={SECONDARY} disabled={busy !== null} onClick={() => run("unpublish", toUnpublish)}>
-                {busy === "unpublish" ? <ButtonBusy label={t("working")} /> : t("unpublish")}
-              </button>
-            )}
-            {canDelete && (
-              <button type="button" className={DANGER} disabled={busy !== null} onClick={() => setConfirming(true)}>
-                {t("delete")}
-              </button>
-            )}
-          </div>
+          )}
+          {canEdit && toUnpublish.length > 0 && (
+            <button type="button" className="adm-link" disabled={busy !== null} onClick={() => run("unpublish", toUnpublish)}>
+              <XCircle aria-hidden="true" /> {busy === "unpublish" ? t("working") : t("unpublish")}
+            </button>
+          )}
+          <button type="button" className="adm-link" onClick={() => exportCsv(chosen)}>
+            <Download aria-hidden="true" /> {t("exportCsv")}
+          </button>
+          {canDelete && (
+            <button type="button" className="adm-link ct-red" disabled={busy !== null} onClick={() => askDelete(chosen)}>
+              <Trash2 aria-hidden="true" /> {t("delete")}
+            </button>
+          )}
+        </BulkBar>
+      ) : (
+        <div className="ct-count">
+          <span role="status">{t("found", { count: paging.totalItems })}</span>
+          {filtered && (
+            <Link href="/admin/publications" scroll={false} className="adm-link">
+              {t("showAll")}
+            </Link>
+          )}
+          {rows.length > 0 && (
+            <button type="button" className="adm-link ct-count-end" onClick={() => exportCsv(rows)}>
+              <Download aria-hidden="true" /> {t("exportCsv")}
+            </button>
+          )}
         </div>
       )}
 
+      {rows.length === 0 ? (
+        <EmptyState title={filtered ? t("noMatches") : t("empty")} />
+      ) : (
+        <div className="ct-list">
+          <table className="adm-table ct-table">
+            <caption className="sr-only">{t("title")}</caption>
+            <thead>
+              <tr>
+                {canSelect && (
+                  <th scope="col" className="ct-col-check">
+                    <label className="ct-check">
+                      <input
+                        type="checkbox"
+                        checked={allTicked}
+                        disabled={busy !== null}
+                        onChange={() => setTicked(allTicked ? new Set() : new Set(rows.map((r) => r.id)))}
+                      />
+                      <span className="sr-only">{t("selectAll")}</span>
+                    </label>
+                  </th>
+                )}
+                <th scope="col">{t("colArticle")}</th>
+                <th scope="col" style={{ width: 290 }}>{t("colJournal")}</th>
+                <th scope="col" style={{ width: 150 }}>{tj("colStatus")}</th>
+                <th scope="col" style={{ width: 128 }}>{t("colReaders")}</th>
+                <th scope="col" style={{ width: canSelect ? 116 : 48 }}>
+                  <span className="sr-only">{tj("colActions")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} data-selected={ticked.has(r.id) || undefined}>
+                  {canSelect && (
+                    <td className="ct-c-check">
+                      <label className="ct-check">
+                        <input type="checkbox" checked={ticked.has(r.id)} disabled={busy !== null} onChange={() => tick(r.id)} />
+                        <span className="sr-only">{t("selectOne", { title: r.title })}</span>
+                      </label>
+                    </td>
+                  )}
+                  <td className="ct-c-main">
+                    <LongTitle title={r.title}>
+                      {canEdit ? (
+                        <Link href={`/admin/publications/edit/${r.id}`} className="adm-title" dir="auto">
+                          <span className="adm-clamp">{r.title}</span>
+                        </Link>
+                      ) : (
+                        <span className="adm-title" dir="auto">
+                          <span className="adm-clamp">{r.title}</span>
+                        </span>
+                      )}
+                    </LongTitle>
+                    {r.byline && (
+                      <div className="ct-soft" dir="auto" title={r.authorNames ?? undefined}>
+                        {r.byline}
+                      </div>
+                    )}
+                    <div className="adm-meta">{typeLabel(r.articleType)}</div>
+                  </td>
+                  <td className="ct-c-line">
+                    {r.journalName === null ? (
+                      <span className="ct-stack ct-soft">{t("noJournal")}</span>
+                    ) : r.journalId && canOpenJournal ? (
+                      <span className="ct-stack">
+                        <Link href={`/admin/journals/${r.journalId}`} className="adm-link" dir="auto">
+                          {r.journalName}
+                        </Link>
+                      </span>
+                    ) : (
+                      <span className="ct-stack" dir="auto">{r.journalName}</span>
+                    )}
+                    {r.issueLine && <span className="ct-stack adm-meta">{r.issueLine}</span>}
+                  </td>
+                  <td className="ct-c-line">
+                    <span className={`ct-stack adm-word${r.isPublished ? " adm-word--ok" : ""}`}>{r.isPublished ? tj("published") : tj("draft")}</span>
+                    <span className="ct-stack adm-meta">{r.dateLine}</span>
+                  </td>
+                  <td className="ct-c-line ct-soft ct-num">
+                    <span className="ct-stack">{t("views", { count: r.viewCount })}</span>
+                    <span className="ct-stack">{t("downloads", { count: r.downloadCount })}</span>
+                  </td>
+                  <td className="ct-c-acts">
+                    <div className="ct-acts">
+                      {r.isPublished && (
+                        <a
+                          href={articlePath(r.slug)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`adm-act${canSelect ? " ct-wide" : ""}`}
+                          aria-label={`${tj("view")}: ${r.title}, ${tj("newTab")}`}
+                          title={tj("viewPage")}
+                        >
+                          <Eye aria-hidden="true" />
+                        </a>
+                      )}
+                      {canEdit && (
+                        <Link href={`/admin/publications/edit/${r.id}`} className="adm-act ct-wide" aria-label={`${tj("editArticle")}: ${r.title}`} title={tj("editArticle")}>
+                          <Pencil aria-hidden="true" />
+                        </Link>
+                      )}
+                      {canSelect && (
+                        <ActionMenu
+                          label={t("menuFor", { title: r.title })}
+                          busy={busy !== null}
+                          groups={[
+                            [
+                              r.isPublished && { key: "view", label: tj("viewPage"), icon: Eye, href: articlePath(r.slug), newTab: true },
+                              canEdit && { key: "edit", label: tj("editArticle"), icon: Pencil, href: `/admin/publications/edit/${r.id}` },
+                            ],
+                            [
+                              canEdit &&
+                                (r.isPublished
+                                  ? { key: "publish", label: t("unpublish"), icon: XCircle, run: () => void run("unpublish", [r]) }
+                                  : { key: "publish", label: t("publish"), icon: CheckCircle2, run: () => void run("publish", [r]) }),
+                            ],
+                            [canDelete && { key: "delete", label: t("delete"), icon: Trash2, danger: true, run: () => askDelete([r]) }],
+                          ]}
+                        />
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="ct-pages">
+        <Pagination
+          currentPage={paging.page}
+          totalPages={paging.totalPages}
+          totalItems={paging.totalItems}
+          pageSize={paging.pageSize}
+          searchParams={params}
+          basePath="/admin/publications"
+        />
+      </div>
+
       <ConfirmDialog
         open={confirming}
-        title={t("deleteTitle", { count: chosen.length })}
+        title={t("deleteTitle", { count: deleting.length })}
         description={
           <>
             {t("deleteBody")}
-            <span className="mt-2 block">{chosen.slice(0, 5).map((r) => r.title).join("; ")}{chosen.length > 5 ? "…" : ""}</span>
+            <span className="mt-2 block">
+              {deleting.slice(0, 5).map((r) => r.title).join("; ")}
+              {deleting.length > 5 ? "…" : ""}
+            </span>
           </>
         }
         confirmLabel={t("delete")}
@@ -509,106 +423,8 @@ export default function ArticleList({
         cancelLabel={tj("cancel")}
         busy={busy === "delete"}
         onCancel={() => setConfirming(false)}
-        onConfirm={() => void run("delete", chosen)}
+        onConfirm={() => void run("delete", deleting)}
       />
-    </div>
-  );
-}
-
-function PageLink({ href, rel, label }: { href: string | null; rel: "prev" | "next"; label: string }) {
-  return href ? (
-    <Link href={href} rel={rel} className={SECONDARY}>
-      {label}
-    </Link>
-  ) : (
-    <span aria-disabled="true" className={`${SECONDARY} pointer-events-none opacity-50`}>
-      {label}
-    </span>
-  );
-}
-
-/** Largest first, then smallest first (A to Z first for the title), then back to the newest articles. */
-function SortHeader({
-  column,
-  label,
-  sort,
-  href,
-  className,
-}: {
-  column: string;
-  label: string;
-  sort: { column: string; dir: "asc" | "desc" };
-  href: (change: { sort: string; dir: string }) => string;
-  className: string;
-}) {
-  const active = sort.column === column;
-  const firstDir = column === "title" ? "asc" : "desc";
-  const next = !active
-    ? { sort: column, dir: firstDir === "asc" ? "asc" : "" }
-    : sort.dir === firstDir
-      ? { sort: column, dir: firstDir === "asc" ? "" : "asc" }
-      : { sort: "", dir: "" };
-  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
-  return (
-    <th scope="col" aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined} className={className}>
-      <Link href={href(next)} className="focus-field -my-3 inline-flex min-h-11 items-center gap-1.5 rounded-sm hover:text-admin-accent-text">
-        {label}
-        <Icon className={`h-3.5 w-3.5 ${active ? "" : "text-text-muted"}`} aria-hidden="true" />
-      </Link>
-    </th>
-  );
-}
-
-/** Which columns the table shows. Only drawn where the table is: a phone lists every fact. */
-function ColumnMenu({
-  label,
-  columns,
-  onToggle,
-}: {
-  label: string;
-  columns: { key: Column; label: string; on: boolean }[];
-  onToggle: (column: Column) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
-
-  return (
-    <div
-      ref={root}
-      className="relative hidden @4xl:block"
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || !open) return;
-        setOpen(false);
-        button.current?.focus();
-      }}
-      onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
-    >
-      <button ref={button} type="button" className={SECONDARY} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {label}
-      </button>
-      {open && (
-        <fieldset className="absolute right-0 top-full z-30 mt-1.5 w-52 rounded-lg border border-divider bg-bg-surface p-1.5 shadow-lg">
-          <legend className="sr-only">{label}</legend>
-          {columns.map((c) => (
-            <label key={c.key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 text-sm text-text-heading hover:bg-paper">
-              <input type="checkbox" className={CHECKBOX} checked={c.on} onChange={() => onToggle(c.key)} />
-              {c.label}
-            </label>
-          ))}
-        </fieldset>
-      )}
-    </div>
+    </>
   );
 }

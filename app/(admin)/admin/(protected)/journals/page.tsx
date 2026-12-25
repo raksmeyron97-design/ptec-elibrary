@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ExternalLink, Plus } from "lucide-react";
+import { Eye, Pencil, Plus } from "lucide-react";
 
 import { getJournalMappingReport, listJournalsForAdmin, type AdminJournalRow, type MappingReportRow } from "@/app/actions/journals";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
@@ -9,10 +9,12 @@ import { journalIssns } from "@/lib/journals/issn";
 import { journalReadiness, type JournalReadiness } from "@/lib/journals/readiness";
 import { journalPath } from "@/lib/journals/urls";
 import { normalizeIssn } from "@/lib/seo/identifiers";
+import { day } from "@/components/admin/content/dates";
+import { ErrorRetry } from "@/components/admin/content/ErrorRetry";
+import EbookCover from "@/components/admin/ebooks/EbookCover";
+import { EmptyState, LongTitle, PageHeader, PageTabs } from "@/components/admin/kit";
 import AliasAssign from "./_components/AliasAssign";
 import JournalFilters from "./_components/JournalFilters";
-import { JournalPageHeader, LinkTabs, StatusDot } from "./_components/PageParts";
-import { LINK, MUTED, PANEL, PRIMARY, RECORD_TITLE, SECONDARY, SECTION_TITLE } from "./_components/styles";
 
 type Tab = "journals" | "unmatched";
 type StatusFilter = "all" | "published" | "draft" | "attention";
@@ -77,42 +79,33 @@ export default async function AdminJournalsPage({
   const shown = rows.filter((row) => matches(row.j, q) && inStatus[status](row));
 
   return (
-    <div className="journal-page w-full space-y-5">
-      <JournalPageHeader
+    <div className="adm-page">
+      <PageHeader
         title={t("title")}
         description={t("subtitle")}
         actions={
           canCreate ? (
-            <Link href="/admin/journals/new" aria-label={t("newJournal")} className={PRIMARY}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span className="max-sm:hidden">{t("newJournal")}</span>
-              <span className="sm:hidden">{t("newShort")}</span>
+            <Link href="/admin/journals/new" className="ct-add">
+              <Plus aria-hidden="true" />
+              {t("newJournal")}
             </Link>
           ) : null
         }
       />
 
-      <LinkTabs
+      <PageTabs
         label={t("title")}
+        active={tab}
         tabs={[
-          { href: "/admin/journals", label: t("tabJournals"), count: error ? undefined : journals.length, current: tab === "journals" },
-          {
-            href: "/admin/journals?tab=unmatched",
-            label: t("tabUnmatched"),
-            count: mapping.error ? undefined : mapping.problems.length,
-            current: tab === "unmatched",
-          },
+          { key: "journals", href: "/admin/journals", label: t("tabJournals"), count: error ? undefined : journals.length },
+          { key: "unmatched", href: "/admin/journals?tab=unmatched", label: t("tabUnmatched"), count: mapping.error ? undefined : mapping.problems.length },
         ]}
       />
 
-      {tab === "journals" ? (
-        error ? (
-          <LoadError t={t} />
-        ) : (
-          <JournalList t={t} locale={locale} rows={rows} shown={shown} q={q} status={status} canEdit={canEdit} />
-        )
-      ) : mapping.error ? (
-        <LoadError t={t} />
+      {(tab === "journals" ? error : mapping.error) ? (
+        <ErrorRetry title={t("errorLoad")} action={t("retry")} />
+      ) : tab === "journals" ? (
+        <JournalList t={t} locale={locale} rows={rows} shown={shown} q={q} status={status} canEdit={canEdit} />
       ) : (
         <NamesToMatch
           t={t}
@@ -123,14 +116,6 @@ export default async function AdminJournalsPage({
         />
       )}
     </div>
-  );
-}
-
-function LoadError({ t }: { t: T }) {
-  return (
-    <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-text">
-      {t("errorLoad")}
-    </p>
   );
 }
 
@@ -151,30 +136,15 @@ function JournalList({
   status: StatusFilter;
   canEdit: boolean;
 }) {
-  if (rows.length === 0) return <p className={`${PANEL} p-6 ${MUTED}`}>{t("empty")}</p>;
+  if (rows.length === 0) return <EmptyState title={t("empty")} />;
 
-  const dateFmt = new Intl.DateTimeFormat(locale === "km" ? "km-KH-u-nu-latn" : "en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
   const showLabel = { all: "showAll", published: "showPublished", draft: "showDraft", attention: "showAttention" } as const;
   const options = STATUS_FILTERS.map((s) => ({ value: s, label: t(showLabel[s], { count: rows.filter(inStatus[s]).length }) }));
 
-  const publicPage = (r: JournalReadiness) => {
+  const missing = (r: JournalReadiness) => {
     const { named, more } = missingFacts(r);
     const list = named.map((id) => t(`missing.${id}`)).join(locale === "km" ? " " : ", ");
-    return (
-      <>
-        {named.length === 0 ? t("complete") : more > 0 ? t("missingListMore", { list, count: more }) : t("missingList", { list })}
-        {r.invalidIssns.map((issn) => (
-          <span key={issn} className="block text-warning-text">
-            {t("invalidIssn", { issn })}
-          </span>
-        ))}
-      </>
-    );
+    return named.length === 0 ? null : more > 0 ? t("missingListMore", { list, count: more }) : t("missingList", { list });
   };
   const line = (j: AdminJournalRow) => {
     const issn = journalIssns(j)[0]?.value;
@@ -182,98 +152,101 @@ function JournalList({
       .filter(Boolean)
       .join(" · ");
   };
-  const title = (j: AdminJournalRow) =>
-    canEdit ? (
-      <Link href={`/admin/journals/${j.id}`} className={`focus-field rounded-sm hover:text-admin-accent-text ${RECORD_TITLE}`}>
-        {j.title}
-      </Link>
-    ) : (
-      <span className={RECORD_TITLE}>{j.title}</span>
-    );
-  const viewLink = (j: AdminJournalRow) =>
-    j.is_published && (
-      <a href={journalPath(j.slug)} target="_blank" rel="noopener noreferrer" className={`${LINK} inline-flex min-h-11 items-center gap-1.5 text-sm`}>
-        {t("view")}
-        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="sr-only">
-          {j.title}, {t("newTab")}
-        </span>
-      </a>
-    );
-  const th = "px-4 py-3 font-semibold";
-  const td = "px-4 py-3.5 align-top";
 
   return (
-    <div className={`${PANEL} @container`}>
-      <JournalFilters key={`${q}|${status}`} q={q} status={status} options={options} />
-      {shown.length === 0 ? (
-        <p className={`border-t border-divider px-4 py-10 text-center ${MUTED}`}>
-          {t("noMatches")}{" "}
-          <Link href="/admin/journals" className={LINK}>
+    <>
+      <JournalFilters q={q} status={status} options={options} />
+      <div className="ct-count">
+        <span role="status">{t("found", { count: shown.length })}</span>
+        {(q || status !== "all") && (
+          <Link href="/admin/journals" scroll={false} className="adm-link">
             {t("clearSearch")}
           </Link>
-        </p>
+        )}
+      </div>
+      {shown.length === 0 ? (
+        <EmptyState title={t("noMatches")} />
       ) : (
-        <>
-          <table className="hidden w-full text-sm @4xl:table">
-            <thead className="border-y border-divider bg-paper text-left text-[13px] text-text-body">
+        <div className="ct-list">
+          <table className="adm-table ct-table">
+            <caption className="sr-only">{t("title")}</caption>
+            <thead>
               <tr>
-                <th scope="col" className={th}>{t("colTitle")}</th>
-                <th scope="col" className={`${th} text-right`}>{t("colArticles")}</th>
-                <th scope="col" className={`${th} text-right`}>{t("colIssues")}</th>
-                <th scope="col" className={th}>{t("colPublicPage")}</th>
-                <th scope="col" className={th}>{t("colStatus")}</th>
-                <th scope="col" className={th}>{t("colUpdated")}</th>
-                <th scope="col" className={`${th} text-right`}>{t("colActions")}</th>
+                <th scope="col">{t("colTitle")}</th>
+                <th scope="col" style={{ width: 130 }}>{t("colArticles")}</th>
+                <th scope="col" style={{ width: 290 }}>{t("colPublicPage")}</th>
+                <th scope="col" style={{ width: 176 }}>{t("colStatus")}</th>
+                <th scope="col" style={{ width: 96 }}>
+                  <span className="sr-only">{t("colActions")}</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-divider">
+            <tbody>
               {shown.map(({ j, r }) => (
                 <tr key={j.id}>
-                  <th scope="row" className={`${td} max-w-[380px] text-left font-normal`}>
-                    {title(j)}
-                    {line(j) && <span className="mt-0.5 block text-[13px] leading-5 text-text-muted [&:lang(km)]:leading-[1.75]">{line(j)}</span>}
-                  </th>
-                  <td className={`${td} text-right tabular-nums`}>{j.articleCount}</td>
-                  <td className={`${td} text-right tabular-nums`}>{j.issueCount}</td>
-                  <td className={`${td} w-56 leading-[1.5] text-text-body [&:lang(km)]:leading-[1.75]`}>{publicPage(r)}</td>
-                  <td className={td}>
-                    <StatusDot on={j.is_published} label={j.is_published ? t("published") : t("draft")} />
+                  <td className="ct-c-main">
+                    <div className="ct-item">
+                      <EbookCover coverUrl={j.cover_url} title={j.title} className="ct-cover" />
+                      <div>
+                        <LongTitle title={j.title}>
+                          {canEdit ? (
+                            <Link href={`/admin/journals/${j.id}`} className="adm-title" dir="auto">
+                              <span className="adm-clamp">{j.title}</span>
+                            </Link>
+                          ) : (
+                            <span className="adm-title" dir="auto">
+                              <span className="adm-clamp">{j.title}</span>
+                            </span>
+                          )}
+                        </LongTitle>
+                        {line(j) && <div className="ct-soft">{line(j)}</div>}
+                      </div>
+                    </div>
                   </td>
-                  <td className={`${td} whitespace-nowrap text-text-body`}>{j.updated_at ? dateFmt.format(new Date(j.updated_at)) : "—"}</td>
-                  <td className="px-4 py-1 align-top">
-                    <span className="flex justify-end gap-4">
-                      {viewLink(j)}
+                  <td className="ct-c-line ct-soft ct-num">
+                    <span className="ct-stack">{t("articleCount", { count: j.articleCount })}</span>
+                    <span className="ct-stack">{t("issueCount", { count: j.issueCount })}</span>
+                  </td>
+                  <td className="ct-c-line">
+                    {missing(r) ? <span className="ct-stack ct-warn">{missing(r)}</span> : <span className="ct-stack ct-soft">{t("complete")}</span>}
+                    {r.invalidIssns.map((issn) => (
+                      <span key={issn} className="ct-stack ct-warn">
+                        {t("invalidIssn", { issn })}
+                      </span>
+                    ))}
+                  </td>
+                  <td className="ct-c-line">
+                    <span className={`ct-stack adm-word${j.is_published ? " adm-word--ok" : ""}`}>{j.is_published ? t("published") : t("draft")}</span>
+                    {j.updated_at && <span className="ct-stack adm-meta">{t("updatedOn", { date: day(j.updated_at, locale) })}</span>}
+                  </td>
+                  <td className="ct-c-acts">
+                    <div className="ct-acts">
+                      {j.is_published && (
+                        <a
+                          href={journalPath(j.slug)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="adm-act"
+                          aria-label={t("viewNamed", { title: j.title })}
+                          title={t("viewPage")}
+                        >
+                          <Eye aria-hidden="true" />
+                        </a>
+                      )}
                       {canEdit && (
-                        <Link href={`/admin/journals/${j.id}`} className={`${LINK} inline-flex min-h-11 items-center`}>
-                          {t("editArticle")}
-                          <span className="sr-only">: {j.title}</span>
+                        <Link href={`/admin/journals/${j.id}`} className="adm-act" aria-label={t("editNamed", { title: j.title })} title={t("editArticle")}>
+                          <Pencil aria-hidden="true" />
                         </Link>
                       )}
-                    </span>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <ul className="divide-y divide-divider border-t border-divider @4xl:hidden">
-            {shown.map(({ j, r }) => (
-              <li key={j.id} className="px-4 py-3.5 text-sm">
-                {title(j)}
-                {line(j) && <p className="mt-0.5 text-text-muted">{line(j)}</p>}
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                  <p className="text-text-body">
-                    {t("articleCount", { count: j.articleCount })} · {t("issueCount", { count: j.issueCount })}
-                  </p>
-                  <StatusDot on={j.is_published} label={j.is_published ? t("published") : t("draft")} />
-                </div>
-                <p className="mt-1.5 leading-[1.5] text-text-body [&:lang(km)]:leading-[1.75]">{publicPage(r)}</p>
-              </li>
-            ))}
-          </ul>
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -291,46 +264,44 @@ function NamesToMatch({
   canEdit: boolean;
 }) {
   const { names, articles } = groupMappingProblems(problems);
-  if (names.length === 0 && articles.length === 0) return <p className={`${PANEL} p-6 ${MUTED}`}>{t("unmatchedNone")}</p>;
+  if (names.length === 0 && articles.length === 0) return <EmptyState title={t("unmatchedNone")} className="ct-page" />;
 
   /** "Vol. 5, No. 2": the article's own words, never tidied, because they are what has to be corrected. */
   const numbering = (r: MappingReportRow, glue: string) =>
     [r.volume && t("volumeShort", { volume: r.volume }), r.issue_no && t("numberShort", { number: r.issue_no })].filter(Boolean).join(glue);
 
   return (
-    <div className="space-y-5">
+    <div className="ct-page ct-match">
       {names.length > 0 && (
-        <section aria-labelledby="names-heading" className={PANEL}>
-          <div className="px-5 py-4">
-            <h2 id="names-heading" className={SECTION_TITLE}>{t("namesHeading")}</h2>
-            <p className={`mt-1 ${MUTED}`}>{t("namesHint", { count: problems.length - articles.length })}</p>
-          </div>
-          <ul className="divide-y divide-divider border-t border-divider">
+        <section aria-labelledby="names-heading">
+          <h2 id="names-heading">{t("namesHeading")}</h2>
+          <p className="ct-soft">{t("namesHint", { count: problems.length - articles.length })}</p>
+          <ul>
             {names.map(({ name, ambiguous, articles: rows }) => (
-              <li key={name} className="grid gap-x-8 gap-y-4 px-5 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
-                <div className="min-w-0">
-                  <h3 className={RECORD_TITLE}>{name}</h3>
-                  <ul className="mt-1.5 space-y-1 text-sm leading-6">
+              <li key={name}>
+                <div>
+                  <h3 className="adm-title" dir="auto">{name}</h3>
+                  <ul className="ct-soft">
                     {rows.map((r) => (
                       <li key={r.id}>
-                        <Link href={`/admin/publications/edit/${r.id}`} className={LINK}>
+                        <Link href={`/admin/publications/edit/${r.id}`} className="adm-link" dir="auto">
                           {r.title}
                         </Link>
-                        {numbering(r, ", ") && <span className="text-text-muted"> · {numbering(r, ", ")}</span>}
+                        {numbering(r, ", ") && <span> · {numbering(r, ", ")}</span>}
                       </li>
                     ))}
                   </ul>
                 </div>
-                <div className="space-y-2">
+                <div>
                   {ambiguous ? (
-                    <p className="text-sm leading-6 text-warning-text">{t("nameAmbiguous")}</p>
+                    <p className="ct-warn">{t("nameAmbiguous")}</p>
                   ) : (
                     <>
                       {canEdit && journals.length > 0 && <AliasAssign name={name} journals={journals} />}
                       {canCreate && (
-                        <p className={MUTED}>
+                        <p className="ct-soft mt-2">
                           {canEdit && journals.length > 0 && <>{t("notInList")} </>}
-                          <Link href={`/admin/journals/new?title=${encodeURIComponent(name)}`} className={LINK}>
+                          <Link href={`/admin/journals/new?title=${encodeURIComponent(name)}`} className="adm-link">
                             {t("createThis")}
                             <span className="sr-only">: {name}</span>
                           </Link>
@@ -346,25 +317,23 @@ function NamesToMatch({
       )}
 
       {articles.length > 0 && (
-        <section aria-labelledby="articles-heading" className={PANEL}>
-          <div className="px-5 py-4">
-            <h2 id="articles-heading" className={SECTION_TITLE}>{t("articlesHeading")}</h2>
-            <p className={`mt-1 ${MUTED}`}>{t("articlesHint")}</p>
-          </div>
-          <ul className="divide-y divide-divider border-t border-divider">
+        <section aria-labelledby="articles-heading">
+          <h2 id="articles-heading">{t("articlesHeading")}</h2>
+          <p className="ct-soft">{t("articlesHint")}</p>
+          <ul>
             {articles.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
-                <div className="min-w-0 flex-1 basis-64">
-                  <h3 className={RECORD_TITLE}>{r.title}</h3>
-                  <p className={`mt-0.5 ${MUTED}`}>
+              <li key={r.id}>
+                <div>
+                  <h3 className="adm-title" dir="auto">{r.title}</h3>
+                  <p className="ct-soft">
                     {r.journal_title ?? r.journal_name} ·{" "}
                     {r.mapping_status === "invalid"
                       ? t("nameDiffers", { name: r.journal_name ?? "" })
                       : t("writtenAs", { text: numbering(r, ", ") })}
                   </p>
                 </div>
-                <Link href={`/admin/publications/edit/${r.id}`} className={SECONDARY}>
-                  {t("editArticleButton")}
+                <Link href={`/admin/publications/edit/${r.id}`} className="adm-link ct-match-edit">
+                  <Pencil aria-hidden="true" /> {t("editArticleButton")}
                   <span className="sr-only">: {r.title}</span>
                 </Link>
               </li>

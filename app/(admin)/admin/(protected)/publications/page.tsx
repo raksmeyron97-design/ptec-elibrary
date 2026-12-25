@@ -2,11 +2,11 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Plus } from "lucide-react";
 
+import { ErrorRetry } from "@/components/admin/content/ErrorRetry";
+import { PageHeader, PageTabs } from "@/components/admin/kit";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import { articleSearchFilter, shortByline } from "@/lib/publications/admin-list";
 import { createServiceClient } from "@/lib/supabase/server";
-import { JournalPageHeader, LinkTabs } from "../journals/_components/PageParts";
-import { PRIMARY } from "../journals/_components/styles";
 import ArticleList, { type ArticleRow } from "./_components/ArticleList";
 
 const PAGE_SIZE = 20;
@@ -131,33 +131,32 @@ export default async function AdminArticlesPage({ searchParams }: { searchParams
   });
 
   return (
-    <div className="journal-page w-full space-y-5">
-      <JournalPageHeader
+    <div className="adm-page">
+      <PageHeader
         title={t("title")}
         description={t("subtitle")}
         actions={
           /* The create route requires write: a read-only viewer offered this
              button would land on a 403 for pressing the page's main button. */
           can("publications.create") ? (
-            <Link href="/admin/publications/new" aria-label={t("newArticle")} className={PRIMARY}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span className="max-sm:hidden">{t("newArticle")}</span>
-              <span className="sm:hidden">{tj("newShort")}</span>
+            <Link href="/admin/publications/new" className="ct-add">
+              <Plus aria-hidden="true" />
+              {t("newArticle")}
             </Link>
           ) : null
         }
       />
-      <LinkTabs
+      <PageTabs
         label={t("title")}
+        active="articles"
         tabs={[
-          { href: "/admin/publications", label: t("tabArticles"), count: total.count ?? undefined, current: true },
-          { href: "/admin/publications/authors", label: t("tabAuthors"), current: false },
+          { key: "articles", href: "/admin/publications", label: t("tabArticles"), count: total.count ?? undefined },
+          { key: "authors", href: "/admin/publications/authors", label: t("tabAuthors") },
+          { key: "institutions", href: "/admin/publications/authors?view=institutions", label: t("tabInstitutions") },
         ]}
       />
       {failed ? (
-        <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-text">
-          {t("errorLoad")}
-        </p>
+        <ErrorRetry title={t("loadFailed")} action={t("retry")} />
       ) : (
         <ArticleList
           rows={rows}
