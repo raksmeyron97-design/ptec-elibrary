@@ -22,11 +22,11 @@ export default function CountryMap({
 }) {
   const t = useTranslations("contentMetrics.map");
   const fmt = (n: number) => numberFormat(locale).format(n);
-  const { recorded, since } = countries;
-  const missing = Math.max(0, total - recorded);
+  const { recorded, since, other } = countries;
+  const missing = other ?? Math.max(0, total - recorded);
 
   const enough = recorded >= MIN_GROUP;
-  const noCountry = missing > 0 && t("missing", { count: missing, n: fmt(missing) });
+  const noCountry = missing > 0 && t(other === undefined ? "missing" : "other", { count: missing, n: fmt(missing) });
   const started =
     since && t("since", { date: dateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(middayOf(since)) });
 
@@ -37,7 +37,7 @@ export default function CountryMap({
       ) : (
         <p className="cmm-few">{t("few", { min: fmt(MIN_GROUP), count: recorded, n: fmt(recorded) })}</p>
       )}
-      <p className="cmm-note">{[enough && t("base", { n: fmt(recorded) }), noCountry, started].filter(Boolean).join(" ")}</p>
+      <p className="cmm-note">{[enough && t(other === undefined ? "base" : "baseShown", { n: fmt(recorded) }), noCountry, started].filter(Boolean).join(" ")}</p>
     </div>
   );
 }
@@ -79,6 +79,8 @@ function Places({ countries, locale }: { countries: ContentMetrics["countries"];
     () => countries.parts.map((p) => ({ code: p.key, name: p.name, count: p.count })).sort((a, b) => b.count - a.count),
     [countries.parts],
   );
+  // A public page leaves small countries out, so a grey one may have a few.
+  const least = countries.other === undefined ? 1 : MIN_GROUP;
   const shapes = world === "failed" ? null : world;
   const fmt = (n: number) => numberFormat(locale).format(n);
   const share = (n: number) => {
@@ -91,7 +93,7 @@ function Places({ countries, locale }: { countries: ContentMetrics["countries"];
     const names = shapes?.names[locale === "km" ? "km" : "en"];
     return {
       name: place?.name ?? names?.[code] ?? code,
-      detail: place ? t("viewsShare", { views: views(place.count), share: share(place.count) }) : t("noViews"),
+      detail: place ? t("viewsShare", { views: views(place.count), share: share(place.count) }) : least > 1 ? t("fewViews", { min: fmt(least) }) : t("noViews"),
     };
   };
 
@@ -137,14 +139,14 @@ function Places({ countries, locale }: { countries: ContentMetrics["countries"];
             onPoint={setPointed}
             onPick={setPicked}
             onArea={setArea}
-            legend={max > 1 ? [fmt(1), fmt(max)] : [fmt(1)]}
+            legend={max > least ? [fmt(least), fmt(max)] : [fmt(least)]}
             texts={{
               map: t("label"),
               zoom: t("zoom"),
               zoomIn: t("zoomIn"),
               zoomOut: t("zoomOut"),
               whole: t("whole"),
-              legend: t("legend", { max: fmt(max) }),
+              legend: t("legend", { min: fmt(least), max: fmt(max) }),
             }}
           />
         ) : (

@@ -338,6 +338,8 @@ describe("every public [slug] route is gated, or exempt with a reason", () => {
     // A child of the book route: middleware gates the parent segment, so an
     // unknown book never reaches its /read page in the first place.
     "books/[slug]/read": "child of books/[slug], gated by the parent",
+    // Behind PUBLIC_METRICS. No loading.tsx, so its own notFound() sets the status.
+    "books/[slug]/metrics": "child of books/[slug]; notFound() before anything streams",
   };
 
   function slugRoutes(dir: string, prefix = "", out: string[] = []): string[] {

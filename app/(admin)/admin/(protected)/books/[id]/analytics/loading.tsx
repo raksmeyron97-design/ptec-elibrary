@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import "@/app/admin-book-analytics.css";
 import { PageHeader } from "@/components/admin/kit";
 
 /** The page's own band, then the shapes of the figures, the book and the graph. */

@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { BookOpen, ExternalLink, Pencil } from "lucide-react";
+import { BookOpen, ChartLine, ExternalLink, Pencil } from "lucide-react";
 import BooksBreadcrumb from "@/components/admin/ebooks/BooksBreadcrumb";
 import { dateTimeFormat, numberFormat } from "@/components/admin/dashboard/formatters";
 import { PageHeader } from "@/components/admin/kit";
+import "@/app/admin-book-analytics.css";
 import MetricsSections from "@/components/metrics/MetricsSections";
 import SmartBookCover from "@/components/ui/books/SmartBookCover";
 import { EBOOKS_BASE_PATH } from "@/lib/admin/ebooks-url";
 import { requireRouteAccess } from "@/lib/admin/route-guard";
 import { bookLanguageCode } from "@/lib/books/language";
 import { getContentMetrics } from "@/lib/metrics/content-metrics";
+import { publicMetricsEnabled } from "@/lib/metrics/public-flag";
 import BookPicker from "./_components/BookPicker";
 import ExportFigures from "./_components/ExportFigures";
 import Figures from "./_components/Figures";
@@ -101,12 +103,17 @@ export default async function BookAnalyticsPage({ params }: { params: Promise<{ 
                 <ExternalLink aria-hidden="true" /> {t("publicPage")}
               </Link>
             )}
+            {book.is_published && publicMetricsEnabled() && (
+              <Link href={`/books/${book.slug}/metrics`} target="_blank" className="adm-link">
+                <ChartLine aria-hidden="true" /> {t("publicMetrics")}
+              </Link>
+            )}
           </div>
         </div>
         <BookPicker current={book.id} options={options} />
       </section>
 
-      <MetricsSections metrics={metrics} relatedHref={analyticsHref} />
+      <MetricsSections metrics={metrics} relatedHref={(related) => analyticsHref(related.id)} />
     </div>
   );
 }

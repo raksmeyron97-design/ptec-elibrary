@@ -75,7 +75,7 @@ describe("ViewsChart", () => {
 it("sums up how far readers get", () => {
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <ReachChart locale="en" reading={{ readers: 10, finished: 2, reach: [{ percent: 50, share: 48 }, { percent: 100, share: 20 }] }} />
+      <ReachChart locale="en" reading={{ readers: 10, reach: [{ percent: 50, share: 48 }, { percent: 100, share: 20 }] }} />
     </NextIntlClientProvider>,
   );
   expect(screen.getByText("Half of the readers get to 48%.")).toBeTruthy();

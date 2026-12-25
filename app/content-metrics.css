@@ -1,8 +1,12 @@
 /* ══ Content metrics ═════════════════════════════════════════════════════
-   How one record is read: graph, reading, map, splits. Loaded by the admin
-   layout today and by the public metrics pages later, so it may use only the
-   tokens declared here. */
+   How one record is read: graph, reading, map, splits. Loaded by the
+   admin layout and by the public metrics pages (app/public-metrics.css gives
+   these tokens the public colours), so it may use only the tokens declared
+   here. */
 .cm {
+  /* The page behind the figures, and what lies on top of it. */
+  --cm-ground: #fff;
+  --cm-paper: #fff;
   --cm-ink: #0B1530;
   --cm-ink-2: #475569;
   --cm-ink-3: #59677E;

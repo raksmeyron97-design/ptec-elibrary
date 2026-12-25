@@ -2,7 +2,7 @@
 
 Migration `0193_content_metrics.sql`. The data for the metrics pages in
 `docs/admin-redesign/PLAN.md` (steps B2 to B4). `lib/metrics/content-metrics.ts` reads it for
-`/admin/books/[id]/analytics`.
+`/admin/books/[id]/analytics` and, reduced, for `/books/[slug]/metrics`.
 
 ## What a view records
 
@@ -53,7 +53,37 @@ whose raw logs have been reduced: the row would shrink to what is left.
 ## Rules for the pages
 
 - Read it on the server with the service client. Both tables refuse browsers.
-- On a public page hide any group with fewer than 5 viewers.
+- On a public page hide any group with fewer than 5 viewers (next section).
 - Country and device start on the day 0193 is deployed. Say "collecting since",
   with that date, rather than drawing zeros before it.
 - Reading time and citations are not recorded. Leave those sections out.
+
+## The public page
+
+`/books/[slug]/metrics` and `/km/books/[slug]/metrics`, step B3. Off unless
+`PUBLIC_METRICS=on` (exactly): the page then answers 404 and neither the book
+page nor the admin links to it. The variable is read on every request, so on the
+server set it in `.env` and restart; no new build is needed.
+
+- **Which books.** Published ones, as on the book page. A members-only book has
+  its page, without the "Read online" button.
+- **What leaves the server.** `toPublicMetrics()` in `lib/metrics/public.ts`
+  builds it field by field, inside the cached read:
+  - countries, sources, devices and languages with fewer than 5 views join the
+    views that recorded nothing. If that rest would itself be under 5, the
+    smallest named group joins it, so that subtraction finds nobody;
+  - related books need 5 readers in common; reading needs 5 signed-in readers;
+  - reading goes out as shares to the nearest 10%, without the number of readers
+    or of those who finished;
+  - the busiest hour is not read at all;
+  - under 20 views only the totals are sent.
+- **What 5 means.** The daily table counts one person once a day, so five views
+  can be one person on five days. It cannot tell, by design.
+- **Rank.** "Number 2 of 9" uses `books.view_count` within the category. It shows
+  only for the first ten, in the upper half, among five books or more.
+- **Cache.** One hour, tag `books`, like the book page.
+- **Search engines.** `noindex, follow`, canonical to itself, not in a sitemap,
+  no structured data, and no hreflang, as for every noindex page
+  (`lib/seo/alternates.ts`).
+- **Styles.** `app/public-metrics.css` gives the shared sections the public
+  colours, dark theme included. The page loads the css itself.

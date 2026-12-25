@@ -110,7 +110,7 @@ export function assistantFabHiddenOnPhone(pathname: string): boolean {
  *
  * A "pushed" screen is anything one or more levels below a collection:
  * /books/x → /books, /journals/articles/x → /journals, /about/team → /about.
- * A list lives in Saved, so it goes up to the dashboard. Tab roots ("/",
+ * A book's metrics go up to the book. A list lives in Saved, so it goes up to the dashboard. Tab roots ("/",
  * "/books", "/search", "/offline-books" …) answer null — they show the brand,
  * not a Back — and so does the reading route, which carries its own Back.
  */
@@ -119,6 +119,7 @@ export function backTarget(pathname: string): string | null {
   if (isImmersiveReaderRoute(path)) return null;
   const segments = path.split("/").filter(Boolean);
   if (segments.length < 2) return null;
+  if (segments[0] === "books" && segments[2] === "metrics") return `/books/${segments[1]}`;
   if (segments[0] === "lists") return "/dashboard";
   return `/${segments[0]}`;
 }

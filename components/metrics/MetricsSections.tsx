@@ -1,9 +1,10 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { dateTimeFormat, middayOf, numberFormat } from "@/components/admin/dashboard/formatters";
 import SmartBookCover from "@/components/ui/books/SmartBookCover";
 import { metricSectionId } from "@/lib/metrics/sections";
-import { MIN_GROUP, type ContentMetrics, type MetricSplit } from "@/lib/metrics/types";
+import { MIN_GROUP, type SharedMetrics, type MetricSplit, type RelatedRecord } from "@/lib/metrics/types";
 import CountryMap from "./CountryMap";
 import ReachChart from "./ReachChart";
 import ViewsChart from "./ViewsChart";
@@ -12,15 +13,19 @@ const FULL_DAY = { day: "numeric", month: "short", year: "numeric" } as const;
 
 /**
  * How one book is read, from the graph down to how it is counted. The admin
- * page and, later, the public one draw this same block inside their own head.
+ * page and the public one draw this same block inside their own head.
  */
 export default function MetricsSections({
   metrics,
   relatedHref,
+  about,
 }: {
-  metrics: ContentMetrics;
+  metrics: SharedMetrics;
   /** Where a related book's own figures are. */
-  relatedHref: (id: string) => string;
+  relatedHref: (book: RelatedRecord) => string;
+  /** Public pages: their own words on how the figures are made. They also
+   *  leave out the reading section until it has enough readers. */
+  about?: ReactNode;
 }) {
   const t = useTranslations("contentMetrics.sections");
   const locale = useLocale();
@@ -33,7 +38,7 @@ export default function MetricsSections({
         <ViewsChart metrics={metrics} locale={locale} />
       </section>
 
-      <section id={metricSectionId("reading")} className="cmp-section" aria-labelledby="metrics-reading-title">
+      {(!about || metrics.reading) && <section id={metricSectionId("reading")} className="cmp-section" aria-labelledby="metrics-reading-title">
         <h2 id="metrics-reading-title">{t("reading")}</h2>
         <p className="cmp-note">{t("readingNote")}</p>
         {metrics.totals.views + metrics.totals.opens === 0 ? (
@@ -51,12 +56,12 @@ export default function MetricsSections({
             </div>
           </div>
         )}
-      </section>
+      </section>}
 
       <section id={metricSectionId("places")} className="cmp-section" aria-labelledby="metrics-places-title">
         <h2 id="metrics-places-title">{t("placesTitle")}</h2>
         {countries.recorded === 0 ? (
-          <p className="cmp-quiet">{t("noCountries")}</p>
+          <p className="cmp-quiet">{countries.other === undefined ? t("noCountries") : t("fewCountries", { min: nf.format(MIN_GROUP) })}</p>
         ) : (
           <CountryMap countries={countries} total={metrics.totals.views} locale={locale} />
         )}
@@ -81,7 +86,7 @@ export default function MetricsSections({
             <ul className="cmp-books">
               {related.map((book) => (
                 <li key={book.id}>
-                  <Link href={relatedHref(book.id)}>
+                  <Link href={relatedHref(book)}>
                     <span className="cmp-cover" aria-hidden="true">
                       <SmartBookCover coverUrl={book.coverUrl} title={book.title} author={book.author} seed={book.id} sizes="132px" unoptimized />
                     </span>
@@ -95,25 +100,25 @@ export default function MetricsSections({
         )}
       </section>
 
-      <HowWeCount since={countries.since} />
+      {about ?? <HowWeCount since={countries.since} />}
     </div>
   );
 }
 
 /** Viewed, opened, reached half, finished. The last two exist only for
  *  signed-in readers, so they are scaled to everyone and say so. */
-function Funnel({ metrics }: { metrics: ContentMetrics }) {
+function Funnel({ metrics }: { metrics: SharedMetrics }) {
   const t = useTranslations("contentMetrics.sections");
   const nf = numberFormat(useLocale());
   const { totals, reading } = metrics;
-  const half = reading?.reach.find((r) => r.percent === 50)?.share ?? 0;
+  const reached = (percent: number) => ((reading?.reach.find((r) => r.percent === percent)?.share ?? 0) * totals.opens) / 100;
   const steps = [
     { key: "viewed", count: totals.views, estimate: false },
     { key: "opened", count: totals.opens, estimate: false },
     ...(reading
       ? [
-          { key: "half", count: Math.round((totals.opens * half) / 100), estimate: true },
-          { key: "finished", count: Math.round((totals.opens * reading.finished) / reading.readers), estimate: true },
+          { key: "half", count: Math.round(reached(50)), estimate: true },
+          { key: "finished", count: Math.round(reached(100)), estimate: true },
         ]
       : []),
   ] as const;
@@ -121,7 +126,13 @@ function Funnel({ metrics }: { metrics: ContentMetrics }) {
   return (
     <div>
       <h3>{t("funnel")}</h3>
-      <p className="cmp-note">{reading ? t("funnelNote", { count: reading.readers, shown: nf.format(reading.readers) }) : t("funnelShort")}</p>
+      <p className="cmp-note">
+        {!reading
+          ? t("funnelShort")
+          : reading.readers === undefined
+            ? t("funnelShares")
+            : t("funnelNote", { count: reading.readers, shown: nf.format(reading.readers) })}
+      </p>
       <ul className="cmp-bars">
         {steps.map((step) => (
           <Bar
@@ -148,13 +159,14 @@ function Split({ name, split, total }: { name: keyof typeof SPLIT_KEYS; split: M
   const nf = numberFormat(useLocale());
   const known: readonly string[] = SPLIT_KEYS[name];
   const largest = split.parts[0]?.count ?? 0;
-  const missing = Math.max(0, total - split.recorded);
+  const missing = split.other ?? Math.max(0, total - split.recorded);
+  const rest = split.other === undefined ? (`${name}.missing` as const) : "other";
 
   return (
     <div>
       <h3>{t(`${name}.title`)}</h3>
       {split.recorded < MIN_GROUP ? (
-        <p className="cmp-quiet">{split.recorded === 0 ? t("nothing") : t("few", { min: nf.format(MIN_GROUP) })}</p>
+        <p className="cmp-quiet">{split.recorded === 0 && split.other === undefined ? t("nothing") : t("few", { min: nf.format(MIN_GROUP) })}</p>
       ) : (
         <>
           <ul className="cmp-bars cmp-bars--thin">
@@ -168,7 +180,7 @@ function Split({ name, split, total }: { name: keyof typeof SPLIT_KEYS; split: M
               />
             ))}
           </ul>
-          {missing > 0 && <p className="cmp-small cmp-missing">{t(`${name}.missing`, { count: missing, shown: nf.format(missing) })}</p>}
+          {missing > 0 && <p className="cmp-small cmp-missing">{t(rest, { count: missing, shown: nf.format(missing) })}</p>}
         </>
       )}
     </div>
