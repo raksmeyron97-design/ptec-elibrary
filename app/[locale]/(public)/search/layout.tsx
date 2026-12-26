@@ -28,7 +28,7 @@ export default async function SearchLayout({
         <div className="sr-photo-img" />
       </div>
       <div className="page-container">
-        <h1 className="sr-h1 font-record">{t("pageTitle")}</h1>
+        <h1 className="sr-h1 font-record">{t.rich("pageTitle", { k: (chunks) => <span>{chunks}</span> })}</h1>
       </div>
       {children}
     </div>

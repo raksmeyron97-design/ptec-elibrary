@@ -3,11 +3,12 @@
 // What /search shows when there is no list: nothing asked yet, nothing found,
 // and nothing left after the filters. Each offers the next step.
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import RequestBookButton from "@/components/ui/books/RequestBookButton";
 import type { SearchResult } from "@/app/api/search/native/route";
-import { Clock, Search, X } from "lucide-react";
+import { Clock, Library, X } from "lucide-react";
+import { langFor } from "@/lib/i18n/script";
 import { trackSearchClick } from "./result-display";
 
 const searchFor = (term: string) => `/search?q=${encodeURIComponent(term)}`;
@@ -59,7 +60,7 @@ export function NothingFound({ query, terms, popular }: { query: string; terms: 
                   {item.title}
                 </Link>
               </li>
-            ))}
+            )).flatMap((item) => [item, " "])}
           </ul>
         </>
       )}
@@ -86,36 +87,45 @@ export function SearchIdle({
   onClear: () => void;
 }) {
   const t = useTranslations("search");
+  const locale = useLocale();
   return (
-    <div className="sr-empty">
-      <h2 className="font-record">{t("idleTitle")}</h2>
-      <p>{t("idleBody")}</p>
+    <div className="sr-start">
+      <p className="sr-start-lead">{t("idleBody")}</p>
       {recent.length > 0 && (
-        <>
-          <h3>
+        <section>
+          <h2>
             {t("recentSearches")}
             <button type="button" onClick={onClear} className="sr-text">{t("clear")}</button>
-          </h3>
-          <div className="sr-empty-row">
-            {recent.map((term) => (
-              <span key={term} className="sr-recent">
+          </h2>
+          <ul className="sr-start-recent">
+            {recent.slice(0, 5).map((term) => (
+              <li key={term}>
                 <Link href={searchFor(term)} prefetch={false}>
                   <Clock aria-hidden="true" />
-                  {term}
+                  <span lang={langFor(term, locale) ?? undefined}>{term}</span>
                 </Link>
                 <button type="button" onClick={() => onRemove(term)} aria-label={t("removeRecent", { term })}>
                   <X aria-hidden="true" />
                 </button>
-              </span>
-            ))}
-          </div>
-        </>
+              </li>
+            )).flatMap((item) => [item, " "])}
+          </ul>
+        </section>
       )}
-      <h3>{t("suggestPopular")}</h3>
-      <Terms terms={terms} />
-      <div className="sr-empty-row sr-empty-foot">
-        <Link href="/subjects" className="sr-text"><Search aria-hidden="true" />{t("browseSubjects")}</Link>
-      </div>
+      <section>
+        <h2>{t("suggestPopular")}</h2>
+        <ul className="sr-start-popular">
+          {terms.map((term) => (
+            <li key={term}>
+              <Link href={searchFor(term)} prefetch={false} lang={langFor(term, locale) ?? undefined}>{term}</Link>
+            </li>
+          )).flatMap((item) => [item, " "])}
+        </ul>
+      </section>
+      <Link href="/subjects" className="sr-line">
+        <Library aria-hidden="true" />
+        {t("browseSubjects")}
+      </Link>
     </div>
   );
 }
