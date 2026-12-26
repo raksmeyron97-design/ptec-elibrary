@@ -64,7 +64,7 @@ export default function NavigationSkeleton() {
       const shape = skeletonShape(target.pathname);
       // The same page with other filters keeps its content on screen.
       if (!shape || stripLocale(target.pathname) === stripLocale(from)) {
-        setTimeout(() => {
+        show = window.setTimeout(() => {
           delete root.dataset.navSkeleton;
           setShown(null);
         });
