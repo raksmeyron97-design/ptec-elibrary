@@ -80,6 +80,7 @@
     padding-top: 24px;
     margin-bottom: 14px;
     color: #fff;
+    text-align: center;
     font-size: 34px;
     font-weight: 600;
     line-height: 1.2;
@@ -88,6 +89,9 @@
     margin-bottom: 8px;
     font-size: 28px;
     line-height: 1.6;
+  }
+  .sr-h1 span {
+    color: var(--color-gold-200, #f4de8a); /* the listing heroes' key word */
   }
   .sr-band {
     position: relative;
@@ -206,8 +210,25 @@
     text-underline-offset: 4px;
   }
 
+  /* The field sits on the page's own centre line, under the title, and the
+     link stands in the margin beside it without pushing it aside. */
+  @media (min-width: 64rem) {
+    .sr-find {
+      display: grid;
+      grid-template-columns: 1fr min(860px, 100% - 22rem) 1fr;
+    }
+    .sr-find > .sr-box-wrap {
+      grid-column: 2;
+      max-width: none;
+    }
+    .sr-find > .sr-adv {
+      justify-self: start;
+    }
+  }
+
   .sr-tabs {
     display: flex;
+    justify-content: safe center; /* a row that overflows still starts at its first tab */
     gap: 28px;
     overflow-x: auto;
   }
@@ -439,7 +460,7 @@
     width: 16px;
     height: 16px;
   }
-  :is(.sr-solid, .sr-line, .sr-icon, .sr-text, .sr-chips button, .sr-related a, .sr-words a, .sr-title a, .sr-sort select, .sr-view button, .sr-group summary, .sr-opt input, .sr-ask button, .sr-inside a, .sr-recent > *):focus-visible {
+  :is(.sr-solid, .sr-line, .sr-icon, .sr-text, .sr-chips button, .sr-related a, .sr-words a, .sr-title a, .sr-sort select, .sr-view button, .sr-group summary, .sr-opt input, .sr-ask button, .sr-inside a):focus-visible {
     outline: 2px solid var(--ptec-focus-ring);
     outline-offset: 2px;
   }
@@ -452,10 +473,7 @@
     background: var(--ptec-bg-body);
   }
   .sr-idle {
-    padding-block: 32px 72px;
-  }
-  .sr-idle > * {
-    max-width: 920px;
+    padding-block: 44px 72px;
   }
   .sr-cols {
     padding-block: 28px 72px;
@@ -1405,37 +1423,99 @@
   .sr-empty .sr-empty-foot {
     margin-top: 20px;
   }
-  .sr-recent {
-    display: inline-flex;
-    overflow: hidden;
-    border: 1px solid var(--ptec-border-strong);
-    border-radius: 8px;
+
+  /* ── Before the first search: no box, everything on the centre line ────── */
+  .sr-start {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 36px;
+    max-width: 860px;
+    margin-inline: auto;
+    text-align: center;
   }
-  .sr-recent > * {
+  .sr-start-lead {
+    font-size: 17px;
+  }
+  .sr-start section {
+    width: 100%;
+  }
+  .sr-start h2 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 40px;
+    color: var(--ptec-text-muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  /* Lines of text rather than a flex row, so the last line is balanced with
+     the others instead of holding one word. */
+  .sr-start ul {
+    text-wrap: balance;
+  }
+  .sr-start li {
+    display: inline-flex;
+    max-width: 100%;
+    vertical-align: top;
+  }
+  .sr-start li > * {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    min-height: 42px;
-    padding: 0 10px 0 12px;
-    color: var(--ptec-text-heading);
-    font-size: 14px;
-    font-weight: 500;
+    min-height: 44px;
+    border-radius: 6px;
     cursor: pointer;
+    transition: color 150ms ease;
   }
-  .sr-recent > :focus-visible {
-    outline-offset: -3px;
+  .sr-start-recent li {
+    margin-inline: 6px;
   }
-  .sr-recent button {
-    padding: 0 12px;
-    color: var(--ptec-text-muted);
+  .sr-start-recent a {
+    gap: 8px;
+    min-width: 0;
+    padding-inline: 6px;
+    color: var(--ptec-text-body);
   }
-  .sr-recent > :hover {
-    background: var(--ptec-info-soft);
+  .sr-start-recent a > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .sr-recent svg {
+  .sr-start-recent svg {
+    flex: none;
     width: 15px;
     height: 15px;
     color: var(--ptec-text-muted);
+  }
+  .sr-start-recent button {
+    justify-content: center;
+    width: 32px;
+  }
+  .sr-start-recent button:hover svg {
+    color: var(--ptec-danger-text);
+  }
+  .sr-start-popular li {
+    margin-inline: 14px;
+  }
+  .sr-start-popular a {
+    color: var(--ptec-brand);
+    font-size: 19px;
+    font-weight: 600;
+  }
+  .sr-start li a:hover {
+    color: var(--ptec-brand);
+    text-decoration: underline;
+    text-decoration-color: #ddb022;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 7px;
+  }
+  .sr-start li > :focus-visible {
+    outline: 2px solid var(--ptec-focus-ring);
+    outline-offset: -2px;
+  }
+  .sr-start .sr-line {
+    min-height: 44px;
   }
 
   /* ── Bones: a grey line standing in a line of text ─────────────────────── */
@@ -1529,6 +1609,21 @@
     }
     .sr-box .sr-solid {
       padding: 0 14px;
+    }
+    .sr-idle {
+      padding-top: 28px;
+    }
+    .sr-start {
+      gap: 24px;
+    }
+    .sr-start-lead {
+      font-size: 15.5px;
+    }
+    .sr-start-popular li {
+      margin-inline: 10px;
+    }
+    .sr-start-popular a {
+      font-size: 17px;
     }
     .sr-adv {
       justify-content: center;
@@ -1638,7 +1733,8 @@
       animation: sr-unfold 180ms var(--sr-ease);
     }
     .sr-inside,
-    .sr-empty > * {
+    .sr-empty > *,
+    .sr-start > * {
       animation: sr-rise 300ms var(--sr-ease) backwards;
     }
     /* The preview's words follow the cover in. */

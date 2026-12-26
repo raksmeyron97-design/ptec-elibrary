@@ -38,8 +38,9 @@ export async function searchFromTheField(page: Page, query: string, from = '/sea
   });
   await field.fill(query);
   // React has taken the text: a disabled default button blocks Enter, and the
-  // press follows the fill faster than any reader's could.
-  await expect(page.locator('form:has(input[name="q"]) button[type="submit"]')).toBeEnabled();
+  // press follows the fill faster than any reader's could. The field's OWN form:
+  // on phones the shell's search sheet can mount a second one meanwhile.
+  await expect(page.locator('form').filter({ has: field }).locator('button[type="submit"]')).toBeEnabled();
   await field.press('Enter');
   await expect(page).toHaveURL(new RegExp(`[?&]q=${encodeURIComponent(query)}`));
 }
