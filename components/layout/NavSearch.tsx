@@ -56,7 +56,7 @@ export default function NavSearch() {
         href="/search"
         onClick={onCompactClick}
         aria-label={t("searchLibrary")}
-        className="group relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-divider bg-bg-surface text-text-muted shadow-sm transition-colors duration-200 hover:border-brand/30 hover:text-brand active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-app motion-reduce:transition-none lg:h-10 lg:w-10 xl:w-auto xl:gap-2 xl:px-3.5 min-[1440px]:hidden"
+        className="group relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-divider bg-bg-surface text-text-muted shadow-sm transition-[scale,color,border-color] duration-200 hover:border-brand/30 hover:text-brand active:scale-95 active:duration-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-app motion-reduce:transition-none lg:h-10 lg:w-10 xl:w-auto xl:gap-2 xl:px-3.5 min-[1440px]:hidden"
       >
         <SearchIcon />
         <span className="hidden whitespace-nowrap text-sm xl:inline">

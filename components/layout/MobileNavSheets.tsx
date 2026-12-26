@@ -30,7 +30,7 @@
 
 import { Link, usePathname } from "@/i18n/navigation";
 import NextLink from "next/link";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Bell,
@@ -57,6 +57,8 @@ import {
   type LucideProps,
 } from "lucide-react";
 import { ADMIN_PANEL_ROLES, ROLE_META } from "@/lib/types/roles";
+import { isPlainClick } from "@/lib/nav/plain-click";
+import { SHELL_TAB_TRANSITION } from "@/lib/motion/flags";
 import { useSession } from "@/components/providers/SessionProvider";
 import { clearPrivateBrowserState } from "@/lib/sw-client";
 import { KOHA_OPAC_ACCOUNT_URL } from "@/lib/opac/links";
@@ -110,7 +112,7 @@ function SheetRow({
   Icon: Icon;
   label: string;
   description?: ReactNode;
-  onNavigate: () => void;
+  onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void;
   current?: boolean;
   external?: boolean;
   externalLabel?: string;
@@ -141,7 +143,9 @@ function SheetRow({
       )}
     </>
   );
-  const className = `flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2 transition-colors hover:bg-glass-selected ${
+  // active: as well as hover: — Tailwind draws hover only where a pointer can
+  // hover, so on a phone a row used to give a finger no answer at all.
+  const className = `flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2 transition-colors hover:bg-glass-selected active:bg-glass-selected ${
     current ? "bg-glass-selected" : ""
   }`;
   if (external) {
@@ -152,7 +156,15 @@ function SheetRow({
     );
   }
   return (
-    <Link href={href} onClick={onNavigate} aria-current={current ? "page" : undefined} className={className}>
+    <Link
+      href={href}
+      onClick={onNavigate}
+      aria-current={current ? "page" : undefined}
+      // Shell navigation, like a tab: the sheet is sliding away and the pill
+      // is moving, and a page fade would snapshot both mid-motion.
+      transitionTypes={[SHELL_TAB_TRANSITION]}
+      className={className}
+    >
       {body}
     </Link>
   );
@@ -179,7 +191,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 const CONTACT_ROW =
-  "flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[14px] leading-snug text-text-body transition-colors hover:bg-glass-selected";
+  "flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[14px] leading-snug text-text-body transition-colors hover:bg-glass-selected active:bg-glass-selected";
 
 // ── The physical library's live status line ────────────────────────────────
 // Mounted only while the Explore sheet is open, so it ticks only then.
@@ -209,12 +221,16 @@ function PhysicalLibraryStatus({ hours }: { hours: Hours }) {
 export default function MobileNavSheets({
   sheet,
   onClose,
+  onHeadTo,
   hours,
   contact,
   showAvatar,
 }: {
   sheet: ShellSheet | null;
   onClose: () => void;
+  /** Tells the bar which path a tapped row is going to, so its pill moves
+   *  there now rather than back to the old tab and then across. */
+  onHeadTo: (path: string) => void;
   hours?: Hours;
   contact?: ShellContact;
   /** The bar's verdict on the avatar image (it has seen whether it loads). */
@@ -229,6 +245,10 @@ export default function MobileNavSheets({
   const locale: "en" | "km" = rawLocale === "km" ? "km" : "en";
   const pathname = usePathname() ?? "/";
   const closeSheet = onClose;
+  const leave = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (isPlainClick(event)) onHeadTo(new URL(event.currentTarget.href).pathname);
+    onClose();
+  };
   const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   // The digital collections come from the nav config — the list the desktop
@@ -275,7 +295,7 @@ export default function MobileNavSheets({
                 label={t(item.labelKey)}
                 description={t(item.descriptionKey)}
                 current={isCurrent(item.href)}
-                onNavigate={closeSheet}
+                onNavigate={leave}
               />
             </li>
           ))}
@@ -288,7 +308,7 @@ export default function MobileNavSheets({
                 hours ? <PhysicalLibraryStatus hours={hours} /> : t("physicalLibraryDescription")
               }
               current={isCurrent("/catalogs")}
-              onNavigate={closeSheet}
+              onNavigate={leave}
             />
           </li>
           {/* The reader's library account is in the Koha OPAC, so it opens
@@ -313,7 +333,7 @@ export default function MobileNavSheets({
               label={t("subjects")}
               description={t("subjectsDescription")}
               current={isCurrent("/subjects")}
-              onNavigate={closeSheet}
+              onNavigate={leave}
             />
           </li>
           <li>
@@ -323,7 +343,7 @@ export default function MobileNavSheets({
               label={t("authors")}
               description={t("authorsDescription")}
               current={isCurrent("/authors")}
-              onNavigate={closeSheet}
+              onNavigate={leave}
             />
           </li>
         </ul>
@@ -373,15 +393,15 @@ export default function MobileNavSheets({
                   label={t("myDashboard")}
                   description={t("myDashboardDescription")}
                   current={pathname === "/dashboard"}
-                  onNavigate={closeSheet}
+                  onNavigate={leave}
                 />
               </li>
               {/* The dashboard reads ?tab= to open the right panel. */}
               <li>
-                <SheetRow href="/dashboard?tab=saved" Icon={Bookmark} label={t("savedBooks")} onNavigate={closeSheet} />
+                <SheetRow href="/dashboard?tab=saved" Icon={Bookmark} label={t("savedBooks")} onNavigate={leave} />
               </li>
               <li>
-                <SheetRow href="/dashboard?tab=lists" Icon={ListChecks} label={t("readingLists")} onNavigate={closeSheet} />
+                <SheetRow href="/dashboard?tab=lists" Icon={ListChecks} label={t("readingLists")} onNavigate={leave} />
               </li>
             </>
           )}
@@ -393,7 +413,7 @@ export default function MobileNavSheets({
               label={tOffline("libraryTitle")}
               description={t("offlineBooksDescription")}
               current={isCurrent("/offline-books")}
-              onNavigate={closeSheet}
+              onNavigate={leave}
             />
           </li>
         </ul>
@@ -465,7 +485,7 @@ export default function MobileNavSheets({
                   Icon={Settings}
                   label={t("settings")}
                   current={isCurrent("/dashboard/settings")}
-                  onNavigate={closeSheet}
+                  onNavigate={leave}
                 />
               </li>
               <li>
@@ -476,13 +496,13 @@ export default function MobileNavSheets({
             </>
           )}
           <li>
-            <SheetRow href="/posts" Icon={Newspaper} label={t("posts")} current={isCurrent("/posts")} onNavigate={closeSheet} />
+            <SheetRow href="/posts" Icon={Newspaper} label={t("posts")} current={isCurrent("/posts")} onNavigate={leave} />
           </li>
         </ul>
         {/* All seven About pages, grouped as in the desktop popover — the
             same accordion the drawer used. */}
         <div className="mt-0.5">
-          <MobileAboutAccordion pathname={pathname} onNavigate={closeSheet} />
+          <MobileAboutAccordion pathname={pathname} onNavigate={leave} />
         </div>
 
         <SectionLabel>{t("appearance")}</SectionLabel>

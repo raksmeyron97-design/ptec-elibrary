@@ -1,5 +1,6 @@
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import NavigationSkeleton from "@/components/layout/NavigationSkeleton";
 import AskWidget from "@/components/ui/ask/AskWidget";
 import AnnouncementBanner from "@/components/ui/notifications/AnnouncementBanner";
 import AnnouncementDismissScript from "@/components/ui/notifications/AnnouncementDismissScript";
@@ -53,6 +54,10 @@ export default async function PublicLayout({
             </>
           )}
           <main id="main-content" tabIndex={-1} className="flex-grow outline-none">{children}</main>
+          {/* Browser only, between a tap and the page it leads to. After <main>
+              and before <AskWidget>: same z-index, so it covers the old page's
+              docks and stays under the assistant's button. */}
+          <NavigationSkeleton />
           <Footer />
           <AskWidget />
           {/* Draws nothing while online; says so when the connection drops. */}

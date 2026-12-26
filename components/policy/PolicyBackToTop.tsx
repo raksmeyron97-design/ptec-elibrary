@@ -77,7 +77,7 @@ export default function PolicyBackToTop({ label }: { label: string }) {
         // thousand pixels down the document.
         document.getElementById("main-content")?.focus();
       }}
-      className="policy-to-top inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-divider bg-bg-surface text-text-muted shadow-md transition-colors hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-app"
+      className="policy-to-top above-tabbar inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-divider bg-bg-surface text-text-muted shadow-md transition-colors hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-app"
       title={label}
     >
       <ArrowUp className="h-5 w-5" aria-hidden="true" />

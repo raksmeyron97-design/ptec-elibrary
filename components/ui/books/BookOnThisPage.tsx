@@ -127,7 +127,7 @@ export default function BookOnThisPage({
   return (
     <nav
       aria-label={t("onThisPage")}
-      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] bkp-tabs border-b border-border-strong bg-bg-body lg:hidden"
+      className="under-topbar sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] bkp-tabs border-b border-border-strong bg-bg-body lg:hidden"
     >
       <ul className="flex overflow-x-auto px-[var(--page-gutter)] text-[15px] [scrollbar-width:none]">
         {shown.map((item) => {

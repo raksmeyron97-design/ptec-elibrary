@@ -9,7 +9,8 @@
 //   < lg (phones and tablets): the whole <header> is sticky — the rules are
 //   `.site-header` in app/globals.css. This component only WRITES the state,
 //   as attributes on <html>, and CSS does the rest:
-//     data-topbar="hidden"       scrolled down past the bar — slide it away
+//     data-topbar="hidden"       scrolled down past the bar — slide it away,
+//                                and the phone tab bar with it
 //     data-topbar-scrolled       off the very top — give it a solid surface
 //     data-topbar-mode="static"  the reading route — not sticky at all
 //   Attributes rather than React state because the bar is a SERVER-rendered
@@ -21,7 +22,7 @@
 //
 // No animation library. The pill's slide is the same 300 ms ease it had under
 // framer-motion — now a CSS transition on transform — and the phone bar's is
-// 200 ms ease-out in CSS; both are off under reduced motion.
+// --ptec-topbar-slide in CSS; both are off under reduced motion.
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "@/i18n/navigation";
@@ -35,6 +36,14 @@ const PHONE_HIDE_AFTER = 80;
  *  scrolling jitters by a few px, and a bar that flickers is worse than one
  *  that never hides. */
 const PHONE_SLOP = 6;
+
+/** The two bars that step aside together. */
+const BARS = ".site-header, .tab-bar";
+/** Keyboard focus only: a tap leaves focus behind too (closing a sheet hands
+ *  it back to its tab), and that must not pin the bars for the whole page. */
+function focusInBars(el: Element | null) {
+  return !!el?.closest(BARS) && el.matches(":focus-visible");
+}
 
 const LG_QUERY = "(min-width: 1024px)";
 function subscribeLg(onChange: () => void) {
@@ -65,16 +74,25 @@ export default function NavbarStickyWrapper({ children }: { children: ReactNode 
     const setBar = (state: "shown" | "hidden") => {
       if (root.dataset.topbar !== state) root.dataset.topbar = state;
     };
+    const lg = window.matchMedia(LG_QUERY);
     const update = () => {
       ticking.current = false;
-      const y = Math.max(0, window.scrollY);
+      // Clamped at BOTH ends. iOS rubber-bands past the end of the page and
+      // springs back; unclamped, that bounce is "a scroll up" and the bar
+      // popped in every time a reader reached the bottom.
+      const end = root.scrollHeight - window.innerHeight;
+      const y = Math.max(0, Math.min(window.scrollY, end));
 
-      // ≥ lg: the floating pill, exactly as before.
-      setPhase(y < 10 ? "top" : y < 60 ? "fading" : "pill");
-      // Hide on scroll-down (once the pill has fully formed), reveal the
-      // moment the user scrolls back up. Only visible while the header is
-      // actually fixed (pill phase).
-      setHidden(y > lastY.current && y > 80);
+      // ≥ lg: the floating pill, exactly as before. Phones skip it: nothing
+      // there reads these two, and each change re-rendered the header in the
+      // middle of a scroll.
+      if (lg.matches) {
+        setPhase(y < 10 ? "top" : y < 60 ? "fading" : "pill");
+        // Hide on scroll-down (once the pill has fully formed), reveal the
+        // moment the user scrolls back up. Only visible while the header is
+        // actually fixed (pill phase).
+        setHidden(y > lastY.current && y > 80);
+      }
       lastY.current = y;
 
       // < lg: the sticky top bar (CSS reads these; see the note at the top).
@@ -86,8 +104,8 @@ export default function NavbarStickyWrapper({ children }: { children: ReactNode 
       }
       const travel = y - anchorY.current;
       if (travel > PHONE_SLOP) {
-        // Keyboard focus inside the bar keeps it on screen.
-        if (!document.activeElement?.closest(".site-header")) setBar("hidden");
+        // Keyboard focus inside either bar keeps both on screen.
+        if (!focusInBars(document.activeElement)) setBar("hidden");
         anchorY.current = y;
       } else if (travel < -PHONE_SLOP) {
         setBar("shown");
@@ -102,13 +120,15 @@ export default function NavbarStickyWrapper({ children }: { children: ReactNode 
     };
     // A keyboard user tabbing into a hidden bar brings it back.
     const onFocusIn = (event: FocusEvent) => {
-      if (event.target instanceof Element && event.target.closest(".site-header")) setBar("shown");
+      if (event.target instanceof Element && focusInBars(event.target)) setBar("shown");
     };
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
+    lg.addEventListener("change", update);
     document.addEventListener("focusin", onFocusIn);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      lg.removeEventListener("change", update);
       document.removeEventListener("focusin", onFocusIn);
       delete root.dataset.topbar;
       root.removeAttribute("data-topbar-scrolled");

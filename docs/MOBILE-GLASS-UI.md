@@ -75,7 +75,10 @@ Performance before/after is recorded in the pull request.
    The generic 0.68 recipe gives body text 3.4:1 over the homepage hero.
    `--ptec-text-muted` never sits on `--strong`.
 3. **Nothing hand-writes the tab bar's height.** Anything fixed to the bottom
-   of a phone reserves `var(--ptec-mobile-nav-clearance)` (0 px from `lg`).
+   of a phone reserves `var(--ptec-mobile-nav-clearance)` (0 px from `lg`)
+   and carries `.above-tabbar`, so it rides down when the bar steps aside
+   (`--flush` as well for a full-width dock). The token itself never changes
+   on scroll: the footer's padding reads it, and the page would change length.
 4. **One sheet, one dock.** New bottom sheets use `GlassSheet`; a docked
    primary action uses `FloatingDock` and names the control it stands in for.
 5. **A route that hides the tab bar or the FAB says so in
@@ -92,15 +95,19 @@ Performance before/after is recorded in the pull request.
     their opaque fallback on phones and small tablets, and page-level sticky
     bars and cover badges drop theirs (`max-lg:backdrop-blur-none`): a blur
     re-samples everything under it on every scrolled frame — the most
-    expensive thing the shell did on a low-end GPU. Modal scrims keep theirs;
-    they are on screen for a moment, not for a scroll.
+    expensive thing the shell did on a low-end GPU. That includes the
+    `GlassSheet` scrim: it covers the whole screen and changes opacity on
+    every frame of an open, a close and a drag.
 11. **Motion is transform and opacity, 150–300 ms, ease-out, and off under
     reduced motion.** No animation library — framer-motion is gone. A
     scroll-linked effect is a CSS scroll-driven animation behind
     `@supports (animation-timeline: scroll())` and is simply not drawn where
     unsupported, never a scroll listener. Touch feedback is a press DOWN to
     0.97 on `:active` for coarse pointers (`pointer-coarse:active:scale-[0.97]`);
-    the zoom is hover-only. Page transitions are behind `PAGE_TRANSITIONS`
+    the zoom is hover-only. (Tailwind draws `hover:` only where a pointer can
+    hover, so a phone control needs its own `active:` style or it gives a
+    finger no answer.) A small glyph needs a deeper press to be seen: the
+    tab bar's go to 0.88, down in 75 ms and back on a soft spring. Page transitions are behind `PAGE_TRANSITIONS`
     (`lib/motion/flags.ts`), pinned by `e2e/mobile-motion.spec.ts`.
 
 12. **A pushed screen draws Back, and its title once the heading is gone.**
@@ -138,7 +145,37 @@ Performance before/after is recorded in the pull request.
     caused (the scrubber, Go to page, anything in `[data-reader-overlay]`)
     never does. Mouse, pen and keyboard keep show-on-activity.
 
-Pinned by `lib/glass-tokens.test.ts`, `lib/nav/shell-routes.test.ts`,
+16. **The tab bar answers the tap, not the network.** The route changes only
+    when the next page is ready — 1.2 s after the tap with a 700 ms response,
+    measured. `heading` in `MobileBottomNav` moves the pill, icon and label at
+    once, for a tab and for a row picked in a sheet, and is dropped as soon as
+    the path changes. One tab is drawn selected at a time. `aria-current`
+    never anticipates: it states which page this is.
+17. **A page bar that sticks under the top bar carries `.under-topbar`.** It
+    transitions `top` with the bar's own `--ptec-topbar-slide`; without it a
+    61 px hole opens above it each time the bar returns. This is the one
+    motion here that is not a transform: a transform would also move a bar
+    that is not stuck.
+18. **Scroll state is clamped to the page.** iOS reports positions past the
+    end while it bounces, and the way back is not a scroll up. Phones also
+    take no React render from scrolling — attributes on `<html>` only.
+19. **The tab bar and the top bar step aside together** (2026-12): away on
+    scroll-down, back on the first scroll-up, on `data-topbar` and
+    `--ptec-topbar-slide`. Only KEYBOARD focus holds them on screen — a tap
+    leaves focus on its tab, which would otherwise pin both bars.
+20. **A slow tap gets a skeleton; a first visit never does.** Public routes
+    have no route-level `loading.tsx` (it hides the H1 from readers without
+    JavaScript, SEO decision D9), so a tapped link used to leave the old page
+    on screen until the new one was ready. `NavigationSkeleton` draws one in
+    the browser only, 150 ms after the tap, under both bars, and drops it in
+    the render that brings the new page. `instrumentation-client.ts`
+    announces the start (`lib/nav/navigation-start.ts`); the progress line
+    starts on the same event. A new public page needs a shape in
+    `lib/nav/route-skeleton.ts` or its own `loading.tsx`, never both.
+
+Pinned by `components/layout/NavbarStickyWrapper.test.tsx`,
+`lib/nav/route-skeleton.test.ts`, `e2e/navigation-skeleton.spec.ts`,
+`lib/glass-tokens.test.ts`, `lib/nav/shell-routes.test.ts`,
 `components/layout/TopBarBack.test.tsx`, `lib/hooks/useSheetDrag.test.ts`,
 `components/ui/animations/reveal-css.test.ts`,
 `components/ui/reader/hooks/useAutoHideControls.test.ts`,

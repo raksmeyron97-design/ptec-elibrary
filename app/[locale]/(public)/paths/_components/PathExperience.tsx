@@ -327,7 +327,7 @@ export default function PathExperience({
           already carries the safe-area inset. The page reserves room for it
           (`pb-24` on the page container). */}
       {hasSteps && (
-        <div className="fixed inset-x-0 bottom-[var(--ptec-mobile-nav-clearance)] z-30 border-t border-divider bg-bg-surface px-5 py-3 lg:hidden print:hidden">
+        <div className="above-tabbar above-tabbar--flush fixed inset-x-0 bottom-[var(--ptec-mobile-nav-clearance)] z-30 border-t border-divider bg-bg-surface px-5 py-3 lg:hidden print:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <button
               type="button"

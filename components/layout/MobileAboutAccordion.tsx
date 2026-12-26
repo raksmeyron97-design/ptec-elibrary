@@ -7,10 +7,11 @@
 // the same way on every screen. Each row is named by its title alone; the
 // line is attached as its description.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { ChevronDown, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { SHELL_TAB_TRANSITION } from "@/lib/motion/flags";
 import {
   ABOUT_NAV_GROUPS,
   ABOUT_NAV_ITEMS,
@@ -24,7 +25,7 @@ function cx(...classes: Array<string | false | null | undefined>) {
 
 type MobileAboutAccordionProps = {
   pathname: string;
-  onNavigate: () => void;
+  onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
 export default function MobileAboutAccordion({
@@ -62,7 +63,7 @@ export default function MobileAboutAccordion({
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface",
           sectionActive
             ? "bg-brand/10 text-brand"
-            : "text-text-body hover:bg-paper hover:text-brand-hover",
+            : "text-text-body hover:bg-paper hover:text-brand-hover active:bg-paper",
         )}
       >
         <span className="flex min-w-0 items-center gap-3">
@@ -124,9 +125,10 @@ export default function MobileAboutAccordion({
                               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface",
                               active
                                 ? "bg-brand/[0.08] text-brand dark:bg-brand/15"
-                                : "text-text-body hover:bg-paper hover:text-brand-hover",
+                                : "text-text-body hover:bg-paper hover:text-brand-hover active:bg-paper",
                             )}
                             onClick={onNavigate}
+                            transitionTypes={[SHELL_TAB_TRANSITION]}
                           >
                             <span
                               aria-hidden="true"
