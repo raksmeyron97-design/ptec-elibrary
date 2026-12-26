@@ -305,7 +305,7 @@ export const BORROWING_ALLOWANCES: BorrowingAllowance[] = [
         days: 30,
         renewal: {
           km: "មិនគិតថ្ងៃឈប់សម្រាក និងថ្ងៃបុណ្យជាតិ",
-          en: "Public holidays are not counted",
+          en: "Weekends and public holidays are not counted",
         },
       },
     ],
@@ -342,17 +342,17 @@ export const RULE_CATEGORIES: RuleCategory[] = [
     icon: "card",
     title: { km: "លក្ខខណ្ឌក្លាយជាសមាជិក", en: "Membership" },
     summary: {
-      km: "ត្រូវមានប័ណ្ណសមាជិក ដើម្បីចុះឈ្មោះក្នុងប្រព័ន្ធ PMB — ហាមឱ្យអ្នកដទៃប្រើប័ណ្ណរបស់ខ្លួន",
-      en: "A membership card is required for the PMB system — never lend your card to anyone else",
+      km: "ត្រូវមានប័ណ្ណសមាជិក ដើម្បីចុះឈ្មោះក្នុងប្រព័ន្ធ Koha — ហាមឱ្យអ្នកដទៃប្រើប័ណ្ណរបស់ខ្លួន",
+      en: "A membership card is required for the Koha system — never lend your card to anyone else",
     },
     clauses: [
       {
         km:
           "បុគ្គលិក លោកគ្រូ អ្នកគ្រូ និងគរុនិស្សិត ត្រូវមានប័ណ្ណសមាជិកបណ្ណាល័យ " +
-          "ដើម្បីចុះឈ្មោះបញ្ចូលក្នុងប្រព័ន្ធ PMB របស់បណ្ណាល័យ។",
+          "ដើម្បីចុះឈ្មោះបញ្ចូលក្នុងប្រព័ន្ធ Koha របស់បណ្ណាល័យ។",
         en:
           "Staff, teachers and student teachers must hold a library membership " +
-          "card in order to be registered in the library’s PMB system.",
+          "card in order to be registered in the library’s Koha system.",
       },
       {
         km: "មិនត្រូវផ្ដល់ប័ណ្ណនេះទៅឱ្យអ្នកដទៃប្រើប្រាស់ឡើយ។",
