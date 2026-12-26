@@ -11,23 +11,38 @@ export type AuthErrorKey =
   | "errReservedDomain"
   | "errPasswordLength"
   | "errPasswordWeak"
+  | "errPasswordCommon"
   | "errEmailInvalid"
   | "errTooManyRequests"
   | "errNetwork"
+  | "errCaptchaFailed"
+  | "errEmailSend"
+  | "errSignupsClosed"
+  | "errAccountNotSaved"
   | "errDefault";
 
 export function classifyAuthError(message: string): AuthErrorKey {
   if (/user already registered/i.test(message)) return "errUserExists";
-  // The Postgres trigger from migration 0068 raises this when an
-  // admin-reserved domain signs up through the public form.
-  if (/database error saving new user/i.test(message)) return "errReservedDomain";
+  // Migration 0068's trigger. GoTrue v2.195 passes the exception text through
+  // as it is, so this is the sentence the trigger raises.
+  if (/reserved admin domain/i.test(message)) return "errReservedDomain";
+  // Any OTHER failure inside the insert (a broken trigger, a missing grant) is
+  // our fault, and must not be blamed on the reader's email domain.
+  if (/database error/i.test(message)) return "errAccountNotSaved";
+  if (/captcha/i.test(message)) return "errCaptchaFailed";
+  if (/error sending .*(email|mail)|email address .*not authorized/i.test(message)) return "errEmailSend";
+  if (/signups? (are )?(not allowed|disabled)/i.test(message)) return "errSignupsClosed";
   if (/password should be at least/i.test(message)) return "errPasswordLength";
   // Supabase's `password_requirements = "letters_digits"` check (see
   // lib/auth/password-policy.ts) fails with a message shaped like
   // "Password should contain at least one character of each: …".
   if (/password should contain at least one character/i.test(message)) return "errPasswordWeak";
-  if (/invalid email/i.test(message)) return "errEmailInvalid";
-  if (/too many requests|rate limit/i.test(message)) return "errTooManyRequests";
-  if (/network/i.test(message)) return "errNetwork";
+  // The leaked-password check (GOTRUE_PASSWORD_HIBP_ENABLED).
+  if (/known to be weak/i.test(message)) return "errPasswordCommon";
+  if (/invalid email|email address .*is invalid/i.test(message)) return "errEmailInvalid";
+  // "For security purposes, you can only request this after 17 seconds."
+  if (/too many requests|rate limit|only request this after/i.test(message)) return "errTooManyRequests";
+  // What fetch() throws: Chrome, Safari and Firefox each word it differently.
+  if (/network|failed to fetch|load failed/i.test(message)) return "errNetwork";
   return "errDefault";
 }

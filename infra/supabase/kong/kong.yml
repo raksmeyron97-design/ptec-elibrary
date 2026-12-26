@@ -47,6 +47,15 @@ services:
         paths: [/auth/v1/verify]
     plugins:
       - name: cors
+      # Limits tries at the 6-digit sign-up code, per visitor address
+      # (KONG_REAL_IP_HEADER). The campus shares one address, so a class
+      # confirming together must fit in a minute.
+      - name: rate-limiting
+        config:
+          minute: 40
+          hour: 200
+          limit_by: ip
+          policy: local
   - name: auth-v1-open-callback
     url: http://auth:9999/callback
     routes:
