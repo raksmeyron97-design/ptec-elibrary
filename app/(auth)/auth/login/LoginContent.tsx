@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useTranslations } from 'next-intl';
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { authRedirect } from "@/lib/auth/redirect-url";
+import { setPendingSignup } from "@/lib/auth/pending-signup";
 import { signInWithPassword, type SignInErrorCode } from "@/app/actions/sign-in";
 import { safeReturnTo } from "@/lib/security/return-to";
 
@@ -88,7 +89,7 @@ export default function LoginContent({ stats, site }: Props) {
   // that escapes the origin cannot survive the check.
   const callbackUrl = safeReturnTo(searchParams.get("callbackUrl"), "/dashboard");
   const urlError = searchParams.get("error");
-  const urlErrorKey = urlError === "admin_signup_blocked" ? "errAdminBlocked" : urlError === "auth_failed" ? "errDefault" : null;
+  const urlErrorKey = urlError === "admin_signup_blocked" ? "errAdminBlocked" : urlError === "auth_failed" ? "errLinkFailed" : null;
 
   const [email, setEmail]           = useState("");
   const [password, setPassword]     = useState("");
@@ -100,6 +101,7 @@ export default function LoginContent({ stats, site }: Props) {
   const [error, setError]           = useState<string | null>(
     urlError ? (urlErrorKey ? t(urlErrorKey as any) : t('errDefault')) : null,
   );
+  const [needsCode, setNeedsCode]   = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
   const [submitted, setSubmitted]       = useState(false);
 
@@ -143,6 +145,7 @@ export default function LoginContent({ stats, site }: Props) {
     if (emailErrMsg || passwordErrMsg || !email || !password) return;
     if (!captchaToken) { setError("Please complete the verification below."); return; }
     setError(null);
+    setNeedsCode(false);
     setLoading(true);
     // Through the server (app/actions/sign-in.ts) rather than straight to
     // GoTrue: that is the only place a failed attempt can be counted, rate
@@ -151,6 +154,7 @@ export default function LoginContent({ stats, site }: Props) {
     const result = await signInWithPassword({ email, password, captchaToken, surface: 'public' });
     if (!result.ok) {
       setError(messageForCode(result.code));
+      setNeedsCode(result.code === 'email_not_confirmed');
       setLoading(false);
       if (!isDev) { turnstileRef.current?.reset(); setCaptchaToken(undefined); }
       return;
@@ -386,7 +390,21 @@ export default function LoginContent({ stats, site }: Props) {
               <svg className="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" />
               </svg>
-              {error}
+              <span>
+                {error}
+                {needsCode && (
+                  <>
+                    {" "}
+                    <Link
+                      href="/auth/signup"
+                      onClick={() => setPendingSignup({ email: email.trim(), sentAt: null })}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      {t('enterCode')}
+                    </Link>
+                  </>
+                )}
+              </span>
             </div>
           )}
 

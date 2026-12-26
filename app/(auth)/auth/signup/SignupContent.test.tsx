@@ -10,7 +10,13 @@ const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
   signInWithOAuth: vi.fn(),
   resend: vi.fn(),
+  verifyOtp: vi.fn(),
+  signOut: vi.fn(),
 }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const completeSignup = vi.hoisted(() => vi.fn());
+vi.mock("@/app/actions/complete-signup", () => ({ completeSignup }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({ auth }),
 }));
@@ -46,6 +52,9 @@ vi.mock("@marsidev/react-turnstile", async () => {
 });
 
 import SignupContent from "./SignupContent";
+import { setPendingSignup } from "@/lib/auth/pending-signup";
+
+beforeEach(() => setPendingSignup(null));
 
 // Per-file test timeout: this file's slowest test measures 498 ms on an idle
 // machine against Vitest's 5,000 ms default, and it renders the full signup
@@ -287,64 +296,125 @@ describe("SignupContent — security", () => {
   });
 });
 
-describe("SignupContent — success / email verification", () => {
+describe("SignupContent — code entry", () => {
   beforeEach(() => {
     turnstileState.autoSucceed = true;
-    auth.signUp.mockReset();
-    auth.resend.mockReset();
+    Object.values(auth).forEach((fn) => fn.mockReset());
+    Object.values(router).forEach((fn) => fn.mockReset());
+    completeSignup.mockReset().mockResolvedValue({ ok: true });
+    auth.signUp.mockResolvedValue({ error: null });
   });
 
-  it("shows the dedicated verification screen with the emphasized email after a successful signup", async () => {
-    auth.signUp.mockResolvedValue({ error: null });
-    renderSignup();
+  async function reachCodeStep() {
+    const view = renderSignup();
     await fillValidForm();
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByRole("heading", { name: "Enter your code" });
+    return view;
+  }
+  const enter = (code: string) => {
+    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: code } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm code" }));
+  };
 
-    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
+  it("asks for the code sent to that address", async () => {
+    await reachCodeStep();
     expect(screen.getByText("sok.dara@example.com")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to login" })).toHaveAttribute("href", "/auth/login");
+    const input = screen.getByLabelText("6-digit code");
+    expect(input).toHaveAttribute("inputmode", "numeric");
+    expect(input).toHaveAttribute("autocomplete", "one-time-code");
   });
 
-  it("lets the user resend the verification email", async () => {
-    auth.signUp.mockResolvedValue({ error: null });
-    auth.resend.mockResolvedValue({ error: null });
-    renderSignup();
-    await fillValidForm();
-    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await screen.findByRole("heading", { name: "Check your email" });
+  it("verifies a pasted Khmer code, runs the post-login steps and opens the dashboard", async () => {
+    auth.verifyOtp.mockResolvedValue({ error: null });
+    await reachCodeStep();
+    enter(" ១២៣ ៤៥៦ ");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: "sok.dara@example.com", token: "123456", type: "email" });
+    expect(completeSignup).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.length).toBe(0);
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+  it("does not send an incomplete code", async () => {
+    await reachCodeStep();
+    enter("123");
+    expect(screen.getByText("Enter all 6 digits of the code.")).toBeInTheDocument();
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("explains a refused code and lets the reader try again", async () => {
+    auth.verifyOtp.mockResolvedValue({ error: { message: "Token has expired or is invalid", code: "otp_expired", status: 403 } });
+    await reachCodeStep();
+    enter("000000");
+    expect(await screen.findByText(/That code is wrong or no longer works/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm code" })).not.toBeDisabled();
+    expect(completeSignup).not.toHaveBeenCalled();
+  });
+
+  it("does not blame the code when a step after confirming fails", async () => {
+    auth.verifyOtp.mockResolvedValue({ error: null });
+    completeSignup.mockRejectedValue(new Error("network"));
+    await reachCodeStep();
+    enter("123456");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  it("signs out an account the domain rule refuses", async () => {
+    auth.verifyOtp.mockResolvedValue({ error: null });
+    completeSignup.mockResolvedValue({ ok: false });
+    await reachCodeStep();
+    enter("123456");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/auth/login?error=admin_signup_blocked"));
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it("returns to code entry after a refresh, without storing the password", async () => {
+    const { unmount } = await reachCodeStep();
+    unmount();
+    const stored = JSON.stringify({ ...sessionStorage, ...localStorage });
+    expect(stored).toContain("sok.dara@example.com");
+    expect(stored).not.toContain("abcd1234");
+    renderSignup();
+    expect(screen.getByRole("heading", { name: "Enter your code" })).toBeInTheDocument();
+  });
+
+  it("goes back to the form to correct the address", async () => {
+    await reachCodeStep();
+    fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
+    expect(screen.getByLabelText("Email address")).toHaveValue("sok.dara@example.com");
+  });
+
+  it("sends a new code with the captcha GoTrue requires", async () => {
+    auth.resend.mockResolvedValue({ error: null });
+    await reachCodeStep();
+    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
     await waitFor(() => expect(auth.resend).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "signup",
         email: "sok.dara@example.com",
-        // GoTrue refuses /resend without one, so a resend that omits it never works.
         options: expect.objectContaining({ captchaToken: "test-captcha-token" }),
       }),
     ));
-    expect(await screen.findByText("Verification email sent")).toBeInTheDocument();
+    expect(await screen.findByText(/a new code is on its way/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /You can ask for a new code in/ })).toBeDisabled();
   });
 
   it("asks for the captcha instead of sending a resend that would be refused", async () => {
-    auth.signUp.mockResolvedValue({ error: null });
+    turnstileState.autoSucceed = true;
     renderSignup();
     await fillValidForm();
     turnstileState.autoSucceed = false; // the widget on the NEXT screen stays unsolved
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await screen.findByRole("heading", { name: "Check your email" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send a new code" }));
     expect(await screen.findByText("Please complete the verification below to continue.")).toBeInTheDocument();
     expect(auth.resend).not.toHaveBeenCalled();
   });
 
-  it("shows the same screen for an address that already has an account, and explains the missing email", async () => {
+  it("shows the same screen for an address that already has an account", async () => {
     const screenFor = async (identities: unknown[]) => {
+      setPendingSignup(null);
       auth.signUp.mockResolvedValue({ data: { user: { identities } }, error: null });
-      const { container, unmount } = renderSignup();
-      await fillValidForm();
-      fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-      await screen.findByRole("heading", { name: "Check your email" });
+      const { container, unmount } = await reachCodeStep();
       expect(screen.getByText(/Then no email is sent/)).toBeInTheDocument();
       const text = container.textContent;
       unmount();

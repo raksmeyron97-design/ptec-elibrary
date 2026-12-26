@@ -3,6 +3,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
@@ -19,7 +20,10 @@ import PasswordField from "./_components/PasswordField";
 import PasswordRequirements from "./_components/PasswordRequirements";
 import { isReservedAdminDomain } from "@/lib/auth/reserved-domains";
 import TurnstileField from "./_components/TurnstileField";
-import SignupSuccessState from "./_components/SignupSuccessState";
+import VerifyCodeStep from "./_components/VerifyCodeStep";
+import { classifyCodeError } from "@/lib/auth/signup-code";
+import { setPendingSignup, usePendingSignup } from "@/lib/auth/pending-signup";
+import { completeSignup } from "@/app/actions/complete-signup";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,7 +55,8 @@ export default function SignupContent() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorKey, setErrorKey] = useState<ErrorKey | null>(null);
-  const [success, setSuccess] = useState(false);
+  const pending = usePendingSignup();
+  const router = useRouter();
 
   const supabase = createClient();
 
@@ -148,8 +153,34 @@ export default function SignupContent() {
       return;
     }
 
-    setSuccess(true);
+    setPendingSignup({ email: email.trim(), sentAt: Date.now() });
     setLoading(false);
+  }
+
+  async function handleVerify(code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (!pending) return { ok: false, error: t("errDefault") };
+    const { error } = await supabase.auth.verifyOtp({ email: pending.email, token: code, type: "email" });
+    if (error) return { ok: false, error: t(classifyCodeError(error, pending.sentAt, Date.now())) };
+
+    // The account is confirmed and signed in from here on, so a failure in the
+    // follow-up steps must not be shown as a wrong code.
+    const completed = await completeSignup().catch(() => ({ ok: true }));
+    setPendingSignup(null);
+    if (!completed.ok) {
+      await supabase.auth.signOut();
+      router.replace("/auth/login?error=admin_signup_blocked");
+      return { ok: true };
+    }
+    router.replace("/dashboard");
+    router.refresh();
+    return { ok: true };
+  }
+
+  function handleChangeEmail() {
+    setPendingSignup(null);
+    // The captcha token on the form was spent; the widget remounts with it.
+    setCaptchaToken(undefined);
+    setSubmitted(false);
   }
 
   async function handleGoogle() {
@@ -166,13 +197,15 @@ export default function SignupContent() {
   }
 
   async function handleResend(resendToken: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (!pending) return { ok: false, error: t("errDefault") };
     const { error } = await supabase.auth.resend({
       type: "signup",
-      email,
+      email: pending.email,
       // GoTrue checks the captcha on /resend too; without a token it always refuses.
       options: { captchaToken: resendToken, emailRedirectTo: authRedirect("/auth/callback") },
     });
     if (error) return { ok: false, error: t(classifyAuthError(error.message)) };
+    setPendingSignup({ email: pending.email, sentAt: Date.now() });
     return { ok: true };
   }
 
@@ -199,8 +232,13 @@ export default function SignupContent() {
         </div>
 
         <div className="w-full max-w-[420px]">
-          {success ? (
-            <SignupSuccessState email={email} onResend={handleResend} />
+          {pending ? (
+            <VerifyCodeStep
+              email={pending.email}
+              onVerify={handleVerify}
+              onResend={handleResend}
+              onChangeEmail={handleChangeEmail}
+            />
           ) : (
             <>
               <div className="mb-7">

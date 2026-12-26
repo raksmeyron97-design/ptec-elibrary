@@ -267,7 +267,7 @@ sender_name = "PTEC Library"
 # Authentication → Email Templates (paste the HTML into each template slot).
 
 [auth.email.template.confirmation]
-subject = "បញ្ជាក់អ៊ីមែលរបស់អ្នក / Confirm Your Email – PTEC Library"
+subject = "លេខកូដបញ្ជាក់របស់អ្នក / Your Confirmation Code – PTEC Library"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]

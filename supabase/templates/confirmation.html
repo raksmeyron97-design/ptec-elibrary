@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-  <title>បញ្ជាក់អ៊ីមែលរបស់អ្នក / Confirm Your Email</title>
+  <title>លេខកូដបញ្ជាក់របស់អ្នក / Your Confirmation Code</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f1f5f9;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <!--[if mso]><table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
@@ -33,83 +33,48 @@
           <tr>
             <td style="padding:40px 40px 32px;">
 
-              <!-- Badge -->
-              <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+              <!-- Khmer -->
+              <p style="margin:0 0 10px;font-size:22px;font-weight:700;color:#0f172a;line-height:1.5;">
+                លេខកូដបញ្ជាក់របស់អ្នក
+              </p>
+              <p style="margin:0 0 20px;font-size:15px;color:#334155;line-height:1.8;">
+                សូមបញ្ចូលលេខកូដនេះនៅលើទំព័រចុះឈ្មោះ <strong>PTEC Library</strong>
+                ដើម្បីបញ្ជាក់អ៊ីមែល <strong>{{ .Email }}</strong>។
+              </p>
+
+              <!-- The code is one run of text, so it can be selected and copied. -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:20px;">
                 <tr>
-                  <td style="background-color:#eff6ff;border-radius:20px;
-                              padding:6px 14px;font-size:12px;font-weight:600;
-                              color:#1d4ed8;letter-spacing:0.5px;">
-                    ✉ Email Confirmation
+                  <td align="center" style="background-color:#eff6ff;border:1px solid #bfdbfe;
+                                            border-radius:8px;padding:22px 12px;">
+                    <span style="font-family:'Courier New',Courier,monospace;font-size:36px;
+                                 font-weight:700;letter-spacing:8px;color:#1E3A8A;line-height:1.2;">{{ .Token }}</span>
                   </td>
                 </tr>
               </table>
 
-              <!-- ── Khmer section ── -->
-              <p style="margin:0 0 10px;font-size:22px;font-weight:700;
-                        color:#0f172a;line-height:1.35;">
-                សូមបញ្ជាក់អ៊ីមែលរបស់អ្នក
-              </p>
-              <p style="margin:0 0 8px;font-size:15px;color:#334155;line-height:1.7;">
-                សូមអរគុណដែលអ្នកបានចុះឈ្មោះជាសមាជិក <strong>PTEC Library</strong>។
-              </p>
-              <p style="margin:0 0 28px;font-size:15px;color:#334155;line-height:1.7;">
-                សូមចុចលើប៊ូតុងខាងក្រោម ដើម្បីបញ្ជាក់អ៊ីមែល
-                <strong>{{ .Email }}</strong> របស់អ្នក និងបញ្ចប់ការចុះឈ្មោះ។
+              <p style="margin:0 0 28px;font-size:15px;color:#334155;line-height:1.8;">
+                លេខកូដមានសុពលភាព <strong>១ ម៉ោង</strong>។
+                <strong>សូមកុំប្រាប់លេខកូដនេះដល់អ្នកណាឡើយ។</strong>
+                បុគ្គលិកបណ្ណាល័យនឹងមិនសួររកវាទេ។
               </p>
 
-              <!-- CTA button (Khmer label) -->
-              <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:36px;">
-                <tr>
-                  <td align="center" style="background-color:#1E3A8A;border-radius:8px;">
-                    <a href="{{ .ConfirmationURL }}"
-                       style="display:inline-block;padding:14px 32px;color:#ffffff;
-                              font-size:15px;font-weight:600;text-decoration:none;
-                              letter-spacing:0.3px;">
-                      បញ្ជាក់អ៊ីមែល
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Divider -->
-              <table width="100%" cellpadding="0" cellspacing="0" border="0"
-                     style="margin-bottom:32px;">
-                <tr>
-                  <td style="border-top:1px solid #e2e8f0;font-size:0;">&nbsp;</td>
-                </tr>
-              </table>
-
-              <!-- ── English section ── -->
-              <p style="margin:0 0 10px;font-size:20px;font-weight:700;
-                        color:#0f172a;line-height:1.35;">
-                Confirm your email address
+              <!-- English -->
+              <p style="margin:0 0 10px;padding-top:28px;border-top:1px solid #e2e8f0;
+                        font-size:20px;font-weight:700;color:#0f172a;line-height:1.35;">
+                Your confirmation code
               </p>
-              <p style="margin:0 0 8px;font-size:14px;color:#475569;line-height:1.7;">
-                Thank you for signing up to <strong>PTEC Library</strong>.
+              <p style="margin:0 0 12px;font-size:14px;color:#475569;line-height:1.7;">
+                Enter the code above on the <strong>PTEC Library</strong> sign-up page
+                to confirm <strong>{{ .Email }}</strong>.
               </p>
-              <p style="margin:0 0 28px;font-size:14px;color:#475569;line-height:1.7;">
-                Click the button below to verify <strong>{{ .Email }}</strong>
-                and complete your registration. This link expires in&nbsp;24&nbsp;hours.
+              <p style="margin:0 0 12px;font-size:14px;color:#475569;line-height:1.7;">
+                It works for <strong>1&nbsp;hour</strong>.
+                <strong>Never share this code.</strong> Library staff will not ask for it.
               </p>
-
-              <!-- CTA button (English label) -->
-              <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:32px;">
-                <tr>
-                  <td align="center" style="background-color:#1E3A8A;border-radius:8px;">
-                    <a href="{{ .ConfirmationURL }}"
-                       style="display:inline-block;padding:14px 32px;color:#ffffff;
-                              font-size:14px;font-weight:600;text-decoration:none;
-                              letter-spacing:0.3px;">
-                      Confirm Email Address
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Fallback URL note -->
-              <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.6;">
-                If the button above doesn't work, copy and paste this URL into your browser:<br />
-                <span style="color:#1d4ed8;word-break:break-all;">{{ .ConfirmationURL }}</span>
+              <p style="margin:0;font-size:13px;color:#64748b;line-height:1.7;">
+                បើអ្នកមិនបានចុះឈ្មោះទេ សូមកុំអើពើនឹងអ៊ីមែលនេះ។<br />
+                If you did not sign up, ignore this email.
               </p>
             </td>
           </tr>
