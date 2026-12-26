@@ -214,11 +214,13 @@ services:
       GOTRUE_SMTP_USER: ${SMTP_USER}
       GOTRUE_SMTP_PASS: ${SMTP_PASS}
       GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-PTEC Library}
-      # Paths are appended to API_EXTERNAL_URL (which already carries /auth/v1).
-      GOTRUE_MAILER_URLPATHS_INVITE: /verify
-      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /verify
-      GOTRUE_MAILER_URLPATHS_RECOVERY: /verify
-      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /verify
+      # Paths are RESOLVED against API_EXTERNAL_URL, not appended: a leading "/"
+      # replaces its /auth/v1, so the full public path is needed. "/verify" alone
+      # mailed links that Kong answers with 404.
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
       # Bilingual templates from supabase/templates/, served on the internal
       # network (GoTrue fetches templates by URL, it cannot read files).
       GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://mail-templates/confirmation.html

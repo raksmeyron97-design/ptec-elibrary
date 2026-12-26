@@ -7,7 +7,22 @@ describe("classifyAuthError", () => {
   });
 
   it("recognises the reserved-domain DB trigger error (migration 0068)", () => {
-    expect(classifyAuthError("Database error saving new user")).toBe("errReservedDomain");
+    expect(classifyAuthError("Signup with a reserved admin domain is not permitted.")).toBe("errReservedDomain");
+  });
+
+  // Messages copied from GoTrue v2.195.0, the version production runs.
+  it.each([
+    ["Database error saving new user", "errAccountNotSaved"],
+    ["Error sending confirmation email", "errEmailSend"],
+    ["captcha protection: request disallowed (no captcha_token found)", "errCaptchaFailed"],
+    ["Password is known to be weak and easy to guess, please choose a different one.", "errPasswordCommon"],
+    ["For security purposes, you can only request this after 17 seconds.", "errTooManyRequests"],
+    ["email rate limit exceeded", "errTooManyRequests"],
+    ["Signups not allowed for this instance", "errSignupsClosed"],
+    ["Email address \"a@b.test\" is invalid", "errEmailInvalid"],
+    ["Failed to fetch", "errNetwork"],
+  ])("gives %j its own message", (message, key) => {
+    expect(classifyAuthError(message)).toBe(key);
   });
 
   it("recognises a too-short password", () => {

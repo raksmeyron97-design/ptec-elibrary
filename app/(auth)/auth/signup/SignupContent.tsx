@@ -165,11 +165,12 @@ export default function SignupContent() {
     }
   }
 
-  async function handleResend(): Promise<{ ok: true } | { ok: false; error: string }> {
+  async function handleResend(resendToken: string): Promise<{ ok: true } | { ok: false; error: string }> {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo: authRedirect("/auth/callback") },
+      // GoTrue checks the captcha on /resend too; without a token it always refuses.
+      options: { captchaToken: resendToken, emailRedirectTo: authRedirect("/auth/callback") },
     });
     if (error) return { ok: false, error: t(classifyAuthError(error.message)) };
     return { ok: true };
@@ -261,7 +262,7 @@ export default function SignupContent() {
                   onChange={(e) => setEmail(e.target.value)}
                   onBlur={() => touch("email")}
                   autoComplete="email"
-                  placeholder={t("emailPlaceholder")}
+                  placeholder={t("signupEmailPlaceholder")}
                   error={emailError}
                 />
 

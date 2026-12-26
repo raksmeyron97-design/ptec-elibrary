@@ -260,7 +260,7 @@ describe("SignupContent — security", () => {
     fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "abcd1234" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    expect(await screen.findByText(/reserved for library staff/i)).toBeInTheDocument();
+    expect(await screen.findByText(/PTEC email addresses cannot sign up with a password/i)).toBeInTheDocument();
     expect(auth.signUp).not.toHaveBeenCalled();
   });
 
@@ -315,8 +315,42 @@ describe("SignupContent — success / email verification", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
     await waitFor(() => expect(auth.resend).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "signup", email: "sok.dara@example.com" }),
+      expect.objectContaining({
+        type: "signup",
+        email: "sok.dara@example.com",
+        // GoTrue refuses /resend without one, so a resend that omits it never works.
+        options: expect.objectContaining({ captchaToken: "test-captcha-token" }),
+      }),
     ));
     expect(await screen.findByText("Verification email sent")).toBeInTheDocument();
+  });
+
+  it("asks for the captcha instead of sending a resend that would be refused", async () => {
+    auth.signUp.mockResolvedValue({ error: null });
+    renderSignup();
+    await fillValidForm();
+    turnstileState.autoSucceed = false; // the widget on the NEXT screen stays unsolved
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByRole("heading", { name: "Check your email" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+    expect(await screen.findByText("Please complete the verification below to continue.")).toBeInTheDocument();
+    expect(auth.resend).not.toHaveBeenCalled();
+  });
+
+  it("shows the same screen for an address that already has an account, and explains the missing email", async () => {
+    const screenFor = async (identities: unknown[]) => {
+      auth.signUp.mockResolvedValue({ data: { user: { identities } }, error: null });
+      const { container, unmount } = renderSignup();
+      await fillValidForm();
+      fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+      await screen.findByRole("heading", { name: "Check your email" });
+      expect(screen.getByText(/Then no email is sent/)).toBeInTheDocument();
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    // Identical on purpose: a difference would reveal which addresses have accounts.
+    expect(await screenFor([])).toBe(await screenFor([{ provider: "email" }]));
   });
 });

@@ -1314,7 +1314,7 @@
     "signInInstead": "Sign in instead",
     "verifyingLoading": "Loading verification…",
     "checkEmailTitle": "Check your email",
-    "checkEmailSentTo": "We sent a verification link to",
+    "checkEmailSentTo": "If this address is new to the library, a verification link is on its way to",
     "checkEmailInstructions": "Click the link in the email to finish creating your account.",
     "checkEmailSpam": "Didn't receive it? Check your spam folder.",
     "didntReceiveEmail": "Didn't receive the email?",
@@ -1328,7 +1328,7 @@
     "errNetwork": "Network error. Please check your connection.",
     "errDefault": "An error occurred. Please try again.",
     "errUserExists": "An account with this email already exists.",
-    "errReservedDomain": "This email domain is reserved for library staff. Please sign up with a personal email, or contact the library if you are a staff member.",
+    "errReservedDomain": "PTEC email addresses cannot sign up with a password. Please use the \"Continue with Google\" button with your PTEC account, or sign up with a personal email.",
     "errPasswordLength": "Password must be at least 8 characters.",
     "errPasswordWeak": "Password must include at least one letter and one number.",
     "errEmailInvalid": "Please enter a valid email address.",
@@ -1350,7 +1350,14 @@
     "newPasswordPlaceholder": "Enter a new password",
     "updatePassword": "Update password",
     "updating": "Updating...",
-    "passwordUpdated": "Password updated successfully. Redirecting to login..."
+    "passwordUpdated": "Password updated successfully. Redirecting to login...",
+    "signupEmailPlaceholder": "you@example.com",
+    "checkEmailExisting": "Already have an account with this email, for example from signing in with Google? Then no email is sent. Go back to login and sign in the same way as before.",
+    "errPasswordCommon": "This password has appeared in a data leak, so it is not safe. Please choose a different one.",
+    "errCaptchaFailed": "The verification did not go through. Please complete it again and retry.",
+    "errEmailSend": "We could not send the verification email. Please try again later, or contact the library.",
+    "errSignupsClosed": "New accounts are closed at the moment. Please contact the library.",
+    "errAccountNotSaved": "We could not save your account because of a problem on our side. Please try again later, or contact the library."
   },
   "thesisSummary": {
     "title": "Theses Summary Index",

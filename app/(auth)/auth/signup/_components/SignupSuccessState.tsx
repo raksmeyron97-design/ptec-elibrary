@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CheckCircle2, Loader2, MailCheck } from "lucide-react";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
+import TurnstileField from "./TurnstileField";
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
@@ -20,18 +22,25 @@ const RESEND_COOLDOWN_SECONDS = 30;
  * see supabase/config.toml) is what actually stops abuse, and a resend that
  * hits it surfaces through the same friendly-error mapping as any other
  * auth error.
+ *
+ * A successful signUp() does NOT prove an email was sent: for an address that
+ * already has a confirmed account (including one made with Google), GoTrue
+ * answers success and sends nothing. This screen says so to EVERYONE instead of
+ * reading `identities`, so it never confirms which addresses have an account.
  */
 export default function SignupSuccessState({
   email,
   onResend,
 }: {
   email: string;
-  onResend: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  onResend: (captchaToken: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 }) {
   const t = useTranslations("auth");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState<string>();
+  const turnstileRef = useRef<TurnstileInstance>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -40,9 +49,17 @@ export default function SignupSuccessState({
   }, [cooldown]);
 
   async function handleResend() {
+    if (!captchaToken) {
+      setState("error");
+      setError(t("errCaptchaRequired"));
+      return;
+    }
     setState("sending");
     setError(null);
-    const result = await onResend();
+    const result = await onResend(captchaToken);
+    // A token works once, whatever the answer was.
+    setCaptchaToken(undefined);
+    turnstileRef.current?.reset();
     if (result.ok) {
       setState("sent");
       setCooldown(RESEND_COOLDOWN_SECONDS);
@@ -106,7 +123,22 @@ export default function SignupSuccessState({
           <p role="alert" className="text-xs text-danger-text">{error}</p>
         )}
 
+        {state !== "sent" && (
+          <TurnstileField
+            ref={turnstileRef}
+            onSuccess={setCaptchaToken}
+            onExpire={() => setCaptchaToken(undefined)}
+            onError={() => setCaptchaToken(undefined)}
+          />
+        )}
+
         <p className="text-xs text-text-muted">{t("checkEmailSpam")}</p>
+        <p className="text-sm leading-relaxed text-text-muted">
+          {t("checkEmailExisting")}{" "}
+          <Link href="/auth/forgot-password" className="font-semibold text-brand hover:underline">
+            {t("resetPasswordTitle")}
+          </Link>
+        </p>
       </div>
     </div>
   );
