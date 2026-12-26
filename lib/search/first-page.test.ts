@@ -1,6 +1,7 @@
 // Phase 9.3 — the first page of /search is rendered on the server
-// (docs/UNIFIED-DISCOVERY.md). Pinned by reading the three files that carry
-// it: the shared door, the page, and the client that must not search twice.
+// (docs/UNIFIED-DISCOVERY.md). Pinned by reading the files that carry it:
+// the shared door, the page, the client that must not search twice, and the
+// form and tabs that must work before (or without) JavaScript.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +11,8 @@ const door = () => read("lib/search/serve-search.ts");
 const route = () => read("app/api/search/native/route.ts");
 const page = () => read("app/[locale]/(public)/search/page.tsx");
 const client = () => read("app/[locale]/(public)/search/SearchPageClient.tsx");
+const field = () => read("app/[locale]/(public)/search/SearchField.tsx");
+const tabs = () => read("app/[locale]/(public)/search/SearchTabs.tsx");
 
 describe("one door for both ways a search arrives", () => {
   it("the JSON route and the page both go through serveNativeSearch, each naming itself", () => {
@@ -70,20 +73,22 @@ describe("the client never searches for what the server already answered", () =>
 
 describe("the first page works without JavaScript", () => {
   it("the search bar is a GET form that keeps the search but never the page number", () => {
-    const src = client();
+    const src = field();
     expect(src).toMatch(/<form action=\{locale === "km" \? "\/km\/search" : "\/search"\} method="get"/);
-    expect(src).toMatch(/\.filter\(\(\[key\]\) => key !== "q" && key !== "page"\)/);
+    expect(src).toMatch(/\.filter\(\(\[key\]\) => key !== "q" && key !== "page"/);
     expect(src).toMatch(/name="q"/);
+    // The library picker is a field of the same form, so it is sent too — and
+    // must not also travel as a hidden copy of the old scope.
+    expect(src).toMatch(/<select name="scope"/);
+    expect(src).toMatch(/key !== "scope"/);
     // A disabled default button also blocks Enter; nothing enables it without JS.
     expect(src).toMatch(/disabled=\{hydrated && !input\.trim\(\)\}/);
   });
 
-  it("scope and type are links, and Load more is a link JavaScript takes over", () => {
-    const src = client();
-    expect(src).toMatch(/href=\{scopeHref\(scope\)\}/);
-    expect(src).toMatch(/href=\{typeHref\(tabId\)\}/);
-    expect(src).toMatch(/href=\{nextPageHref\(\)\}[\s\S]{0,120}e\.preventDefault\(\);/);
-    expect(src).not.toMatch(/aria-pressed/);
+  it("the tabs are links, and Load more is a link JavaScript takes over", () => {
+    expect(tabs()).toMatch(/<Link[\s\S]{0,120}href=\{tab\.href\}/);
+    expect(tabs()).not.toMatch(/<button/);
+    expect(client()).toMatch(/href=\{nextPageHref\(\)\}[\s\S]{0,120}e\.preventDefault\(\);/);
   });
 
   it("a control's URL starts its search over at page 1", () => {

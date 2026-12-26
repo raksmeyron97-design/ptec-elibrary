@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFacetCounts,
+  countWithoutYear,
   matchesFacets,
   parseFacetSelections,
   parseListParam,
+  parseYearRange,
   toggleListParam,
   type FacetableRow,
   type FacetSelections,
@@ -153,5 +155,33 @@ describe("the Subject filter is one DDC class vocabulary over both libraries (Ph
   it("keeps the old ?subject= (category name) working beside it", () => {
     const s = parseFacetSelections((k) => (k === "subject" ? "ស្រាវជ្រាវ" : null));
     expect(mixed.filter((r) => matchesFacets(r, s))).toHaveLength(1);
+  });
+});
+
+describe("year ranges (?year=2021-2022, the page's slider)", () => {
+  it("parses a range in either order and nothing else", () => {
+    expect(parseYearRange("2015-2023")).toEqual([2015, 2023]);
+    expect(parseYearRange("2023-2015")).toEqual([2015, 2023]);
+    expect(parseYearRange("2023")).toBeNull();
+    expect(parseYearRange("Grade 7-9")).toBeNull();
+  });
+
+  it("matches the years inside it, ends included, and never a record without one", () => {
+    const range = sel({ years: ["2021-2022"] });
+    expect(matchesFacets({ type: "book", year: 2021 }, range)).toBe(true);
+    expect(matchesFacets({ type: "book", year: 2022 }, range)).toBe(true);
+    expect(matchesFacets({ type: "book", year: 2023 }, range)).toBe(false);
+    expect(matchesFacets({ type: "book", year: null }, range)).toBe(false);
+  });
+
+  it("marks the years inside it as selected and is never listed as a year itself", () => {
+    const facets = buildFacetCounts(rows, sel({ years: ["2021-2022"] }));
+    expect(facets.years.map((y) => [y.value, y.selected])).toEqual([["2023", false], ["2022", true], ["2021", true]]);
+  });
+
+  it("counts the results a year filter would drop for having no year", () => {
+    const undated = [{ type: "book", language: "Khmer" }, { type: "book", language: "English", year: 2020 }, { type: "catalog", language: "English" }];
+    expect(countWithoutYear(undated, none)).toBe(2);
+    expect(countWithoutYear(undated, sel({ langs: ["Khmer"], years: ["2020"] }))).toBe(1);
   });
 });

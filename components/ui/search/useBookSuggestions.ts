@@ -32,7 +32,9 @@ export function useBookSuggestions({ initialQuery = "", onClose, basePath = "/bo
     setLoading(true);
     try {
       const res = await fetch(`/api/books/suggestions?q=${encodeURIComponent(q)}`);
-      const data = (await res.json()) as Suggestion[];
+      // Refused (429 while typing fast) or failed: the body is an error
+      // object, and rendering it as a list took the whole page down.
+      const data = res.ok ? ((await res.json()) as Suggestion[]) : [];
       setSuggestions(data);
       setActiveIdx(-1);
     } catch {

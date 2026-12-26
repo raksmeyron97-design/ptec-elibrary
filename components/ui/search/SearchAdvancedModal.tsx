@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { SlidersHorizontal, X } from "lucide-react";
@@ -29,6 +30,8 @@ interface Props {
   categories: string[];
   languages: string[];
   departments: string[];
+  /** Replaces the trigger's own look: the search page sets it on its navy band. */
+  triggerClassName?: string;
 }
 
 type Draft = {
@@ -106,6 +109,7 @@ export default function SearchAdvancedModal({
   categories,
   languages,
   departments,
+  triggerClassName = "inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-divider bg-bg-surface px-3.5 text-[12.5px] font-semibold text-text-body shadow-sm transition-colors duration-150 hover:border-brand/40 hover:bg-brand/5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2",
 }: Props) {
   const router = useRouter();
   const t = useTranslations("search");
@@ -218,13 +222,16 @@ export default function SearchAdvancedModal({
         }}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-divider bg-bg-surface px-3.5 text-[12.5px] font-semibold text-text-body shadow-sm transition-colors duration-150 hover:border-brand/40 hover:bg-brand/5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+        className={triggerClassName}
       >
-        <SlidersHorizontal className="h-3.5 w-3.5" />
-        {t("advancedSearch")}
+        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{t("advancedSearch")}</span>
       </button>
 
-      {open && (
+      {/* At the body root: the trigger may stand in a stacking context of its
+          own (the search page's band), which would hold the dialog under the
+          site header. Opens only from a click, so `document` exists. */}
+      {open && createPortal(
         <div
           ref={trapRef}
           className="modal-backdrop-in fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
@@ -425,7 +432,8 @@ export default function SearchAdvancedModal({
               </Button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

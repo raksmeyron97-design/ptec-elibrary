@@ -49,7 +49,7 @@ describe("unified discovery on the page", () => {
   });
 
   it("a print book's first action is where it stands on the shelf", () => {
-    expect(page()).toMatch(/href: `\$\{viewHref\}#where`, label: t\("actionWhere"\)/);
+    expect(read("app/[locale]/(public)/search/result-display.tsx")).toMatch(/href: `\$\{viewHref\}#where`, label: t\("actionWhere"\)/);
     expect(read("app/[locale]/(public)/catalogs/[slug]/page.tsx")).toMatch(/id="where"/);
   });
 

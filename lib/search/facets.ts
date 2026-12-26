@@ -13,6 +13,10 @@
 // (lib/search/subject-class.ts). `subjects` — the category NAME — stays
 // parseable and countable so old links and the advanced search keep working;
 // the sidebar simply no longer lists it.
+//
+// `years` also takes a RANGE, `year=2015-2023` (the page's year slider), beside
+// single years. A range is a selection, never a listed value: the counts stay
+// one per year, and the years inside it read as selected.
 
 import { compareSubjectClass } from "./subject-class";
 
@@ -51,7 +55,8 @@ const MAX_LISTED: Record<FacetDimension, number> = {
   classes: 11,
   subjects: 20,
   langs: 10,
-  years: 15,
+  // Every year, not the newest few: the page draws them as a histogram.
+  years: 120,
   availability: 8,
 };
 
@@ -115,6 +120,24 @@ export function facetValueOf(row: FacetableRow, dim: FacetDimension): string | n
   }
 }
 
+const YEAR_RANGE = /^(\d{4})-(\d{4})$/;
+
+/** `2015-2023` as [2015, 2023], in either order; `null` for anything else. */
+export function parseYearRange(value: string): [from: number, to: number] | null {
+  const match = value.match(YEAR_RANGE);
+  if (!match) return null;
+  const a = Number(match[1]);
+  const b = Number(match[2]);
+  return a <= b ? [a, b] : [b, a];
+}
+
+/** Whether `actual` (already normalised) is what the selection `wanted` asks for. */
+function selects(dim: FacetDimension, wanted: string, actual: string): boolean {
+  const range = dim === "years" ? parseYearRange(wanted) : null;
+  if (range) return Number(actual) >= range[0] && Number(actual) <= range[1];
+  return norm(wanted) === actual;
+}
+
 /**
  * AND across dimensions, OR within a dimension. `exclude` skips one dimension —
  * used when counting that dimension's own values, so selecting "Khmer" still
@@ -130,7 +153,7 @@ export function matchesFacets(
     const wanted = selections[dim];
     if (!wanted.length) continue;
     const actual = norm(facetValueOf(row, dim));
-    if (!actual || !wanted.some((w) => norm(w) === actual)) return false;
+    if (!actual || !wanted.some((w) => selects(dim, w, actual))) return false;
   }
   return true;
 }
@@ -153,12 +176,12 @@ export function buildFacetCounts(
     }
     // Selected values always stay listed (even at count 0) so they can be unchecked.
     for (const sel of selections[dim]) {
+      if (dim === "years" && parseYearRange(sel)) continue;
       if (!counts.has(norm(sel))) counts.set(norm(sel), { value: sel, count: 0 });
     }
-    const selectedKeys = new Set(selections[dim].map(norm));
     let list: FacetCount[] = [...counts.values()].map((c) => ({
       ...c,
-      selected: selectedKeys.has(norm(c.value)),
+      selected: selections[dim].some((sel) => selects(dim, sel, norm(c.value))),
     }));
     if (dim === "years") list.sort((a, b) => Number(b.value) - Number(a.value));
     else if (dim === "classes") list.sort((a, b) => compareSubjectClass(a.value, b.value));
@@ -172,6 +195,14 @@ export function buildFacetCounts(
     out[dim] = list;
   }
   return out;
+}
+
+/**
+ * How many rows the other filters keep that carry no year. A year filter drops
+ * every one of them, so the page says how many there are beside the slider.
+ */
+export function countWithoutYear(rows: FacetableRow[], selections: FacetSelections): number {
+  return rows.filter((row) => !row.year && matchesFacets(row, selections, "years")).length;
 }
 
 /** Toggle `value` inside a comma-list param; returns null when the list empties. */

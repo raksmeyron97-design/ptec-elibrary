@@ -404,3 +404,32 @@ production run: every recall metric identical (All R@1 91%, physical 96%,
 digital 88%), wall p50 597 → 526 ms and p95 1,375 → 1,183 ms, server p50 /
 p95 324 / 624 ms. Results:
 `scripts/search-benchmark/results/production-phase9-9.3-live-2026-09-29.json`.
+
+## The page redesign (2026-12-26)
+
+The search rules above are unchanged. What the page looks like, and three
+things about how it answers, are not.
+
+- **One row of tabs** replaces the scope buttons and the type chips: every kind
+  of record, the Physical library (still `scope=physical`), and **Inside
+  documents** (`show=inside`). `show` only picks which part of one answer is on
+  screen: it is not sent to the API and never starts a search. The library
+  picker beside the field is a `<select name="scope">` in the same GET form.
+- **A preview** of the chosen result: a column from 1240 px, a bottom sheet
+  below it. A row's title is still a real link; a plain pointer click opens the
+  preview, and the keyboard, a modified click or a page without its bundle
+  follows the link.
+- **Years take a range** (`year=2015-2023`, `parseYearRange()` in
+  `lib/search/facets.ts`) beside the single years old links carry. The answer
+  says how many results a year filter would hide because their record has no
+  year (`withoutYear`).
+- **Unreadable passages are not quoted.** PDF extraction leaves control
+  characters, unmapped glyphs and rows of leader dots; `readableSnippet()`
+  (`lib/search/snippet.ts`) tidies or drops them, so a query can report fewer
+  "found inside" passages than before.
+- **Nothing blanks while searching.** The first search shows the page's own
+  shapes (`SearchBones.tsx`, also the route's `loading.tsx`); every later one
+  keeps the old list, dimmed, until the new answer lands.
+- **Motion** is in `search.css` and `use-results-motion.ts`, under the listing
+  pages' rules: the resting state is the final state, start states exist only
+  without `prefers-reduced-motion`, and only transform and opacity move.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeSnippet } from "./snippet";
+import { makeSnippet, readableSnippet } from "./snippet";
 
 const page =
   "Formative assessment is best understood as a continuous process rather than an event. " +
@@ -35,5 +35,25 @@ describe("makeSnippet", () => {
 
   it("adds no ellipsis when the whole page fits", () => {
     expect(makeSnippet("short page", "page", 90)).toBe("short page");
+  });
+});
+
+describe("readableSnippet", () => {
+  it("keeps a passage of real text, in either script", () => {
+    expect(readableSnippet("…active reading and writing skills…")).toBe("…active reading and writing skills…");
+    expect(readableSnippet("…ការអាន និងការសរសេរ ថ្នាក់ទី៨…")).toBe("…ការអាន និងការសរសេរ ថ្នាក់ទី៨…");
+  });
+
+  it("collapses a contents page's leader dots to one ellipsis", () => {
+    expect(readableSnippet("Reading skills .................... 12 Writing skills . . . . . . 18")).toBe(
+      "Reading skills … 12 Writing skills … 18",
+    );
+  });
+
+  it("drops characters the PDF never mapped, and a passage that is mostly not letters", () => {
+    expect(readableSnippet("ទិវាជ\uF152តិអំណ\uF152ន National Reading Day")).toBeNull();
+    expect(readableSnippet("ទិវាគណិតវិទ្យា អន\uFFFDរជាតិ")).toBeNull();
+    expect(readableSnippet("វចនន\u0005ក\u0007ម អយធ IT Dictionary English-Khmer-English")).toBeNull();
+    expect(readableSnippet("12 | 14 | 18 | 22 reading 31 | 45 | 60 | 72 | 81")).toBeNull();
   });
 });

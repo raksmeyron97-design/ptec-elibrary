@@ -32,6 +32,7 @@ import {
 } from "@/lib/publications/citations";
 import {
   buildFacetCounts,
+  countWithoutYear,
   hasAnySelection,
   hasNonTypeSelection,
   matchesFacets,
@@ -80,7 +81,7 @@ import {
 // One definition of "show the reader where the match is", shared with the AI
 // evidence layer so a page hit reads the same in a result card and under an
 // answer.
-import { makeSnippet } from "@/lib/search/snippet";
+import { makeSnippet, readableSnippet } from "@/lib/search/snippet";
 import { subjectClassOfCallNumber, subjectClassOfCategory } from "@/lib/search/subject-class";
 import type { ServerTiming } from "@/lib/search/server-timing";
 import { SEARCH_LEG_BUDGET_MS, withinBudget, type SearchLeg } from "@/lib/search/budgets";
@@ -150,6 +151,8 @@ export type NativeSearchResponse = {
   facets?: SearchFacets;
   /** Per-value facet counts for the sidebar; a dimension's counts ignore its own selection. */
   facetCounts?: SearchFacetCounts;
+  /** Results the other filters keep that have no year on record (a year filter drops them). */
+  withoutYear?: number;
   relatedSubjects?: string[];
   popularResources?: SearchResult[];
   sort: SearchSort;
@@ -1287,10 +1290,15 @@ async function searchPageContent(
     const allowed = dropRestrictedRows(data, await getRestrictedBookIds());
     if (!allowed.length) return [];
 
-    const byRecord = new Map<string, (typeof data)[number]>();
+    // The first page of each record whose passage can be READ: a contents page
+    // of leader dots, or a page whose font never mapped to text, is skipped for
+    // the record's next hit (lib/search/snippet.ts).
+    const byRecord = new Map<string, (typeof data)[number] & { snippet: string }>();
     for (const row of allowed) {
       const key = `${row.record_type}:${row.record_id}`;
-      if (!byRecord.has(key)) byRecord.set(key, row);
+      if (byRecord.has(key)) continue;
+      const snippet = readableSnippet(makeSnippet(row.content, q));
+      if (snippet) byRecord.set(key, { ...row, snippet });
     }
     const picked = [...byRecord.values()].slice(0, limit);
 
@@ -1318,13 +1326,13 @@ async function searchPageContent(
     for (const row of picked) {
       if (row.record_type === "book") {
         const b = bookMap.get(row.record_id);
-        if (b) hits.push({ recordType: "book", recordId: row.record_id, title: b.title, url: `/books/${b.slug}`, pageNo: row.page_no, snippet: makeSnippet(row.content, q), matchType: "exact" });
+        if (b) hits.push({ recordType: "book", recordId: row.record_id, title: b.title, url: `/books/${b.slug}`, pageNo: row.page_no, snippet: row.snippet, matchType: "exact" });
       } else if (row.record_type === "research") {
         const r = researchMap.get(row.record_id);
-        if (r) hits.push({ recordType: "research", recordId: row.record_id, title: r.title, url: `/theses/${r.slug ?? row.record_id}`, pageNo: row.page_no, snippet: makeSnippet(row.content, q), matchType: "exact" });
+        if (r) hits.push({ recordType: "research", recordId: row.record_id, title: r.title, url: `/theses/${r.slug ?? row.record_id}`, pageNo: row.page_no, snippet: row.snippet, matchType: "exact" });
       } else if (row.record_type === "publication") {
         const p = publicationMap.get(row.record_id);
-        if (p) hits.push({ recordType: "publication", recordId: row.record_id, title: p.title, url: articlePath(p.slug), pageNo: row.page_no, snippet: makeSnippet(row.content, q), matchType: "exact" });
+        if (p) hits.push({ recordType: "publication", recordId: row.record_id, title: p.title, url: articlePath(p.slug), pageNo: row.page_no, snippet: row.snippet, matchType: "exact" });
       }
     }
     return hits;
@@ -1370,9 +1378,12 @@ export async function semanticPassages(db: DB, q: string, limit = 6): Promise<Pa
       if (r.source !== "book" && r.source !== "research" && r.source !== "publication") continue;
       const key = `${r.source}:${r.record_id}`;
       if (seen.has(key)) continue; // rows arrive ordered by similarity — keep the best chunk
-      seen.add(key);
       const text: string = r.content ?? "";
-      const clipped = text.length > SEMANTIC_SNIPPET_LEN ? `${text.slice(0, SEMANTIC_SNIPPET_LEN).trim()}...` : text;
+      const clipped = readableSnippet(
+        text.length > SEMANTIC_SNIPPET_LEN ? `${text.slice(0, SEMANTIC_SNIPPET_LEN).trim()}...` : text,
+      );
+      if (!clipped) continue; // unreadable: the record's next chunk may be fine
+      seen.add(key);
       hits.push({
         recordType: r.source as PageHit["recordType"],
         recordId: r.record_id,
@@ -1686,6 +1697,7 @@ export async function runNativeSearch(request: NativeSearchRequest, timing: Serv
         pageHits: mergedPageHits,
         facets: facetsOf(allCandidates),
         facetCounts,
+        withoutYear: countWithoutYear(unionCandidates, selections),
         relatedSubjects: facetsOf(allCandidates).subjects.slice(0, 8),
         popularResources: allCandidates.slice(0, 5),
         sort,
@@ -1745,6 +1757,7 @@ export async function runNativeSearch(request: NativeSearchRequest, timing: Serv
         pageHits: scopedPageHits,
         facets: facetsOf(sorted),
         facetCounts,
+        withoutYear: countWithoutYear(sorted, selections),
         relatedSubjects: facetsOf(sorted).subjects.slice(0, 8),
         popularResources: sorted.slice(0, 5),
         sort,
