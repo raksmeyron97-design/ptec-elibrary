@@ -58,6 +58,27 @@ export async function isBookSaved(bookId: string): Promise<boolean> {
   return !!data;
 }
 
+// ── Which of these books has the current user saved? ─────────
+// The search page's rows, asked for once per list rather than once per row.
+const MAX_SAVED_LOOKUP = 100;
+
+export async function getSavedBookIds(bookIds: string[]): Promise<string[]> {
+  const ids = Array.isArray(bookIds) ? bookIds.filter((id) => typeof id === "string").slice(0, MAX_SAVED_LOOKUP) : [];
+  if (ids.length === 0) return [];
+  const authClient = await createClient();
+  const { data: { user } } = await authClient.auth.getUser();
+  if (!user) return [];
+
+  const supabase = createServiceClient();
+  const { data } = await supabase
+    .from("saved_books")
+    .select("book_id")
+    .eq("user_id", user.id)
+    .in("book_id", ids);
+
+  return (data ?? []).map((row) => row.book_id as string);
+}
+
 // ── Fetch all saved books for current user ────────────────────
 export async function getSavedBooks() {
   const authClient = await createClient();

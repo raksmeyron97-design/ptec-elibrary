@@ -85,50 +85,26 @@ async function FirstPage({
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
-  // Neither is awaited here: the heading and the search field go out in the
-  // first flush, while the search and the advanced-search lists load behind
+  // Neither is awaited here: the search field goes out in the first flush,
+  // while the search and the advanced-search lists load behind
   // the boundary below. Awaiting the lists here put the route's generic
   // loading skeleton in front of the page on every document load.
   const first = firstPage(searchParams);
   const lists = Promise.all([getDepartmentsCached(), getLanguagesCached(), getCategoriesCached()]);
-  const t = await getTranslations("search");
 
+  // The photo band and the title are in this segment's layout, above every
+  // boundary, so they paint first and once.
+  //
+  // The fallback is the same page, searching: the field already holds the
+  // query and the result skeleton stands where the results land. It never
+  // fetches — the server is already on it — and its advanced search is empty
+  // until the real one arrives. On a client-side navigation `first` settles to
+  // null at once, and the element the router commits is the same
+  // SearchPageClient in the same place, so its state (an open filter sheet,
+  // say) survives.
   return (
-    <div className="min-h-[calc(100vh-4rem)]" style={{ background: "var(--ptec-bg-app)" }}>
-      {/* The site-wide container, wide enough for the facet sidebar + results
-          grid; the search bar and idle state re-center themselves at
-          max-w-3xl inside the client. */}
-      <div className="page-container pt-6 pb-24 sm:pt-14">
-
-        {/* ── Page header ───────────────────────────────────────────────
-            Compact on phones: the field is the page, and ~250px of heading
-            used to sit above it. Both strings were hard-coded English, so a
-            Khmer reader saw "Library Search"; the subtitle also left out two
-            of the six types search covers (publications, learning paths). */}
-        <div className="mb-5 text-center sm:mb-10">
-          <h1
-            className="mb-1 text-[26px] font-bold leading-tight tracking-tight sm:mb-2 sm:text-[36px]"
-            style={{ color: "var(--ptec-text-heading)" }}
-          >
-            {t("pageTitle")}
-          </h1>
-          <p className="text-[12.5px] leading-relaxed sm:text-[13px]" style={{ color: "var(--ptec-text-muted)" }}>
-            {t("pageSubtitle")}
-          </p>
-        </div>
-
-        {/* The fallback is the same page, searching: the field already holds
-            the query and the result skeleton stands where the results land.
-            It never fetches — the server is already on it — and its advanced
-            search is empty until the real one arrives. On a client-side
-            navigation `first` settles to null at once, and the element the
-            router commits is the same SearchPageClient in the same place, so
-            its state (an open filter sheet, say) survives. */}
-        <Suspense fallback={<SearchPageClient departments={[]} languages={[]} categories={[]} initial={{ state: "pending" }} />}>
-          <FirstPage first={first} lists={lists} />
-        </Suspense>
-
-      </div>
-    </div>
+    <Suspense fallback={<SearchPageClient departments={[]} languages={[]} categories={[]} initial={{ state: "pending" }} />}>
+      <FirstPage first={first} lists={lists} />
+    </Suspense>
   );
 }

@@ -37,6 +37,9 @@ export async function searchFromTheField(page: Page, query: string, from = '/sea
     return fields.length === 1 && Boolean(fields[0].closest('form')?.querySelector('button[type="submit"]')?.hasAttribute('disabled'));
   });
   await field.fill(query);
+  // React has taken the text: a disabled default button blocks Enter, and the
+  // press follows the fill faster than any reader's could.
+  await expect(page.locator('form:has(input[name="q"]) button[type="submit"]')).toBeEnabled();
   await field.press('Enter');
   await expect(page).toHaveURL(new RegExp(`[?&]q=${encodeURIComponent(query)}`));
 }
