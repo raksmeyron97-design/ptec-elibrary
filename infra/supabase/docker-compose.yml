@@ -133,7 +133,7 @@ services:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /home/kong/kong.yml
       KONG_DNS_ORDER: LAST,A,CNAME
-      KONG_PLUGINS: request-transformer,cors,key-auth,acl,request-termination
+      KONG_PLUGINS: request-transformer,cors,key-auth,acl,request-termination,rate-limiting
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
       KONG_NGINX_WORKER_PROCESSES: "1"
@@ -206,6 +206,7 @@ services:
       GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM:-false}
       GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
       GOTRUE_MAILER_OTP_EXP: ${MAILER_OTP_EXP:-3600}
+      # Sign-up codes. Guessing is limited in kong.yml, on /auth/v1/verify.
       GOTRUE_MAILER_OTP_LENGTH: "6"
       GOTRUE_SMTP_MAX_FREQUENCY: ${SMTP_MAX_FREQUENCY:-1s}
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
@@ -214,17 +215,19 @@ services:
       GOTRUE_SMTP_USER: ${SMTP_USER}
       GOTRUE_SMTP_PASS: ${SMTP_PASS}
       GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-PTEC Library}
-      # Paths are appended to API_EXTERNAL_URL (which already carries /auth/v1).
-      GOTRUE_MAILER_URLPATHS_INVITE: /verify
-      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /verify
-      GOTRUE_MAILER_URLPATHS_RECOVERY: /verify
-      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /verify
+      # Paths are RESOLVED against API_EXTERNAL_URL, not appended: a leading "/"
+      # replaces its /auth/v1, so the full public path is needed. "/verify" alone
+      # mailed links that Kong answers with 404.
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
       # Bilingual templates from supabase/templates/, served on the internal
       # network (GoTrue fetches templates by URL, it cannot read files).
       GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://mail-templates/confirmation.html
       GOTRUE_MAILER_TEMPLATES_RECOVERY: http://mail-templates/recovery.html
       GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://mail-templates/magic_link.html
-      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "បញ្ជាក់អ៊ីមែលរបស់អ្នក / Confirm Your Email – PTEC Library"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "លេខកូដបញ្ជាក់របស់អ្នក / Your Confirmation Code – PTEC Library"
       GOTRUE_MAILER_SUBJECTS_RECOVERY: "កំណត់ពាក្យសម្ងាត់ឡើងវិញ / Reset Your Password – PTEC Library"
       GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "តំណភ្ជាប់ចូល / Your Sign-in Link – PTEC Library"
 
