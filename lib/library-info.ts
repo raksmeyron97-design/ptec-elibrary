@@ -48,14 +48,14 @@ export const LIBRARY_INFO = {
 
   // ── Membership (mirrors about/rules) ────────────────────────────────────────
   membership: {
-    en: "Staff, instructors, and student-teachers must hold a library membership card to register in the library's PMB system. The card is personal and must not be lent to others.",
-    km: "បុគ្គលិក លោកគ្រូ អ្នកគ្រូ និងគរុនិស្សិត ត្រូវមានប័ណ្ណសមាជិកបណ្ណាល័យ ដើម្បីចុះឈ្មោះក្នុងប្រព័ន្ធ PMB។ ប័ណ្ណនេះមិនត្រូវផ្ដល់ឱ្យអ្នកដទៃប្រើប្រាស់ឡើយ។",
+    en: "Staff, instructors, and student-teachers must hold a library membership card to register in the library's Koha system. The card is personal and must not be lent to others.",
+    km: "បុគ្គលិក លោកគ្រូ អ្នកគ្រូ និងគរុនិស្សិត ត្រូវមានប័ណ្ណសមាជិកបណ្ណាល័យ ដើម្បីចុះឈ្មោះក្នុងប្រព័ន្ធ Koha។ ប័ណ្ណនេះមិនត្រូវផ្ដល់ឱ្យអ្នកដទៃប្រើប្រាស់ឡើយ។",
   },
 
   // ── Borrowing (mirrors about/rules borrowing section) ───────────────────────
   borrowing: {
     en: "Student-teachers may borrow up to 5 books at a time: Khmer books for 14 days (renewable as needed), English books for 7 days (one renewal). Instructors and staff may borrow up to 5 books for 30 days (excluding weekends and public holidays). Reference sets, dictionaries, journals, and some titles are library-use only and cannot be taken out.",
-    km: "គរុនិស្សិតអាចខ្ចីម្ដងបាន ៥ ក្បាល៖ សៀវភៅខ្មែរ ១៤ ថ្ងៃ (ខ្ចីបន្តបាន), សៀវភៅអង់គ្លេស ៧ ថ្ងៃ (ខ្ចីបន្តម្ដង)។ គ្រូឧទ្ទេស និងបុគ្គលិកខ្ចី ៥ ក្បាល រយៈពេល ៣០ ថ្ងៃ។ វចនានុក្រម ទស្សនាវដ្ដី និងកម្រងឯកសារខ្លះ មិនអនុញ្ញាតឱ្យខ្ចីយកចេញឡើយ។",
+    km: "គរុនិស្សិតអាចខ្ចីម្ដងបាន ៥ ក្បាល៖ សៀវភៅខ្មែរ ១៤ ថ្ងៃ (ខ្ចីបន្តបាន), សៀវភៅអង់គ្លេស ៧ ថ្ងៃ (ខ្ចីបន្តម្ដង)។ គ្រូឧទ្ទេស និងបុគ្គលិកខ្ចី ៥ ក្បាល រយៈពេល ៣០ ថ្ងៃ (មិនគិតថ្ងៃឈប់សម្រាក និងថ្ងៃបុណ្យជាតិ)។ វចនានុក្រម ទស្សនាវដ្ដី និងកម្រងឯកសារខ្លះ មិនអនុញ្ញាតឱ្យខ្ចីយកចេញឡើយ។",
   },
 
   // ── Rules & penalties (mirrors about/rules) ─────────────────────────────────
