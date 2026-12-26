@@ -188,7 +188,7 @@ export default function SectionNav({
   return (
     <nav
       aria-label={t("onThisPage")}
-      className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mt-6 border-y border-divider bg-bg-body lg:hidden print:hidden"
+      className="under-topbar sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mt-6 border-y border-divider bg-bg-body lg:hidden print:hidden"
     >
       <ul
         ref={listRef}

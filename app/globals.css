@@ -388,16 +388,22 @@
 /* ── The phone top bar ───────────────────────────────────────────────
    Below `lg` the site header is sticky. NavbarStickyWrapper only writes
    state onto <html>; these rules are the whole behaviour:
-     data-topbar="hidden"       scrolled down — slide the bar away
+     data-topbar="hidden"       scrolled down — slide BOTH bars away
      data-topbar-scrolled       off the very top — give it a surface
      data-topbar-mode="static"  the reading route — not sticky at all
-   Transform only, 200 ms ease-out, none under reduced motion. The surface
-   switches instantly and is never a blur: a full-width backdrop blur is
+   The slide is a transform, none under reduced motion. The surface fades in
+   (a 61px strip, once per trip to the top) and is never a blur: a full-width backdrop blur is
    re-rasterised on every scrolled frame, on the phones this is read on.
    Unlayered on purpose, so it wins over the header's `relative` utility. */
 @media (max-width: 63.999rem) {
   :root {
     --ptec-sticky-top: var(--ptec-topbar-height);
+    /* Coming back: quick off the mark, soft landing (the sheets' curve). */
+    --ptec-topbar-slide: 260ms cubic-bezier(.22, 1, .36, 1);
+  }
+  /* Stepping aside: shorter — it is getting out of the way. */
+  :root[data-topbar="hidden"] {
+    --ptec-topbar-slide: 200ms cubic-bezier(.4, 0, .2, 1);
   }
   :root[data-topbar="hidden"],
   :root[data-topbar-mode="static"] {
@@ -406,7 +412,56 @@
   .site-header {
     position: sticky;
     top: 0;
-    transition: transform 200ms ease-out;
+    transition:
+      transform var(--ptec-topbar-slide),
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  /* A page-level bar that sticks UNDER the top bar rides with it. Its `top`
+     used to jump the full 61px the moment the bar started back, so a hole
+     with the page showing through opened between the two and closed over the
+     slide. `top`, not transform, on purpose: it only moves the bar while it
+     is stuck, and one still in the page must not twitch. */
+  .under-topbar {
+    transition: top var(--ptec-topbar-slide);
+  }
+  /* The TAB BAR steps aside and returns with the top bar — one state, one
+     curve, so the two read as a single gesture. The extra 1rem clears the
+     raised Search disc, which stands proud of the bar's own box. */
+  .tab-bar {
+    transition: transform var(--ptec-topbar-slide);
+  }
+  :root[data-topbar="hidden"] .tab-bar {
+    transform: translateY(calc(100% + 1rem));
+  }
+  /* Whatever floats on the tab bar (the assistant's button, a page's dock, a
+     filter pill, a toast) rides down with it, stopping above the home
+     indicator. A transform, NOT a smaller --ptec-mobile-nav-clearance: the
+     footer's padding and the scroll-reveal timelines read that token too, so
+     changing it mid-scroll would change the page's length under the finger.
+     `:root` outranks the elements' own transition utilities and
+     .policy-to-top; the list keeps the ones they had. */
+  :root .above-tabbar {
+    transition:
+      transform var(--ptec-topbar-slide),
+      translate 200ms ease-out,
+      scale 200ms ease-out,
+      opacity 200ms ease-out,
+      box-shadow 200ms ease-out,
+      filter 200ms ease-out,
+      background-color 150ms ease-out;
+  }
+  :root[data-topbar="hidden"] .above-tabbar {
+    transform: translateY(var(--ptec-mobile-nav-height));
+  }
+  /* A full-width dock sits flush on the tab bar; with the bar gone its own
+     surface runs on under the home indicator instead of leaving a slit. */
+  .above-tabbar--flush::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: env(safe-area-inset-bottom, 0px);
+    background-color: inherit;
   }
   :root[data-topbar-scrolled] .site-header {
     background-color: var(--ptec-bg-surface);
@@ -421,7 +476,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site-header {
+  .site-header,
+  .under-topbar,
+  .tab-bar,
+  :root .above-tabbar {
     transition: none;
   }
 }
@@ -431,23 +489,27 @@
    under the bar the brand steps out and the page's title takes its place —
    the header every phone app draws one level down. TopBarBack writes
    data-topbar-title onto <html>; these rules are the whole behaviour.
-   Opacity only, 150 ms; `visibility` follows the fade so the hidden brand
+   The title rises 6px into place as the brand lifts out, the way a phone's
+   large title hands over to its bar. Opacity and transform; `visibility` follows the fade so the hidden brand
    link leaves the tab order. None under reduced motion. */
 @media (max-width: 63.999rem) {
   .site-header .topbar-brand {
-    transition: opacity 150ms ease-out, visibility 0s linear 0s;
+    transition: opacity 180ms ease-out, transform 220ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 0s;
   }
   .site-header .topbar-title {
     opacity: 0;
-    transition: opacity 150ms ease-out;
+    transform: translateY(6px);
+    transition: opacity 180ms ease-out, transform 220ms cubic-bezier(.22, 1, .36, 1);
   }
   :root[data-topbar-title] .site-header .topbar-title {
     opacity: 1;
+    transform: none;
   }
   :root[data-topbar-title] .site-header .topbar-brand {
     opacity: 0;
     visibility: hidden;
-    transition: opacity 150ms ease-out, visibility 0s linear 150ms;
+    transform: translateY(-6px);
+    transition: opacity 150ms ease-out, transform 220ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 150ms;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1248,11 +1310,10 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
 }
 
 /* ── Navigation progress bar (components/ui/NavigationProgress.tsx) ──
-   Re-mounted per navigation. One keyframe grows it by scaleX from the left
-   edge and fades it at the end — the old component stepped its WIDTH through
-   five timers, a React render and a layout per step. Same 1.9 s cadence and
-   gradient as before; the box-shadow glow is gone, because a shadow on a
-   scaling element is repainted on every frame. Hidden under reduced motion. */
+   data-phase: idle → run (a link was tapped) → done (the page is here).
+   scaleX and opacity only, as transitions, so finishing carries on from
+   wherever the line had got to. No glow: a shadow on a scaling element is
+   repainted on every frame. Hidden under reduced motion. */
 .nav-progress {
   position: fixed;
   inset: 0 0 auto 0;
@@ -1260,20 +1321,27 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   height: 3px;
   pointer-events: none;
   transform-origin: 0 50%;
+  transform: scaleX(0);
+  opacity: 0;
   background: linear-gradient(90deg, #1E3A8A 0%, #3A5FC4 60%, #DDB022 100%);
-  animation: nav-progress 1.9s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
-@keyframes nav-progress {
-  0%   { transform: scaleX(0); opacity: 1; }
-  8%   { transform: scaleX(0.2); }
-  26%  { transform: scaleX(0.5); }
-  47%  { transform: scaleX(0.72); }
-  74%  { transform: scaleX(0.85); }
-  84%  { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0; }
+/* Quick off the mark, then ever slower: it never claims to have arrived. */
+.nav-progress[data-phase="run"] {
+  transform: scaleX(.92);
+  opacity: 1;
+  transition: transform 12s cubic-bezier(.08, .72, .12, 1);
 }
+.nav-progress[data-phase="done"] {
+  transform: scaleX(1);
+  transition: transform 180ms ease-out, opacity 200ms ease-out 160ms;
+}
+
+/* The skeleton for a tapped link (components/layout/NavigationSkeleton.tsx). */
+.nav-skeleton { animation: nav-skeleton-in 120ms ease-out both; }
+@keyframes nav-skeleton-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .nav-progress { display: none; }
+  .nav-skeleton { animation: none; }
 }
 
 /* ── Reading progress (components/ui/animations/ReadingProgress.tsx) ──
@@ -1333,6 +1401,11 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
 ::view-transition-old(.page-exit) { animation: none; }
 ::view-transition-new(.page-enter) { animation: page-enter 0.2s ease-out both; }
 @keyframes page-enter { from { opacity: 0; } }
+/* The new page is replacing a skeleton, not the old page: drop the old page's
+   snapshot, which would otherwise be painted back over the skeleton for the
+   length of the fade, and swap at once. */
+:root[data-nav-skeleton]::view-transition-group(.page-exit) { display: none; }
+:root[data-nav-skeleton]::view-transition-new(.page-enter) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

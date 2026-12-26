@@ -21,6 +21,18 @@
 // is open. Its slot is computed from the route during the server render, so
 // it is in place in the first paint; nothing is measured.
 //
+// IT ANSWERS THE TAP, NOT THE NETWORK. The route changes only once the next
+// page is ready — measured at 1.2 s with a 700 ms response — and a bar that
+// sits still that long reads as a missed tap. So a tap sets `heading`, and the
+// pill, icon and label follow it at once. `aria-current` does not: it states
+// which page this IS, and that is still the old one.
+//
+// IT STEPS ASIDE WITH THE TOP BAR: down as the reader scrolls down, back on the
+// first scroll up. `.tab-bar` in app/globals.css follows the state
+// NavbarStickyWrapper writes for the header, so there is no second scroll
+// listener and the two can never disagree. Anything that floats on the bar
+// carries `.above-tabbar` and rides with it.
+//
 // The sheets and the overlay load at browser idle: the bar is on every page's
 // critical path, they only matter after a tap.
 
@@ -37,10 +49,11 @@ import {
 import { useTranslations } from "next-intl";
 import { Bookmark, Compass, House, Menu, Search, type LucideProps } from "lucide-react";
 import { useSession } from "@/components/providers/SessionProvider";
-import { activeTab, SHELL_TABS, shellTabIndex, tabBarVisible, type ShellTab } from "@/lib/nav/shell-routes";
+import { activeTab, SHELL_TABS, shellTabIndex, stripLocale, tabBarVisible, type ShellTab } from "@/lib/nav/shell-routes";
 import { SHELL_TAB_TRANSITION } from "@/lib/motion/flags";
 import ShellChunkBoundary from "./ShellChunkBoundary";
 import { openSearchOverlay } from "@/lib/search/open";
+import { isPlainClick } from "@/lib/nav/plain-click";
 import type { HoursClosure } from "@/lib/system-settings/types";
 import type { ShellContact, ShellSheet } from "./MobileNavSheets";
 import { getInitials } from "./user-initials";
@@ -69,10 +82,15 @@ type TabDef =
 // never muted: muted is below 4.5:1 on glass over a dark backdrop
 // (lib/glass-tokens.test.ts).
 const TAB_CLASS =
-  "group flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-0.5 [--focus-ring-offset:-2px] [-webkit-tap-highlight-color:transparent]";
+  "group flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-0.5 touch-manipulation [--focus-ring-offset:-2px] [-webkit-tap-highlight-color:transparent]";
+
+// Down fast (75 ms, under the finger), back up on a soft spring: the press is
+// felt even when the tap is quicker than one slow frame.
+const PRESS =
+  "transition-[scale,color,background-color] duration-300 ease-[cubic-bezier(.34,1.3,.64,1)] group-active:scale-[0.88] group-active:duration-75 motion-reduce:transition-none motion-reduce:group-active:scale-100";
 
 function labelClass(active: boolean) {
-  return `max-w-full truncate text-[11px] leading-[1.35] ${active ? "font-bold text-brand" : "font-medium text-text-body"}`;
+  return `max-w-full truncate text-[11px] leading-[1.35] transition-colors duration-150 motion-reduce:transition-none ${active ? "font-bold text-brand" : "font-medium text-text-body"}`;
 }
 
 function TabFace({ Icon, label, active, icon }: { Icon: Icon; label: string; active: boolean; icon?: ReactNode }) {
@@ -80,7 +98,7 @@ function TabFace({ Icon, label, active, icon }: { Icon: Icon; label: string; act
     <>
       <span
         aria-hidden="true"
-        className={`flex h-8 w-14 max-w-full items-center justify-center rounded-full ${
+        className={`flex h-8 w-14 max-w-full items-center justify-center rounded-full ${PRESS} ${
           active ? "text-brand" : "text-text-body group-active:bg-glass-selected"
         }`}
       >
@@ -98,7 +116,7 @@ function SearchFace({ label, active }: { label: string; active: boolean }) {
   return (
     <>
       <span aria-hidden="true" className="flex h-8 w-14 max-w-full items-center justify-center">
-        <span className="flex h-12 w-12 shrink-0 -translate-y-2.5 items-center justify-center rounded-full bg-brand text-brand-contrast shadow-[0_8px_18px_-6px_rgba(30,58,138,0.6)] ring-4 ring-[var(--ptec-glass-bg-strong)] transition-transform duration-150 ease-out group-active:scale-95 motion-reduce:transition-none">
+        <span className={`flex h-12 w-12 shrink-0 -translate-y-2.5 items-center justify-center rounded-full bg-brand text-brand-contrast shadow-[0_8px_18px_-6px_rgba(30,58,138,0.6)] ring-4 ring-[var(--ptec-glass-bg-strong)] ${PRESS}`}>
           <Search className="h-[22px] w-[22px]" strokeWidth={2.3} />
         </span>
       </span>
@@ -113,9 +131,7 @@ function SearchFace({ label, active }: { label: string; active: boolean }) {
  *  navigating to the page you are on. A modified click is left alone (open
  *  in a new tab etc.). */
 function onCurrentTab(event: MouseEvent<HTMLAnchorElement>) {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    return;
-  }
+  if (!isPlainClick(event)) return;
   event.preventDefault();
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
@@ -136,6 +152,28 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
   const [avatarFailed, setAvatarFailed] = useState(false);
   const showAvatar = !!user?.avatar_url && !avatarFailed;
   const current = activeTab(pathname);
+
+  // The tab a tap is on its way to (see the note at the top). It holds only
+  // while the page it was tapped on is still the page: dropped during render,
+  // so arriving never paints a stale frame, and coming Back here later cannot
+  // find it still set.
+  const [heading, setHeading] = useState<{ tab: ShellTab; from: string } | null>(null);
+  if (heading && heading.from !== pathname) setHeading(null);
+  const headTo = useCallback(
+    (href: string) => {
+      const path = stripLocale(href);
+      const tab = activeTab(path);
+      if (tab && path !== pathname) setHeading({ tab, from: pathname });
+    },
+    [pathname],
+  );
+  // A navigation that turned into a document load leaves this page frozen in
+  // the back/forward cache; it must not come back still pointing elsewhere.
+  useEffect(() => {
+    const onPageHide = () => setHeading(null);
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, []);
 
   // Mount the sheets and the overlay at idle, CLOSED, so the first tap
   // animates them in rather than waiting for their code. A sheet tapped before
@@ -166,20 +204,20 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
     more: { kind: "sheet", sheet: "more", label: t("more"), Icon: Menu },
   };
 
-  // Where the indicator stands: an open sheet's tab, else the overlay's, else
-  // the route's. Over the raised Search disc the pill would only peek out from
+  // Where the indicator stands — and the ONE tab drawn as selected: an open
+  // sheet's tab, else the overlay's, else the one being gone to, else the
+  // route's. Over the raised Search disc the pill would only peek out from
   // behind it — the disc is the emphasis there — so it fades as it arrives.
-  const target: ShellTab | null = sheet ?? (searchOpen ? "search" : current);
+  const target: ShellTab | null = sheet ?? (searchOpen ? "search" : (heading?.tab ?? current));
   const slot = target ? shellTabIndex(target) : 0;
   const indicatorShown = target !== null && target !== "search";
 
   function onSearchTab(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
+    if (!isPlainClick(event)) return;
     // Handled: stay on this page with the overlay open and the keyboard up.
     // Not handled (its code has not loaded yet): the link goes to /search.
     if (openSearchOverlay()) event.preventDefault();
+    else headTo("/search");
   }
 
   const avatar = showAvatar ? (
@@ -217,7 +255,7 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
         // Forced colours drops box-shadows, so the top border comes back
         // there (the old floating pill was bordered on all four sides, and
         // .glass-surface's forced-colours rule already colours it CanvasText).
-        className="glass-surface glass-surface--strong fixed inset-x-0 bottom-0 z-50 select-none rounded-none border-0 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-1px_0_var(--ptec-glass-edge)] forced-colors:border-t [-webkit-touch-callout:none] lg:hidden print:hidden"
+        className="tab-bar glass-surface glass-surface--strong fixed inset-x-0 bottom-0 z-50 select-none rounded-none border-0 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-1px_0_var(--ptec-glass-edge)] forced-colors:border-t [-webkit-touch-callout:none] lg:hidden print:hidden"
       >
         {/* The tab row: the old pill's content box (64px tall less its 4px
             inset, 28rem wide less the same), centred in the full-width bar. */}
@@ -229,7 +267,7 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
           <span
             aria-hidden="true"
             data-tab-indicator={target ?? "none"}
-            className="pointer-events-none absolute inset-y-0 left-0 flex flex-col items-center justify-center gap-0.5 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none"
+            className="pointer-events-none absolute inset-y-0 left-0 flex flex-col items-center justify-center gap-0.5 transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(.34,1.3,.64,1)] motion-reduce:transition-none"
             style={{
               width: `${100 / SHELL_TABS.length}%`,
               transform: `translateX(${slot * 100}%)`,
@@ -244,13 +282,14 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
             {SHELL_TABS.map((id) => {
               const tab = tabs[id];
               const active = current === id;
+              const lit = target === id;
               return (
                 <li key={id} className="min-w-0 flex-1">
                   {tab.kind === "link" ? (
                     <Link
                       href={tab.href}
                       aria-current={active ? "page" : undefined}
-                      onClick={active ? onCurrentTab : undefined}
+                      onClick={active ? onCurrentTab : (event) => isPlainClick(event) && headTo(tab.href)}
                       // The active route is the one navigation that cannot happen.
                       prefetch={active ? false : undefined}
                       // A tab switch is not a page transition: the indicator
@@ -259,7 +298,7 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
                       transitionTypes={[SHELL_TAB_TRANSITION]}
                       className={TAB_CLASS}
                     >
-                      <TabFace Icon={tab.Icon} label={tab.label} active={active} />
+                      <TabFace Icon={tab.Icon} label={tab.label} active={lit} />
                     </Link>
                   ) : tab.kind === "search" ? (
                     <Link
@@ -272,7 +311,7 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
                       transitionTypes={[SHELL_TAB_TRANSITION]}
                       className={TAB_CLASS}
                     >
-                      <SearchFace label={tab.label} active={active || searchOpen} />
+                      <SearchFace label={tab.label} active={lit} />
                     </Link>
                   ) : (
                     <button
@@ -288,7 +327,7 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
                       <TabFace
                         Icon={tab.Icon}
                         label={tab.label}
-                        active={active || sheet === tab.sheet}
+                        active={lit}
                         icon={id === "more" ? avatar : undefined}
                       />
                     </button>
@@ -305,7 +344,7 @@ export default function MobileBottomNav({ hours, contact }: MobileBottomNavProps
           the reader is on (components/layout/ShellChunkBoundary.tsx). */}
       <ShellChunkBoundary>
         {(ready || sheet !== null) && (
-          <MobileNavSheets sheet={sheet} onClose={closeSheet} hours={hours} contact={contact} showAvatar={showAvatar} />
+          <MobileNavSheets sheet={sheet} onClose={closeSheet} onHeadTo={headTo} hours={hours} contact={contact} showAvatar={showAvatar} />
         )}
         {ready && <MobileSearchOverlay onOpenChange={setSearchOpen} />}
       </ShellChunkBoundary>

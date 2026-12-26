@@ -161,7 +161,7 @@ export default function TopBarBack() {
         type="button"
         onClick={goBack}
         aria-label={t("back")}
-        className="-ml-1.5 mr-0.5 flex size-11 shrink-0 items-center justify-center rounded-full text-text-heading transition-colors hover:bg-glass-selected active:bg-glass-selected lg:hidden [-webkit-tap-highlight-color:transparent]"
+        className="-ml-1.5 mr-0.5 flex size-11 shrink-0 items-center justify-center rounded-full text-text-heading touch-manipulation transition-[scale,background-color] duration-300 ease-[cubic-bezier(.34,1.3,.64,1)] hover:bg-glass-selected active:scale-90 active:bg-glass-selected active:duration-75 motion-reduce:transition-none lg:hidden [-webkit-tap-highlight-color:transparent]"
       >
         <ChevronLeft className="size-6" strokeWidth={2.2} aria-hidden="true" />
       </button>

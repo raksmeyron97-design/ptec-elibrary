@@ -100,8 +100,8 @@ export default function FloatingDock({
       inert={!shown}
       className={`${
         variant === "bar"
-          ? "fixed inset-x-0 bottom-[var(--ptec-mobile-nav-clearance)] z-40 flex items-center gap-2.5 border-t border-divider bg-bg-surface px-[var(--page-gutter,20px)] py-3"
-          : "glass-surface glass-surface--strong fixed inset-x-2.5 bottom-[calc(var(--ptec-mobile-nav-clearance)+0.5rem)] z-40 mx-auto flex max-w-md items-center gap-1.5 rounded-[22px] p-1.5"
+          ? "above-tabbar above-tabbar--flush fixed inset-x-0 bottom-[var(--ptec-mobile-nav-clearance)] z-40 flex items-center gap-2.5 border-t border-divider bg-bg-surface px-[var(--page-gutter,20px)] py-3"
+          : "above-tabbar glass-surface glass-surface--strong fixed inset-x-2.5 bottom-[calc(var(--ptec-mobile-nav-clearance)+0.5rem)] z-40 mx-auto flex max-w-md items-center gap-1.5 rounded-[22px] p-1.5"
       } transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none print:hidden ${className} ${
         shown ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
       }`}

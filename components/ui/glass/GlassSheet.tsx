@@ -104,7 +104,7 @@ export default function GlassSheet({
         ref={scrimRef}
         aria-hidden="true"
         onClick={onClose}
-        className={`fixed inset-0 z-[110] bg-slate-950/45 backdrop-blur-[2px] transition-opacity duration-200 ease-out motion-reduce:transition-none ${className}`}
+        className={`fixed inset-0 z-[110] bg-slate-950/45 backdrop-blur-[2px] max-lg:backdrop-blur-none transition-opacity duration-200 ease-out motion-reduce:transition-none ${className}`}
         style={{ opacity: sheet.shown ? 1 : 0 }}
       />
       <div
@@ -140,7 +140,7 @@ export default function GlassSheet({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-body transition-colors hover:bg-glass-selected hover:text-text-heading"
+            className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-body transition-colors hover:bg-glass-selected hover:text-text-heading active:bg-glass-selected"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>

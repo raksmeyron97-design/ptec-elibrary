@@ -764,7 +764,7 @@ export default function AskWidget() {
         aria-label={open ? t("close") : t("open")}
         aria-expanded={open}
         className={`
-          group fixed z-40
+          above-tabbar group fixed z-40
           ${open ? "hidden sm:flex" : fabHiddenOnPhone ? "hidden lg:flex" : "flex"}
           bottom-[calc(var(--ptec-mobile-nav-clearance)+0.75rem)] right-4
           lg:bottom-5 lg:right-5

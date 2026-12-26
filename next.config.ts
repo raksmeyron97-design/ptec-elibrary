@@ -59,6 +59,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
+  // `next dev` only: lets a phone sharing its hotspot (iPhones hand out
+  // 172.20.10.x) load the dev server's scripts, so taps work when testing there.
+  allowedDevOrigins: ["172.20.10.*"],
   // Metadata goes in <head>, for everyone — i.e. streaming metadata off.
   //
   // Next 16 resolves generateMetadata WITHOUT blocking the shell and emits the

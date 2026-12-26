@@ -133,8 +133,51 @@ test.describe("phone shell at 360 px", () => {
     await page.evaluate(() => window.scrollTo(0, 700));
     await expect.poll(topbar).toBe("shown");
     await expect.poll(() => header.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(0);
-    // The tab bar never hides.
-    await expect(tabBar(page)).toBeVisible();
+  });
+
+  test("the tab bar steps aside and returns with the top bar, and what floats on it follows", async ({ page }) => {
+    await page.goto("/");
+    await shellReady(page);
+    const fab = page.locator("button.above-tabbar");
+    const top = (l: Locator) => l.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const bottom = (l: Locator) => l.evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+    const disc = tabBar(page).getByRole("link", { name: "Search" }).locator("span span").first();
+    const view = page.viewportSize()!.height;
+    const [barTop, fabTop] = [await top(tabBar(page)), await top(fab)];
+    const length = () => page.evaluate(() => document.querySelector("footer")!.getBoundingClientRect().height);
+    const footer = await length();
+
+    await page.evaluate(() => window.scrollTo(0, 900));
+    // Gone completely — the raised disc included.
+    await expect.poll(() => top(disc)).toBeGreaterThanOrEqual(view);
+    // The assistant's button comes down into the room, still on screen.
+    await expect.poll(() => top(fab)).toBe(fabTop + 64);
+    expect(await bottom(fab)).toBeLessThan(view);
+    expect(await length(), "the page must not change length").toBe(footer);
+
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await expect.poll(() => top(tabBar(page))).toBe(barTop);
+    await expect.poll(() => top(fab)).toBe(fabTop);
+  });
+
+  test("keyboard focus brings the bars back; a tap's leftover focus does not pin them", async ({ page }) => {
+    await page.goto("/");
+    await shellReady(page);
+    const topbar = () => page.evaluate(() => document.documentElement.dataset.topbar);
+    const explore = tabBar(page).getByRole("button", { name: "Explore" });
+
+    // Open and close a sheet by pointer: focus is handed back to the tab.
+    await explore.click();
+    const sheet = page.getByRole("dialog", { name: "Browse the library" });
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(explore).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await expect.poll(topbar).toBe("hidden");
+
+    await page.keyboard.press("Tab");
+    await expect(tabBar(page).getByRole("link", { name: "Search" })).toBeFocused();
+    await expect.poll(topbar).toBe("shown");
   });
 
   test("Explore leads with Learning Paths; Saved and More carry what the drawer did", async ({ page }) => {
@@ -389,9 +432,16 @@ test.describe("tab bar: tapping the current tab goes to the top", () => {
     await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
     await page.evaluate(() => {
       (window as unknown as { __sameDocument: boolean }).__sameDocument = true;
-      window.scrollTo(0, 1600);
+      window.scrollTo(0, 1700);
     });
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.topbar)).toBe("hidden");
+    // The tab bar has stepped aside with the top bar: a little way back up
+    // returns it, which is how a reader reaches the tab at all.
+    await page.evaluate(() => window.scrollTo(0, 1600));
+    await expect
+      .poll(() => tabBar(page).evaluate((el) => Math.round(el.getBoundingClientRect().bottom - window.innerHeight)))
+      .toBe(0);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
   }
   async function tapHome(page: Page, isMobile: boolean) {
     const home = tabBar(page).getByRole("link", { name: "Home" });
@@ -463,6 +513,87 @@ test.describe("tab bar: tapping the current tab goes to the top", () => {
       expect(prevented, `contextmenu on ${name}`).toBe(true);
     }
     await expect(tabBar(page)).toHaveCSS("user-select", "none");
+  });
+});
+
+// The bar answers the tap, not the network. The route only changes once the
+// next page is ready, so on a slow connection the pill used to sit still for
+// over a second — and a row picked from a sheet sent it back to the old tab
+// first, then across.
+test.describe("tab bar: the pill answers the tap", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  /** Hold every client navigation until released; record where the pill goes. */
+  async function holdNavigation(page: Page) {
+    let release = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    await page.route(/_rsc=/, async (route) => {
+      await released;
+      await route.continue().catch(() => {});
+    });
+    await page.evaluate(() => {
+      const pill = document.querySelector<HTMLElement>("[data-tab-indicator]")!;
+      const path: string[] = [];
+      (window as unknown as { __pill: string[] }).__pill = path;
+      new MutationObserver(() => path.push(pill.dataset.tabIndicator!)).observe(pill, {
+        attributes: true,
+        attributeFilter: ["data-tab-indicator"],
+      });
+    });
+    return { release, pillPath: () => page.evaluate(() => (window as unknown as { __pill: string[] }).__pill) };
+  }
+
+  test("a tapped tab is selected before its page arrives, and stays right on the way Back", async ({ page }) => {
+    await page.goto("/books", NAVIGATION);
+    await shellReady(page);
+    const { release, pillPath } = await holdNavigation(page);
+    const home = tabBar(page).getByRole("link", { name: "Home" });
+    await home.press("Enter");
+    await expect.poll(pillPath).toEqual(["home"]);
+    await expect(page).toHaveURL(/\/books$/); // the page has NOT changed yet …
+    await expect(home).not.toHaveAttribute("aria-current", "page"); // … and nothing claims it has
+    release();
+    await expect(page).toHaveURL(/localhost:\d+\/$/, NAVIGATION);
+    await expect(home).toHaveAttribute("aria-current", "page");
+    // The anticipated tab must not outlive its navigation: back on the page
+    // it was tapped from, the pill is that page's.
+    await page.goBack(NAVIGATION);
+    await expect(page.locator("[data-tab-indicator]")).toHaveAttribute("data-tab-indicator", "explore");
+  });
+
+  test("a row picked from Explore keeps the pill on Explore", async ({ page }) => {
+    await page.goto("/", NAVIGATION);
+    await shellReady(page);
+    const { release, pillPath } = await holdNavigation(page);
+    await tabBar(page).getByRole("button", { name: "Explore" }).click();
+    const sheet = page.getByRole("dialog", { name: "Browse the library" });
+    await sheet.locator('a[href="/theses"]').click();
+    await expect(sheet).toBeHidden();
+    release();
+    await expect(page).toHaveURL(/\/theses$/, NAVIGATION);
+    expect(await pillPath()).toEqual(["explore"]);
+  });
+
+  test("a sticky page bar rides with the top bar: no hole opens between them", async ({ page }) => {
+    await page.goto("/about/team", NAVIGATION);
+    await shellReady(page);
+    const gap = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const header = document.querySelector<HTMLElement>(".site-header")!;
+      const under = [...document.querySelectorAll<HTMLElement>(".under-topbar")].find((el) => el.offsetHeight > 0)!;
+      window.scrollTo({ top: 1400, behavior: "instant" });
+      while (header.getBoundingClientRect().bottom > 0.5) await frame();
+      window.scrollTo({ top: 1340, behavior: "instant" });
+      let worst = 0;
+      const start = performance.now();
+      while (performance.now() - start < 500) {
+        await frame();
+        worst = Math.max(worst, under.getBoundingClientRect().top - header.getBoundingClientRect().bottom);
+      }
+      return { worst, rests: under.getBoundingClientRect().top - header.getBoundingClientRect().bottom };
+    });
+    expect(gap.worst).toBeLessThanOrEqual(2);
+    expect(Math.abs(gap.rests)).toBeLessThanOrEqual(1);
   });
 });
 

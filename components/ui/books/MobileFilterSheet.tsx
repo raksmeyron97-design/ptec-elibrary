@@ -87,7 +87,7 @@ export default function MobileFilterSheet({
   return (
     <div className="lg:hidden">
       {/* ── Sticky toolbar ── */}
-      <div className="sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mb-4 flex items-center gap-2 border-b border-divider bg-bg-body/95 px-[var(--page-gutter)] py-2.5 backdrop-blur-sm max-lg:backdrop-blur-none">
+      <div className="under-topbar sticky top-[var(--ptec-sticky-top)] z-20 -mx-[var(--page-gutter)] mb-4 flex items-center gap-2 border-b border-divider bg-bg-body/95 px-[var(--page-gutter)] py-2.5 backdrop-blur-sm max-lg:backdrop-blur-none">
         <button
           type="button"
           onClick={() => setOpen(true)}

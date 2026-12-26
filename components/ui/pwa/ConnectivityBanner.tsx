@@ -82,7 +82,7 @@ export default function ConnectivityBanner({
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--ptec-mobile-nav-clearance)+4.75rem)] z-[90] mx-auto flex max-w-md justify-center print:hidden lg:bottom-6"
+      className="above-tabbar pointer-events-none fixed inset-x-3 bottom-[calc(var(--ptec-mobile-nav-clearance)+4.75rem)] z-[90] mx-auto flex max-w-md justify-center print:hidden lg:bottom-6"
     >
       <div
         className={`pointer-events-auto flex min-h-11 w-full items-center gap-3 rounded-2xl px-4 py-2 text-[14px] leading-snug shadow-lg transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${
