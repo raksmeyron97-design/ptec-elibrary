@@ -25,6 +25,7 @@ import { useTranslations } from "next-intl";
 import { NAVIGATION_GIVE_UP_MS, onNavigationStart } from "@/lib/nav/navigation-start";
 import { skeletonShape, type SkeletonShape } from "@/lib/nav/route-skeleton";
 import { PHONE_SHELL_QUERY, stripLocale } from "@/lib/nav/shell-routes";
+import { PathPageSkeleton, PathsPageSkeleton } from "@/components/ui/skeletons/PathsSkeleton";
 
 const SHOW_AFTER_MS = 150;
 
@@ -344,6 +345,8 @@ const SHAPES: Record<SkeletonShape, ReactNode> = {
   ),
   record: <CatalogRecord />,
   thesis: <Record />,
+  paths: <PathsPageSkeleton />,
+  path: <PathPageSkeleton />,
   text: (
     <div className="page-container space-y-9 pt-8 lg:pt-12">
       <Heading />

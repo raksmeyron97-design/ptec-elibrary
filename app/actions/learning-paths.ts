@@ -6,6 +6,7 @@ import { logAdminAction } from "@/app/actions/audit";
 import { revalidateLocalizedPath as revalidatePath, revalidateLearningPath } from "@/lib/cache/revalidate";
 import { slugify } from "@/lib/books";
 import { articlePath } from "@/lib/journals/urls";
+import { leadCoverKeys } from "@/lib/learning-paths/covers";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,6 +56,8 @@ export interface LearningPathSummary {
    */
   stepResources: StepResourceRef[];
   enrollmentCount?: number;
+  /** Up to three `stepResources` keys, in curriculum order, whose covers stand for the path (lib/learning-paths/path-covers.ts). */
+  coverKeys?: string[];
 }
 
 export interface StepResourceRef {
@@ -188,13 +191,19 @@ function resolvedRow(maps: Awaited<ReturnType<typeof resolveStepResources>>, typ
 // ── Public reads ───────────────────────────────────────────────────────────────
 
 const SUMMARY_SELECT =
-  "id, slug, title, title_km, description, description_km, audience, cover_url, is_published, status, featured, difficulty, subject, language, tags, estimated_minutes, position, updated_at, published_at, learning_path_modules(id, learning_path_steps(id, est_minutes, resource_type, resource_id, external_url))";
+  "id, slug, title, title_km, description, description_km, audience, cover_url, is_published, status, featured, difficulty, subject, language, tags, estimated_minutes, position, updated_at, published_at, learning_path_modules(id, position, learning_path_steps(id, position, est_minutes, resource_type, resource_id, external_url))";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapSummary(p: any): LearningPathSummary {
   const modules = (p.learning_path_modules ?? []) as {
-    learning_path_steps?: { id: string; est_minutes?: number | null; resource_type?: string | null; resource_id?: string | null; external_url?: string | null }[] | null;
+    position?: number | null;
+    learning_path_steps?: { id: string; position?: number | null; est_minutes?: number | null; resource_type?: string | null; resource_id?: string | null; external_url?: string | null }[] | null;
   }[];
+  // Embedded rows arrive in no promised order; the covers are the first books
+  // of the curriculum, so the order has to be the curriculum's.
+  const byPosition = (a: { position?: number | null }, b: { position?: number | null }) => (a.position ?? 0) - (b.position ?? 0);
+  modules.sort(byPosition);
+  for (const m of modules) m.learning_path_steps?.sort(byPosition);
   const stepCount = modules.reduce((sum, m) => sum + (m.learning_path_steps?.length ?? 0), 0);
   const stepResources: StepResourceRef[] = modules.flatMap((m) =>
     (m.learning_path_steps ?? []).map((st) => ({
@@ -214,6 +223,7 @@ function mapSummary(p: any): LearningPathSummary {
     description_km: p.description_km,
     audience: p.audience,
     cover_url: p.cover_url,
+    coverKeys: leadCoverKeys(modules.map((m) => (m.learning_path_steps ?? []).map((st) => (st.resource_id ? `${st.resource_type}:${st.resource_id}` : null)))),
     is_published: p.is_published,
     status: (p.status ?? (p.is_published ? "published" : "draft")) as LearningPathStatus,
     featured: !!p.featured,

@@ -1757,30 +1757,9 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
 }
 
 /* ──────────────────────────────────────────────────────────────────
-   Learning Paths (/paths) — skeletons + Khmer typography
-
-   The pages are deliberately quiet: no entrance animation, no floating
-   or self-drawing illustration. What is left is the loading shimmer,
-   switched off under prefers-reduced-motion below.
+   Learning Paths (/paths) — Khmer typography. The pages' motion is in
+   app/[locale]/(public)/paths/_components/paths.css.
    ────────────────────────────────────────────────────────────────── */
-
-/* Skeleton shimmer. `background-size: 200%` with a moving position
-   reads as a sweep without animating layout or opacity. */
-@keyframes paths-shimmer {
-  0%   { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-.paths-skeleton {
-  background-image: linear-gradient(
-    90deg,
-    var(--color-paper) 0%,
-    color-mix(in srgb, var(--color-bg-surface) 70%, var(--color-paper)) 50%,
-    var(--color-paper) 100%
-  );
-  background-size: 200% 100%;
-  animation: paths-shimmer 1.6s linear infinite;
-}
 
 /* ── Khmer script rules ──────────────────────────────────────────────
    Khmer has no letter case and stacks subscript consonants (coeng) and
@@ -1838,12 +1817,6 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
   .posts-page:lang(km),
   .posts-page [lang="km"] {
     line-height: 1.75;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .paths-skeleton {
-    animation: none !important;
   }
 }
 

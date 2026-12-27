@@ -1,0 +1,136 @@
+/* Learning Paths (/paths, /paths/[slug]): the pages' own motion.
+
+   The listing pages' rules hold here too (listing-motion.css, which also
+   supplies the hero's `eb-in` entrance): the resting state is the final
+   state, a start state exists only inside `prefers-reduced-motion:
+   no-preference`, everything is layered so utilities win, and nothing loops.
+   Colour changes stay for everyone. */
+
+@layer components {
+  /* The hero's washes: heavy behind the text, open over the desks. */
+  .lp-hero {
+    --eb-photo-h: 340px;
+    --eb-veil-mobile: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ptec-plate) 60%, transparent) 0,
+      color-mix(in srgb, var(--ptec-plate) 86%, transparent) 150px,
+      var(--ptec-plate) 330px
+    );
+    --eb-veil-desktop: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 97%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 88%, transparent) 40%,
+      color-mix(in srgb, var(--ptec-plate) 42%, transparent) 100%
+    );
+  }
+
+  .lp-row {
+    transition: background-color 200ms ease;
+  }
+  .lp-row:is(:hover, :focus-visible) {
+    background-color: var(--ptec-surface-brand-soft);
+  }
+  .lp-row-title {
+    transition: color 200ms ease;
+  }
+  .lp-row:is(:hover, :focus-visible) .lp-row-title {
+    color: var(--color-brand);
+  }
+
+  /* A module's steps: the row grows from nothing to its own height. Closed,
+     it leaves the tab order and the accessibility tree with `visibility`. */
+  .lp-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+  }
+  .lp-panel[data-open] {
+    grid-template-rows: 1fr;
+    visibility: visible;
+  }
+  .lp-panel > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-row-arrow {
+      transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lp-row:is(:hover, :focus-visible) .lp-row-arrow,
+    .lp-cta:hover .lp-row-arrow {
+      transform: translateX(4px);
+    }
+    .lp-cover {
+      transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lp-row:hover .lp-cover {
+      transform: translateY(-4px);
+    }
+    .lp-row:hover .lp-cover:nth-child(2) {
+      transform: translate(3px, -4px);
+    }
+    .lp-row:hover .lp-cover:nth-child(3) {
+      transform: translate(7px, -4px);
+    }
+    /* The lead card's books fan out once, after the card has arrived. */
+    .lp-fan .lp-cover:nth-child(n + 2) {
+      animation: lp-fan 800ms cubic-bezier(0.22, 1, 0.36, 1) 450ms backwards;
+    }
+    .lp-fan .lp-cover:nth-child(3) {
+      --lp-from: -42px;
+    }
+
+    .lp-panel {
+      transition:
+        grid-template-rows 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s 380ms;
+    }
+    .lp-panel[data-open] {
+      transition:
+        grid-template-rows 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s;
+    }
+
+    /* The bar is drawn full width and slid in, so progress moves a transform. */
+    .lp-bar {
+      transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: lp-fill 900ms cubic-bezier(0.22, 1, 0.36, 1) 500ms backwards;
+    }
+
+    /* Only for a step ticked now ([data-just]): on load a done step is just done. */
+    .lp-tick[data-just] {
+      animation:
+        lp-pop 350ms cubic-bezier(0.22, 1, 0.36, 1),
+        lp-ring 600ms ease-out;
+    }
+    .lp-tick[data-just] path {
+      stroke-dasharray: 24;
+      animation: lp-draw 300ms ease-out 80ms backwards;
+    }
+    .lp-next {
+      animation: lp-next 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+  }
+}
+
+@keyframes lp-fan {
+  from { transform: translateX(var(--lp-from, -22px)); }
+}
+@keyframes lp-fill {
+  from { transform: translateX(-100%); }
+}
+@keyframes lp-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.14); }
+}
+@keyframes lp-ring {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ptec-success) 45%, transparent); }
+  to { box-shadow: 0 0 0 12px transparent; }
+}
+@keyframes lp-draw {
+  from { stroke-dashoffset: 24; }
+}
+@keyframes lp-next {
+  from { opacity: 0; transform: translateX(18px); }
+}

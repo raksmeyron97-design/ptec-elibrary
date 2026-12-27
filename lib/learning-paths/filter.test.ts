@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import {
   parsePathsFilterParams,
   filterAndSortPaths,
-  pathSubjects,
+  parsePathsView,
   hasActivePathFilters,
 } from "./filter";
 import type { LearningPathSummary } from "@/app/actions/learning-paths";
@@ -171,15 +171,25 @@ describe("subject param + helpers", () => {
     expect(parsePathsFilterParams({}).subject).toBe("");
   });
 
-  it("lists distinct non-empty subjects in order", () => {
+  it("filters by track, and ignores a track that does not exist", () => {
     const paths = [
-      createMockPath({ id: "a", subject: "Science" }),
-      createMockPath({ id: "b", subject: "Mathematics" }),
-      createMockPath({ id: "c", subject: "Science" }),
-      createMockPath({ id: "d", subject: null }),
-      createMockPath({ id: "e", subject: "  " }),
+      createMockPath({ id: "r", slug: "r", title: "Early Reading", title_km: null, subject: "ភាសាខ្មែរ" }),
+      createMockPath({ id: "m", slug: "m", title: "Early Maths", title_km: null, subject: "គណិតវិទ្យា" }),
     ];
-    expect(pathSubjects(paths)).toEqual(["Mathematics", "Science"]);
+    const track = (value: string) => filterAndSortPaths(paths, parsePathsFilterParams({ track: value })).map((p) => p.id);
+    expect(track("reading")).toEqual(["r"]);
+    expect(track("math")).toEqual(["m"]);
+    expect(track("chemistry")).toEqual(["r", "m"]);
+  });
+
+  it("opens the list for any filter, and the grade table otherwise", () => {
+    const view = (raw: Record<string, string>) => parsePathsView(raw.view, parsePathsFilterParams(raw));
+    expect(view({})).toBe("grade");
+    expect(view({ view: "nonsense" })).toBe("grade");
+    expect(view({ view: "list" })).toBe("list");
+    expect(view({ q: "maths" })).toBe("list");
+    expect(view({ sort: "shortest" })).toBe("list");
+    expect(view({ track: "math" })).toBe("list");
   });
 
   it("treats a subject as an active filter", () => {
