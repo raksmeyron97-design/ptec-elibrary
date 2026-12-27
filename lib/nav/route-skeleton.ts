@@ -7,12 +7,14 @@ import { stripLocale } from "./shell-routes";
 export type SkeletonShape =
   | "home" // the dark hero, then rows
   | "shelf" // photo hero with a search field, then covers (/books, /catalogs)
-  | "cards" // heading, controls, picture cards (/paths, /posts …)
+  | "cards" // heading, controls, picture cards (/posts, /subjects)
   | "papers" // shorter photo hero, then text rows (/theses, /journals)
   | "list" // heading, field, rows (/authors, a subject …)
   | "book" // cover beside its details, a small one on a phone too
   | "record" // the same, but the cover is centred on a phone (a catalogue record)
   | "thesis" // the same, but text only on a phone (a thesis, a journal article)
+  | "paths" // navy hero with the lead path beside it, then the grade table
+  | "path" // the same hero with the progress card, then the curriculum
   | "text"; // heading, then paragraphs
 
 const DETAIL: Record<string, SkeletonShape> = {
@@ -20,7 +22,7 @@ const DETAIL: Record<string, SkeletonShape> = {
   catalogs: "record",
   theses: "thesis",
   posts: "text",
-  paths: "text",
+  paths: "path",
   journals: "list",
   subjects: "list",
   authors: "list",
@@ -30,7 +32,7 @@ const DETAIL: Record<string, SkeletonShape> = {
 const ROOT: Record<string, SkeletonShape> = {
   books: "shelf",
   catalogs: "shelf",
-  paths: "cards",
+  paths: "paths",
   posts: "cards",
   subjects: "cards",
   theses: "papers",

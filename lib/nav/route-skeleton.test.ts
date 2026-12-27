@@ -29,6 +29,8 @@ describe("skeletonShape", () => {
     ["/journals/cjte", "list"],
     ["/journals/articles/a-review", "thesis"],
     ["/posts/%E1%9E%80", "text"],
+    ["/km/paths", "paths"],
+    ["/paths/early-grade-math", "path"],
   ])("%s opens onto %s", (url, shape) => {
     expect(skeletonShape(url)).toBe(shape);
   });

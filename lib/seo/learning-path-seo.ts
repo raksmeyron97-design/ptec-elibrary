@@ -71,7 +71,7 @@ export function pathLocalizedDescription(path: LearningPathSeoInput, locale: str
   if (own) return own;
   const title = pathLocalizedTitle(path, locale);
   return locale === "km"
-    ? `${title} — ផ្លូវសិក្សាដែលបានរៀបចំពីធនធានក្នុងបណ្ណាល័យ វ.គ.ភ សម្រាប់គ្រូបង្រៀន និងនិស្សិតគរុកោសល្យ។`
+    ? `${title} — កន្លងសិក្សាដែលបានរៀបចំពីធនធានក្នុងបណ្ណាល័យ វ.គ.ភ សម្រាប់គ្រូបង្រៀន និងនិស្សិតគរុកោសល្យ។`
     : `${title} — a curated learning path from the PTEC Library's own collection for teacher trainees and in-service teachers.`;
 }
 
@@ -99,7 +99,7 @@ export function buildPathMetadata(
   // A curriculum description is long-form prose; the meta tag had no cap at
   // all (259 and 329 characters measured live). Fitted, never cut mid-word.
   const description = fitDescription(pathLocalizedDescription(path, locale), locale);
-  const imageAlt = locale === "km" ? `ផ្លូវសិក្សា៖ ${title}` : `Learning path: ${title}`;
+  const imageAlt = locale === "km" ? `កន្លងសិក្សា៖ ${title}` : `Learning path: ${title}`;
 
   const openGraph = {
     ...buildOpenGraph({

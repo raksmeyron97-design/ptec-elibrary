@@ -1,140 +1,95 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter, usePathname } from "@/i18n/navigation";
-import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { Search, X, ChevronDown } from "lucide-react";
-import type { PathLevelFilter, PathSortOption } from "@/lib/learning-paths/filter";
-import { VALID_LEVELS, VALID_SORTS } from "@/lib/learning-paths/filter";
-
-interface PathsFilterBarProps {
-  currentLevel: PathLevelFilter;
-  currentQuery: string;
-  currentSort: PathSortOption;
-  currentSubject: string;
-  /** Every subject in the collection; the select is offered only for two or more. */
-  subjects: string[];
-  totalCount: number;
-  filteredCount: number;
-}
+import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { ChevronDown, Search, X } from "lucide-react";
+import type { PathDifficulty } from "@/app/actions/learning-paths";
+import { VALID_LEVELS, VALID_SORTS, hasActivePathFilters, type PathsFilterParams } from "@/lib/learning-paths/filter";
+import { PATH_TRACKS, type PathTrack } from "@/lib/learning-paths/taxonomy";
+import { localizeDigits } from "@/lib/reader/page-input";
+import Segmented from "./Segmented";
 
 /**
- * The catalogue's one toolbar: search, level, subject, sort — then a single
- * muted count line. Every control writes the URL (`q`, `level`, `subject`,
- * `sort`), which the server page reads, so a filtered view is a shareable
- * link and renders filtered on first paint.
- *
- * Phone: search full width, the level control full width, then the two
- * selects side by side. From `lg` it is one row with the selects on the right.
+ * The list's toolbar: search, subject, level and sort, then one count line.
+ * It owns no filter state; every control hands its change up as an address
+ * parameter (`null` removes it).
  */
 export default function PathsFilterBar({
-  currentLevel,
-  currentQuery,
-  currentSort,
-  currentSubject,
-  subjects,
+  params,
+  tracks,
+  levels,
   totalCount,
   filteredCount,
-}: PathsFilterBarProps) {
+  onChange,
+  onReset,
+}: {
+  params: PathsFilterParams;
+  /** One entry per path in the collection, for the counts and for offering only what exists. */
+  tracks: readonly (PathTrack | null)[];
+  levels: readonly (PathDifficulty | null)[];
+  totalCount: number;
+  filteredCount: number;
+  onChange: (change: Record<string, string | null>, replace?: boolean) => void;
+  onReset: () => void;
+}) {
   const t = useTranslations("paths");
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
-
-  const [query, setQuery] = useState(currentQuery);
+  const locale = useLocale();
+  const [query, setQuery] = useState(params.q);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sync the field when the URL's query changes from outside (back button,
-  // reset) — adjusted during render rather than in an effect, so the field
-  // never paints one frame behind the URL.
-  const [syncedQuery, setSyncedQuery] = useState(currentQuery);
-  if (currentQuery !== syncedQuery) {
-    setSyncedQuery(currentQuery);
-    setQuery(currentQuery);
+  // Follow the address when it changes from outside (Back, reset) — during
+  // render, so the field never paints one frame behind it.
+  const [syncedQuery, setSyncedQuery] = useState(params.q);
+  if (params.q !== syncedQuery) {
+    setSyncedQuery(params.q);
+    if (params.q !== query.trim()) setQuery(params.q);
   }
 
   // "/" or Cmd/Ctrl+K focuses search — never while the visitor is typing elsewhere.
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
       const el = e.target;
-      if (
-        el instanceof HTMLInputElement ||
-        el instanceof HTMLTextAreaElement ||
-        el instanceof HTMLSelectElement ||
-        (el instanceof HTMLElement && el.isContentEditable)
-      ) {
-        return;
-      }
+      if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
         e.preventDefault();
         inputRef.current?.focus();
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const navigateParams = (updater: (params: URLSearchParams) => void, replace = false) => {
-    const next = new URLSearchParams(searchParams.toString());
-    updater(next);
-    const queryString = next.toString();
-    const targetUrl = queryString ? `${pathname}?${queryString}` : pathname;
-    startTransition(() => {
-      if (replace) router.replace(targetUrl, { scroll: false });
-      else router.push(targetUrl, { scroll: false });
-    });
-  };
-
-  const setParam = (key: string, value: string, defaultValue: string) => {
-    navigateParams((params) => {
-      if (!value || value === defaultValue) params.delete(key);
-      else params.set(key, value);
-    });
-  };
-
-  // Debounced search query
   useEffect(() => {
-    if (query === currentQuery) return;
-    const timer = setTimeout(() => {
-      navigateParams((params) => {
-        if (query.trim()) params.set("q", query.trim());
-        else params.delete("q");
-      }, true);
-    }, 250);
+    if (query.trim() === params.q) return;
+    const timer = setTimeout(() => onChange({ q: query.trim() || null }, true), 200);
     return () => clearTimeout(timer);
-    // navigateParams is recreated every render; the debounce keys on the text.
+    // `onChange` is new every render; the wait is keyed on the text.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, currentQuery]);
+  }, [query, params.q]);
 
-  const handleClearSearch = () => {
-    setQuery("");
-    inputRef.current?.focus();
-    navigateParams((params) => params.delete("q"), true);
-  };
-
-  const handleResetFilters = () => {
-    setQuery("");
-    startTransition(() => router.push(pathname, { scroll: false }));
-  };
-
-  const hasActiveFilters =
-    currentLevel !== "all" || currentQuery !== "" || currentSort !== "popular" || currentSubject !== "";
-  const showSubject = subjects.length > 1;
+  const num = (n: number) => localizeDigits(n, locale);
+  const count = <T,>(list: readonly T[], value: T) => list.filter((x) => x === value).length;
+  const trackOptions = [
+    { value: "all" as const, label: t("levelAll"), count: num(totalCount) },
+    ...PATH_TRACKS.filter((k) => count(tracks, k) > 0 || params.track === k).map((k) => ({
+      value: k,
+      label: t(`track.${k}`),
+      count: num(count(tracks, k)),
+    })),
+  ];
+  const levelOptions = VALID_LEVELS.filter((l) => l === "all" || l === params.level || count(levels, l) > 0).map((l) => ({
+    value: l,
+    label: l === "all" ? t("allDifficulties") : t(`difficulty.${l}`),
+  }));
 
   return (
-    <div className="mb-6">
-      <div role="search" aria-label={t("filterBarLabel")} className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        {/* Search */}
-        <div className="focus-shell relative w-full rounded-md border border-divider bg-bg-surface lg:max-w-xs">
+    <div className="mb-3">
+      <div role="search" aria-label={t("filterBarLabel")} className="flex flex-wrap items-center gap-3">
+        <div className="focus-shell relative w-full rounded-[10px] border border-border-strong bg-bg-surface lg:w-64">
           <label htmlFor="paths-search-input" className="sr-only">
             {t("searchLabel")}
           </label>
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
-            aria-hidden="true"
-          />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
           <input
             ref={inputRef}
             id="paths-search-input"
@@ -143,117 +98,68 @@ export default function PathsFilterBar({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("searchPlaceholder")}
             autoComplete="off"
-            aria-busy={isPending}
-            className="h-11 w-full bg-transparent pl-9 pr-12 text-base text-text-heading placeholder:text-text-muted sm:text-body-md"
+            className="h-[42px] w-full bg-transparent pl-9 pr-11 text-base text-text-heading placeholder:text-text-muted lg:text-label lg:font-normal"
           />
-          <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center">
-            {query ? (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                aria-label={t("clearSearch")}
-                className="focus-field flex size-8 items-center justify-center rounded-md text-text-muted hover:text-text-heading"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            ) : (
-              <kbd
-                aria-hidden="true"
-                className="hidden rounded-md border border-divider px-1.5 text-small text-text-muted sm:inline-block"
-              >
-                /
-              </kbd>
-            )}
-          </div>
-        </div>
-
-        {/* Level — a segmented control on a neutral track */}
-        <div
-          role="group"
-          aria-label={t("filterLevel")}
-          className="flex gap-1 rounded-md bg-paper p-1 lg:inline-flex"
-        >
-          {VALID_LEVELS.map((level) => {
-            const isSelected = currentLevel === level;
-            const label = level === "all" ? t("levelAll") : t(`difficulty.${level}`);
-            return (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => setParam("level", level, "all")}
-                className={`focus-field min-h-11 flex-auto whitespace-nowrap rounded-md px-2 text-small font-medium transition-colors duration-150 lg:min-h-9 lg:flex-none lg:px-3 ${
-                  isSelected
-                    ? "border border-divider bg-bg-surface text-text-heading"
-                    : "border border-transparent text-text-muted hover:text-text-heading"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Subject + sort, right-aligned from lg */}
-        <div className={`grid gap-3 lg:ml-auto lg:flex ${showSubject ? "grid-cols-2" : "grid-cols-1"}`}>
-          {showSubject && (
-            <div className="relative min-w-0">
-              <label htmlFor="paths-subject-select" className="sr-only">
-                {t("filterSubject")}
-              </label>
-              <select
-                id="paths-subject-select"
-                value={currentSubject}
-                onChange={(e) => setParam("subject", e.target.value, "")}
-                className="focus-field h-11 w-full cursor-pointer appearance-none truncate rounded-md border border-divider bg-bg-surface pl-3 pr-9 text-base text-text-heading hover:border-brand/40 sm:text-body-md lg:w-48"
-              >
-                <option value="">{t("allSubjects")}</option>
-                {subjects.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
-                aria-hidden="true"
-              />
-            </div>
-          )}
-
-          <div className="relative min-w-0">
-            <label htmlFor="paths-sort-select" className="sr-only">
-              {t("sortLabel")}
-            </label>
-            <select
-              id="paths-sort-select"
-              value={currentSort}
-              onChange={(e) => setParam("sort", e.target.value, "popular")}
-              className="focus-field h-11 w-full cursor-pointer appearance-none truncate rounded-md border border-divider bg-bg-surface pl-3 pr-9 text-base text-text-heading hover:border-brand/40 sm:text-body-md lg:w-44"
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              aria-label={t("clearSearch")}
+              className="focus-field absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-text-muted hover:text-text-heading"
             >
-              {VALID_SORTS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {t("sortLabel")}: {t(`sort.${opt}`)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
-              aria-hidden="true"
-            />
-          </div>
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
+
+        {trackOptions.length > 2 && (
+          <Segmented
+            name="track"
+            label={t("filterSubject")}
+            value={params.track ?? "all"}
+            options={trackOptions}
+            onChange={(v) => onChange({ track: v === "all" ? null : v, subject: null })}
+          />
+        )}
+        {levelOptions.length > 2 && (
+          <Segmented
+            name="level"
+            label={t("filterLevel")}
+            value={params.level}
+            options={levelOptions}
+            onChange={(v) => onChange({ level: v === "all" ? null : v })}
+          />
+        )}
+
+        <label className="relative flex items-center gap-2 text-label font-normal text-text-muted lg:ml-auto">
+          {t("sortLabel")}
+          <select
+            value={params.sort}
+            onChange={(e) => onChange({ sort: e.target.value === "popular" ? null : e.target.value })}
+            className="focus-field h-[42px] cursor-pointer appearance-none rounded-[10px] border border-border-strong bg-bg-surface pl-3.5 pr-9 text-base font-semibold text-text-heading hover:border-brand/50 lg:text-label"
+          >
+            {VALID_SORTS.map((opt) => (
+              <option key={opt} value={opt}>
+                {t(`sort.${opt}`)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
+        </label>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-small tabular-nums text-text-muted" aria-live="polite">
-          {t("showingPaths", { filtered: filteredCount, total: totalCount })}
+      <div className="mt-4 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="text-label font-normal tabular-nums text-text-muted" aria-live="polite">
+          {localizeDigits(t("showingPaths", { filtered: filteredCount, total: totalCount }), locale)}
         </p>
-        {hasActiveFilters && (
+        {hasActivePathFilters(params) && filteredCount > 0 && (
           <button
             type="button"
-            onClick={handleResetFilters}
-            className="focus-field rounded-md text-small font-medium text-brand underline-offset-4 hover:underline"
+            onClick={onReset}
+            className="focus-field rounded-md text-label font-semibold text-brand underline-offset-4 hover:underline"
           >
             {t("resetFilters")}
           </button>

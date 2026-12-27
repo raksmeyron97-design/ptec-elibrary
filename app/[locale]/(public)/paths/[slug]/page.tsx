@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import { decodeSlugParam } from "@/lib/slug";
 import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check } from "lucide-react";
+import { BarChart3, Check, ChevronLeft, Clock, Globe, Layers, ListChecks } from "lucide-react";
 import { getPathBySlug, getUserPathProgress, getPublishedPaths } from "@/app/actions/learning-paths";
 import type { LearningPathDetail } from "@/app/actions/learning-paths";
 import { createClient } from "@/lib/supabase/server";
 import { getTranslations } from "next-intl/server";
 import PathExperience from "../_components/PathExperience";
-import PathCard from "../_components/PathCard";
+import PathCell from "../_components/PathCell";
+import { PathsBreadcrumb } from "../_components/PathsHero";
+import { formatDuration } from "../_components/format-duration";
 import { RESOURCE_TYPE_KEY, RESOURCE_TYPE_ORDER } from "../_components/resource-types";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import { breadcrumbSchema } from "@/lib/seo/schema";
@@ -24,8 +25,15 @@ import {
 import { getOrgIdentity } from "@/lib/system-settings/config";
 import { deriveScope, scopeLabelKeys } from "@/lib/learning-paths/taxonomy";
 import { getParentSubjectForPath } from "@/lib/learning-paths/subject-links";
+import { getPathCovers } from "@/lib/learning-paths/path-covers";
+import { splitPathTitle } from "@/lib/learning-paths/titles";
+import { localizeDigits } from "@/lib/reader/page-input";
+import { hasKhmer } from "@/lib/i18n/script";
 import { Bilingual, LangText } from "@/components/ui/core/LangText";
-import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
+import HelpBand from "@/components/ui/books/listing/HelpBand";
+import { plusJakarta } from "@/app/fonts";
+import "@/components/ui/books/listing/listing-motion.css";
+import "../_components/paths.css";
 
 export const dynamic = "force-dynamic";
 
@@ -63,15 +71,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return buildPathMetadata(toPathSeoInput(path), locale, await getOrgIdentity());
 }
 
-function formatMinutes(total: number | null, t: Awaited<ReturnType<typeof getTranslations>>): string | null {
-  if (!total || total <= 0) return null;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h > 0 && m > 0) return t("durationHm", { h, m });
-  if (h > 0) return t("durationH", { h });
-  return t("durationM", { m });
-}
-
 export default async function LearningPathDetailPage({ params }: PageProps) {
   const { slug: rawSlug, locale } = await params;
   const slug = decodeSlugParam(rawSlug);
@@ -91,17 +90,17 @@ export default async function LearningPathDetailPage({ params }: PageProps) {
   const seoInput = toPathSeoInput(path);
   const title = pathLocalizedTitle(seoInput, locale);
   const description = pathLocalizedDescription(seoInput, locale);
-  const duration = formatMinutes(path.durationMinutes, t);
+  const duration = formatDuration(path.durationMinutes, t);
   const scope = deriveScope(path);
   const scopeLabel = scopeLabelKeys(scope).map((k) => t(k)).join(" · ");
   const categoryLabel = path.subject || scopeLabel || t("categoryLabel");
-  const distinctResources = new Set(path.stepResources?.map((r) => r.key)).size || path.stepCount;
 
   // Recommendations: other published paths, same audience first, max 3.
   const recommendations = allPaths
     .filter((p) => p.id !== path.id)
     .sort((a, b) => Number(b.audience === path.audience) - Number(a.audience === path.audience) || a.position - b.position)
     .slice(0, 3);
+  const covers = await getPathCovers(recommendations);
 
   const pathBreadcrumb = breadcrumbSchema([
     { name: t("breadcrumbHome"), path: "/" },
@@ -121,115 +120,116 @@ export default async function LearningPathDetailPage({ params }: PageProps) {
 
   // The subject is a link when it resolves to a published hub.
   const subjectNode = parentSubject ? (
-    <Link href={`/subjects/${parentSubject.slug}`} className="focus-field rounded-md underline-offset-4 hover:underline">
+    <Link href={`/subjects/${parentSubject.slug}`} className="focus-field rounded-md underline-offset-4 underline hover:text-brand">
       <LangText text={parentSubject.name} locale={locale} />
     </Link>
   ) : (
     <LangText text={categoryLabel} locale={locale} />
   );
 
-  const metaParts = (
-    [
-      ["subject", subjectNode],
-      ["level", levelLabel],
-      ["language", languageLabel],
-    ] as [string, ReactNode][]
-  ).filter(([, node]) => node);
+  const facts = [
+    { Icon: Layers, text: t("modules", { count: path.moduleCount }) },
+    { Icon: ListChecks, text: t("steps", { count: path.stepCount }) },
+    { Icon: Clock, text: duration && t("durationTotal", { duration }) },
+    { Icon: BarChart3, text: levelLabel },
+    { Icon: Globe, text: languageLabel },
+  ].filter((f) => f.text);
 
-  const keyFacts = [
-    { value: String(path.moduleCount), label: t("factModules", { count: path.moduleCount }) },
-    { value: String(path.stepCount), label: t("factSteps", { count: path.stepCount }) },
-    { value: String(distinctResources), label: t("factResources", { count: distinctResources }) },
-    ...(duration ? [{ value: duration, label: t("factTime") }] : []),
-  ];
+  // The H1 is the whole title, set as its name and the rest. The colon between
+  // them is a line break on screen and still there for a screen reader.
+  const { lead, sep, rest } = splitPathTitle(title);
+  // The title in the other language, when there really is one.
+  const otherTitle = locale === "km" ? path.title : path.title_km;
+  const showOther = !!otherTitle && otherTitle !== title && hasKhmer(otherTitle) !== hasKhmer(title);
 
-  const intro = (
-    <>
-      <header>
-        <p className="text-small font-medium text-brand">
-          {metaParts.map(([key, node], i) => (
-            <span key={key}>
-              {i > 0 && " · "}
-              {node}
-            </span>
-          ))}
-        </p>
-
-        <h1 className="mt-3 text-h1 font-semibold text-text-heading">
-          <LangText text={title} locale={locale} />
-        </h1>
-
-        {description && (
-          <LangText as="p" text={description} locale={locale} className="mt-4 text-body-lg text-text-body" />
+  const hero = (
+    <header>
+      {showOther && (
+        <LangText as="p" text={otherTitle} locale={locale} className="eb-in text-[15px] leading-[1.8] text-white/80 lg:text-[18px]" />
+      )}
+      <h1
+        id="path-title"
+        className="eb-in mt-1.5 font-record text-[38px] font-bold leading-[1.08] text-white [--eb-d:80ms] lg:text-[56px] [&:lang(km)]:text-[30px] [&:lang(km)]:leading-[1.5] lg:[&:lang(km)]:text-[42px]"
+      >
+        <LangText text={lead} locale={locale} />
+        {rest && (
+          <>
+            <span className="sr-only">{sep}</span>
+            <LangText
+              text={rest}
+              locale={locale}
+              className="mt-2.5 block text-[20px] font-semibold leading-[1.35] text-gold-200 lg:text-[25px] [&:lang(km)]:text-[18px] [&:lang(km)]:leading-[1.65] lg:[&:lang(km)]:text-[22px]"
+            />
+          </>
         )}
+      </h1>
+      {description && (
+        <LangText
+          as="p"
+          text={description}
+          locale={locale}
+          className="eb-in mt-4 max-w-[640px] text-[16px] leading-[1.7] text-white/85 [--eb-d:160ms] lg:text-[17px] [&:lang(km)]:leading-[1.9]"
+        />
+      )}
+      <ul role="list" className="eb-in mt-6 flex flex-wrap gap-x-6 gap-y-2.5 text-[15px] font-medium text-white [--eb-d:240ms]">
+        {facts.map(({ Icon, text }) => (
+          <li key={text} className="flex items-center gap-2">
+            <Icon aria-hidden="true" className="size-4 text-gold-200" />
+            {localizeDigits(text!, locale)}
+          </li>
+        ))}
+      </ul>
+    </header>
+  );
 
-        {/* Key facts: plain figures between hairlines, no icons. */}
-        <dl
-          className={`mt-8 grid grid-cols-2 border-y border-divider ${keyFacts.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}
-        >
-          {keyFacts.map((f) => (
-            <div
-              key={f.label}
-              className="flex flex-col-reverse py-4 even:border-l even:border-divider even:pl-5 [&:nth-child(n+3)]:border-t [&:nth-child(n+3)]:border-divider sm:border-l sm:border-divider sm:px-6 sm:first:border-l-0 sm:first:pl-0 sm:[&:nth-child(n+3)]:border-t-0"
-            >
-              <dt className="text-small text-text-muted">{f.label}</dt>
-              <dd className="text-h2 font-semibold tabular-nums text-text-heading">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </header>
-
+  const h3 = "text-[17px] font-bold leading-normal text-brand";
+  const overview = (path.outcomes.length > 0 || path.audience || path.prerequisites.length > 0) && (
+    <div>
       {path.outcomes.length > 0 && (
-        <section aria-labelledby="outcomes-heading" className="mt-12">
-          <h2 id="outcomes-heading" className="text-h2 font-semibold text-text-heading">
+        <section aria-labelledby="outcomes-heading" className="mb-7">
+          <h2
+            id="outcomes-heading"
+            className="mb-4 scroll-mt-24 font-record text-[28px] font-bold leading-[1.2] text-brand lg:text-[32px] [&:lang(km)]:leading-[1.55]"
+          >
             {t("outcomesHeading")}
           </h2>
-          <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-            {path.outcomes.map((o, i) => {
-              const text = (locale === "km" && o.km) || o.en || o.km;
-              return (
-                <li key={i} className="flex items-start gap-3 text-body-md text-text-body">
-                  <Check className="mt-1 size-4 shrink-0 text-brand" aria-hidden="true" />
-                  <LangText text={text} locale={locale} />
-                </li>
-              );
-            })}
+          <ul className="border-b border-divider">
+            {path.outcomes.map((o, i) => (
+              <li key={i} className="reveal flex gap-3.5 border-t border-divider py-3.5 text-[16px] leading-[1.7] text-text-heading">
+                <Check aria-hidden="true" strokeWidth={2.6} className="mt-1 size-[19px] shrink-0 text-success" />
+                <LangText text={(locale === "km" && o.km) || o.en || o.km} locale={locale} />
+              </li>
+            ))}
           </ul>
         </section>
       )}
-
-      {(path.audience || path.prerequisites.length > 0) && (
-        <div className="mt-12 grid gap-8 border-t border-divider pt-10 sm:grid-cols-2">
-          {path.audience && (
-            <section aria-labelledby="audience-heading">
-              <h3 id="audience-heading" className="text-h3 font-semibold text-text-heading">
-                {t("whoItsFor")}
-              </h3>
-              <p className="mt-3 text-body-md text-text-body">
-                <Bilingual value={path.audience} locale={locale} separator={<br />} />
-              </p>
-            </section>
-          )}
-          {path.prerequisites.length > 0 && (
-            <section aria-labelledby="prereq-heading">
-              <h3 id="prereq-heading" className="text-h3 font-semibold text-text-heading">
-                {t("prerequisitesHeading")}
-              </h3>
-              <ul className="mt-3 list-disc space-y-2 pl-5 text-body-md text-text-body marker:text-text-muted">
-                {path.prerequisites.map((p, i) => {
-                  const text = (locale === "km" && p.km) || p.en || p.km;
-                  return (
-                    <li key={i}>
-                      <LangText text={text} locale={locale} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-        </div>
-      )}
-    </>
+      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+        {path.audience && (
+          <section aria-labelledby="audience-heading">
+            <h3 id="audience-heading" className={h3}>
+              {t("whoItsFor")}
+            </h3>
+            <p className="mt-2 text-[15.5px] leading-[1.7] text-text-body">
+              <Bilingual value={path.audience} locale={locale} separator={<br />} />
+            </p>
+          </section>
+        )}
+        {path.prerequisites.length > 0 && (
+          <section aria-labelledby="prereq-heading">
+            <h3 id="prereq-heading" className={h3}>
+              {t("prerequisitesHeading")}
+            </h3>
+            <ul className="mt-2 space-y-2 text-[15.5px] leading-[1.7] text-text-body">
+              {path.prerequisites.map((p, i) => (
+                <li key={i}>
+                  <LangText text={(locale === "km" && p.km) || p.en || p.km} locale={locale} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
   );
 
   const detailRows = [
@@ -250,63 +250,77 @@ export default async function LearningPathDetailPage({ params }: PageProps) {
     </dl>
   );
 
+  const trail = (
+    <>
+      <Link
+        href="/paths"
+        className="focus-field -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-label font-medium text-white/85 hover:text-white sm:hidden [--focus-color:var(--color-white)]"
+      >
+        <ChevronLeft className="size-4" aria-hidden="true" />
+        {t("backToPaths")}
+      </Link>
+      <PathsBreadcrumb
+        className="hidden sm:block"
+        trail={[
+          { name: t("breadcrumbHome"), href: "/" },
+          { name: t("breadcrumbPaths"), href: "/paths" },
+          ...(parentSubject ? [{ name: <LangText text={parentSubject.name} locale={locale} />, href: `/subjects/${parentSubject.slug}` }] : []),
+          { name: <LangText text={lead} locale={locale} /> },
+        ]}
+      />
+    </>
+  );
+
   return (
-    <div className="paths-page min-h-screen bg-bg-body">
+    <div className={`paths-page ${plusJakarta.variable} min-h-screen bg-bg-body font-ui`}>
       <PageJsonLd nodes={[pathBreadcrumb, courseSchema, pathStepsItemList(seoInput, locale)]} />
-      <div className="page-container pb-24 pt-6 lg:pb-20 lg:pt-12">
-        <BreadcrumbNav className="mb-6 text-small text-text-muted lg:mb-8">
-          <Link
-            href="/paths"
-            className="focus-field -ml-1 inline-flex min-h-11 items-center gap-2 rounded-md px-1 hover:text-brand sm:hidden"
+
+      <PathExperience
+        path={path}
+        initialCompletedStepIds={progress.completedStepIds}
+        initialEnrolled={progress.enrolled}
+        isLoggedIn={isLoggedIn}
+        trail={trail}
+        hero={hero}
+        overview={overview}
+        details={details}
+      />
+
+      {/* ── More paths ── */}
+      {recommendations.length > 0 && (
+        <section aria-labelledby="rec-heading" className="page-container pb-14 lg:pb-[76px]">
+          <div className="mb-[18px] flex items-baseline justify-between gap-4">
+            <h2 id="rec-heading" className="font-record text-[26px] font-bold leading-[1.2] text-brand lg:text-[32px] [&:lang(km)]:leading-[1.55]">
+              {t("morePathsLikeThis")}
+            </h2>
+            <Link href="/paths" className="focus-field shrink-0 rounded-md text-label text-brand hover:underline">
+              {t("seeAllPaths")}
+            </Link>
+          </div>
+          <ul
+            role="list"
+            className="divide-y divide-divider border-divider max-lg:-mx-[var(--page-gutter)] max-lg:border-y lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0 lg:overflow-clip lg:rounded-[14px] lg:border lg:bg-bg-surface"
           >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {t("backToPaths")}
-          </Link>
-          <ol className="hidden flex-wrap items-center gap-2 sm:flex">
-            <li><Link href="/" className="focus-field rounded-md hover:text-brand">{t("breadcrumbHome")}</Link></li>
-            <li aria-hidden="true">/</li>
-            <li><Link href="/paths" className="focus-field rounded-md hover:text-brand">{t("breadcrumbPaths")}</Link></li>
-            {parentSubject && (
-              <>
-                <li aria-hidden="true">/</li>
-                <li><Link href={`/subjects/${parentSubject.slug}`} className="focus-field rounded-md hover:text-brand">{parentSubject.name}</Link></li>
-              </>
-            )}
-            <li aria-hidden="true">/</li>
-            <li className="min-w-0 max-w-full truncate text-text-heading" aria-current="page"><LangText text={title} locale={locale} /></li>
-          </ol>
-        </BreadcrumbNav>
-
-        <PathExperience
-          path={path}
-          initialCompletedStepIds={progress.completedStepIds}
-          initialEnrolled={progress.enrolled}
-          isLoggedIn={isLoggedIn}
-          intro={intro}
-          details={details}
-        />
-
-        {/* ── More paths ── */}
-        {recommendations.length > 0 && (
-          <section aria-labelledby="rec-heading" className="mt-16 border-t border-divider pt-12">
-            <div className="mb-6 flex items-baseline justify-between gap-4">
-              <h2 id="rec-heading" className="text-h2 font-semibold text-text-heading">
-                {t("morePathsLikeThis")}
-              </h2>
-              <Link href="/paths" className="focus-field shrink-0 rounded-md text-small font-medium text-brand hover:underline">
-                {t("seeAllPaths")} <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-            <ul role="list" className="grid list-none gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {recommendations.map((p, i) => (
-                <li key={p.id} className={i === 0 ? "flex" : "hidden sm:flex"}>
-                  <PathCard path={p} progress={null} />
+            {recommendations.map((p) => {
+              const s = deriveScope(p);
+              return (
+                <li key={p.id} className="reveal min-w-0">
+                  <PathCell
+                    path={p}
+                    covers={covers[p.id] ?? []}
+                    eyebrow={scopeLabelKeys(s).map((k) => t(k)).join(" · ") || null}
+                    fan={s.grade === "g1_3"}
+                    locale={locale}
+                    t={t}
+                  />
                 </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <HelpBand km={locale === "km"} labels={{ title: t("helpTitle"), text: t("helpBody"), ask: t("helpAskLibrarian") }} />
     </div>
   );
 }
