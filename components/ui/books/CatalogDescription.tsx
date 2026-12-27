@@ -7,6 +7,9 @@
 // "Read more" — the excerpt on the-body-institute-riggs-carol is 3,113
 // characters, and it pushed the book's details and copies three screens down.
 //
+// The text runs the full width of its column, level with the shelf and the
+// copies table below it (PTEC, 2026-12-27).
+//
 // As in PublicationAbstractSection, the full text always stays in the DOM and
 // the fold is CSS clipping, so search engines, print and readers without
 // JavaScript all get the whole description.
@@ -76,7 +79,7 @@ export default function CatalogDescription({
         <div
           id={contentId}
           ref={contentRef}
-          className="max-w-[68ch] space-y-4 overflow-hidden text-[15.5px] leading-[1.8] text-text-body print:!max-h-none"
+          className="space-y-4 overflow-hidden text-[15.5px] leading-[1.8] text-text-body print:!max-h-none"
           style={folded ? { maxHeight: COLLAPSED_MAX_HEIGHT } : undefined}
         >
           {paragraphs.map((lines, i) => (
