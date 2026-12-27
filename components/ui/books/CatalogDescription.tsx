@@ -94,7 +94,7 @@ export default function CatalogDescription({
           <div
             aria-hidden="true"
             data-fold-control={contentId}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg-surface via-bg-surface/80 to-transparent print:hidden"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg-body via-bg-body/80 to-transparent print:hidden"
           />
         )}
         {/* Without JavaScript nothing can open the fold: never clip, and hide

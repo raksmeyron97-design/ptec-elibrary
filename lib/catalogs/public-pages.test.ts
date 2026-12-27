@@ -88,8 +88,8 @@ describe("facet counts and results share one predicate", () => {
 describe("the public record page", () => {
   const src = read(DETAIL);
 
-  it("shows each copy's barcode, in the table and on the phone cards", () => {
-    expect(src.match(/t\("detail\.barcode"\)/g)?.length).toBe(2);
+  it("shows each copy's barcode, in the one table every width uses", () => {
+    expect(src.match(/t\("detail\.barcode"\)/g)?.length).toBe(1);
     expect(src).toMatch(/\{copy\.barcode \?\? <span aria-hidden/);
   });
 

@@ -175,12 +175,13 @@ const Papers = () => (
     ))}
   </div>
 );
-const Record = ({ phoneCover }: { phoneCover: boolean }) => (
+/** A thesis record: no cover on a phone. */
+const Record = () => (
   <div className="page-container pt-6 lg:pt-8">
     <Bar className="h-3 w-48" />
     <div className="mt-6 grid gap-7 lg:grid-cols-[260px_1fr] lg:gap-16">
-      <Bar className={`mx-auto aspect-[3/4] w-[168px] rounded-xl lg:mx-0 lg:block lg:w-full ${phoneCover ? "" : "hidden"}`} />
-      <div className={`flex flex-col gap-4 lg:items-start ${phoneCover ? "items-center" : ""}`}>
+      <Bar className="hidden aspect-[3/4] w-full rounded-xl lg:block" />
+      <div className="flex flex-col gap-4 lg:items-start">
         <Bar className="h-3 w-40" />
         <Bar className="h-8 w-4/5 max-w-lg" />
         <Bar className="h-8 w-3/5 max-w-sm" />
@@ -192,6 +193,42 @@ const Record = ({ phoneCover }: { phoneCover: boolean }) => (
       </div>
     </div>
   </div>
+);
+
+/** A catalogue record: the navy hero with the cover, the title and the borrow card. */
+const CatalogRecord = () => (
+  <>
+    <div className="bg-plate pb-8 pt-6 lg:pb-14 lg:pt-7">
+      <div className="page-container">
+        <Ink className="h-3 w-56" />
+        <div className="mt-6 grid grid-cols-[116px_minmax(0,1fr)] items-center gap-x-[18px] gap-y-6 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-x-7 lg:mt-8 lg:grid-cols-[190px_minmax(0,1fr)_330px] lg:gap-x-8 xl:grid-cols-[252px_minmax(0,1fr)_372px] xl:gap-x-12">
+          <Ink className="aspect-[2/3] w-full" />
+          <div className="space-y-4">
+            <Ink className="h-3 w-3/5 max-w-48" />
+            <Ink className="h-7 w-full max-w-md lg:h-11" />
+            <Ink className="h-7 w-3/5 max-w-xs lg:h-11" />
+            <Ink className="h-4 w-2/5 max-w-40" />
+          </div>
+          <div className="col-span-2 space-y-4 rounded-2xl bg-bg-surface p-5 sm:p-[26px] lg:col-span-1">
+            <Bar className="h-4 w-36" />
+            <Bar className="h-11 w-44" />
+            <Bar className="h-12 w-full rounded-lg" />
+            <Bar className="h-12 w-full rounded-lg" />
+            <Bar className="h-4 w-4/5" />
+          </div>
+        </div>
+      </div>
+    </div>
+    <div className="page-container grid gap-14 pt-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:pt-16">
+      <div className="hidden lg:block">
+        <Lines n={6} />
+      </div>
+      <div className="space-y-6">
+        <Bar className="h-8 w-52" />
+        <Lines n={6} />
+      </div>
+    </div>
+  </>
 );
 
 const SHAPES: Record<SkeletonShape, ReactNode> = {
@@ -306,8 +343,8 @@ const SHAPES: Record<SkeletonShape, ReactNode> = {
       </div>
     </div>
   ),
-  record: <Record phoneCover />,
-  thesis: <Record phoneCover={false} />,
+  record: <CatalogRecord />,
+  thesis: <Record />,
   paths: <PathsPageSkeleton />,
   path: <PathPageSkeleton />,
   text: (

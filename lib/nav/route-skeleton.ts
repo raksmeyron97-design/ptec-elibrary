@@ -11,7 +11,7 @@ export type SkeletonShape =
   | "papers" // shorter photo hero, then text rows (/theses, /journals)
   | "list" // heading, field, rows (/authors, a subject …)
   | "book" // cover beside its details, a small one on a phone too
-  | "record" // the same, but the cover is centred on a phone (a catalogue record)
+  | "record" // navy hero with the cover and the borrow card (a catalogue record)
   | "thesis" // the same, but text only on a phone (a thesis, a journal article)
   | "paths" // navy hero with the lead path beside it, then the grade table
   | "path" // the same hero with the progress card, then the curriculum
