@@ -15,7 +15,8 @@
 // come from a stable hash of the record id rather than from the category,
 // because nearly the whole catalogue sits in a handful of Dewey classes and a
 // category-driven grid would be one colour. It leaves the bottom 42px clear
-// for the card's Dewey tag.
+// for the card's Dewey tag. "catalog-detail" is the same cover at the size of
+// the record page's hero, with no tag to leave room for.
 
 import {
   getCategoryAcronym,
@@ -24,7 +25,7 @@ import {
   hashSeed,
 } from "@/lib/cover-theme";
 
-export type GeneratedCoverVariant = "thumbnail" | "card" | "detail" | "catalog";
+export type GeneratedCoverVariant = "thumbnail" | "card" | "detail" | "catalog" | "catalog-detail";
 
 /**
  * The catalog covers' six panels. Each sets the panel and a light motif
@@ -82,7 +83,7 @@ function CatalogMotif({ kind }: { kind: number }) {
   }
 }
 
-function CatalogCover({ title, seed, className }: { title: string; seed: string; className: string }) {
+function CatalogCover({ title, seed, large, className }: { title: string; seed: string; large: boolean; className: string }) {
   const h = hashSeed(seed);
   const palette = CATALOG_PALETTES[h % CATALOG_PALETTES.length];
   const motif = Math.floor(h / CATALOG_PALETTES.length) % 5;
@@ -90,18 +91,20 @@ function CatalogCover({ title, seed, className }: { title: string; seed: string;
   return (
     <div
       aria-hidden
-      className={`relative flex aspect-[3/4] h-full w-full flex-col overflow-hidden px-3 pb-[42px] pl-4 pt-3 ${palette.panel} ${className}`}
+      className={`relative flex aspect-[3/4] h-full w-full flex-col overflow-hidden ${large ? "px-3 pb-4 pl-4 pt-3 lg:px-6 lg:pb-8 lg:pt-6" : "px-3 pb-[42px] pl-4 pt-3"} ${palette.panel} ${className}`}
     >
       <span className={`pointer-events-none absolute inset-0 ${palette.motif}`}>
         <CatalogMotif kind={motif} />
       </span>
       <span className="relative flex min-w-0 items-center gap-1.5">
         <span className={`size-[13px] shrink-0 rounded-full border-[1.5px] border-current ${palette.motif}`} />
-        <span className="truncate font-kh text-[9px] font-semibold leading-[1.4] opacity-85">PTEC Library</span>
+        <span className={`truncate font-kh font-semibold leading-[1.4] opacity-85 ${large ? "text-[9px] lg:text-[13px]" : "text-[9px]"}`}>PTEC Library</span>
       </span>
       <span
         lang={km ? "km" : undefined}
-        className={`relative mt-auto line-clamp-4 font-bold ${km ? "font-kh text-[12px] leading-[1.6]" : "font-record text-[13px] leading-[1.2]"}`}
+        className={`relative mt-auto line-clamp-4 font-bold ${
+          km ? "font-kh text-[12px] leading-[1.6]" : "font-record text-[13px] leading-[1.2]"
+        } ${large ? "lg:text-[22px]" : ""}`}
       >
         {title}
       </span>
@@ -139,7 +142,7 @@ const MOTIF_POS = [
 const PATTERN_OFFSET = ["0px 0px", "8px 4px", "4px 10px", "12px 2px"] as const;
 
 const SIZES: Record<
-  Exclude<GeneratedCoverVariant, "catalog">,
+  Exclude<GeneratedCoverVariant, "catalog" | "catalog-detail">,
   {
     pad: string;
     /** Top wordmark — detail only; cards keep the top strip free for badges. */
@@ -199,7 +202,9 @@ export default function GeneratedBookCover({
   srLabel,
   className = "",
 }: GeneratedBookCoverProps) {
-  if (variant === "catalog") return <CatalogCover title={title} seed={seed ?? title} className={className} />;
+  if (variant === "catalog" || variant === "catalog-detail") {
+    return <CatalogCover title={title} seed={seed ?? title} large={variant === "catalog-detail"} className={className} />;
+  }
 
   const theme = getCategoryCoverTheme(category);
   const acronym = getCategoryAcronym(category);

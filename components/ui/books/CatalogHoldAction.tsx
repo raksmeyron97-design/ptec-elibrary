@@ -67,7 +67,7 @@ export default function CatalogHoldAction({ slug }: { slug: string }) {
   let body: ReactNode;
 
   if (status === "loading") {
-    // Holds the card's height, so the contact button below does not jump.
+    // Holds the card's height, so what is below does not jump.
     body = <div aria-hidden className="h-11 animate-pulse rounded-xl bg-divider/60" />;
   } else if (result) {
     const ok = result.status === "placed";
@@ -130,7 +130,7 @@ export default function CatalogHoldAction({ slug }: { slug: string }) {
   }
 
   return (
-    <section aria-labelledby="catalog-hold-heading" aria-busy={status === "loading" || pending} className="w-full rounded-2xl border border-divider bg-bg-surface p-5">
+    <section aria-labelledby="catalog-hold-heading" aria-busy={status === "loading" || pending} className="mt-5 w-full">
       {/* A label, not a heading: this column comes before the page's <h1> in reading order. */}
       <p id="catalog-hold-heading" className="mb-2 text-sm font-bold text-text-heading">{t("heading")}</p>
       {body}

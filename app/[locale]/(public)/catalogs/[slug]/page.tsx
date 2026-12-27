@@ -3,7 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { decodeSlugParam } from "@/lib/slug";
 import { catalogRobots } from "@/lib/catalogs/indexability";
 import { displayAuthorName } from "@/lib/catalogs/author-name";
-import { catalogDisplayTitle } from "@/lib/catalogs/display-title";
+import { catalogDisplayTitle, splitDisplayTitle } from "@/lib/catalogs/display-title";
 import { fitDescription, fitTitle } from "@/lib/seo/text-fit";
 import { brandSuffixFor, libraryNameFor } from "@/lib/seo/brand";
 import { languageLabelKey } from "@/lib/catalogs/facets";
@@ -16,7 +16,7 @@ import { TAGS } from "@/lib/cache/revalidate";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import { breadcrumbSchema } from "@/lib/seo/schema";
 import { contributorNodes } from "@/lib/seo/contributor";
-import { getOrgIdentity } from "@/lib/system-settings/config";
+import { getOrgIdentity, getSiteConfig } from "@/lib/system-settings/config";
 import { SITE_URL } from "@/lib/seo/site";
 import { localeAlternates, dropHreflangWhenNoindex } from "@/lib/seo/alternates";
 import { buildOpenGraph, buildTwitter } from "@/lib/seo/open-graph";
@@ -27,14 +27,12 @@ import {
   normalizeCopyStatus,
   formatIsbn,
   titleMayBeHeld,
+  DEFAULT_HOLDING_LIBRARY,
   AVAILABILITY_KEY,
   AVAILABILITY_TONE,
   COPY_STATUS,
-  TONE_BADGE,
   TONE_DOT,
-  type CopyStatus,
 } from "@/lib/catalog";
-import { getCategoryCoverTheme } from "@/lib/cover-theme";
 import SmartBookCover from "@/components/ui/books/SmartBookCover";
 import CatalogAvailabilityNotice from "@/components/ui/books/CatalogAvailabilityNotice";
 import CatalogHoldAction from "@/components/ui/books/CatalogHoldAction";
@@ -42,9 +40,36 @@ import CatalogDescription from "@/components/ui/books/CatalogDescription";
 import { descriptionLength, descriptionParagraphs as toParagraphs } from "@/lib/catalogs/description-text";
 import { kohaHoldsForReaders } from "@/lib/koha/patron-server";
 import { kohaOpacRecordUrl } from "@/lib/opac/links";
-import { BookMarked, ExternalLink } from "lucide-react";
+import Image from "next/image";
+import { BookMarked, Building2, CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, Globe, List, MapPin, MessageCircle } from "lucide-react";
 import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
 import { digitalTwinSlug } from "@/lib/catalogs/digital-twin-index";
+import { plusJakarta } from "@/app/fonts";
+import { resolveLibraryStatus } from "@/lib/about/status";
+import { listingNumber } from "@/lib/books/listing";
+import { localizeDigits } from "@/components/ui/theses/record/display";
+import { khmerLang } from "@/lib/catalogs/card-data";
+import { parseBookContents } from "@/lib/catalogs/contents";
+import { loanDays } from "@/lib/catalogs/loan-days";
+import { inShelfOrder, parseCallNumber, shelfNeighbours, type ShelfRecord } from "@/lib/catalogs/shelf-order";
+import { parseCatalogSubject } from "@/lib/catalogs/subject-label";
+import { pagedScan } from "@/lib/db/paged-scan";
+import OpenStatusText from "@/components/ui/home/OpenStatusText";
+import { GHOST_ON_NAVY } from "@/components/ui/books/listing/EbooksHero";
+import HelpBand from "@/components/ui/books/listing/HelpBand";
+import PhotoBand from "@/components/ui/books/listing/PhotoBand";
+import { AskAboutBookButton } from "@/components/ui/books/MobileReadDock";
+import SectionNav, { type SectionNavItem } from "@/components/ui/record/SectionNav";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/components/ui/record/styles";
+import BookContents from "@/components/ui/books/record/BookContents";
+import CallNumberDock from "@/components/ui/books/record/CallNumberDock";
+import CopyCallNumber from "@/components/ui/books/record/CopyCallNumber";
+import FindOnShelf from "@/components/ui/books/record/FindOnShelf";
+import Fold from "@/components/ui/books/record/Fold";
+import type { Spine } from "@/components/ui/books/record/ShelfRow";
+import { HEADING, LEAD, SECTION } from "@/components/ui/books/record/styles";
+import "@/components/ui/books/listing/listing-motion.css";
+import "./record.css";
 
 export const revalidate = 300;
 
@@ -116,6 +141,34 @@ const fetchRelated = (bookId: string, category: string | null, author: string | 
       return data ?? [];
     },
     [`catalog-related-${bookId}`],
+    { revalidate: 3600, tags: [TAGS.catalogBooks] },
+  )();
+
+/** The books of one Dewey hundred, in shelf order. Never larger than the catalogue. */
+const SHELF_SCAN_CAP = 20_000;
+
+const fetchShelf = (hundred: string) =>
+  unstable_cache(
+    async (): Promise<ShelfRecord[]> => {
+      const supabase = createPublicClient();
+      const { data, error } = await pagedScan<{ slug: string; title: string; author: string | null; ddc: string; copies_total: number | null }>(
+        (from, to) =>
+          supabase
+            .from("catalog_books")
+            .select("slug, title, author, ddc, copies_total")
+            .eq("is_active", true)
+            .like("ddc", `${hundred}%`)
+            .order("id", { ascending: true })
+            .range(from, to),
+        SHELF_SCAN_CAP,
+      );
+      // Thrown, so an outage is not cached for an hour as an empty shelf.
+      if (error) throw new Error(`[catalogs] shelf read failed: ${error.message}`);
+      return inShelfOrder(
+        data.map((r) => ({ slug: r.slug, title: r.title, author: r.author, callNumber: r.ddc, copies: r.copies_total ?? 0 })),
+      );
+    },
+    [`catalog-shelf-${hundred}`],
     { revalidate: 3600, tags: [TAGS.catalogBooks] },
   )();
 
@@ -222,13 +275,16 @@ const TONE_TEXT: Record<string, string> = {
   neutral:  "text-text-muted",
 };
 
-const TONE_SURFACE: Record<string, string> = {
-  positive: "bg-success-soft border-success-line",
-  warning:  "bg-warning-soft border-warning-line",
-  danger:   "bg-danger-soft border-danger-line",
-  info:     "bg-info-soft border-info-line",
-  neutral:  "bg-paper border-divider",
-};
+/** Past this many, the copies fold behind "Show all". */
+const COPIES_SHOWN = 8;
+/** How many spines stand on each side of this book. */
+const NEIGHBOURS = 6;
+
+/** The H1's size steps down with its length, so a long title keeps every word. */
+function titleSize(title: string, km: boolean): string {
+  if (title.length > 50) return km ? "text-[21px] leading-[1.6] xl:text-[34px]" : "text-[22px] leading-[1.18] xl:text-[36px]";
+  return km ? "text-[25px] leading-[1.6] lg:text-[34px] xl:text-[46px] xl:leading-[1.5]" : "text-[27px] leading-[1.15] lg:text-[36px] xl:text-[48px] xl:leading-[1.1]";
+}
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
@@ -245,11 +301,12 @@ export default async function CatalogBookPage({
   // getOrgIdentity() is cache()d, so resolving it here costs no extra query —
   // it is needed so a byline naming PTEC itself resolves to an @id reference
   // to #organization rather than minting a second node for the institution.
-  const [record, t, tNav, org] = await Promise.all([
+  const [record, t, tNav, org, cfg] = await Promise.all([
     fetchCatalogRecord(slug),
     getTranslations("catalogs"),
     getTranslations("nav"),
     getOrgIdentity(),
+    getSiteConfig(),
   ]);
 
   if (!record) notFound();
@@ -281,7 +338,19 @@ export default async function CatalogBookPage({
     ...copies.filter((c) => normalizeCopyStatus(c.status) !== "available"),
   ];
 
-  const related = await fetchRelated(b.id, b.category, b.author);
+  // The class number and author letters; without them, the shelf mark stands in.
+  const callNumber = b.ddc?.trim() || b.shelf_location?.trim() || null;
+  const call = parseCallNumber(b.ddc);
+  const [related, shelf] = await Promise.all([
+    fetchRelated(b.id, b.category, b.author),
+    // The neighbours are an extra: a failed read leaves them out.
+    call
+      ? fetchShelf(call.number[0]).catch((error: unknown) => {
+          console.error(error);
+          return [];
+        })
+      : [],
+  ]);
 
   // The column is catalogued surname-first ("Martin, Ann M."); a reader is
   // shown "Ann M. Martin". Computed ONCE so the visible byline, the
@@ -289,12 +358,9 @@ export default async function CatalogBookPage({
   // does not state where its surname ends comes back unchanged — see
   // lib/catalogs/author-name.ts.
   const authorDisplay = displayAuthorName(b.author);
-  const descriptionParagraphs = toParagraphs(b.description);
-
-  // Hero/accent tint comes from the deterministic category theme, so records
-  // with and without real covers share the same visual identity.
-  const coverTheme = getCategoryCoverTheme(b.category);
-  const coverHex = coverTheme.background;
+  // A description that is the book's contents page is shown as one.
+  const contents = parseBookContents(b.description);
+  const descriptionParagraphs = toParagraphs(contents ? contents.summary : b.description);
 
   const langLabel = (lang?: string | null) => (lang?.trim() ? t(`detail.${languageLabelKey(lang)}`) : null);
 
@@ -317,6 +383,57 @@ export default async function CatalogBookPage({
   };
   Object.keys(bookSchema).forEach((k) => bookSchema[k] === undefined && delete bookSchema[k]);
 
+  const km = locale === "km";
+  const num = (n: number) => listingNumber(n, locale);
+  const { main: titleMain, subtitle } = splitDisplayTitle(displayTitle);
+  const subject = b.category ? parseCatalogSubject(b.category) : null;
+  const language = langLabel(b.language);
+  const canBorrow = availability === "available";
+  const days = canBorrow ? loanDays(b.language) : null;
+  const loanLine = days && t(b.language?.trim().toLowerCase() === "km" ? "record.loanKm" : "record.loanEn", { students: num(days.students), staff: num(days.staff) });
+  const statusLabel = t(`avail.${AVAILABILITY_KEY[availability]}`);
+  const copiesIn = t("record.copiesIn", { available: stats.available, total: stats.total });
+  const note = {
+    available: null,
+    reference_only: t("record.referenceNote"),
+    on_loan: offerHold ? null : t("record.allOut"),
+    processing: t("record.unavailableNote"),
+    unavailable: t("record.unavailableNote"),
+    no_copies: t("detail.noCopiesBody"),
+  }[availability];
+
+  const neighbours = shelfNeighbours(shelf, b.slug, NEIGHBOURS);
+  const spine = (r: ShelfRecord, current: boolean): Spine[] => {
+    const parsed = parseCallNumber(r.callNumber);
+    if (!parsed) return [];
+    const copyCount = localizeDigits(t("record.copyCount", { count: r.copies }), locale);
+    const author = displayAuthorName(r.author);
+    return [{ slug: r.slug, title: catalogDisplayTitle(r.title), ...parsed, meta: author ? `${author} · ${copyCount}` : copyCount, current }];
+  };
+  const spines = [
+    ...neighbours.before.flatMap((r) => spine(r, false)),
+    ...spine({ slug: b.slug, title: b.title, author: b.author, callNumber: b.ddc ?? "", copies: stats.total }, true),
+    ...neighbours.after.flatMap((r) => spine(r, false)),
+  ];
+
+  // A column the copies all agree on is said once, above the table.
+  const holdings = sortedCopies.map((c) => ({
+    callNumber: c.call_number?.trim() || b.ddc?.trim() || null,
+    shelf: c.shelf_location?.trim() || b.shelf_location?.trim() || null,
+    library: !c.holding_library || c.holding_library === DEFAULT_HOLDING_LIBRARY ? libraryNameFor(org, locale) : c.holding_library,
+  }));
+  const varies = (key: "callNumber" | "shelf" | "library") => new Set(holdings.map((h) => h[key])).size > 1;
+  const showCall = varies("callNumber") || varies("library") || !holdings[0]?.callNumber;
+  const showLibrary = showCall && varies("library");
+  // The borrow card already names the record's own shelf mark.
+  const showShelf = varies("shelf") || (holdings[0]?.shelf ?? null) !== (b.shelf_location?.trim() || null);
+
+  const sections: SectionNavItem[] = [
+    ...(contents ? [{ id: "inside", label: t("record.insideHeading") }] : descriptionParagraphs.length > 0 ? [{ id: "about", label: t("record.aboutHeading") }] : []),
+    ...(callNumber ? [{ id: "shelf", label: t("record.shelfHeading") }] : []),
+    { id: "copies", label: t("record.copiesTitle") },
+  ];
+
   const metaFields = [
     // Always rendered, even with no author: a catalogue record that simply
     // omits the row reads as "we forgot to fill this in". The placeholder is
@@ -330,7 +447,7 @@ export default async function CatalogBookPage({
     { label: t("detail.category"),    value: b.category },
     { label: t("detail.ddc"),         value: b.ddc },
     { label: t("detail.department"),  value: b.department },
-    { label: t("detail.totalCopies"), value: stats.total > 0 ? String(stats.total) : null },
+    { label: t("detail.totalCopies"), value: stats.total > 0 ? num(stats.total) : null },
   ].filter((f) => f.value);
 
   const catalogBreadcrumbSchema = breadcrumbSchema([
@@ -339,474 +456,461 @@ export default async function CatalogBookPage({
     { name: displayTitle },
   ], { locale, pageUrl: `${SITE_URL}${locale === "km" ? "/km" : ""}/catalogs/${b.slug}` });
 
+  const relatedHref = b.category ? `/catalogs?category=${encodeURIComponent(b.category)}` : null;
+  // The card's one main action: the call number, or a person when there is none.
+  const canCopy = callNumber !== null && stats.total > 0;
+  const askLabel = t("record.askAssistant");
+  const navy = "[--focus-color:var(--color-white)]";
+
   return (
-    <div className="min-h-screen bg-paper">
+    <div className={`${plusJakarta.variable} min-h-screen bg-bg-body font-ui`}>
       <PageJsonLd nodes={[bookSchema, catalogBreadcrumbSchema]} />
 
-      {/* ── Hero band ── */}
-      <div
-        className="relative overflow-hidden"
-        style={{ background: `linear-gradient(135deg, ${coverHex}22 0%, ${coverHex}08 100%)` }}
+      {/* ── Hero: what the book is, and whether it can be borrowed ── */}
+      <PhotoBand
+        labelledBy="record-title"
+        className="cr-hero"
+        photo={
+          <Image
+            src="/images/catalogs/catalog-hero-4k.jpg"
+            alt=""
+            fill
+            sizes="100vw"
+            // Always under a navy veil (≥ 60%).
+            quality={70}
+            className="object-cover object-[50%_35%]"
+          />
+        }
       >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-30"
-          style={{
-            backgroundImage: "radial-gradient(rgba(0,0,0,0.06) 1px, transparent 1px)",
-            backgroundSize: "22px 22px",
-          }}
-        />
-        <div
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 h-[2px]"
-          style={{ background: `linear-gradient(to right, transparent, ${coverHex}55, transparent)` }}
-        />
-
-        <div className="page-container relative pb-6 pt-4">
-          {/* Breadcrumb */}
-          <BreadcrumbNav className="flex items-center gap-1.5 text-sm text-text-muted">
-            <Link href="/" className="transition-colors hover:text-brand">{t("detail.home")}</Link>
-            <svg className="h-3.5 w-3.5 shrink-0 opacity-40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <Link href="/catalogs" className="transition-colors hover:text-brand">{t("detail.library")}</Link>
-            <svg className="h-3.5 w-3.5 shrink-0 opacity-40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <span className="max-w-[180px] truncate font-medium text-text-heading sm:max-w-xs" aria-current="page">{displayTitle}</span>
+        <div className="page-container pb-8 pt-6 lg:pb-14 lg:pt-7">
+          <BreadcrumbNav className="flex min-w-0 items-center gap-1.5 text-[14px] text-white/80">
+            <Link href="/" className={`shrink-0 rounded-sm underline-offset-4 hover:text-white hover:underline ${navy}`}>{t("detail.home")}</Link>
+            <ChevronRight aria-hidden className="size-3.5 shrink-0 text-white/55" />
+            <Link href="/catalogs" className={`shrink-0 rounded-sm underline-offset-4 hover:text-white hover:underline ${navy}`}>{t("detail.library")}</Link>
+            <ChevronRight aria-hidden className="size-3.5 shrink-0 text-white/55" />
+            <span aria-current="page" className="truncate font-semibold text-white">{titleMain}</span>
           </BreadcrumbNav>
-        </div>
-      </div>
 
-      {/* ── Main content ── */}
-      {/* The width of /catalogs, the page a reader arrives from. At xl the
-          record is three columns: what the object is and where it stands
-          (sticky), what the book is about (a reading column), and the facts. */}
-      <div className="page-container py-8 md:py-10">
-        <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[280px_minmax(0,1fr)] xl:gap-12">
-
-          {/* ══ LEFT SIDEBAR ══ */}
-          <aside className="flex flex-col items-center gap-5 lg:items-stretch lg:self-start lg:[@media(min-height:820px)]:sticky lg:[@media(min-height:820px)]:top-[84px]">
-
-            {/* Book cover */}
-            <div className="group relative mx-auto w-full max-w-[220px] lg:max-w-none">
-              <div
-                aria-hidden
-                className="absolute -bottom-1.5 left-1.5 right-1.5 top-1.5 rounded-2xl"
-                style={{ background: `${coverHex}55` }}
+          <div className="mt-6 grid grid-cols-[116px_minmax(0,1fr)] items-center gap-x-[18px] gap-y-6 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-x-7 lg:mt-8 lg:grid-cols-[190px_minmax(0,1fr)_330px] lg:gap-x-8 xl:grid-cols-[252px_minmax(0,1fr)_372px] xl:gap-x-12">
+            <div className={`cr-cover relative overflow-hidden ${b.cover_url ? "aspect-[2/3]" : "aspect-[3/4]"}`}>
+              <SmartBookCover
+                coverUrl={b.cover_url}
+                title={titleMain}
+                author={authorDisplay}
+                category={b.category}
+                callNumber={b.shelf_location}
+                seed={b.id}
+                variant="catalog-detail"
+                sizes="(min-width: 1280px) 252px, (min-width: 1024px) 190px, (min-width: 640px) 160px, 116px"
+                priority
+                unoptimized
               />
-              <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-black/10 shadow-[0_16px_48px_rgba(0,0,0,0.18),0_4px_12px_rgba(0,0,0,0.1)] dark:border-white/10">
-                <SmartBookCover
-                  coverUrl={b.cover_url}
-                  title={displayTitle}
-                  author={authorDisplay}
-                  category={b.category}
-                  callNumber={b.shelf_location}
-                  seed={b.slug}
-                  variant="detail"
-                  sizes="(max-width: 768px) 200px, 260px"
-                  priority
-                  unoptimized
-                />
-              </div>
             </div>
 
-            {/* Availability card — `#where` is where /search's "Where to find
-                it" lands: call number, shelf and what is known of availability. */}
-            <div id="where" className={`w-full scroll-mt-24 rounded-2xl border p-5 ${TONE_SURFACE[tone]}`}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${TONE_DOT[tone]} ring-2 ring-white/40 ring-offset-1`} />
-                  <span className={`text-sm font-bold ${TONE_TEXT[tone]}`}>
-                    {t(`avail.${AVAILABILITY_KEY[availability]}`)}
-                  </span>
-                </div>
-                {stats.total > 0 && (
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${TONE_TEXT[tone]} bg-white/60 dark:bg-black/20`}>
-                    {stats.available}/{stats.total}
-                  </span>
+            <div className="eb-in min-w-0 [--eb-d:80ms]">
+              {subject && relatedHref && (
+                <Link
+                  href={relatedHref}
+                  lang={khmerLang(subject.name)}
+                  className={`rounded-sm text-[13.5px] font-semibold leading-[1.8] text-gold-200 underline decoration-gold-200/40 underline-offset-[5px] hover:decoration-gold-200 lg:text-[15px] ${navy}`}
+                >
+                  {subject.code ? `${subject.code} ${subject.name}` : subject.name}
+                </Link>
+              )}
+              <h1
+                id="record-title"
+                lang={khmerLang(titleMain)}
+                className={`mt-1.5 text-balance break-words font-record font-bold text-white lg:mt-2.5 ${titleSize(titleMain, !!khmerLang(titleMain))}`}
+              >
+                {titleMain}
+                {subtitle && (
+                  <>
+                    <span className="sr-only">: </span>
+                    <span
+                      lang={khmerLang(subtitle)}
+                      className="mt-2 block text-pretty font-ui text-[15px] font-medium leading-[1.5] text-white/85 lg:mt-3 lg:text-[19px] [&:lang(km)]:leading-[1.8]"
+                    >
+                      {subtitle}
+                    </span>
+                  </>
                 )}
-              </div>
-
-              {stats.total > 0 && (
-                <p className="mt-2 text-[12px] text-text-body">
-                  {t("detail.copiesSummary", { available: stats.available, total: stats.total })}
-                </p>
-              )}
-
-              {stats.total > 0 && (
-                <CatalogAvailabilityNotice text={t("availabilityNotice")} className="mt-3" />
-              )}
-
-              {b.ddc && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/60 px-3 py-2 dark:bg-black/15">
-                  <svg className="h-3.5 w-3.5 shrink-0 text-gold-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                  </svg>
-                  <span className="text-[12px] text-text-body">
-                    {t("detail.callNumber")}: <span className="font-mono font-bold text-text-heading">{b.ddc}</span>
-                  </span>
-                </div>
-              )}
-
-              {b.shelf_location && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/60 px-3 py-2 dark:bg-black/15">
-                  <svg className="h-3.5 w-3.5 shrink-0 text-gold-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
-                  </svg>
-                  <span className="text-[12px] text-text-body">
-                    {t("detail.shelf")}: <span className="font-mono font-bold text-text-heading">{b.shelf_location}</span>
-                  </span>
-                </div>
-              )}
-
-              {/* The same record in the Koha OPAC, where a reader signs in for
-                  loans and holds. nofollow: this page is `noindex, follow`, and
-                  the OPAC (two Plack workers, noindex itself) has no use for a
-                  crawler walking every record into it. */}
-              {kohaRecordUrl && (
-                <a
-                  href={kohaRecordUrl}
-                  target="_blank"
-                  rel="nofollow noopener noreferrer"
-                  className="mt-3 flex min-h-10 items-center gap-2 rounded-xl bg-white/60 px-3 py-2 text-[12.5px] font-semibold text-brand underline-offset-4 transition-colors hover:text-brand-hover hover:underline dark:bg-black/15"
-                >
-                  <BookMarked className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {t("detail.viewInOpac")}
-                  <ExternalLink className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="sr-only">({tNav("opensNewTab")})</span>
-                </a>
-              )}
-            </div>
-
-            {offerHold && <CatalogHoldAction slug={b.slug} />}
-
-            {/* Contact CTA */}
-            <Link
-              href="/contact"
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3 text-sm font-semibold text-brand-contrast shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-hover hover:shadow-md"
-            >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                <polyline points="22,6 12,13 2,6"/>
-              </svg>
-              {t("detail.contactLibrarian")}
-            </Link>
-
-            {/* Back link — sidebar on desktop */}
-            <Link
-              href="/catalogs"
-              className="hidden cursor-pointer items-center gap-2 text-sm font-semibold text-text-muted transition-colors hover:text-brand lg:inline-flex"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M19 12H5m0 0 7 7m-7-7 7-7" />
-              </svg>
-              {t("detail.back")}
-            </Link>
-          </aside>
-
-          {/* ══ RIGHT CONTENT ══ */}
-          <div className="min-w-0 space-y-6">
-
-            {/* Title / Category / Author */}
-            <div className="border-b border-divider/60 pb-5">
-              {b.category && (
-                /* Theme background as text works on light surfaces only — dark
-                   mode flips to the theme's light accent tint (AA-checked). */
-                <span
-                  className="mb-3 inline-block rounded-full bg-[var(--pill)]/10 text-[var(--pill)] dark:bg-[var(--pill-dark)]/15 dark:text-[var(--pill-dark)] px-3 py-1 text-[11px] font-bold uppercase tracking-wider"
-                  style={{ "--pill": coverHex, "--pill-dark": coverTheme.accent } as React.CSSProperties}
-                >
-                  {b.category}
-                </span>
-              )}
-              <h1 className="font-khmer-serif text-2xl font-bold leading-tight text-text-heading md:text-[30px] xl:text-[34px]">
-                {displayTitle}
               </h1>
-              {authorDisplay && (
-                <p className="mt-2 flex items-center gap-1.5 text-base font-medium text-text-muted">
-                  <svg className="h-4 w-4 shrink-0 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-                  </svg>
-                  {authorDisplay}
-                  {b.year ? <span className="text-text-muted">· {b.year}</span> : null}
-                </p>
-              )}
+              <p
+                lang={khmerLang(authorDisplay)}
+                className={`mt-2 text-[15.5px] leading-[1.7] lg:text-[18px] ${authorDisplay ? "font-medium text-white/90" : "text-white/75"}`}
+              >
+                {authorDisplay || t("detail.noAuthorListed")}
+              </p>
+              <div className="max-sm:hidden">
+                <HeroFacts language={language} year={b.year} department={b.department} />
+              </div>
               {twinSlug && (
-                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
-                  <span className="text-text-muted">{t("detail.digitalTwinLabel")}</span>
-                  <Link
-                    href={`/books/${twinSlug}`}
-                    className="focus-field rounded-sm font-semibold text-brand underline-offset-2 hover:underline"
-                  >
+                <p className="mt-3 flex flex-wrap items-center gap-x-2 text-[14.5px] leading-[1.7] text-white/80">
+                  {t("detail.digitalTwinLabel")}
+                  <Link href={`/books/${twinSlug}`} className={`rounded-sm font-semibold text-gold-200 underline-offset-4 hover:underline ${navy}`}>
                     {t("detail.digitalTwinCta")} →
                   </Link>
                 </p>
               )}
+              <div className="mt-6 hidden flex-wrap gap-2.5 lg:flex">
+                {contents ? (
+                  <a href="#inside" className={GHOST_ON_NAVY}>
+                    <List aria-hidden className="size-4" />
+                    {t("record.insideCta")}
+                  </a>
+                ) : (
+                  callNumber && (
+                    <a href="#shelf" className={GHOST_ON_NAVY}>
+                      <MapPin aria-hidden className="size-4" />
+                      {t("record.shelfHeading")}
+                    </a>
+                  )
+                )}
+                {canCopy && (
+                  <Link href="/contact" className={GHOST_ON_NAVY}>
+                    <MessageCircle aria-hidden className="size-4" />
+                    {t("record.askLibrarian")}
+                  </Link>
+                )}
+              </div>
             </div>
 
-            {/* Reading column + facts rail. Below xl it is one column, in the
-                order a reader needs: what it is about, the facts, the copies. */}
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:grid-rows-[auto_auto_1fr] xl:gap-x-8">
+            <div className="col-span-2 sm:hidden">
+              <HeroFacts language={language} year={b.year} department={b.department} />
+            </div>
 
-            {/* Description */}
-            {descriptionParagraphs.length > 0 && (
-              <section aria-labelledby="catalog-about-heading" className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm sm:p-7 xl:col-start-1">
-                <h2 id="catalog-about-heading" className="mb-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-gold-700 dark:text-gold-400">
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
-                  </svg>
-                  {t("detail.descriptionHeading")}
-                </h2>
-                <CatalogDescription
-                  paragraphs={descriptionParagraphs}
-                  collapsible={descriptionLength(descriptionParagraphs) > DESCRIPTION_FOLD_CHARS}
-                  showMoreLabel={t("detail.descriptionShowMore")}
-                  showLessLabel={t("detail.descriptionShowLess")}
-                />
-              </section>
-            )}
+            {/* The borrow card. `#where` is where /search's "Where to find it"
+                lands: call number, shelf and what is known of availability. */}
+            <div
+              id="where"
+              className="eb-in col-span-2 scroll-mt-24 rounded-2xl bg-bg-surface p-5 text-text-heading shadow-[0_30px_60px_-30px_rgba(6,11,26,.7)] [--eb-d:160ms] sm:p-[26px] lg:col-span-1"
+            >
+              <p className={`flex items-center gap-2 text-[15px] font-semibold leading-[1.6] ${TONE_TEXT[tone]}`}>
+                <span aria-hidden className={`size-2 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
+                {statusLabel}
+              </p>
+              {stats.total > 0 && (
+                <p className="text-[14px] leading-[1.6] text-text-muted">
+                  {localizeDigits(availability === "reference_only" ? t("record.copyCount", { count: stats.total }) : copiesIn, locale)}
+                </p>
+              )}
 
-            {/* Facts rail: beside the text at xl, where it stays in view. */}
-            <div className="min-w-0 space-y-5 xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:self-start xl:sticky xl:top-[84px]">
-            {/* Book Details */}
-            {metaFields.length > 0 && (
-              <div className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm">
-                <h2 className="mb-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-gold-700 dark:text-gold-400">
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>
-                  </svg>
-                  {t("detail.detailsHeading")}
-                </h2>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-3 xl:grid-cols-1 xl:gap-y-3.5">
-                  {metaFields.map(({ label, value }) => (
-                    <div key={label} className="space-y-0.5">
-                      <dt className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{label}</dt>
-                      <dd className="break-words font-semibold text-text-heading">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
+              {callNumber && (
+                <>
+                  <p className="mt-4 text-[14px] font-medium leading-[1.6] text-text-muted">
+                    {b.ddc?.trim() ? t("detail.callNumber") : t("detail.shelf")}
+                  </p>
+                  <p className="break-words font-record text-[40px] font-bold leading-[1.2] text-brand xl:text-[46px]">
+                    {call ? (
+                      <>
+                        {call.number}{" "}
+                        <span lang={khmerLang(call.letters)} className="text-gold-700 dark:text-gold-300">{call.letters}</span>
+                      </>
+                    ) : (
+                      callNumber
+                    )}
+                  </p>
+                </>
+              )}
+              {b.ddc?.trim() && b.shelf_location?.trim() && (
+                <p className="text-[14.5px] leading-[1.6] text-text-body">
+                  {t("detail.shelf")}: <span className="font-semibold text-text-heading">{b.shelf_location}</span>
+                </p>
+              )}
+
+              {note && <p className="mt-3 text-[14.5px] leading-[1.65] text-text-body">{note}</p>}
+              {stats.total > 0 && (
+                <CatalogAvailabilityNotice text={t("availabilityNotice")} plain className="mt-3" />
+              )}
+              {offerHold && <CatalogHoldAction slug={b.slug} />}
+
+              <div className="mt-4 flex flex-col gap-2.5">
+                <div className="flex gap-2.5">
+                  {canCopy ? (
+                    <CopyCallNumber
+                      value={callNumber}
+                      label={t("record.copyCallNumber")}
+                      copiedLabel={t("record.copied")}
+                      className="flex-1"
+                    />
+                  ) : (
+                    <Link href="/contact" className={`${BUTTON_PRIMARY} flex-1`}>
+                      <MessageCircle aria-hidden />
+                      {t("record.askLibrarian")}
+                    </Link>
+                  )}
+                  <AskAboutBookButton label={askLabel} className="lg:hidden" />
+                </div>
+                {/* The same record in the Koha OPAC, where a reader signs in for
+                    loans and holds. nofollow: this page is `noindex, follow`, and
+                    the OPAC (two Plack workers, noindex itself) has no use for a
+                    crawler walking every record into it. */}
+                {kohaRecordUrl && (
+                  <a
+                    href={kohaRecordUrl}
+                    target="_blank"
+                    rel="nofollow noopener noreferrer"
+                    className={BUTTON_SECONDARY}
+                  >
+                    {t("detail.viewInOpac")}
+                    <ExternalLink aria-hidden />
+                    <span className="sr-only">({tNav("opensNewTab")})</span>
+                  </a>
+                )}
+              </div>
+
+              <ul className="mt-5 space-y-2 border-t border-divider pt-4 text-[14px] leading-[1.6] text-text-body">
+                {loanLine && (
+                  <li className="flex gap-2.5">
+                    <BookMarked aria-hidden className="mt-[3px] size-4 shrink-0 text-gold-700 dark:text-gold-300" />
+                    {loanLine}
+                  </li>
+                )}
+                <li className="flex gap-2.5">
+                  <Clock aria-hidden className="mt-[3px] size-4 shrink-0 text-gold-700 dark:text-gold-300" />
+                  <OpenStatusText
+                    initialStatus={resolveLibraryStatus(new Date(), cfg.hours.openingHoursSpec, cfg.hours.closures)}
+                    spec={[...cfg.hours.openingHoursSpec]}
+                    closures={cfg.hours.closures}
+                    locale={km ? "km" : "en"}
+                  />
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </PhotoBand>
+
+      <div className="page-container py-10 lg:py-16">
+        <div className="grid gap-14 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-x-14 xl:gap-x-[72px]">
+          {/* On a phone the details come after the copies. */}
+          <aside className="order-last flex flex-col gap-8 lg:order-none lg:self-start lg:[@media(min-height:820px)]:sticky lg:[@media(min-height:820px)]:top-[96px]">
+            {sections.length > 1 && (
+              <div className="hidden lg:block">
+                <SectionNav items={sections} variant="rail" motion />
               </div>
             )}
 
+            <section aria-labelledby="details-title">
+              <h2 id="details-title" className="text-[20px] font-bold leading-[1.6] text-brand lg:text-[15px]">{t("detail.detailsHeading")}</h2>
+              <dl className="mt-2 text-[14.5px] leading-[1.6] lg:text-[14px]">
+                {metaFields.map(({ label, value }) => (
+                  <div key={label} className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 border-b border-divider py-2.5 lg:grid-cols-[92px_minmax(0,1fr)]">
+                    <dt className="text-text-muted">{label}</dt>
+                    <dd className="break-words font-medium text-text-heading">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
             {/* Keywords: each one searches the Physical Library for it */}
             {keywords.length > 0 && (
-              <div className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm">
-                <h2 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-gold-700 dark:text-gold-400">
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>
-                  </svg>
-                  {t("detail.keywordsHeading")}
-                </h2>
-                <ul className="flex flex-wrap gap-2">
+              <section aria-labelledby="keywords-title">
+                <h2 id="keywords-title" className="text-[20px] font-bold leading-[1.6] text-brand lg:text-[15px]">{t("detail.keywordsHeading")}</h2>
+                <ul className="mt-2 flex flex-wrap gap-2">
                   {keywords.map((k) => (
                     <li key={k}>
                       <Link
                         href={`/catalogs?q=${encodeURIComponent(k)}&in=subject`}
-                        className="inline-flex items-center rounded-full border border-divider bg-paper/60 px-3 py-1 text-xs font-medium text-text-body transition-colors hover:border-brand hover:text-brand"
+                        lang={khmerLang(k)}
+                        className="focus-field inline-flex min-h-9 items-center rounded-lg border border-divider px-3 py-1 text-[14px] leading-[1.6] text-text-body transition-colors hover:border-brand hover:text-brand"
                       >
                         {k}
                       </Link>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </section>
             )}
 
-            </div>
-
-            {/* Physical Copies */}
-            <div className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm xl:col-start-1">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-gold-700 dark:text-gold-400">
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                  </svg>
-                  {t("detail.copiesHeading")}
-                  {copies.length > 0 && (
-                    <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold text-brand">
-                      {copies.length}
-                    </span>
-                  )}
-                </h2>
-                {copies.length > 0 && stats.available > 0 && (
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-success-text">
-                    <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
-                    {t("detail.availableCount", { available: stats.available })}
-                  </span>
-                )}
-              </div>
-
-              {copies.length === 0 ? (
-                <div className="flex items-center gap-3 rounded-xl border border-dashed border-divider bg-paper/60 p-4 text-sm text-text-muted">
-                  <svg className="h-8 w-8 shrink-0 opacity-30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                  </svg>
-                  <div>
-                    <p className="font-semibold text-text-heading">{t("detail.noCopiesTitle")}</p>
-                    <p className="text-xs">{t("detail.noCopiesBody")}</p>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Desktop table */}
-                  <div className="hidden overflow-x-auto sm:block">
-                    <table className="w-full text-sm">
-                      <caption className="sr-only">{t("detail.copiesHeading")}</caption>
-                      <thead>
-                        <tr className="border-b border-divider text-left">
-                          {[
-                            "",
-                            t("detail.callNumber"),
-                            t("detail.barcode"),
-                            t("detail.shelf"),
-                            t("detail.holdingLibrary"),
-                            t("detail.status"),
-                          ].map((h, i) => (
-                            <th key={i} scope="col" className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-divider/50">
-                        {sortedCopies.map((copy, idx) => {
-                          const s = normalizeCopyStatus(copy.status);
-                          const meta = COPY_STATUS[s];
-                          return (
-                            <tr key={copy.id}>
-                              <th scope="row" className="whitespace-nowrap px-3 py-2.5 text-left text-xs font-bold text-text-heading">
-                                {t("detail.copyNumber", { number: copy.copy_number ?? idx + 1 })}
-                              </th>
-                              <td className="px-3 py-2.5 font-mono text-xs">
-                                {copy.call_number ?? b.ddc ?? <span aria-hidden className="text-text-muted">—</span>}
-                              </td>
-                              <td className="px-3 py-2.5 font-mono text-xs">
-                                {copy.barcode ?? <span aria-hidden className="text-text-muted">—</span>}
-                              </td>
-                              <td className="px-3 py-2.5 font-mono text-xs">
-                                {copy.shelf_location ?? b.shelf_location ?? <span aria-hidden className="text-text-muted">—</span>}
-                              </td>
-                              <td className="px-3 py-2.5 text-xs">{copy.holding_library ?? "PTEC Library"}</td>
-                              <td className="px-3 py-2.5">
-                                <CopyStatusBadge status={s} label={t(`copyStatus.${meta.publicKey}`)} />
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Mobile cards */}
-                  <ul className="grid gap-3 sm:hidden">
-                    {sortedCopies.map((copy, idx) => {
-                      const s = normalizeCopyStatus(copy.status);
-                      const meta = COPY_STATUS[s];
-                      return (
-                        <li key={copy.id} className="rounded-xl border border-divider bg-paper/50 p-4">
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-text-heading">
-                              {t("detail.copyNumber", { number: copy.copy_number ?? idx + 1 })}
-                            </span>
-                            <CopyStatusBadge status={s} label={t(`copyStatus.${meta.publicKey}`)} />
-                          </div>
-                          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
-                            {(copy.call_number ?? b.ddc) && (
-                              <div>
-                                <dt className="font-medium uppercase tracking-wider text-text-muted">{t("detail.callNumber")}</dt>
-                                <dd className="font-mono font-semibold text-text-heading">{copy.call_number ?? b.ddc}</dd>
-                              </div>
-                            )}
-                            {copy.barcode && (
-                              <div>
-                                <dt className="font-medium uppercase tracking-wider text-text-muted">{t("detail.barcode")}</dt>
-                                <dd className="font-mono font-semibold text-text-heading">{copy.barcode}</dd>
-                              </div>
-                            )}
-                            {(copy.shelf_location ?? b.shelf_location) && (
-                              <div>
-                                <dt className="font-medium uppercase tracking-wider text-text-muted">{t("detail.shelf")}</dt>
-                                <dd className="font-mono font-semibold text-text-heading">{copy.shelf_location ?? b.shelf_location}</dd>
-                              </div>
-                            )}
-                            <div>
-                              <dt className="font-medium uppercase tracking-wider text-text-muted">{t("detail.holdingLibrary")}</dt>
-                              <dd className="font-semibold text-text-heading">{copy.holding_library ?? "PTEC Library"}</dd>
-                            </div>
-                          </dl>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-            </div>
-
-            {/* Related records */}
-            {related.length > 0 && (
-              <div className="rounded-2xl border border-divider bg-bg-surface p-5 shadow-sm xl:col-start-1">
-                <h2 className="mb-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-gold-700 dark:text-gold-400">
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
-                  </svg>
-                  {t("detail.relatedHeading")}
-                </h2>
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
-                  {related.map((r) => (
-                    <li key={r.id}>
-                      <Link
-                        href={`/catalogs/${r.slug}`}
-                        className="group flex gap-3 rounded-xl border border-divider bg-paper/40 p-3 transition hover:border-brand/40 hover:shadow-sm"
-                      >
-                        <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded-md border border-black/5">
-                          <SmartBookCover
-                            coverUrl={r.cover_url}
-                            title={r.title}
-                            category={r.category}
-                            seed={r.slug}
-                            variant="thumbnail"
-                            sizes="44px"
-                            unoptimized
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-khmer-serif line-clamp-2 text-xs font-bold leading-snug text-text-heading group-hover:text-brand">
-                            {r.title}
-                          </p>
-                          <p className="mt-0.5 truncate text-[11px] text-text-muted">
-                            {displayAuthorName(r.author)}{r.year ? ` · ${r.year}` : ""}
-                          </p>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            </div>
-
-            {/* Back link — inline on mobile */}
             <Link
               href="/catalogs"
-              className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-text-muted transition-colors hover:text-brand lg:hidden"
+              className="focus-field inline-flex items-center gap-1.5 self-start rounded-sm text-[14.5px] font-semibold text-brand underline-offset-4 hover:underline print:hidden"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M19 12H5m0 0 7 7m-7-7 7-7" />
-              </svg>
+              <ChevronLeft aria-hidden className="size-4" />
               {t("detail.back")}
             </Link>
+          </aside>
+
+          <div className="min-w-0 space-y-14 lg:space-y-[72px]">
+            {contents ? (
+              <BookContents contents={contents} summary={descriptionParagraphs.map((lines) => lines.join(" "))} locale={locale} />
+            ) : (
+              descriptionParagraphs.length > 0 && (
+                <section id="about" aria-labelledby="about-title" className={SECTION}>
+                  <h2 id="about-title" className={`${HEADING} mb-4`}>{t("record.aboutHeading")}</h2>
+                  <CatalogDescription
+                    paragraphs={descriptionParagraphs}
+                    collapsible={descriptionLength(descriptionParagraphs) > DESCRIPTION_FOLD_CHARS}
+                    showMoreLabel={t("detail.descriptionShowMore")}
+                    showLessLabel={t("detail.descriptionShowLess")}
+                  />
+                </section>
+              )
+            )}
+
+            {callNumber && (
+              <FindOnShelf
+                call={call}
+                subject={call && subject?.code?.[0] === call.number[0] ? subject.name : null}
+                spines={spines}
+                days={days}
+                locale={locale}
+              />
+            )}
+
+            <section id="copies" aria-labelledby="copies-title" className={SECTION}>
+              <h2 id="copies-title" className={HEADING}>{t("record.copiesTitle")}</h2>
+              {sortedCopies.length === 0 ? (
+                <p className={LEAD}>{t("detail.noCopiesBody")}</p>
+              ) : (
+                <>
+                  {!showCall && (
+                    <p className={LEAD}>
+                      {localizeDigits(
+                        t("record.copiesSame", { count: sortedCopies.length, library: holdings[0].library, callNumber: "\u0000" }),
+                        locale,
+                      ).replace("\u0000", () => holdings[0].callNumber ?? "")}
+                    </p>
+                  )}
+                  <Fold
+                    active={sortedCopies.length > COPIES_SHOWN}
+                    moreLabel={t("record.showAllCopies", { count: num(sortedCopies.length) })}
+                    lessLabel={t("record.showFewer")}
+                  >
+                    <div className="mt-5 overflow-x-auto rounded-2xl border border-divider bg-bg-surface">
+                      <table className="w-full text-left text-[15px] leading-[1.6]">
+                        <caption className="sr-only">{t("record.copiesTitle")}</caption>
+                        <thead className="bg-paper text-[14px] text-text-muted">
+                          <tr>
+                            <th scope="col" className={CELL}>{t("record.copyColumn")}</th>
+                            {showCall && <th scope="col" className={CELL}>{t("detail.callNumber")}</th>}
+                            <th scope="col" className={CELL}>{t("detail.barcode")}</th>
+                            {showShelf && <th scope="col" className={CELL}>{t("detail.shelf")}</th>}
+                            {showLibrary && <th scope="col" className={CELL}>{t("detail.holdingLibrary")}</th>}
+                            <th scope="col" className={CELL}>{t("detail.status")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sortedCopies.map((copy, idx) => {
+                            const { publicKey, tone: copyTone } = COPY_STATUS[normalizeCopyStatus(copy.status)];
+                            const at = holdings[idx];
+                            return (
+                              <tr key={copy.id} className={`border-t border-divider ${idx >= COPIES_SHOWN ? "cr-extra" : ""}`}>
+                                <th scope="row" className={`${CELL} whitespace-nowrap font-semibold text-text-heading`}>
+                                  {t("detail.copyNumber", { number: num(copy.copy_number ?? idx + 1) })}
+                                </th>
+                                {showCall && <td className={CELL}>{at.callNumber ?? <span aria-hidden className="text-text-muted">—</span>}</td>}
+                                <td className={`${CELL} tabular-nums`}>
+                                  {copy.barcode ?? <span aria-hidden className="text-text-muted">—</span>}
+                                </td>
+                                {showShelf && <td className={CELL}>{at.shelf ?? <span aria-hidden className="text-text-muted">—</span>}</td>}
+                                {showLibrary && <td className={CELL}>{at.library}</td>}
+                                {/* Always the words and a dot — never colour alone. */}
+                                <td className={`${CELL} font-medium ${TONE_TEXT[copyTone]}`}>
+                                  <span className="inline-flex items-center gap-2">
+                                    <span aria-hidden className={`size-2 shrink-0 rounded-full ${TONE_DOT[copyTone]}`} />
+                                    {t(`copyStatus.${publicKey}`)}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Fold>
+                </>
+              )}
+            </section>
           </div>
         </div>
+
+        {related.length > 0 && (
+          <section aria-labelledby="related-title" className="mt-14 lg:mt-20 print:hidden">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h2 id="related-title" className={HEADING}>{t("detail.relatedHeading")}</h2>
+              {relatedHref && (
+                <Link href={relatedHref} className="focus-field rounded-sm text-[14.5px] font-semibold leading-[1.7] text-brand underline-offset-4 hover:underline">
+                  {t("record.seeAllSubject")}
+                </Link>
+              )}
+            </div>
+            <ul className="-mx-[var(--page-gutter)] mt-5 flex snap-x gap-4 overflow-x-auto px-[var(--page-gutter)] pb-2 [scrollbar-width:none] scroll-px-[var(--page-gutter)] lg:mx-0 lg:grid lg:grid-cols-6 lg:gap-6 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+              {related.map((r) => {
+                const title = catalogDisplayTitle(r.title);
+                const author = displayAuthorName(r.author);
+                return (
+                  <li key={r.id} className="w-[148px] shrink-0 snap-start lg:w-auto">
+                    <Link href={`/catalogs/${r.slug}`} className="focus-field group block rounded-lg">
+                      <div className="relative aspect-[3/4] overflow-hidden rounded-lg shadow-[0_10px_22px_-12px_rgb(14_27_63/0.45)] transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transform-none">
+                        <SmartBookCover
+                          coverUrl={r.cover_url}
+                          title={title}
+                          category={r.category}
+                          seed={r.id}
+                          variant="catalog"
+                          sizes="(min-width: 1024px) 200px, 148px"
+                          unoptimized
+                        />
+                      </div>
+                      <p
+                        lang={khmerLang(title)}
+                        className="mt-3 line-clamp-2 text-[15px] font-semibold leading-[1.45] text-text-heading transition-colors group-hover:text-brand [&:lang(km)]:font-kh [&:lang(km)]:leading-[1.75]"
+                      >
+                        {title}
+                      </p>
+                      {author && <p lang={khmerLang(author)} className="mt-0.5 truncate text-[14px] leading-[1.7] text-text-muted">{author}</p>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
       </div>
+
+      <HelpBand
+        km={km}
+        className="cr-help"
+        photo={<Image src="/images/catalogs/catalog-shelves.jpg" alt="" fill sizes="100vw" quality={70} className="object-cover" />}
+        labels={{ title: t("record.helpTitle"), text: t("record.helpText"), ask: t("record.askLibrarian") }}
+      />
+
+      {canCopy && (
+        <CallNumberDock
+          watchId="where"
+          callNumber={callNumber}
+          status={statusLabel}
+          copyLabel={t("record.copyShort")}
+          copiedLabel={t("record.copied")}
+          askLabel={askLabel}
+        />
+      )}
     </div>
   );
 }
 
-// Status is always text + colored dot — never color alone.
-function CopyStatusBadge({ status, label }: { status: CopyStatus; label: string }) {
-  const tone = COPY_STATUS[status].tone;
+const CELL = "px-4 py-3 font-medium sm:px-[22px]";
+
+/** Language, year and department, white on the hero. */
+function HeroFacts({ language, year, department }: { language: string | null; year: number | null; department: string | null }) {
+  const facts = [
+    [Globe, language],
+    [CalendarDays, year],
+    [Building2, department],
+  ] as const;
+  if (!facts.some(([, value]) => value)) return null;
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${TONE_BADGE[tone]}`}>
-      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${TONE_DOT[tone]}`} />
-      {label}
-    </span>
+    <ul className="flex flex-wrap gap-x-6 gap-y-1.5 text-[15px] font-medium leading-[1.6] text-white sm:mt-4">
+      {facts.map(([Icon, value]) =>
+        value ? (
+          <li key={value} className="flex items-center gap-2">
+            <Icon aria-hidden className="size-4 shrink-0 text-gold-200" />
+            {value}
+          </li>
+        ) : null,
+      )}
+    </ul>
   );
 }

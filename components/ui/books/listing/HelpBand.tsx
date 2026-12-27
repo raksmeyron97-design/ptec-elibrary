@@ -26,7 +26,7 @@ export default function HelpBand({
   className = "",
 }: {
   km: boolean;
-  labels: { eyebrow: string; title: string; text: string; ask: string };
+  labels: { eyebrow?: string; title: string; text: string; ask: string };
   /** The band's own photo (next/image, `fill`); omit for the E-Books one. */
   photo?: ReactNode;
   /** Extra classes on the band — a page's own wash, or a breakpoint to hide it at. */
@@ -36,9 +36,11 @@ export default function HelpBand({
     <PhotoBand labelledBy="eb-help-title" className={`eb-help ${className}`} photo={photo}>
       <div className={`page-container flex flex-col gap-7 py-14 lg:flex-row lg:items-center lg:justify-between lg:py-16`}>
         <div className="min-w-0">
-          <Eyebrow tone="onDark" className="mb-3 !text-gold-200">
-            {labels.eyebrow}
-          </Eyebrow>
+          {labels.eyebrow && (
+            <Eyebrow tone="onDark" className="mb-3 !text-gold-200">
+              {labels.eyebrow}
+            </Eyebrow>
+          )}
           <h2
             id="eb-help-title"
             className={`font-record font-bold text-white ${km ? "text-[28px] leading-[1.5] lg:text-[36px]" : "text-[32px] leading-tight lg:text-[42px]"}`}

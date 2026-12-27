@@ -1,0 +1,147 @@
+/* A catalogue record (/catalogs/[slug]) — the rules only this page needs. The
+ * photo band and the entrance motion are the listing's
+ * (components/ui/books/listing/listing-motion.css). Tokens only, except the
+ * shelf, which is drawn wood and cloth and looks the same in both themes.
+ *
+ * Motion obeys the shared rule: only inside `prefers-reduced-motion:
+ * no-preference`, only transform and opacity, and the resting state is the
+ * final one.
+ */
+
+@layer components {
+  .cr-hero {
+    --eb-photo-h: 420px;
+    --eb-veil-mobile: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ptec-plate) 78%, transparent) 0,
+      color-mix(in srgb, var(--ptec-plate) 92%, transparent) 180px,
+      var(--ptec-plate) 400px
+    );
+    --eb-veil-desktop: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 97%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 92%, transparent) 45%,
+      color-mix(in srgb, var(--ptec-plate) 60%, transparent) 100%
+    );
+  }
+  .cr-help {
+    --eb-veil-desktop: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ptec-plate) 96%, transparent) 0%,
+      color-mix(in srgb, var(--ptec-plate) 88%, transparent) 45%,
+      color-mix(in srgb, var(--ptec-plate) 60%, transparent) 100%
+    );
+  }
+
+  .cr-cover {
+    border-radius: 3px 8px 8px 3px;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.16),
+      0 30px 50px -18px rgb(3 7 20 / 0.75);
+  }
+
+  /* Two columns that read DOWN, as a contents page does; --cr-rows is half the list. */
+  .cr-chapters {
+    border-bottom: 1px solid var(--ptec-divider);
+  }
+  .cr-chapters > li {
+    border-top: 1px solid var(--ptec-divider);
+  }
+  @media (min-width: 64rem) {
+    .cr-chapters {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(var(--cr-rows), auto);
+      column-gap: 48px;
+    }
+  }
+
+  .cr-spine {
+    position: relative;
+    display: flex;
+    flex: none;
+    cursor: pointer;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    border-radius: 3px 3px 1px 1px;
+    box-shadow:
+      inset 3px 0 0 rgb(255 255 255 / 0.12),
+      inset -3px 0 0 rgb(0 0 0 / 0.14);
+  }
+  .cr-spine:hover {
+    transform: translateY(-8px);
+  }
+  .cr-spine[aria-pressed="true"] {
+    transform: translateY(-16px);
+  }
+  .cr-spine-title {
+    margin-top: 16px;
+    overflow: hidden;
+    writing-mode: vertical-rl;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cr-spine-label {
+    display: flex;
+    width: calc(100% - 12px);
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 5px 2px 4px;
+    border-radius: 2px;
+    background: #ffffff;
+    color: #0e1b3f;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .cr-board {
+    height: 14px;
+    background: #5a2419;
+    box-shadow: inset 0 2px 0 #7c3a2a;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cr-cover {
+      animation: cr-book 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .cr-spine {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: cr-stand 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: calc(var(--cr-i, 0) * 45ms);
+    }
+    .cr-fold[data-open] .cr-extra {
+      animation: eb-fade-up 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    }
+  }
+}
+
+/* Unlayered on purpose: a folded item carries its own display utility (`flex`),
+   which would beat this from the components layer. */
+.cr-fold:not([data-open], .cr-fold--phone) .cr-extra {
+  display: none;
+}
+@media (max-width: 63.99rem) {
+  .cr-fold--phone:not([data-open]) .cr-extra {
+    display: none;
+  }
+}
+@media print {
+  .cr-fold .cr-extra {
+    display: revert-layer !important;
+  }
+}
+
+@keyframes cr-book {
+  from {
+    opacity: 0;
+    transform: translateY(20px) rotate(-1.5deg);
+  }
+}
+@keyframes cr-stand {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
