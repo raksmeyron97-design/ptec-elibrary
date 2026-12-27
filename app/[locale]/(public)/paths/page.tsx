@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
 import { getPublishedPaths, getFeaturedPath } from "@/app/actions/learning-paths";
 import { getCollectionStats } from "@/lib/collection-stats";
 import PageJsonLd from "@/components/seo/PageJsonLd";
 import { breadcrumbSchema } from "@/lib/seo/schema";
 import PathsCatalogueClient from "./_components/PathsCatalogueClient";
-import PathCardSkeleton from "./_components/PathCardSkeleton";
-import { parsePathsFilterParams, filterAndSortPaths, pathSubjects } from "@/lib/learning-paths/filter";
+import { CatalogueSkeleton } from "@/components/ui/skeletons/PathsSkeleton";
+import PathsHero from "./_components/PathsHero";
+import { getPathCovers } from "@/lib/learning-paths/path-covers";
 import {
   buildPathsListingMetadata,
   pathsCollectionJsonLd,
   type LearningPathSeoInput,
 } from "@/lib/seo/learning-path-seo";
 import { getOrgIdentity } from "@/lib/system-settings/config";
-import BreadcrumbNav from "@/components/ui/core/BreadcrumbNav";
+import HelpBand from "@/components/ui/books/listing/HelpBand";
+import { plusJakarta } from "@/app/fonts";
+import "@/components/ui/books/listing/listing-motion.css";
+import "./_components/paths.css";
 
 // ISR: this page renders no per-visit/per-user data (learner progress is fetched
 // client-side inside PathsCatalogueClient, so the shell stays cacheable). getPublished-
@@ -32,7 +35,7 @@ export async function generateMetadata({
   const { locale } = await params;
   // Any filter, search or sort parameter makes this a permutation of the hub.
   const raw = searchParams ? await searchParams : undefined;
-  const hasFilters = ["level", "q", "sort", "subject"].some((key) => {
+  const hasFilters = ["level", "q", "sort", "subject", "track", "view"].some((key) => {
     const v = raw?.[key];
     return Array.isArray(v) ? v.some(Boolean) : Boolean(v);
   });
@@ -58,19 +61,23 @@ export default async function LearningPathsPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const rawParams = searchParams ? await searchParams : undefined;
-  const filterParams = parsePathsFilterParams(rawParams);
+  // The catalogue reads the address itself (useSearchParams). Awaiting it here
+  // keeps this a per-request render, so a filtered link arrives filtered in
+  // the HTML instead of falling back to the Suspense skeleton.
+  await searchParams;
 
-  const [paths, featuredSummary, locale, t, stats] = await Promise.all([
+  const [paths, featured, locale, stats] = await Promise.all([
     getPublishedPaths(),
     getFeaturedPath(),
     getLocale(),
-    getTranslations("paths"),
     getCollectionStats(),
   ]);
-
-  // Execute pure filter and sort on the server so initial HTML is fully filtered
-  const filteredPaths = filterAndSortPaths(paths, filterParams);
+  const [t, tOther, tNav, covers] = await Promise.all([
+    getTranslations("paths"),
+    getTranslations({ locale: locale === "km" ? "en" : "km", namespace: "paths" }),
+    getTranslations("nav"),
+    getPathCovers(paths),
+  ]);
 
   const pathTotal = stats?.learningPaths ?? paths.length;
   const distinct = new Map<string, number>();
@@ -116,119 +123,37 @@ export default async function LearningPathsPage({
   ].filter((s) => s.value > 0);
 
   return (
-    <div className="paths-page min-h-screen bg-bg-body">
+    <div className={`paths-page ${plusJakarta.variable} min-h-screen bg-bg-body font-ui`}>
       <PageJsonLd nodes={[paths.length > 0 ? collectionSchema : null, breadcrumbs]} />
-      <div className="page-container py-8 lg:py-12">
-        <BreadcrumbNav className="mb-6">
-          <ol className="flex flex-wrap items-center gap-2 text-small text-text-muted">
-            <li>
-              <Link href="/" className="focus-field rounded-md transition-colors hover:text-brand">
-                {t("breadcrumbHome")}
-              </Link>
-            </li>
-            <li aria-hidden="true">/</li>
-            <li aria-current="page" className="text-text-heading">
-              {t("breadcrumbPaths")}
-            </li>
-          </ol>
-        </BreadcrumbNav>
 
-        {/* ── Header ──
-            The H1 is the page's name, "Teacher Learning Paths" — the same
-            words as the <title> (SEO N5); it must keep matching it. One
-            supporting line, then the collection's three figures as plain
-            key facts: no icons, no illustration. */}
-        <header className="mb-10 flex flex-col gap-8 border-b border-divider pb-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-          <div className="max-w-[640px]">
-            <h1 className="text-h1 font-semibold text-text-heading lg:text-display">{t("eyebrow")}</h1>
-            <p className="mt-4 text-body-lg text-text-body">{t("heroValueProp")}</p>
-          </div>
+      <PathsHero
+        locale={locale}
+        title={t.rich("heroTitle", { key: (chunks) => <span className="text-gold-200">{chunks}</span> })}
+        otherTitle={tOther("eyebrow")}
+        intro={t("heroValueProp")}
+        stats={heroStats}
+        trail={[{ name: t("breadcrumbHome"), href: "/" }, { name: tNav("digitalLibraryTitle") }, { name: t("breadcrumbPaths") }]}
+        featured={featured}
+        covers={featured ? (covers[featured.id] ?? []) : []}
+        t={t}
+      />
 
-          {heroStats.length > 0 && (
-            <dl className="flex shrink-0 flex-wrap gap-x-10 gap-y-4">
-              {heroStats.map((s) => (
-                <div key={s.label} className="flex flex-col-reverse">
-                  <dt className="text-small text-text-muted">{s.label}</dt>
-                  <dd className="text-h2 font-semibold tabular-nums text-text-heading">
-                    {s.value.toLocaleString()}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </header>
-
+      <div className="page-container pb-14 pt-9 lg:pb-20 lg:pt-[60px]">
         {paths.length === 0 ? (
-          <div className="rounded-card border border-divider bg-bg-surface px-5 py-12 text-center">
+          <div className="border-y border-divider px-5 py-12 text-center">
             <p className="text-h3 font-semibold text-text-heading">{t("emptyTitle")}</p>
             <p className="mt-2 text-body-md text-text-muted">{t("emptyHint")}</p>
           </div>
         ) : (
           <div id="paths-catalogue" className="scroll-mt-24">
             <Suspense fallback={<CatalogueSkeleton />}>
-              <PathsCatalogueClient
-                paths={filteredPaths}
-                totalCount={paths.length}
-                filterParams={filterParams}
-                subjects={pathSubjects(paths)}
-                featuredId={featuredSummary?.id ?? null}
-              />
+              <PathsCatalogueClient paths={paths} covers={covers} featuredId={featured?.id ?? null} />
             </Suspense>
           </div>
         )}
+      </div>
 
-        {/* ── Help ── */}
-        <section
-          aria-labelledby="paths-help-heading"
-          className="mt-16 flex flex-col gap-5 rounded-card border border-divider p-6 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="max-w-[640px]">
-            <h2 id="paths-help-heading" className="text-h3 font-semibold text-text-heading">
-              {t("helpTitle")}
-            </h2>
-            <p className="mt-1 text-body-md text-text-body">{t("helpBody")}</p>
-          </div>
-          <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
-            {/* Same deep link as the footer: opens the request dialog in the
-                homepage's "Grow the collection" band. */}
-            <Link
-              href="/?action=request#contribute"
-              className="focus-field inline-flex min-h-11 items-center justify-center rounded-md border border-divider bg-bg-surface px-4 text-label text-text-heading transition-colors duration-150 hover:border-brand/40"
-            >
-              {t("helpRequestBook")}
-            </Link>
-            <Link
-              href="/contact"
-              className="focus-field inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-label text-brand-contrast transition-colors duration-150 hover:bg-brand-hover"
-            >
-              {t("helpAskLibrarian")}
-            </Link>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Shaped like what actually arrives: the toolbar (search, level control,
- * selects), the count line, then the grid. It must not reserve the
- * "Continue" strip — that only exists for a signed-in learner.
- */
-function CatalogueSkeleton() {
-  return (
-    <div aria-hidden="true">
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row">
-        <div className="paths-skeleton h-11 w-full rounded-md lg:max-w-xs" />
-        <div className="paths-skeleton h-11 w-full rounded-md lg:w-96" />
-        <div className="paths-skeleton h-11 w-full rounded-md lg:ml-auto lg:w-44" />
-      </div>
-      <div className="paths-skeleton mb-6 h-4 w-40 rounded-md" />
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <PathCardSkeleton key={i} />
-        ))}
-      </div>
+      <HelpBand km={locale === "km"} labels={{ title: t("helpTitle"), text: t("helpBody"), ask: t("helpAskLibrarian") }} />
     </div>
   );
 }

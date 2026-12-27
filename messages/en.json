@@ -4015,7 +4015,28 @@
     "signInToSave": "<link>Sign in</link> to save your progress",
     "morePathsLikeThis": "More paths like this",
     "seeAllPaths": "See all paths",
-    "pathActions": "Path actions"
+    "pathActions": "Path actions",
+    "heroTitle": "Teacher <key>Learning Paths</key>",
+    "leadComplete": "Start with the full curriculum",
+    "chooseGrade": "Choose the grade you teach",
+    "chooseGradeHint": "Every grade has one path for reading and one for mathematics.",
+    "viewLabel": "View",
+    "viewGrade": "By grade",
+    "viewList": "List",
+    "completeSet": "The complete set",
+    "otherPaths": "Other learning paths",
+    "trackOther": {
+      "reading": "អំណាន",
+      "math": "គណិតវិទ្យា"
+    },
+    "gradeOther": {
+      "g1": "ថ្នាក់ទី១",
+      "g2": "ថ្នាក់ទី២",
+      "g3": "ថ្នាក់ទី៣"
+    },
+    "onThisPage": "On this page",
+    "firstStep": "First step",
+    "readStep": "Read"
   },
   "downloadProfile": {
     "title": "Download Access Profile",

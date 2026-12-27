@@ -7,6 +7,7 @@
 // and in offline unit tests.
 
 import type { LearningPathSummary } from "@/app/actions/learning-paths";
+import { PATH_TRACKS, deriveTrack, type PathTrack } from "./taxonomy";
 
 export const VALID_LEVELS = ["all", "beginner", "intermediate", "advanced"] as const;
 export type PathLevelFilter = (typeof VALID_LEVELS)[number];
@@ -20,6 +21,19 @@ export interface PathsFilterParams {
   sort: PathSortOption;
   /** Exact `subject` value, or "" for every subject. */
   subject: string;
+  /** Reading, mathematics or both; absent for every track. */
+  track?: PathTrack;
+}
+
+/** How the catalogue is laid out: a table of grades, or a plain list. */
+export type PathsView = "grade" | "list";
+
+/**
+ * A filter, search or sort only means something in the list, so any of them
+ * opens it: a shared `/paths?level=beginner` link shows what it filtered.
+ */
+export function parsePathsView(view: string | null | undefined, params: PathsFilterParams): PathsView {
+  return view === "list" || hasActivePathFilters(params) ? "list" : "grade";
 }
 
 /**
@@ -52,19 +66,15 @@ export function parsePathsFilterParams(
   // value can only narrow the list to nothing — never widen or inject.
   const subject = getParam("subject").trim().slice(0, 100);
 
-  return { level, q: rawQ, sort, subject };
-}
+  const rawTrack = getParam("track").toLowerCase().trim();
+  const track = PATH_TRACKS.find((t) => t === rawTrack);
 
-/** Distinct non-empty subjects across the collection, sorted — the Subject select's options. */
-export function pathSubjects(paths: readonly LearningPathSummary[]): string[] {
-  return [...new Set(paths.map((p) => (p.subject ?? "").trim()).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  return { level, q: rawQ, sort, subject, ...(track ? { track } : {}) };
 }
 
 /** True when any filter, search or non-default sort is applied. */
 export function hasActivePathFilters(params: PathsFilterParams): boolean {
-  return params.level !== "all" || params.q !== "" || params.sort !== "popular" || params.subject !== "";
+  return params.level !== "all" || params.q !== "" || params.sort !== "popular" || params.subject !== "" || !!params.track;
 }
 
 /**
@@ -92,7 +102,10 @@ export function filterAndSortPaths(
     // 2. Subject filter (exact)
     if (subject && (p.subject ?? "").trim() !== subject) return false;
 
-    // 3. Query search
+    // 3. Track filter (derived: lib/learning-paths/taxonomy.ts)
+    if (params.track && deriveTrack(p) !== params.track) return false;
+
+    // 4. Query search
     if (needle) {
       const haystack = [
         p.title,

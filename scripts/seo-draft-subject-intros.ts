@@ -153,7 +153,7 @@ function englishDraft(f: Facts): string {
 }
 
 // TODO(km-review): every phrase below comes from messages/km.json (subjects.*,
-// the count phrases, home.heroMostDownloaded "សៀវភៅដែលទាញយកច្រើនបំផុត", "ប្រធានបទរង", "ផ្លូវសិក្សា"), but the
+// the count phrases, home.heroMostDownloaded "សៀវភៅដែលទាញយកច្រើនបំផុត", "ប្រធានបទរង", "កន្លងសិក្សា"), but the
 // sentences that join them are new.
 function khmerDraft(f: Facts): string {
   const parts: string[] = [];
@@ -171,7 +171,7 @@ function khmerDraft(f: Facts): string {
   if (f.subtopicsKm.length > 0) parts.push(`ប្រធានបទរង៖ ${list(f.subtopicsKm, "និង", " ")}។`);
   if (f.parentKm) parts.push(`ប្រធានបទរងនៃ ${f.parentKm}។`);
   if (f.paths.length > 0) {
-    parts.push(`ផ្លូវសិក្សា ${list(f.paths.map((p) => `«${p.titleKm ?? p.title}»`), "និង", " ")} ប្រើធនធានពីមុខវិជ្ជានេះ។`);
+    parts.push(`កន្លងសិក្សា ${list(f.paths.map((p) => `«${p.titleKm ?? p.title}»`), "និង", " ")} ប្រើធនធានពីមុខវិជ្ជានេះ។`);
   }
   return parts.join(" ");
 }

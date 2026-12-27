@@ -37,7 +37,7 @@ describe("localized fields", () => {
     const en = pathLocalizedDescription({ ...math, description: null }, "en");
     const km = pathLocalizedDescription({ ...math, descriptionKm: null }, "km");
     expect(en).toContain("curated learning path");
-    expect(km).toContain("ផ្លូវសិក្សា");
+    expect(km).toContain("កន្លងសិក្សា");
   });
 });
 
@@ -81,7 +81,7 @@ describe("pathsCollectionJsonLd", () => {
   it("lists every path with locale-correct Course items", () => {
     const schema = pathsCollectionJsonLd({
       locale: "km",
-      name: "ផ្លូវសិក្សា",
+      name: "កន្លងសិក្សា",
       description: "…",
       paths: [math],
     }) as any;
