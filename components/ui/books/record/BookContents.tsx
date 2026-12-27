@@ -32,7 +32,7 @@ export default async function BookContents({ contents, summary, locale }: { cont
     <section id="inside" aria-labelledby="inside-title" className={SECTION}>
       <h2 id="inside-title" className={HEADING}>{t("insideHeading")}</h2>
       {summary.map((p) => (
-        <p key={p} lang={khmerLang(p)} className={LEAD}>{p}</p>
+        <p key={p} lang={khmerLang(p)} className={`${LEAD} max-w-none!`}>{p}</p>
       ))}
       {summary.length > 0 ? <h3 className={`${SUBHEADING} mt-6`}>{countText}</h3> : <p className={LEAD}>{countText}</p>}
 
