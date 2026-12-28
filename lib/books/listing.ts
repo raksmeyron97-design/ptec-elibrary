@@ -135,10 +135,13 @@ export function toggleDept(current: string[], name: string): string[] {
 
 // ── Year added ──────────────────────────────────────────────────────────────
 
+// Built once and shared: an Intl formatter is costly to construct, and
+// computeFacets() asks for the year several times per book.
+const LIBRARY_YEAR = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Phnom_Penh", year: "numeric" });
+
 /** The calendar year in Phnom Penh — the library's own year, not the server's. */
 export function libraryYear(now: Date): number {
-  const y = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Phnom_Penh", year: "numeric" }).format(now);
-  return Number(y);
+  return Number(LIBRARY_YEAR.format(now));
 }
 
 /**
@@ -282,6 +285,7 @@ export function offeredRatingBuckets(f: Facets, selected: RatingBucket | undefin
 // ── Numbers ─────────────────────────────────────────────────────────────────
 
 const KHMER_DIGITS = "០១២៣៤៥៦៧៨៩";
+const LISTING_NUMBER = new Intl.NumberFormat("en-US");
 
 /**
  * A count for this page, in the page's own digits: Latin on /, Khmer on /km,
@@ -293,7 +297,7 @@ const KHMER_DIGITS = "០១២៣៤៥៦៧៨៩";
  * rather than the dot ICU emits, so a number never wraps between its groups.
  */
 export function listingNumber(n: number, locale: string): string {
-  const latin = new Intl.NumberFormat("en-US").format(n);
+  const latin = LISTING_NUMBER.format(n);
   if (locale !== "km") return latin;
   return latin.replace(/,/g, "\u202F").replace(/[0-9]/g, (d) => KHMER_DIGITS[Number(d)]);
 }

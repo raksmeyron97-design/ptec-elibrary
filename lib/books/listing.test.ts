@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   activeFilterCount,
   addedRange,
   computeFacets,
+  libraryYear,
   listingHref,
   listingNumber,
   offeredAddedBuckets,
@@ -118,5 +119,39 @@ describe("listingNumber", () => {
   it("writes Khmer digits on /km, grouped with a no-break space", () => {
     expect(listingNumber(1963, "km")).toBe("១\u202F៩៦៣");
     expect(listingNumber(24, "km")).toBe("២៤");
+  });
+});
+
+describe("formatters are shared, never built per book", () => {
+  it("counts a large collection without constructing one", () => {
+    const many = Array.from({ length: 2_000 }, (_, i) => rows[i % rows.length]);
+    const date = vi.spyOn(Intl, "DateTimeFormat");
+    const number = vi.spyOn(Intl, "NumberFormat");
+    try {
+      const facets = computeFacets(many, parseListingParams({ added: "last_5_years" }), NOW);
+      expect(facets.added.this_year).toBe(400);
+      expect(listingNumber(facets.total, "km")).toBe("២\u202F០០០");
+      expect(date).not.toHaveBeenCalled();
+      expect(number).not.toHaveBeenCalled();
+    } finally {
+      date.mockRestore();
+      number.mockRestore();
+    }
+  });
+
+  it("gives the year a fresh formatter gives, to the second at the Phnom Penh new year", () => {
+    const fresh = (d: Date) =>
+      Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Phnom_Penh", year: "numeric" }).format(d));
+    for (const iso of ["2026-12-31T16:59:59Z", "2026-12-31T17:00:00Z", "2027-01-01T00:00:00Z", "2024-02-29T12:00:00Z", "1999-12-31T17:00:00Z"]) {
+      expect(libraryYear(new Date(iso)), iso).toBe(fresh(new Date(iso)));
+    }
+    expect(libraryYear(new Date("2026-12-31T16:59:59Z"))).toBe(2026);
+    expect(libraryYear(new Date("2026-12-31T17:00:00Z"))).toBe(2027);
+    expect(() => libraryYear(new Date("not a date"))).toThrow(RangeError);
+  });
+
+  it("keeps a book without a date out of every year bucket", () => {
+    const undated = [null, ""].map((publishedAt) => ({ ...rows[0], publishedAt }));
+    expect(computeFacets(undated, parseListingParams({}), NOW).added).toEqual({ this_year: 0, last_5_years: 0, before_2020: 0 });
   });
 });
