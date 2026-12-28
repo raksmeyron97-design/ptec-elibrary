@@ -140,10 +140,10 @@ export default async function HomeHero({
             </p>
             <h1
               id="home-hero-title"
-              className={`about-title about-wrap font-record font-bold text-white ${
+              className={`about-title about-wrap text-white ${
                 locale === "km"
-                  ? "text-[34px] leading-[1.5] lg:text-[52px]"
-                  : "text-[40px] leading-[1.05] tracking-[-0.01em] lg:text-[62px]"
+                  ? "font-khmer-display font-normal text-[34px] leading-[1.5] lg:text-[52px]"
+                  : "font-record font-bold text-[40px] leading-[1.05] tracking-[-0.01em] lg:text-[62px]"
               }`}
             >
               {t.rich("heroTitle", { k: keyWordOnDark })}
