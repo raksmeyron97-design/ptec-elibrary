@@ -350,7 +350,9 @@ correctly shows Vercel targets — that is the dual-path standby, not a leak.
 - Multi-stage build; final image contains only the standalone server —
   no source, no `.git`, **no `.env`** (secrets injected at runtime).
 - Container runs as non-root `nextjs` (uid 1001).
-- `read_only: true` root filesystem; only `/tmp` and `.next/cache` writable (tmpfs).
+- `read_only: true` root filesystem; only `/tmp` (tmpfs) and two named volumes are
+  writable: `upload-staging`, and `image-cache` for optimized images (512 MB at most).
+- No crash dumps (`ulimits: core: 0`): writing one kept the site down for a minute.
 - `no-new-privileges` — no setuid escalation.
 - Memory-capped (1 GB) so a flood can't OOM the whole box.
 - Healthcheck on `/`; `restart: unless-stopped`.

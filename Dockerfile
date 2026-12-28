@@ -80,6 +80,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 # with EACCES on a filesystem the operator can see is writable.
 RUN mkdir -p /app/.upload-staging && chown nextjs:nodejs /app/.upload-staging
 
+# The same for the optimized-image cache (docker-compose.yml → image-cache): a
+# new named volume takes the owner of the directory it is mounted on.
+RUN mkdir -p /app/.next/cache/images && chown -R nextjs:nodejs /app/.next/cache
+
 USER nextjs
 EXPOSE 3000
 

@@ -49,6 +49,21 @@ export const KOHA_OPAC_PROXIED_HOSTS = [
   `${KOHA_OPAC_PUBLIC_HOST}:3000`,
 ] as const;
 
+/** Crawlers refused on the OPAC, matched in the User-Agent. GPTBot alone made
+ *  about 90% of the OPAC requests measured on 2026-12-28, each one a Koha search
+ *  proxied through this app. Search engines are not on this list. */
+const REFUSED_OPAC_CRAWLERS = /\bGPTBot\b/i;
+
+/**
+ * Should this request be refused before it is proxied to Koha? Only for the
+ * OPAC's own name: the e-Library stays open to every crawler. robots.txt never
+ * reaches this check (middleware's matcher skips it), so a refused crawler can
+ * still read the rules.
+ */
+export function isRefusedOpacCrawler(hostname: string, userAgent: string | null): boolean {
+  return hostname === KOHA_OPAC_PUBLIC_HOST && REFUSED_OPAC_CRAWLERS.test(userAgent ?? "");
+}
+
 type HostCondition = { type: "host"; value: string };
 
 export type KohaOpacRewrite = { source: string; has: HostCondition[]; destination: string };

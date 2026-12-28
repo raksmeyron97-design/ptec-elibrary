@@ -417,9 +417,10 @@ const nextConfig: NextConfig = {
     // of it. Per-call-site opt-out still works and is still correct for
     // arbitrary external URLs — see CatalogCard, which passes `unoptimized`.
     //
-    // Enabling this puts the optimizer on the ZimaOS box (read_only, 1 GB, and
-    // .next/cache is a tmpfs — so variants are RAM-backed and re-made after
-    // every deploy). That is affordable ONLY because of `formats` below.
+    // Enabling this puts the optimizer on the ZimaOS box (read_only, 1 GB).
+    // Variants are kept on disk, in the `image-cache` volume, and survive a
+    // restart or a deploy (docker-compose.yml). `formats` below keeps the cost
+    // of making each one low.
     formats: ["image/webp"],
     // WebP only — AVIF is a measured LOSS for this collection, not a win.
     //
@@ -430,11 +431,15 @@ const nextConfig: NextConfig = {
     //   228w  webp   5.3 KB   35 ms      456w  webp  18.5 KB   67 ms
     //   228w  avif   7.3 KB  353 ms      456w  avif  24.9 KB  356 ms
     //
-    // 38% BIGGER and 10x slower to encode. Since the tmpfs cache is wiped on
-    // every deploy, that 10x is paid again on every release, on a home server.
+    // 38% BIGGER and 10x slower to encode, on a home server.
     // Re-add AVIF only if the sources stop being WebP or the slots get large.
     // Covers change rarely; cache transformed variants for 31 days.
+    // The cache outlives a deploy, so a file replaced under the same URL can
+    // stay old for that long: give a changed image a new name.
     minimumCacheTTL: 2678400,
+    // Set, not left to Next: without it Next takes half the free disk space
+    // for it. The least recently used variants are dropped first.
+    maximumDiskCacheSize: 512 * 1024 * 1024,
     qualities: [70, 75],
     // Trimmed from the default [640, 750, 828, 1080, 1200, 1920, 2048, 3840].
     // Nothing here is displayed above 1920, and `w` is attacker-controlled on

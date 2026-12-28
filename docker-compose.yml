@@ -48,8 +48,27 @@ services:
       # An empty tmpfs over it hides them and `node server.js` crash-loops with
       # ENOENT on pages-manifest.json. Only genuinely-written paths belong here.
       - /tmp
-      - /app/.next/cache
+    # No crash dumps. When Node dies of a full heap, the host writes out the
+    # whole process before Docker may restart it: 67 seconds of 502s on
+    # 2026-12-28, against about 5 for a restart without one. Nobody reads them.
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
     volumes:
+      # OPTIMIZED IMAGES, on disk. This path used to sit under a tmpfs on
+      # /app/.next/cache that belonged to root, so the app (uid 1001) could
+      # never write to it and optimized the same covers again and again. The
+      # image creates the directory owned by nextjs, and Docker gives a new,
+      # empty volume that owner. Bounded by images.maximumDiskCacheSize in
+      # next.config.ts. Safe to delete while the app is stopped.
+      #
+      # ONLY images. Next's data cache (/app/.next/cache/fetch-cache) must not
+      # survive a restart: the record of which tags were revalidated lives in
+      # memory, so entries older than the restart would be served as fresh. It
+      # stays in Next's in-memory cache; its disk writes fail on the read-only
+      # root and are logged, and nothing else depends on them.
+      - image-cache:/app/.next/cache/images
       # STAGING FOR CHUNKED UPLOADS — a real volume, deliberately not the tmpfs
       # above.
       #
@@ -107,6 +126,8 @@ volumes:
   # removed while the app is stopped without losing any library data. It holds
   # no books, only parts of books that have not been assembled yet.
   upload-staging:
+  # Optimized image variants. Only a cache: every file can be made again.
+  image-cache:
 
 networks:
   web:
