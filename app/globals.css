@@ -762,6 +762,21 @@ html:lang("en") body {
   }
 }
 
+/* Safety net for next/font. Its generated class on <html> normally sets these
+   variables, but the class name carries a hash, and a build can put one hash
+   in the HTML and another in the stylesheet (live, 27 Dec 2026: Hanuman). The
+   variable is then undefined, which voids every font-family that uses it. In
+   a layer, so the generated class wins whenever it does match.
+   `--font-var-ui` is left out on purpose: see `--font-ui` above. */
+@layer base {
+  html {
+    --font-var-sans: "Inter";
+    --font-var-serif: "Crimson Pro";
+    --font-var-hanuman: "Hanuman";
+    --font-var-koulen: "Koulen";
+  }
+}
+
 /* ── Grouped fields: `.focus-shell` ─────────────────────────────────
    For a control made of several elements inside one visual boundary — a
    search shell, a tag input, a segmented field. The WRAPPER owns the

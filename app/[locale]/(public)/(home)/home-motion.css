@@ -41,6 +41,13 @@
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
+  /* The Khmer hero title is set in Koulen, whose subscripts hang lower than
+     Hanuman's: drop the underline below them. Inline padding, so the line
+     height does not change. */
+  .hm-hero h1:lang(km) .hm-kw {
+    padding-bottom: 0.2em;
+    background-position: 0 100%;
+  }
 
   /* ── Bands: the two full-bleed navy photo sections ─────────────────────
      The photo is a real <picture> (so it can be preloaded and served as
