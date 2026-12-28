@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { AUTH_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
 import { serverSupabaseUrl } from "@/lib/supabase/origin";
+import { isRefusedOpacCrawler } from "@/lib/koha/opac-proxy";
 import { canonicalHostRedirect } from "@/lib/canonical-host";
 import { inferAuthLocale, LOCALE_COOKIE } from "@/lib/i18n/auth-locale";
 import { gateBookSlug } from "@/lib/book-slug-gate";
@@ -71,9 +72,16 @@ export async function middleware(request: NextRequest) {
   // arrive here via Cloudflare Tunnel catch-all and are reverse-proxied to
   // Kong via next.config.ts rewrites. Bypass all website middleware (CSP,
   // locale routing, session auth check) so API requests stream through cleanly.
-  // koha.ptec.edu.kh takes the same path to the Koha OPAC container.
+  // koha.ptec.edu.kh takes the same path to the Koha OPAC container, except for
+  // the crawlers refused there (lib/koha/opac-proxy.ts).
   const rawHost = request.headers.get("host")?.toLowerCase() ?? "";
   const hostname = (rawHost.startsWith("[") ? rawHost : (rawHost.split(":")[0] ?? rawHost)).trim();
+  if (isRefusedOpacCrawler(hostname, request.headers.get("user-agent"))) {
+    return new NextResponse("Crawling this catalogue is not allowed.\n", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" },
+    });
+  }
   if (
     hostname.startsWith("supabase.") ||
     hostname.startsWith("storage.") ||
