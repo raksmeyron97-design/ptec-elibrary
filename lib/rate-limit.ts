@@ -47,7 +47,7 @@ function getServiceClient() {
   return createClient(
     serverSupabaseUrl(),
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } }
+    { auth: { persistSession: false, autoRefreshToken: false } }
   );
 }
 

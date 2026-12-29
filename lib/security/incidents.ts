@@ -115,7 +115,7 @@ function db(): SupabaseClient | null {
   const url = serverSupabaseUrl();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 /** A missing table means 0127 has not been applied — degrade, do not crash. */

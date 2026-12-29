@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
   // either an IP or an "email:<sha256>" identity; addresses are hashed so the
   // table never holds raw emails for non-persisted attempts).
   const supabase = createClient(serverSupabaseUrl(), process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false },
+    auth: { persistSession: false, autoRefreshToken: false },
   });
   const emailKey = `email:${createHash("sha256").update(cleanEmail).digest("hex").slice(0, 40)}`;
   const [limit, emailLimit] = await Promise.all([

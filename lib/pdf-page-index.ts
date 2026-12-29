@@ -90,7 +90,7 @@ function serviceDb(): SupabaseClient {
   if (!url || !key) {
     throw new Error("pdf-page-index: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
   }
-  return createClient(url, key, { auth: { persistSession: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 /**
