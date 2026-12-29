@@ -81,7 +81,7 @@ async function digest(now: number): Promise<DigestOutcome> {
   const url = serverSupabaseUrl();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("Supabase is not configured");
-  const db = createClient(url, key, { auth: { persistSession: false } });
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const today = ppDayStart(now);
   if (await alreadySent(db, today)) return { sent: false, reason: "already_sent" };
