@@ -1,7 +1,7 @@
 /**
  * Next.js instrumentation hook — runs once at server startup.
  *
- * Two jobs:
+ * Three jobs:
  *
  * 1. Validates that the environment variables each subsystem needs are present
  *    and logs a single clear warning per missing group. Warn-only by design:
@@ -13,9 +13,13 @@
  *    wiring inverted is what lets `lib/security-log.ts` stay free of
  *    `server-only` so it remains importable from the pure unit tests and from
  *    every layer that emits events. See docs/SECURITY-MONITORING.md.
+ *
+ * 3. Installs the abort-error memory fix before the first request
+ *    (lib/polyfills/abort-stack.ts).
  */
 
 import { resolveKohaConfig } from "@/lib/koha/config";
+import { installAbortStackRelease } from "@/lib/polyfills/abort-stack";
 
 const ENV_GROUPS: { group: string; critical: boolean; vars: string[] }[] = [
   {
@@ -74,6 +78,8 @@ const ENV_GROUPS: { group: string; critical: boolean; vars: string[] }[] = [
 export async function register() {
   // Only meaningful in the Node.js server runtime.
   if (process.env.NEXT_RUNTIME && process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  installAbortStackRelease();
 
   // Durable security events.
   //
