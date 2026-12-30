@@ -12,7 +12,12 @@ export type Initial = {
   language: string;
   isbn: string;
   publisher: string;
-  year: number;
+  /** Null when no year is stored. Never the current year: saving would store it. */
+  year: number | null;
+  /** The year is what an import wrote for a blank one, unless confirmed (0196). */
+  yearConfirmed: boolean;
+  /** The year the record was created, the only one that needs confirming. */
+  createdYear: number | null;
   pages: number;
   summary: string;
   coverUrl: string | null;

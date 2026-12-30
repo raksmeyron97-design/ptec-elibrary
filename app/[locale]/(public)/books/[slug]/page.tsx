@@ -106,7 +106,11 @@ const getBookMeta = unstable_cache(
     //
     // audience_scope (0187) rides with them: a members-only book claims no
     // open access. One column is dropped per step, only on a MISSING column.
-    let read = await load(`${COLUMNS}, allow_download, file_access, audience_scope`);
+    //
+    // publication_year_confirmed (0196) is the first to go: without it an
+    // import-year date just stays hidden.
+    let read = await load(`${COLUMNS}, allow_download, file_access, audience_scope, publication_year_confirmed`);
+    if (isMissingColumn(read.error)) read = await load(`${COLUMNS}, allow_download, file_access, audience_scope`);
     if (isMissingColumn(read.error)) read = await load(`${COLUMNS}, allow_download, file_access`);
     if (isMissingColumn(read.error)) read = await load(COLUMNS);
     const data = read.data;
@@ -114,14 +118,14 @@ const getBookMeta = unstable_cache(
     // everywhere this page publishes a date (SEO Phase 5.5).
     if (data) {
       const row = data as any;
-      row.published_at = trustedPublicationDate(row.published_at, row.created_at);
+      row.published_at = trustedPublicationDate(row.published_at, row.created_at, row.publication_year_confirmed);
     }
     // The column list is built at runtime, so PostgREST's inferred row type
     // degenerates to GenericStringError.
     return data as any;
   },
-  // v4: audience_scope (0187). An older entry lacks it and would read public.
-  ["book-meta-v4"],
+  // v5: publication_year_confirmed (0196). v4 added audience_scope (0187).
+  ["book-meta-v5"],
   { revalidate: 3600, tags: ["books"] }
 );
 
@@ -262,8 +266,13 @@ const getBook = unstable_cache(
     // audience_scope (0187) decides who the reader is for. Each fallback
     // drops one column, and only when the database says it is MISSING.
     let { data, error } = await load(
-      `${COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope`,
+      `${COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope, publication_year_confirmed`,
     );
+    if (isMissingColumn(error)) {
+      ({ data, error } = await load(
+        `${COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope`,
+      ));
+    }
     if (isMissingColumn(error)) {
       ({ data, error } = await load(`${COLUMNS}, allow_download, download_disabled_reason, file_access`));
     }
@@ -279,7 +288,7 @@ const getBook = unstable_cache(
       // Same reason as getBookMeta: a runtime column list defeats inference.
       const row = data as any;
       // Phase 5.5: an import placeholder date is shown and emitted as nothing.
-      row.published_at = trustedPublicationDate(row.published_at, row.created_at);
+      row.published_at = trustedPublicationDate(row.published_at, row.created_at, row.publication_year_confirmed);
       const [{ data: files }, { data: revs }] = await Promise.all([
         supabase.from("book_files").select("id, format, file_url, file_size_kb").eq("book_id", row.id),
         supabase.from("reviews").select("rating").eq("book_id", row.id),
@@ -296,8 +305,8 @@ const getBook = unstable_cache(
 
     return null;
   },
-  // v3: audience_scope (0187). An older entry lacks it and would read public.
-  ["book-detail-v3"],
+  // v4: publication_year_confirmed (0196). v3 added audience_scope (0187).
+  ["book-detail-v4"],
   { revalidate: 3600, tags: ["books"] }
 );
 

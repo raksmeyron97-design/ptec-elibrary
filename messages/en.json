@@ -7988,6 +7988,9 @@
         "detected": "Detected {count} pages",
         "publication": "Publication",
         "publicationSub": "Publisher, year, ISBN and license",
+        "yearBlankHint": "Leave blank if the year is not known. The citation then says “n.d.”",
+        "yearConfirm": "{year} is the real publication year",
+        "yearUnconfirmed": "Not shown to readers yet. This year may have been filled in automatically, so the citation says “n.d.” until you confirm it.",
         "about": "Summary and keywords",
         "aboutSub": "Shown on the book page and used by search",
         "keywordsPlaceholder": "Type a word, then Enter"

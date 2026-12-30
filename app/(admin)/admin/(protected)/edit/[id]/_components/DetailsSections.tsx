@@ -12,6 +12,7 @@ import {
   LABEL_CLASS,
   TEXTAREA_CLASS,
 } from "@/components/admin/kit/form";
+import YearField from "./YearField";
 import type { FieldErrors, Initial, SelectField } from "./types";
 
 /**
@@ -116,19 +117,7 @@ export default function DetailsSections({
           <Field label={t("publisher")}>
             {(p) => <input {...p} name="publisher" defaultValue={initial.publisher} disabled={disabled} />}
           </Field>
-          <Field label={t("year")}>
-            {(p) => (
-              <input
-                {...p}
-                name="year"
-                type="number"
-                min="1900"
-                max="2099"
-                defaultValue={initial.year}
-                disabled={disabled}
-              />
-            )}
-          </Field>
+          <YearField initial={initial} disabled={disabled} />
           <Field label={t("isbn")}>
             {(p) => <input {...p} name="isbn" defaultValue={initial.isbn} disabled={disabled} />}
           </Field>

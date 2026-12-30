@@ -1,6 +1,7 @@
 "use server";
 
 // app/admin/books/actions.ts
+import { isMissingColumn } from "@/lib/db/missing-column";
 import { revalidateLocalizedPath as revalidatePath, revalidateBook, revalidateTaxonomy } from "@/lib/cache/revalidate";
 import { toBookFileAccess, type BookFileAccess } from "@/lib/books/access";
 import { isBookAudience, readBookAudience, type BookAudience } from "@/lib/books/audience";
@@ -65,6 +66,11 @@ function validatedYear(raw: unknown): number | null {
  *  year alone); an unknown year is stored as null, never as today. */
 function yearDate(year: number | null): string | null {
   return year === null ? null : `${year}-01-01`;
+}
+
+/** The write failed only because this database has not had 0196 applied. */
+function isMissingYearConfirmed(error: { code?: string; message?: string } | null): boolean {
+  return isMissingColumn(error) && /publication_year_confirmed/i.test(error?.message ?? "");
 }
 
 function pickCoverColor(title: string): string {
@@ -563,9 +569,7 @@ export async function saveBookRecord(input: BookInput): Promise<{ error: string 
         ? "public"
         : null);
 
-  const { data: book, error: bookError } = await supabase
-    .from("books")
-    .insert({
+  const bookRow = {
       title,
       slug,
       description:  summary,
@@ -605,10 +609,21 @@ export async function saveBookRecord(input: BookInput): Promise<{ error: string 
                 : input.downloadDisabledReason?.trim() || null,
           }),
       tags: tagsArr,
-    })
-    .select("id, slug")
-    .single();
-  if (bookError) throw new Error(`Book error: ${bookError.message}`);
+      // A year that reached here was entered: neither form fills one in by
+      // itself, and a blank CSV cell arrives blank (0196).
+      publication_year_confirmed: year !== null,
+  };
+  const insertBook = (row: Record<string, unknown>) =>
+    supabase.from("books").insert(row).select("id, slug").single();
+
+  let { data: book, error: bookError } = await insertBook(bookRow);
+  // A database without 0196 still takes the book; only the confirmation is lost.
+  if (isMissingYearConfirmed(bookError)) {
+    const { publication_year_confirmed: _unsaved, ...rest } = bookRow;
+    void _unsaved;
+    ({ data: book, error: bookError } = await insertBook(rest));
+  }
+  if (bookError || !book) throw new Error(`Book error: ${bookError?.message ?? "no row returned"}`);
 
   const { error: fileError } = await supabase.from("book_files").insert({
     book_id:        book.id,
@@ -798,6 +813,9 @@ export async function updateBook(
     const publisher = formData.get("publisher")?.toString().trim() || null;
     const license   = formData.get("license")?.toString().trim() || null;
     const year  = validatedYear(formData.get("year"));
+    const yearConfirmed = formData.has("yearConfirmed")
+      ? year !== null && formData.get("yearConfirmed") === "1"
+      : null;
     const pages = Number(formData.get("pages")) || 1;
 
     // File policy (0131, widened by 0151). The form posts `fileAccess` on
@@ -1023,6 +1041,8 @@ export async function updateBook(
         // year must not erase the stored one (nor, as before, overwrite it
         // with the current year).
         ...(formData.has("year") ? { published_at: yearDate(year) } : {}),
+        // The librarian's word that the year is real (0196). Absent → unchanged.
+        ...(yearConfirmed === null ? {} : { publication_year_confirmed: yearConfirmed }),
         department, // keep text column for now during transition
         isbn,
         publisher,
@@ -1048,6 +1068,14 @@ export async function updateBook(
 
     let payload: Record<string, unknown> = bookUpdate;
     let { data: book, error: bookError } = await runUpdate(payload);
+
+    // A database without 0196: ordinary editing survives without the flag.
+    if (isMissingYearConfirmed(bookError)) {
+      const { publication_year_confirmed: _unsaved, ...rest } = payload;
+      void _unsaved;
+      payload = rest;
+      ({ data: book, error: bookError } = await runUpdate(payload));
+    }
 
     // A database without 0187: refuse a restriction outright (never save the
     // rest and report success while the book stays public), and drop an

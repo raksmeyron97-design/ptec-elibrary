@@ -60,9 +60,6 @@ import UploadDone from "./single/UploadDone";
 // third spelling cannot enter through this form.
 const LANGUAGES = BOOK_LANGUAGES;
 
-/** Pre-filled, not entered. See `yearTouched`. */
-const DEFAULT_YEAR = String(new Date().getFullYear());
-
 /** THE cap, imported rather than restated. A client limit above the server's is
  *  how a file gets fully uploaded before being refused — and this one was: it
  *  allowed exactly 100 MiB, the one size storage rejects. */
@@ -150,12 +147,9 @@ export default function UploadForm({
   const [author, setAuthor] = useState<AuthorSelection>({ id: null, name: "" });
   const [isbn, setIsbn] = useState("");
   const [publisher, setPublisher] = useState("");
-  const [year, setYear] = useState(DEFAULT_YEAR);
-  /* The year box ships pre-filled with the current year, which is a DEFAULT and
-     not an answer. Without this flag the AI assistant would refuse to correct
-     it — "do not overwrite what the librarian typed" would silently become "do
-     not overwrite what the form typed". */
-  const [yearTouched, setYearTouched] = useState(false);
+  /* Starts blank. It used to start at the current year, which nobody had
+     entered and which the book page therefore refuses to cite. */
+  const [year, setYear] = useState("");
   const [category, setCategory] = useState("");
   const [department, setDepartment] = useState("");
   /* Not read by the gate, but shown in the preview beside the form. */
@@ -431,7 +425,7 @@ export default function UploadForm({
         setAuthor({ id: null, name: aiAuthor });
         filled.push("author");
       }
-      if (aiYear && (!year.trim() || !yearTouched)) {
+      if (aiYear && !year.trim()) {
         setYear(String(aiYear));
         filled.push("year");
       }
@@ -920,10 +914,8 @@ export default function UploadForm({
                       min="1900"
                       max="2099"
                       value={year}
-                      onChange={(e) => {
-                        setYear(e.target.value);
-                        setYearTouched(true);
-                      }}
+                      onChange={(e) => setYear(e.target.value)}
+                      placeholder={t("optional")}
                     />
                   )}
                 </Field>
