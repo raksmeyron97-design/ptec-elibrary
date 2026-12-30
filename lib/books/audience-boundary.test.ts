@@ -134,8 +134,8 @@ describe("no cache entry from before 0187 can be served for the new shape", () =
   it.each([
     [FILE_ROUTE, '"book-file-record"', '"book-file-record-v2"'],
     [READ_PAGE, '"book-read"', '"book-read-v2"'],
-    [DETAIL_PAGE, '"book-meta-v3"', '"book-meta-v4"'],
-    [DETAIL_PAGE, '"book-detail-v2"', '"book-detail-v3"'],
+    [DETAIL_PAGE, '"book-meta-v3"', '"book-meta-v5"'],
+    [DETAIL_PAGE, '"book-detail-v2"', '"book-detail-v4"'],
     ["lib/books/restricted.ts", '"ai-restricted-book-ids"', '"ai-restricted-book-ids-v2"'],
   ])("%s does not use %s", (file, old, current) => {
     const src = stripComments(read(file));

@@ -20,5 +20,9 @@ describe("trustedPublicationDate (SEO Phase 5.5)", () => {
     expect(trustedPublicationDate("2019-01-01", "2026-09-12T10:00:00Z")).toBe("2019-01-01");
     expect(trustedPublicationDate("2026-03-04", "2026-09-12T10:00:00Z")).toBe("2026-03-04");
     expect(trustedPublicationDate(null, "2026-09-12")).toBeNull();
+    // 0196: a book added the year it came out, once a librarian says so.
+    expect(trustedPublicationDate("2026-01-01", "2026-12-30T04:24:28Z", true)).toBe("2026-01-01");
+    expect(trustedPublicationDate("2026-01-01", "2026-12-30T04:24:28Z", false)).toBeNull();
+    expect(trustedPublicationDate(null, "2026-09-12", true)).toBeNull();
   });
 });

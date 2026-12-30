@@ -199,6 +199,7 @@ export default function EditForm({
       license: String(fd.get("license") ?? ""),
     });
     setExtraDirty(
+        (fd.get("yearConfirmed") === "1") !== initial.yearConfirmed ||
         String(fd.get("seo_title") ?? initial.seoTitle) !== initial.seoTitle ||
         String(fd.get("seo_description") ?? initial.seoDescription) !== initial.seoDescription ||
         String(fd.get("og_image") ?? initial.ogImage) !== initial.ogImage,
@@ -391,6 +392,9 @@ export default function EditForm({
       setTransfer(null);
       setTransferName(null);
       formData.set("fileAccess", fileAccess);
+      // Posted either way: an unticked box is absent from FormData, and an
+      // absent key means "unchanged" to updateBook().
+      formData.set("yearConfirmed", formData.get("yearConfirmed") === "1" ? "1" : "0");
       if (audience !== initial.audienceScope && audience !== "unrecognised") {
         formData.set("audienceScope", audience);
       }

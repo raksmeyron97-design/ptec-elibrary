@@ -30,7 +30,7 @@ export default async function EditBookPage({
   // whole select with 42703, which would 404 the edit page for every book.
   // Missing => the column default (downloadable), same reading as everywhere.
   const BOOK_COLUMNS = `
-      id, title, slug, description, language, published_at,
+      id, title, slug, description, language, published_at, created_at,
       department, isbn, publisher, pages, cover_url, tags, license, storage_folder,
       seo_title, seo_description, og_image,
       status, verified_at, verified_by, source_attribution,
@@ -44,7 +44,8 @@ export default async function EditBookPage({
   const load = (columns: string) => supabase.from("books").select(columns).eq("id", id).maybeSingle();
   // The column list is built at runtime, so PostgREST's inferred row type
   // degenerates; the row is read field by field below as before.
-  let read = await load(`${BOOK_COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope`);
+  let read = await load(`${BOOK_COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope, publication_year_confirmed`);
+  if (isMissingColumn(read.error)) read = await load(`${BOOK_COLUMNS}, allow_download, download_disabled_reason, file_access, audience_scope`);
   if (isMissingColumn(read.error)) read = await load(`${BOOK_COLUMNS}, allow_download, download_disabled_reason, file_access`);
   if (isMissingColumn(read.error)) read = await load(BOOK_COLUMNS);
   const book = read.data as any;
@@ -93,8 +94,10 @@ export default async function EditBookPage({
     isbn:       (book.isbn as string) ?? "",
     publisher:  (book.publisher as string) ?? "",
     year:       book.published_at
-                  ? new Date(book.published_at as string).getFullYear()
-                  : new Date().getFullYear(),
+                  ? new Date(book.published_at as string).getUTCFullYear()
+                  : null,
+    yearConfirmed: book.publication_year_confirmed === true,
+    createdYear: book.created_at ? new Date(book.created_at as string).getUTCFullYear() : null,
     pages:      (book.pages as number) ?? 1,
     summary:    (book.description as string) ?? "",
     tags:       Array.isArray(book.tags) ? (book.tags as string[]) : [],

@@ -96,12 +96,17 @@ export function isPlaceholderDate(publishedAt: string | null | undefined, create
  * date, or null when it is an import placeholder — "the year alone or
  * nothing; never guess". A librarian's correction (any other date) is shown
  * as stored. docs/seo/suspect-publication-years.csv lists the records.
+ *
+ * `confirmed` is books.publication_year_confirmed (0196): a librarian said the
+ * year is real, so a book added the year it came out can be cited with it.
  */
 export function trustedPublicationDate(
   publishedAt: string | null | undefined,
   createdAt: string | null | undefined,
+  confirmed?: boolean | null,
 ): string | null {
   if (!publishedAt) return null;
+  if (confirmed === true) return publishedAt;
   return isPlaceholderDate(publishedAt, createdAt) ? null : publishedAt;
 }
 

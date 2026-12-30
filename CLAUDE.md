@@ -465,7 +465,8 @@ repo). The rules that must keep holding:
   Books never get one, and since 2026-12-24 neither do theses: a reader signs
   in to read one (`THESIS_FULLTEXT_PUBLIC`, `lib/theses/open-access.ts`).
 - **Never guess metadata.** A placeholder date publishes nothing
-  (`trustedPublicationDate`, D11); English subject names, subject and hub
+  (`trustedPublicationDate`, D11) unless a librarian confirmed the year
+  (`books.publication_year_confirmed`, 0196); English subject names, subject and hub
   introductions, and book descriptions are drafts until a librarian approves
   them. Unreviewed description text lives in `book_description_drafts`,
   service-role only, because `books` is anon-readable. Approval refuses a
