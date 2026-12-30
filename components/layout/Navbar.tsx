@@ -99,7 +99,8 @@ export default async function Navbar() {
     <header className="site-header relative z-[100] w-full border-t-[3px] border-accent font-sans pt-[env(safe-area-inset-top)]">
       {/* Top utility strip */}
         <div className="relative z-[70] hidden border-b border-white/10 bg-blue-950 text-[13px] text-gold-100 dark:bg-bg-surface dark:text-text-body xl:block">
-          <div className="page-container flex h-9 items-center justify-between gap-6">
+          {/* Sized by the page, not the window: the assistant can stand beside it. */}
+          <div className="page-container @container flex h-9 items-center justify-between gap-6">
             <div className="flex min-w-0 flex-1 items-center gap-5">
               {/* The "Hours:" prefix is sr-only rather than an aria-label on this
                   span: aria-label is prohibited on a generic role (axe
@@ -116,11 +117,11 @@ export default async function Navbar() {
                 <Icon name="phone" className="text-[14px] text-accent" />
                 <span>{cfg.phoneIntl}</span>
               </a>
-              <a href={`mailto:${cfg.email}`} className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300">
+              <a href={`mailto:${cfg.email}`} className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap @max-5xl:hidden transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300">
                 <Icon name="mail" className="text-[14px] text-accent" />
                 <span className="truncate">{cfg.email}</span>
               </a>
-              <a href={cfg.links.mapPlace} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300">
+              <a href={cfg.links.mapPlace} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap @max-5xl:hidden transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300">
                 <Icon name="map-pin" className="text-[14px] text-accent" />
                 <span>{footerT("getDirections")}</span>
               </a>

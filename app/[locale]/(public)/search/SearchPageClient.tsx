@@ -2,11 +2,12 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { LayoutGrid, List, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { plusJakarta } from "@/app/fonts";
 import GlassSheet from "@/components/ui/glass/GlassSheet";
+import AssistantIcon from "@/components/ui/assistant/AssistantIcon";
 import { openLibraryAssistant } from "@/lib/ask/open";
 import type { NativeSearchResponse, SearchResult, SearchCounts, SearchResultType, PageHit } from "@/app/api/search/native/route";
 import { useBookSuggestions } from "@/components/ui/search/useBookSuggestions";
@@ -177,7 +178,7 @@ function AskLibraryCard({ query }: { query: string }) {
       <h2 className="font-record">{t("askTitle", { query })}</h2>
       <p>{t("askBody")}</p>
       <button type="button" onClick={() => openLibraryAssistant({ prompt: query })}>
-        <Sparkles aria-hidden="true" />
+        <AssistantIcon />
         {tAsk("open")}
       </button>
     </section>

@@ -21,9 +21,9 @@ function label(type: SearchResult["type"], count: number, locale: AILocale): str
     switch (type) {
       case "research": return "សារណា";
       case "post": return "អត្ថបទព័ត៌មាន";
-      case "catalog": return "សៀវភៅក្នុងបញ្ជី";
+      case "catalog": return "សៀវភៅបោះពុម្ពនៅបណ្ណាល័យ";
       case "publication": return "ស្នាដៃបោះពុម្ព";
-      case "path": return "មាគ៌ាសិក្សា";
+      case "path": return "កន្លងសិក្សា";
       default: return "សៀវភៅ";
     }
   }
@@ -31,7 +31,7 @@ function label(type: SearchResult["type"], count: number, locale: AILocale): str
   switch (type) {
     case "research": return `thesis${count === 1 ? "" : "es"}`;
     case "post": return `post${plural}`;
-    case "catalog": return `catalogue record${plural}`;
+    case "catalog": return `print book${plural}`;
     case "publication": return `publication${plural}`;
     case "path": return `learning path${plural}`;
     default: return `book${plural}`;
@@ -84,6 +84,13 @@ export function foundResults(
   const count = results.length;
   const type = results[0]?.type ?? "book";
   const topic = query.trim();
+  const print = results.filter((r) => r.type === "catalog").length;
+  if (print && print < count && results.some((r) => r.type === "book")) {
+    if (locale === "km") {
+      return `រកឃើញសៀវភៅ ${n(count, "km")} ក្បាល${topic ? ` ដែលទាក់ទងនឹង «${topic}»` : ""}។ ក្នុងនោះ ${n(print, "km")} ជាសៀវភៅបោះពុម្ពនៅបណ្ណាល័យ។`;
+    }
+    return `I found ${count} books${topic ? ` related to “${topic}”` : ""}. ${print} of them ${print === 1 ? "is a print book" : "are print books"} in the library.`;
+  }
   if (locale === "km") {
     return topic
       ? `រកឃើញ ${label(type, count, "km")} ចំនួន ${n(count, "km")} ដែលទាក់ទងនឹង «${topic}»។`
@@ -364,7 +371,7 @@ export function learningPathLead(
 ): string {
   const others = Math.max(0, total - 1);
   if (locale === "km") {
-    const more = others ? ` មាគ៌ាសិក្សាផ្សេងទៀត ${n(others, "km")} បង្ហាញខាងក្រោម។` : "";
+    const more = others ? ` កន្លងសិក្សាផ្សេងទៀត ${n(others, "km")} បង្ហាញខាងក្រោម។` : "";
     const what = detail ? ` (${detail})` : "";
     return `សូមចាប់ផ្ដើមពី «${result.title}»${what} — មើលជំហាននីមួយៗនៅ ${result.url}។${more}`;
   }
@@ -380,7 +387,7 @@ export function learningPathLead(
  */
 export function learningPathOverview(count: number, locale: AILocale): string {
   if (locale === "km") {
-    return `ខ្ញុំរកមិនឃើញមាគ៌ាសិក្សាត្រូវនឹងប្រធានបទនេះទេ ប៉ុន្តែបណ្ណាល័យមានមាគ៌ាសិក្សា ${n(count, "km")} ដែលបានផ្សាយ។ មើលទាំងអស់នៅ /paths។`;
+    return `ខ្ញុំរកមិនឃើញកន្លងសិក្សាត្រូវនឹងប្រធានបទនេះទេ ប៉ុន្តែបណ្ណាល័យមានកន្លងសិក្សា ${n(count, "km")} ដែលបានផ្សាយ។ មើលទាំងអស់នៅ /paths។`;
   }
   return `No learning path covers that exactly, but the library publishes ${count} of them — the full set is at /paths.`;
 }
@@ -388,7 +395,7 @@ export function learningPathOverview(count: number, locale: AILocale): string {
 /** The reader asked WHICH paths exist. The list is the answer, not a refusal. */
 export function learningPathList(count: number, locale: AILocale): string {
   if (locale === "km") {
-    return `បណ្ណាល័យ វ.គ.ភ មានមាគ៌ាសិក្សា ${n(count, "km")} ដែលបានផ្សាយ។ មើលទាំងអស់ព្រមទាំងជំហាននីមួយៗនៅ /paths។`;
+    return `បណ្ណាល័យ វ.គ.ភ មានកន្លងសិក្សា ${n(count, "km")} ដែលបានផ្សាយ។ មើលទាំងអស់ព្រមទាំងជំហាននីមួយៗនៅ /paths។`;
   }
   return `The PTEC Library publishes ${count} learning paths. All of them, with their steps in order, are at /paths.`;
 }
@@ -396,7 +403,7 @@ export function learningPathList(count: number, locale: AILocale): string {
 /** The curriculum has nothing published yet. */
 export function noLearningPaths(locale: AILocale): string {
   if (locale === "km") {
-    return `បណ្ណាល័យ វ.គ.ភ មិនទាន់មានមាគ៌ាសិក្សាដែលបានផ្សាយនៅឡើយទេ។ សូមស្វែងរកសៀវភៅតាមប្រធានបទនៅ /subjects។`;
+    return `បណ្ណាល័យ វ.គ.ភ មិនទាន់មានកន្លងសិក្សាដែលបានផ្សាយនៅឡើយទេ។ សូមស្វែងរកសៀវភៅតាមប្រធានបទនៅ /subjects។`;
   }
   return `The PTEC Library has no published learning paths yet. You can browse the collection by subject at /subjects.`;
 }

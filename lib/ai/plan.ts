@@ -106,7 +106,7 @@ export interface RetrievalOutcome {
 
 /** Which collections each search intent draws from. */
 export const TYPES_FOR: Partial<Record<AIIntent, ResultKind[]>> = {
-  book_search: ["book"],
+  book_search: ["book", "catalog"],
   thesis_search: ["research"],
   post_search: ["post"],
 };
@@ -175,6 +175,9 @@ export interface Plan {
   facts: string[];
   injection: boolean;
 }
+
+/** Output room for a Khmer answer of the same length as an English one. */
+export const KHMER_OUTPUT_FACTOR = 2;
 
 /** How many times the nominal thinking budget the output cap leaves room for. */
 export const THINKING_HEADROOM = 2;
@@ -361,6 +364,7 @@ export function buildGeneration(p: Plan, org: PromptOrg): GenerationInput {
       text: x.text,
     })),
     facts: p.facts,
+    fillBudget: true,
     budget: Math.min(evidenceBudget, ceiling - estimateTokens(system) - compressed.overheadTokens - 120),
   });
 
@@ -389,7 +393,12 @@ export function buildGeneration(p: Plan, org: PromptOrg): GenerationInput {
 
   const isFormatting = intent.intent.endsWith("_search");
   const thinkingBudget = thinkingBudgetFor(tier);
-  const textBudget = isFormatting ? SEARCH_FORMAT_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS[intent.verbosity];
+  // Khmer costs about twice the tokens per character (token-budget.ts), so one
+  // cap for both languages cut Khmer answers at roughly half the length.
+  const textBudget = Math.round(
+    (isFormatting ? SEARCH_FORMAT_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS[intent.verbosity]) *
+      (intent.locale === "km" ? KHMER_OUTPUT_FACTOR : 1),
+  );
   return {
     system,
     messages,

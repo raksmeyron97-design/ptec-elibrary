@@ -95,6 +95,9 @@ export async function GET(request: NextRequest) {
     ["alert_deliveries", "created_at", alertDeliveryRetentionDays()],
     ["security_baselines", "computed_at", baselineRetentionDays()],
     ["security_blocks", "expires_at", securityBlockRetentionDays()],
+    // Assistant answers readers reported (0197). They quote a reader's own
+    // question, so they go after the 180 days the migration promises.
+    ["ai_answer_reports", "created_at", 180],
   ] as const) {
     const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
     const { error: purgeError, count } = await db

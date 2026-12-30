@@ -40,7 +40,7 @@ import { buildBookMetadata, bookCanonicalUrl, bookJsonLd, type BookSeoInput } fr
 import { pdfTitleSuffixEnabled } from "@/lib/seo/seo-flags";
 import BookTopics from "@/components/ui/books/BookTopics";
 import { hubLinkLabel, resolveAuthorLinks, resolveSubjectLinks } from "@/lib/resources/connections";
-import MobileReadDock, { AskAboutBookButton } from "@/components/ui/books/MobileReadDock";
+import MobileReadDock, { AskAboutBookAction, AskAboutBookButton } from "@/components/ui/books/MobileReadDock";
 import CiteBook from "@/components/ui/books/CiteBook";
 import BookNotes from "@/components/ui/books/BookNotes";
 import ReadingListButton from "@/components/ui/books/ReadingListButton";
@@ -982,6 +982,7 @@ async function ActionButtons({
             className="bkp-act"
           />
         )}
+        <AskAboutBookAction label={t("askThisBook")} className="bkp-act" />
         <ShareButton
           url={`${SITE_URL}/books/${slug}`}
           className="bkp-act"

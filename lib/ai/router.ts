@@ -35,6 +35,7 @@ import {
   retrieveComparison,
   retrieveConceptComparison,
   retrieveEvidence,
+  retrieveOutline,
   searchAuthors,
   searchPassages,
   searchLearningPaths,
@@ -70,6 +71,13 @@ import * as T from "./templates";
 import { MAX_PASSAGES_DETAILED, estimateTokens } from "./token-budget";
 import { buildTrace, type AITrace } from "./trace";
 import { formatPageTarget, pagesOf } from "./page-target";
+import { applyAskScope, asksForOutline, outlineTopic, provenanceOf, type AskScope } from "./ask-scope";
+import { resolveFollowUp } from "./follow-up";
+import { detectLanguage } from "./intent";
+import { NO_EVIDENCE_IN_RECORD, NO_EVIDENCE_SENTENCE } from "./prompts";
+
+/** What the assistant is doing now, for a reader who is waiting. */
+export type AssistantStage = "searching" | "writing" | "checking";
 
 export interface AssistantInput {
   messages: InboundMessage[];
@@ -79,6 +87,10 @@ export interface AssistantInput {
   locale?: "en" | "km";
   /** Remaining daily quota, echoed back to the widget. */
   remaining?: number | null;
+  /** The reader's own choice of "This book" or "Whole library". */
+  scope?: AskScope;
+  /** Called as each stage really begins. Never carries content. */
+  onStage?: (stage: AssistantStage) => void;
 }
 
 export interface AssistantResult {
@@ -102,8 +114,24 @@ function emitTrace(trace: AITrace): void {
 /** Fetch exactly what this intent needs — nothing speculative (§18). */
 async function retrieveFor(
   intent: IntentResult,
+  question = "",
 ): Promise<{ retrieval: RetrievalOutcome; facts: string[] }> {
   if (intent.smalltalk) return { retrieval: EMPTY_RETRIEVAL, facts: [] };
+
+  // "Which chapter covers X?" is answered by the contents page, which every
+  // other path refuses as evidence.
+  if (isOutlineRequest(intent, question)) {
+    const record = await resolveIntentRecord(intent);
+    if (record) {
+      return {
+        retrieval: await retrieveOutline(outlineTopic(question) || record.title, {
+          recordType: record.recordType,
+          recordId: record.recordId,
+        }, intent.parsed?.frame),
+        facts: [],
+      };
+    }
+  }
 
   switch (intent.intent) {
     case "unsupported":
@@ -318,6 +346,16 @@ async function retrieveFor(
   }
 }
 
+/** An outline question about the record in hand, unless it named its own pages. */
+function isOutlineRequest(intent: IntentResult, question: string): boolean {
+  return (
+    Boolean(intent.slug) &&
+    !intent.pageTarget &&
+    (intent.intent === "pdf_question" || intent.intent === "resource_summary") &&
+    asksForOutline(question)
+  );
+}
+
 /**
  * A question that named a page: resolve the DOCUMENT, then hand the page
  * numbers to retrieval.
@@ -442,19 +480,37 @@ async function getBookDetailFor(record: ResolvedRecord): Promise<RetrievalOutcom
   };
 }
 
+/** Tells the model a second answer to the same question must add something. */
+const MORE_NOTE = "The reader has read a first answer and asks for more detail: add what it left out.";
+
 async function plan(input: AssistantInput): Promise<Plan> {
-  const compressed = compressConversation(input.messages);
-  const intent = classifyIntent(compressed.current, input.context ?? {});
+  const written = compressConversation(input.messages);
+  // A follow-up is classified and searched as the question it stands for
+  // ("tell me more" is not a topic). A fresh question comes back as written.
+  const follow = resolveFollowUp(input.messages);
+  const question = follow.kind === "none" ? written.current : follow.text;
+  const compressed =
+    follow.kind === "none"
+      ? written
+      : follow.kind === "language"
+        ? { ...written, current: question, history: [], summary: "", overheadTokens: 0 }
+        : { ...written, current: follow.kind === "more" ? `${question}\n(${MORE_NOTE})` : question };
+
+  const intent = applyAskScope(classifyIntent(question, input.context ?? {}), question, input.scope);
+  if (follow.kind === "more") intent.verbosity = "detailed";
+  if (follow.kind !== "none") intent.locale = follow.locale ?? detectLanguage(written.current);
   if (input.locale) intent.locale = input.locale;
 
-  const { retrieval, facts } = await retrieveFor(intent);
+  input.onStage?.("searching");
+  const { retrieval, facts } = await retrieveFor(intent, question);
   return {
     intent,
     retrieval,
-    mode: retrievalModeFor(intent),
+    // A contents page is read whole, so it needs the page lookup's allowance.
+    mode: isOutlineRequest(intent, question) && retrieval.passages.length ? "page_lookup" : retrievalModeFor(intent),
     facts,
     compressed,
-    injection: detectPromptInjection(compressed.current),
+    injection: detectPromptInjection(written.current) || detectPromptInjection(question),
     answer: deterministicAnswer(intent, retrieval, facts),
   };
 }
@@ -479,6 +535,37 @@ function assistantModel(gen: GenerationInput): { model: LanguageModel; trace: Pr
 }
 
 // ── Public entry points ───────────────────────────────────────────────────────
+
+/** Where the finished answer came from (lib/ai/ask-scope.ts). */
+function provenance(p: Plan, response: AIResponse, answer: string): AIResponse["provenance"] {
+  const lookup = p.retrieval.pageLookup;
+  return provenanceOf({
+    intent: p.intent.intent,
+    smalltalk: p.intent.smalltalk,
+    sources: response.sources ?? [],
+    results: p.retrieval.results,
+    passageCount: p.retrieval.passages.length,
+    declared: answer.startsWith(NO_EVIDENCE_SENTENCE[p.intent.locale]) && !response.sources?.length,
+    pagesMissing: Boolean(lookup && lookup.found.length === 0),
+    hasCitation: Boolean(p.retrieval.citation),
+    hasFacts: p.facts.length > 0,
+  });
+}
+
+/**
+ * Label where the answer came from. A search of one book that found nothing
+ * must not say the LIBRARY has nothing: the page offers to search it next.
+ */
+function settleProvenance(input: AssistantInput, p: Plan, response: AIResponse): void {
+  const { locale } = p.intent;
+  response.provenance = provenance(p, response, response.answer);
+  if (response.provenance === "not_found" && input.scope === "record" && input.context?.slug) {
+    // "Name the document you mean" is no advice to someone inside it.
+    response.answer = response.answer === T.noEvidence(locale)
+      ? NO_EVIDENCE_IN_RECORD[locale]
+      : response.answer.replace(NO_EVIDENCE_SENTENCE[locale], NO_EVIDENCE_IN_RECORD[locale]);
+  }
+}
 
 /**
  * Non-streaming assistant run. Returns the typed response plus the telemetry
@@ -535,6 +622,7 @@ export async function runAssistant(
       : retrieval.results.length
         ? resultsResponse(p.answer, retrieval.results, intent.intent, metadata)
         : textResponse(p.answer, intent.intent, metadata);
+    settleProvenance(input, p, response);
     const telemetry: AITelemetry = { ...baseTelemetry(), fallback: retrieval.fallback ?? "no_llm" };
     const trace = buildTrace(p, response, telemetry, { inputTokens: 0, grounded: 0, hallucinated: 0, quoted: 0 });
     emitTrace(trace);
@@ -550,6 +638,7 @@ export async function runAssistant(
 
   const { model, trace } = assistantModel(gen);
   try {
+    input.onStage?.("writing");
     const result = await generateText({
       model,
       system: gen.system,
@@ -558,6 +647,7 @@ export async function runAssistant(
       providerOptions: { google: { thinkingConfig: { thinkingBudget: gen.thinkingBudget } } },
     });
 
+    input.onStage?.("checking");
     const grounded = enforceGrounding(result.text ?? "", sources, retrieval.passages.map((x) => x.text));
     const answer = grounded.answer.trim() || T.noEvidence(intent.locale);
     // The sources to attach are the ones grounding VERIFIED, not the ones a
@@ -600,6 +690,7 @@ export async function runAssistant(
       : retrieval.results.length
         ? resultsResponse(answer, retrieval.results, intent.intent, metadata)
         : textResponse(answer, intent.intent, metadata);
+    settleProvenance(input, p, response);
 
     const chain = buildTrace(p, response, telemetry, {
       inputTokens,
@@ -622,6 +713,7 @@ export async function runAssistant(
       remaining: input.remaining ?? null,
       deterministic: true,
     });
+    response.provenance = "catalogue";
     const telemetry: AITelemetry = {
       ...baseTelemetry(),
       fallback: "error",

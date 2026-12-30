@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Download, Quote, Sparkles } from "lucide-react";
+import { Download, Quote } from "lucide-react";
 import FloatingDock from "@/components/ui/glass/FloatingDock";
 import { ARTICLE_ACTIONS_ID, ArticleMainAction } from "@/components/ui/publications/article/ArticleAccessPanel";
+import AssistantIcon from "@/components/ui/assistant/AssistantIcon";
 import { openLibraryAssistant } from "@/lib/ask/open";
 import type { ArticleAccess } from "@/lib/publications/article-access";
 
@@ -56,7 +57,7 @@ export default function ArticleMobileDock({
         title={t("askAboutArticle")}
         className={iconButton}
       >
-        <Sparkles aria-hidden="true" />
+        <AssistantIcon />
       </button>
     </FloatingDock>
   );

@@ -150,7 +150,7 @@ function strategyOf(intent: IntentResult, plan: Plan): string {
 }
 
 /** Deterministic refusal markers, so the outcome class is decided the same way everywhere. */
-const REFUSAL = /couldn’t find|couldn't find|could not find|រកមិនឃើញ|មិនគ្រប់គ្រាន់|not enough indexed text/i;
+const REFUSAL = /couldn’t find|couldn't find|don’t answer that|មិនមានចម្លើយ|could not find|រកមិនឃើញ|មិនគ្រប់គ្រាន់|not enough indexed text/i;
 
 /**
  * A refusal RETRIEVAL can prove, so the class does not depend on wording.

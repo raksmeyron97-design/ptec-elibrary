@@ -57,13 +57,15 @@ import {
   type RetrievedEvidence,
 } from "./evidence";
 import { orderedWordsPattern, resolveTitle } from "./entity";
-import { assessPageText } from "./page-quality";
+import { assessPageText, isContentsPage } from "./page-quality";
 import { corpusVocabulary } from "./corpus-vocabulary";
 import { correctQuery, queryReadings, type QueryCorrection } from "./spellcheck";
 import type { QueryFrame } from "./query";
 import { pagesOf, type PageTarget } from "./page-target";
 import { isbnMatchKeys, titleWithoutEdition } from "@/lib/books/duplicate-detection/normalize";
 import { getResourceReadiness } from "./readiness";
+import { CATALOG_MATCH_FIELDS } from "@/lib/catalogs/match-fields";
+import { clausesWithinBudget } from "@/lib/db/postgrest-url";
 import { makeSnippet } from "@/lib/search/snippet";
 import { getListedAuthors } from "@/lib/authors/directory";
 import { getAuthorProfile } from "@/lib/authors/profile";
@@ -122,7 +124,9 @@ const CANDIDATE_FACTOR = 6;
 /** Keyword hits at or above this count make the semantic pass unnecessary. */
 const KEYWORD_SUFFICIENT = 3;
 /** Raw chars kept per retrieved passage before context compression trims it. */
-const PASSAGE_CHARS = 600;
+const PASSAGE_CHARS = 1_000;
+/** Chars either side of the matched words in the excerpt a reader sees. */
+const EXCERPT_RADIUS = 90;
 /**
  * Total chars offered across every page a reader NAMED, shared between them.
  *
@@ -268,6 +272,72 @@ async function gradeBooks(db: Db, grades: readonly number[]) {
   return (data ?? []) as any[];
 }
 
+const CATALOG_CARD_SELECT = "slug, title, author, cover_url, description, category, year, isbn";
+/** Slots kept for print when both an e-book and a shelf book match. */
+const SHELF_SLOTS = 2;
+
+/**
+ * Print books on the library's shelves (the Physical Library).
+ *
+ * "Find books about X" used to search e-books only, over a library that also
+ * holds thousands of catalogued print books, so a reader was told the library
+ * had nothing on a subject with a shelf of it. Matched on the same columns as
+ * /search and /catalogs. Nothing here says whether a copy is in: that claim
+ * belongs to lib/catalogs/availability-live.ts, and the record page makes it.
+ */
+async function keywordCatalog(db: Db, query: string, grades: readonly number[], limit: number) {
+  const tokens = filterTokens(query);
+  if (!tokens.length) return [];
+  const ordered = orderedWordsPattern(query);
+  const clauses = clausesWithinBudget([
+    ...(ordered ? [`title.ilike.${ordered}`] : []),
+    ...gradeTitleClauses(["title"], grades),
+    ...CATALOG_MATCH_FIELDS.flatMap((field) => tokens.map((t) => `${field}.ilike.%${t}%`)),
+  ]);
+  const { data, error } = await db
+    .from("catalog_books")
+    .select(CATALOG_CARD_SELECT)
+    .eq("is_active", true)
+    .or(clauses.join(","))
+    .order("title", { ascending: true })
+    .limit(limit * CANDIDATE_FACTOR * 2);
+  if (error) {
+    console.error("[ai/retrieval] catalogue keyword search:", error.message);
+    return [];
+  }
+  return (data ?? []) as any[];
+}
+
+function catalogRow(c: any): { result: SearchResult; work: CompactWork } {
+  const author = c.author?.trim() || "Unknown";
+  return {
+    result: {
+      slug: c.slug,
+      title: c.title,
+      author,
+      coverUrl: coverUrlOf(c.cover_url),
+      url: `/catalogs/${c.slug}`,
+      type: "catalog",
+    },
+    work: {
+      title: c.title,
+      author,
+      kind: "Print book",
+      summary: c.description ?? undefined,
+      year: c.year ? String(c.year) : undefined,
+    },
+  };
+}
+
+/** Both libraries on one short list: print never crowds e-books out, nor the reverse. */
+function shareSlots<T extends { result: SearchResult }>(ranked: readonly T[], limit: number): T[] {
+  const print = ranked.filter((r) => r.result.type === "catalog");
+  const rest = ranked.filter((r) => r.result.type !== "catalog");
+  const forPrint = Math.min(print.length, Math.max(SHELF_SLOTS, limit - rest.length));
+  const kept = new Set<T>([...rest.slice(0, limit - forPrint), ...print.slice(0, forPrint)]);
+  return ranked.filter((r) => kept.has(r));
+}
+
 async function keywordTheses(db: Db, query: string, limit: number) {
   const tokens = filterTokens(query);
   if (!tokens.length) return [];
@@ -403,7 +473,7 @@ async function namedBookRows(db: Db, name: string): Promise<TitlePool> {
 }
 
 /** The book an ISBN identifies, in whichever form the cataloguer stored it. */
-async function bookByIsbn(db: Db, isbn: string): Promise<any | null> {
+async function bookByIsbn(db: Db, isbn: string, table: "books" | "catalog_books" = "books"): Promise<any | null> {
   const keys = isbnMatchKeys(isbn);
   if (!keys.length) return null;
   // The column holds whatever the cataloguer typed — "0-415-27410-9",
@@ -413,9 +483,9 @@ async function bookByIsbn(db: Db, isbn: string): Promise<any | null> {
   // separator, or none) and the rows are then confirmed digit-for-digit.
   const loose = (k: string) => `%${k.split("").join("%")}%`;
   const { data, error } = await db
-    .from("books")
-    .select(BOOK_CARD_SELECT + ", isbn")
-    .eq("is_published", true)
+    .from(table)
+    .select(table === "books" ? BOOK_CARD_SELECT + ", isbn" : CATALOG_CARD_SELECT)
+    .eq(table === "books" ? "is_published" : "is_active", true)
     .or(keys.map((k) => `isbn.ilike.${loose(k)}`).join(","))
     .limit(8);
   if (error || !data?.length) return null;
@@ -564,7 +634,12 @@ export async function searchWorks(
     if (opts.isbn) {
       dbQueries++;
       const row = await bookByIsbn(db, opts.isbn);
-      const card = row ? bookRow(row) : null;
+      let card: { result: SearchResult; work: CompactWork } | null = row ? bookRow(row) : null;
+      if (!card && types.has("catalog")) {
+        dbQueries++;
+        const print = await bookByIsbn(db, opts.isbn, "catalog_books");
+        card = print ? catalogRow(print) : null;
+      }
       return {
         results: card ? [card.result] : [],
         works: card ? [card.work] : [],
@@ -594,6 +669,10 @@ export async function searchWorks(
         }
       }
     }
+    // Print is searched beside the e-books and kept apart until the ranking:
+    // counted with them, three shelf titles would switch the semantic pass off
+    // for a question no e-book answers by keyword.
+    const shelf = types.has("catalog") ? keywordCatalog(db, query, grades, limit) : Promise.resolve([]);
     if (types.has("research")) {
       dbQueries++;
       rows.push(...(await keywordTheses(db, query, limit)).map(thesisRow));
@@ -625,10 +704,21 @@ export async function searchWorks(
       titled.rows.map((r) => ({ row: r, title: String(r.title ?? ""), author: r.authors?.name ?? null, popularity: Number(r.download_count ?? 0) })),
       named,
     );
-    const entityCard = resolved ? bookRow(resolved.item.row) : null;
+    const shelfRows = await shelf;
+    if (types.has("catalog")) dbQueries++;
+    // A work the library holds only in print is still a work it holds.
+    const resolvedPrint = resolved
+      ? null
+      : resolveTitle(shelfRows.map((r) => ({ row: r, title: String(r.title ?? ""), author: r.author ?? null, popularity: 0 })), named);
+    const match = resolved ?? resolvedPrint;
+    const entityCard: { result: SearchResult; work: CompactWork } | null = resolved
+      ? bookRow(resolved.item.row)
+      : resolvedPrint
+        ? catalogRow(resolvedPrint.item.row)
+        : null;
     const entity: RetrievalOutcome["entity"] | undefined =
-      resolved && entityCard
-        ? { slug: entityCard.result.slug, title: entityCard.result.title, band: resolved.match.band, via: "title" }
+      match && entityCard
+        ? { slug: entityCard.result.slug, title: entityCard.result.title, band: match.match.band, via: "title" }
         : undefined;
 
     let fallback: RetrievalOutcome["fallback"];
@@ -659,7 +749,11 @@ export async function searchWorks(
     // answering with grades 10–12.
     const ranked = byGrade(
       rankWorks(
-        rows.map((r) => ({ ...r, title: r.result.title, author: r.result.author })),
+        [...rows, ...shelfRows.map(catalogRow)].map((r) => ({
+          ...r,
+          title: r.result.title,
+          author: r.result.author,
+        })),
         named,
       ),
       grades,
@@ -668,7 +762,7 @@ export async function searchWorks(
     const ordered = entityCard
       ? [entityCard, ...ranked.filter((r) => r.result.url !== entityCard.result.url)]
       : ranked;
-    const capped = ordered.slice(0, limit);
+    const capped = shareSlots(ordered, limit);
     return {
       results: capped.map((r) => r.result),
       works: capped.map((r) => r.work),
@@ -1171,7 +1265,8 @@ async function hydratePages(
       author: info.author,
       url: urlFor(type, info.ref),
       page: Number(r.page_no) || 1,
-      text: wholePage ? content.slice(0, wholePage) : makeSnippet(content, focus, PASSAGE_CHARS / 4),
+      text: wholePage ? content.slice(0, wholePage) : makeSnippet(content, focus, PASSAGE_CHARS / 2),
+      excerpt: makeSnippet(content, wholePage ? "" : focus, EXCERPT_RADIUS),
       similarity: 1,
       score: 0,
       signals: signals?.get(`${type}:${r.record_id}:${r.page_no}`),
@@ -1833,6 +1928,57 @@ export async function retrieveEvidence(input: RetrieveEvidenceInput): Promise<Ev
   out.furnitureDropped = value.furnitureDropped;
   out.retrievalMs = Date.now() - started;
   return out;
+}
+
+/** Contents pages sit in the opening pages; 40 covers the longest front matter seen here. */
+const OUTLINE_SCAN_PAGES = 40;
+/** A contents list rarely runs past three pages. */
+const OUTLINE_PAGES = 3;
+
+/**
+ * The document's own contents pages, for "which chapter covers X?".
+ *
+ * Every other path refuses these pages (lib/ai/page-quality.ts), because a
+ * contents page names every topic and claims nothing. Here it is the answer.
+ * The ordinary scoped evidence comes along behind it, so a book whose contents
+ * page was never extracted is still answered from the pages that discuss the
+ * topic rather than refused.
+ */
+export async function retrieveOutline(
+  query: string,
+  scope: EvidenceScope,
+  frame?: QueryFrame,
+): Promise<EvidenceOutcome> {
+  const started = Date.now();
+  const db = createServiceClient();
+  const [{ data, error }, body] = await Promise.all([
+    db
+      .from("book_pages")
+      .select("record_type, record_id, page_no, content")
+      .eq("record_type", scope.recordType)
+      .eq("record_id", scope.recordId)
+      .order("page_no", { ascending: true })
+      .limit(OUTLINE_SCAN_PAGES),
+    retrieveEvidence({ query, mode: "scoped", scope, frame, limit: 2 }),
+  ]);
+  if (error) console.error("[ai/retrieval] outline:", error.message);
+  const contents = ((data ?? []) as unknown as PageRow[])
+    .filter((row) => isContentsPage(String(row.content ?? "")))
+    .slice(0, OUTLINE_PAGES);
+  if (!contents.length) return body;
+
+  const outline = await hydratePages(db, contents, "", [], undefined, PAGE_LOOKUP_CHARS);
+  const seen = new Set(outline.map((e) => e.page));
+  const evidence = [...outline, ...body.evidence.filter((e) => !seen.has(e.page))];
+  return {
+    ...body,
+    evidence,
+    passages: evidence,
+    results: evidenceToResults(evidence),
+    candidateCount: body.candidateCount + outline.length,
+    dbQueries: body.dbQueries + 2,
+    retrievalMs: Date.now() - started,
+  };
 }
 
 /**

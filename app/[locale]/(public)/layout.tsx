@@ -1,7 +1,7 @@
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import NavigationSkeleton from "@/components/layout/NavigationSkeleton";
-import AskWidget from "@/components/ui/ask/AskWidget";
+import AssistantLauncher from "@/components/ui/assistant/AssistantLauncher";
 import AnnouncementBanner from "@/components/ui/notifications/AnnouncementBanner";
 import AnnouncementDismissScript from "@/components/ui/notifications/AnnouncementDismissScript";
 import IntlProvider from "@/components/providers/IntlProvider";
@@ -40,7 +40,7 @@ export default async function PublicLayout({
   return (
     <IntlProvider locale={locale} messages={messages}>
       <SessionProvider>
-        <div className="flex min-h-screen flex-col overflow-x-clip">
+        <div data-site-shell className="flex min-h-screen flex-col overflow-x-clip">
           <ReadingProgress />
           <Navbar />
           {banners.length > 0 && (
@@ -55,11 +55,11 @@ export default async function PublicLayout({
           )}
           <main id="main-content" tabIndex={-1} className="flex-grow outline-none">{children}</main>
           {/* Browser only, between a tap and the page it leads to. After <main>
-              and before <AskWidget>: same z-index, so it covers the old page's
+              and before <AssistantLauncher>: same z-index, so it covers the old page's
               docks and stays under the assistant's button. */}
           <NavigationSkeleton />
           <Footer />
-          <AskWidget />
+          <AssistantLauncher />
           {/* Draws nothing while online; says so when the connection drops. */}
           <ConnectivityBanner
             offlineText={tOffline("bannerOffline")}

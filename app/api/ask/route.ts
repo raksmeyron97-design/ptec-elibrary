@@ -1,7 +1,7 @@
 // app/api/ask/route.ts
 // COMPATIBILITY ADAPTER over the canonical AI service (app/api/ai + lib/ai).
 //
-// AskWidget posts { messages: [{role,text}] } and reads
+// The old assistant panel posted { messages: [{role,text}] } and reads
 // { answer, books, remaining } — that contract is unchanged, so the widget
 // needed no edits. Everything behind it moved: the 700-token system prompt,
 // the six tool declarations, the up-to-four-call Gemini tool loop, the

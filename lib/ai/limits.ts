@@ -128,9 +128,39 @@ export async function consumeQuota(userId: string): Promise<QuotaOutcome> {
     console.error("[ai/limits] global quota RPC error:", globalErr.message ?? globalErr);
     throw new AIRequestError("db_error");
   }
-  if ((globalData as number) === -1) throw new AIRequestError("global_limit");
+  if ((globalData as number) === -1) {
+    // The library's day is spent, not the reader's.
+    await refundQuota(userId, { isAdmin });
+    throw new AIRequestError("global_limit");
+  }
 
   return { remaining, isAdmin };
+}
+
+/**
+ * Give a question back after a failure on OUR side (migration 0197).
+ *
+ * The allowance is still charged before the model runs, so an error cannot be
+ * used to get round it. What changes is who pays for a database or provider
+ * outage: it used to cost the reader one of the day's ten questions.
+ *
+ * Only the reader's own count is returned. The global counter is the wallet
+ * cap, and a failed generation may well have cost something. Resolves to
+ * false on any doubt, because the page tells the reader what happened.
+ */
+export async function refundQuota(userId: string, outcome: Pick<QuotaOutcome, "isAdmin">): Promise<boolean> {
+  if (outcome.isAdmin) return false;
+  try {
+    const { data, error } = await createServiceClient().rpc("refund_ai_usage", { p_user_id: userId });
+    if (error) {
+      console.error("[ai/limits] refund RPC error:", error.message ?? error);
+      return false;
+    }
+    return typeof data === "number";
+  } catch (err) {
+    console.error("[ai/limits] refund failed:", err instanceof Error ? err.message : err);
+    return false;
+  }
 }
 
 /**

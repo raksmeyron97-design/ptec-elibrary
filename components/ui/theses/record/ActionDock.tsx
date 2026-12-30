@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Lock, Quote, Sparkles } from "lucide-react";
+import { Lock, Quote } from "lucide-react";
 import FloatingDock from "@/components/ui/glass/FloatingDock";
 import BookmarkButton from "@/components/ui/detail/BookmarkButton";
+import AssistantIcon from "@/components/ui/assistant/AssistantIcon";
 import { openLibraryAssistant } from "@/lib/ask/open";
 import type { ThesisAccess } from "@/lib/theses/access";
 import ReadOnlineButton from "./ReadOnlineButton";
@@ -72,7 +73,7 @@ export default function ActionDock({
         title={t("askAboutThesis")}
         className={ICON}
       >
-        <Sparkles aria-hidden="true" />
+        <AssistantIcon />
       </button>
     </FloatingDock>
   );

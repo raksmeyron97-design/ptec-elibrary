@@ -134,6 +134,7 @@ export const PRIVATE_PATH_PREFIXES = [
   "/lists",
   "/offline-books",
   "/offline-reader",
+  "/assistant",
 ] as const;
 
 export function isPrivateSurfacePath(localeStrippedPath: string): boolean {

@@ -1,5 +1,5 @@
 // lib/ask/open.ts
-// Opens the library assistant (<AskWidget>) from anywhere on the page.
+// Opens the library assistant (components/ui/assistant) from anywhere on the page.
 //
 // The assistant is one widget mounted by the public layout; the entry points
 // that want it — a search that found nothing, a book page's "Ask about this

@@ -237,7 +237,7 @@ rate, no-result rate, zero-LLM rate).
 
 | Surface | Status |
 |---|---|
-| `AskWidget` → `POST /api/ask` `{messages:[{role,text}]}` → `{answer, books, remaining}` | **Unchanged.** No component edits were needed. |
+| Old assistant panel → `POST /api/ask` (the panel now posts to `/api/ai`; this route has no first-party caller) `{messages:[{role,text}]}` → `{answer, books, remaining}` | **Unchanged.** No component edits were needed. |
 | Error codes `auth` / `quota` / `cooldown` / `global_limit` / `duplicate` / `unavailable` and their HTTP statuses | Unchanged |
 | `getRemainingAiQuota()` badge | Unchanged (now reads the shared constant) |
 | `/api/chat` AI-SDK stream protocol | Unchanged |

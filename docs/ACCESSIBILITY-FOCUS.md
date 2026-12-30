@@ -63,7 +63,7 @@ Point a component at different colours by overriding the tokens, never by
 writing new focus utilities:
 
 ```tsx
-// AskWidget sits on a navy panel where brand blue has no contrast.
+// The old assistant panel sat on a navy panel where brand blue has no contrast.
 <div className="focus-shell [--focus-border-color:var(--color-gold-400)] [--focus-ring-color:rgba(228,187,48,0.22)]">
 ```
 

@@ -2348,8 +2348,8 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
 }
 
 /* ── Floating back-to-top ──────────────────────────────────────────
-   Bottom-LEFT, deliberately: the assistant FAB (components/ui/ask/
-   AskWidget.tsx) is fixed bottom-right at z-40 on every public page, and
+   Bottom-LEFT, deliberately: the assistant FAB (components/ui/assistant/
+   AssistantLauncher.tsx) is fixed bottom-right at z-40 on every public page, and
    on a phone it already sits above the tab bar. A second circular button
    in that corner is either underneath it or on top of it.
 
@@ -2453,3 +2453,21 @@ h1.khmer, h2.khmer, h3.khmer, h4.khmer {
     }
   }
 }
+
+/* ── The library assistant and the page around it ───────────────────────
+   Its own styles load with it (components/ui/assistant/assistant.css). These
+   few change the page: beside a wide desktop page the panel is docked and the
+   page makes room; on narrower desktops it lies over the page's edge. */
+:root { --ptec-assistant-width: clamp(400px, 34vw, 480px); }
+@media (min-width: 80rem) {
+  [data-site-shell] { transition: padding-right .26s cubic-bezier(.22, 1, .36, 1); }
+  :root[data-assistant="docked"] [data-site-shell] { padding-right: var(--ptec-assistant-width); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-site-shell] { transition: none; }
+}
+/* Its full page fills the window under the site header. */
+[data-site-shell]:has([data-assistant-page]) { height: 100dvh; min-height: 0; overflow: hidden; }
+[data-site-shell]:has([data-assistant-page]) > main { min-height: 0; flex: 1 1 0; display: grid; }
+/* The footer goes, but not the phone tab bar it carries. */
+[data-site-shell]:has([data-assistant-page]) > footer > :is([data-footer-inner], [aria-hidden="true"]:first-child) { display: none; }

@@ -248,6 +248,8 @@ export async function logDownloadAttempt(input: {
 
 export type AppEventKind =
   | "ai_request"
+  /** A reader's verdict on an answer (0197): helpful, or the reason it was not. */
+  | "ai_feedback"
   | "storage_operation"
   | "notification"
   | "export"

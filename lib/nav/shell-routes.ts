@@ -68,6 +68,12 @@ export function isImmersiveReaderRoute(pathname: string): boolean {
   return /^\/books\/[^/]+\/read\/?$/.test(stripLocale(pathname));
 }
 
+/** The assistant's own full page. It fills the window, so the footer and the
+ *  floating button that would open it again are not drawn there. */
+export function isAssistantRoute(pathname: string): boolean {
+  return under(stripLocale(pathname), "/assistant");
+}
+
 export function tabBarVisible(pathname: string): boolean {
   return !isImmersiveReaderRoute(pathname);
 }
@@ -78,7 +84,7 @@ export function tabBarVisible(pathname: string): boolean {
  *    toggle sits exactly under the FAB on phones) and are a focused surface;
  *  - a learning-path detail page, which docks its own primary action
  *    ("Start learning") along the bottom edge on phones.
- * Moved here from a regex private to AskWidget, so the tab bar and the
+ * Moved here from a regex private to the assistant, so the tab bar and the
  * assistant read the same definition of "the reader".
  */
 export function assistantFabHidden(pathname: string): boolean {

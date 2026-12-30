@@ -18,6 +18,7 @@ import {
   HardDrive,
   Images,
   Inbox,
+  MessageSquareWarning,
   LayoutDashboard,
   Library,
   LibraryBig,
@@ -132,6 +133,7 @@ function getNavTree(
 
   const insights: NavChild[] = [];
   if (reach("insights.search"))       insights.push({ name: t("searchInsights"), href: "/admin/search-insights", icon: SearchX });
+  if (reach("insights.assistantReports")) insights.push({ name: t("assistantReports"), href: "/admin/assistant-reports", icon: MessageSquareWarning });
   if (reach("insights.dataQuality"))  insights.push({ name: t("dataQuality"),    href: "/admin/data-quality",    icon: Gauge, badge: crit(badges.dataQuality) });
 
   // Administration — the role-gated surfaces (security console, activity log)
