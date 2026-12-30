@@ -359,6 +359,22 @@ export function assessPageText(text: string): PageQuality {
   return q("prose", true, `prose: ${sentenceDensity.toFixed(1)} sentence ends per 100 words, ${Math.round(numericRatio * 100)}% numbers`);
 }
 
+/** The heading a contents page carries, in either script. */
+const CONTENTS_HEADING = /\b(?:table of )?c\s*o\s*n\s*t\s*e\s*n\s*t\s*s\b|មាតិកា/iu;
+
+/**
+ * Is this page the document's table of contents? The one furniture page that
+ * answers a question ("which chapter covers assessment?"), so it needs telling
+ * apart from the lists of figures and the acknowledgements beside it.
+ * Judged furniture AND either headed as contents or set with dot leaders and
+ * chapter words, which is how a continuation page looks.
+ */
+export function isContentsPage(text: string): boolean {
+  const { kind } = assessPageText(text);
+  if (kind !== "front_matter" && kind !== "index") return false;
+  return CONTENTS_HEADING.test(text) || (DOT_LEADER.test(text) && /\bchapter\b|ជំពូក|មេរៀនទី/iu.test(text));
+}
+
 /** Convenience for the retrieval legs: is this text worth an evidence slot? */
 export function isSubstantivePage(text: string): boolean {
   return assessPageText(text).substantive;

@@ -126,7 +126,13 @@ export type ValidationResult =
   | { ok: false; error: string };
 
 /**
- * Validate the legacy `{ role, text }[]` wire shape used by AskWidget.
+ * Characters of one earlier ANSWER kept when a conversation is sent back.
+ * Longer ones are cut, never refused: the reader did not write them.
+ */
+export const MAX_ANSWER_TURN_CHARS = 1_200;
+
+/**
+ * Validate the legacy `{ role, text }[]` wire shape of /api/ask.
  * Rejects oversized bodies before any DB or model work happens.
  */
 export function validateMessages(raw: unknown): ValidationResult {
@@ -147,10 +153,18 @@ export function validateMessages(raw: unknown): ValidationResult {
     if (typeof role !== "string" || !["user", "model"].includes(role) || typeof text !== "string") {
       return { ok: false, error: "Each message must have role ('user'|'model') and text (string)." };
     }
+    // The limit is on what the READER typed. It used to apply to every turn, so
+    // the assistant's own previous answer (often over 500 characters, always in
+    // detail mode) came back with the next question and got the whole request
+    // refused: a second question after a real answer could not be asked.
+    if (role === "model") {
+      out.push({ role: "model", text: text.slice(0, MAX_ANSWER_TURN_CHARS) });
+      continue;
+    }
     if (text.length > MAX_MESSAGE_CHARS) {
       return { ok: false, error: `Message exceeds ${MAX_MESSAGE_CHARS} characters.` };
     }
-    out.push({ role: role as InboundMessage["role"], text });
+    out.push({ role: "user", text });
   }
   if (!out.some((m) => m.role === "user" && m.text.trim())) {
     return { ok: false, error: "No user message found." };

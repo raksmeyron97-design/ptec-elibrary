@@ -7,6 +7,8 @@
 // and `sources` are STRUCTURED data for the UI to render as cards. The model
 // is never asked to spell out card data in prose (see docs §14).
 
+import type { Provenance } from "./ask-scope";
+
 /** Every request is classified into exactly one of these before any model runs. */
 export type AIIntent =
   | "faq"
@@ -45,7 +47,7 @@ export type ResultKind = "book" | "research" | "post" | "catalog" | "publication
 
 /**
  * A card the UI renders. Deliberately narrow: these are the only fields
- * `AskWidget` reads. Adding a field here means adding it to every prompt's
+ * the assistant reads. Adding a field here means adding it to every prompt's
  * token bill, so add it to the UI payload only (see `SearchResult.detail`).
  */
 export interface SearchResult {
@@ -136,6 +138,8 @@ export interface AIResponse {
   sources?: Source[];
   results?: SearchResult[];
   intent: AIIntent;
+  /** Where the answer came from, for the line above it. Absent for small talk. */
+  provenance?: Provenance;
   metadata?: {
     modelTier?: ModelTier;
     locale?: AILocale;

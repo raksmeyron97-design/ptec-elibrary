@@ -54,9 +54,9 @@ export function compactWork(w: CompactWork): string {
   return summary ? `${head}: ${clampToTokens(summary, WORK_SUMMARY_TOKENS)}` : head;
 }
 
-export function compactPassage(p: CompactPassage, index: number): string {
+export function compactPassage(p: CompactPassage, index: number, maxTokens = MAX_PASSAGE_TOKENS): string {
   const pages = p.pageEnd && p.pageEnd > p.page ? Math.min(MERGED_PASSAGE_FACTOR, p.pageEnd - p.page + 1) : 1;
-  const text = clampToTokens(defangCorpusText(p.text), MAX_PASSAGE_TOKENS * pages);
+  const text = clampToTokens(defangCorpusText(p.text), maxTokens * pages);
   return `[${index}] "${p.title}" (${p.author}), ${pageLabel(p.page, p.pageEnd)}: ${text}`;
 }
 
@@ -73,6 +73,12 @@ export interface ContextInput {
   facts?: string[];
   /** Hard ceiling for the whole block. */
   budget?: number;
+  /**
+   * Let the passages share the whole budget instead of stopping each at
+   * MAX_PASSAGE_TOKENS. Four passages at 130 tokens used under half of the
+   * scoped mode's 1,200, and 130 tokens of Khmer is about two sentences.
+   */
+  fillBudget?: boolean;
 }
 
 export interface BuiltContext {
@@ -116,8 +122,15 @@ export function buildContext(input: ContextInput): BuiltContext {
 
   if (input.passages?.length) {
     const rendered: string[] = [];
+    // A merged run counts as the pages it may use, so the shares add up, and
+    // the labels (a Khmer title is 30+ tokens) are paid for before the text.
+    const labels = input.passages.reduce((n, p, i) => n + estimateTokens(compactPassage({ ...p, text: "" }, i + 1)) + 2, 0);
+    const shares = input.passages.reduce((n, p) => n + (p.pageEnd && p.pageEnd > p.page ? MERGED_PASSAGE_FACTOR : 1), 0);
+    const perPassage = input.fillBudget
+      ? Math.max(MAX_PASSAGE_TOKENS, Math.floor((budget - used - labels) / shares))
+      : MAX_PASSAGE_TOKENS;
     for (const [i, p] of input.passages.entries()) {
-      const line = compactPassage(p, i + 1);
+      const line = compactPassage(p, i + 1, perPassage);
       const cost = estimateTokens(line);
       if (used + cost > budget) break;
       rendered.push(line);

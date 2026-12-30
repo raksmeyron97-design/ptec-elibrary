@@ -30,6 +30,8 @@ export interface RetrievedPassage {
   /** Last page of a merged run of adjacent pages (lib/ai/evidence.ts). */
   pageEnd?: number;
   text: string;
+  /** The matched words with a little around them, for the reader. `text` is longer and is for the model. */
+  excerpt?: string;
   similarity: number;
   /**
    * Which record the passage came from, when retrieval knew. Optional because
@@ -53,7 +55,7 @@ export function buildSources(passages: readonly RetrievedPassage[], snippetChars
     const key = `${p.title.toLowerCase()}#${p.page}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const text = p.text.trim();
+    const text = (p.excerpt ?? p.text).trim();
     out.push({
       title: p.title,
       author: p.author,

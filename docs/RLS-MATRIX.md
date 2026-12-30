@@ -97,6 +97,7 @@ only (RLS enabled, no client policies — PostgREST returns zero rows / 42501).
 | book_classification_drafts | svc only — RLS enabled, all revoked (0175). Rule-read drafts of type/grade/part; `books` is anon-readable, so a draft lives here until `confirmBookClassification` (`requireAction("books.classification.review")`) writes the public columns. |
 | url_redirects | anon/authenticated SELECT on the COLUMNS `old_path, target_path, status` only (column grant + `using (true)` policy, 0170) — the edge's redirect decision; `reason` is not granted (it can say `rights_removal`). No client writes: the only writer is `upsert_url_redirect()`, revoked from public/anon/authenticated (service role). |
 | retired_url_queue | svc only — RLS enabled, all revoked from public/anon/authenticated (0170). Titles of removed works stay internal; read and written by `/admin/books/retired-urls` through `requireAction("books.retiredUrls.*")`. |
+| ai_answer_reports | svc only — RLS enabled, all revoked from public/anon/authenticated (0197). A reader's own words, kept only when they report an answer; written by `/api/ai/report`, read at `/admin/assistant-reports` without the reader's name, deleted after 180 days. |
 
 ## Key protections verified
 

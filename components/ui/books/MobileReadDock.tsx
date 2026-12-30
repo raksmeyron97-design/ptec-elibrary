@@ -16,8 +16,9 @@
 // derives the record from the URL and offers book-specific starters, so
 // nothing needs to be pre-filled.
 
-import { BookOpenText, Sparkles } from "lucide-react";
+import { BookOpenText } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import AssistantIcon from "@/components/ui/assistant/AssistantIcon";
 import { openLibraryAssistant } from "@/lib/ask/open";
 import FloatingDock from "@/components/ui/glass/FloatingDock";
 
@@ -74,7 +75,17 @@ export function AskAboutBookButton({ label, className = "" }: { label: string; c
       title={label}
       className={`focus-field flex size-12 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-surface text-brand transition-colors hover:bg-brand hover:text-brand-contrast ${className}`}
     >
-      <Sparkles className="size-5" aria-hidden="true" />
+      <AssistantIcon className="size-5" />
+    </button>
+  );
+}
+
+/** The same, as one of the labelled actions under a desktop book's title. */
+export function AskAboutBookAction({ label, className = "" }: { label: string; className?: string }) {
+  return (
+    <button type="button" onClick={() => openLibraryAssistant()} className={`${className} max-lg:!hidden`}>
+      <AssistantIcon className="size-[18px]" />
+      <span>{label}</span>
     </button>
   );
 }

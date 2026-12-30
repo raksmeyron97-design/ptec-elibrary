@@ -6,9 +6,17 @@
 //   POST { messages: [{ role: "user"|"model", text: string }],
 //          context?: { slug?, slugType?, hadResults? },
 //          locale?: "en"|"km",
+//          scope?: "record"|"library",
+//          progress?: boolean,
 //          stream?: boolean }
 //
-// Response (stream=false): AIResponse + { remaining }
+// Response (default):      AIResponse + { remaining }
+// Response (progress=true): newline-delimited JSON, one event per line:
+//   { type: "stage", stage: "searching"|"writing"|"checking" }
+//   { type: "done", response: AIResponse, remaining }
+//   { type: "error", error, refunded }
+//   The answer arrives whole, after its citations are checked. Showing the
+//   words as the model writes them would show claims this route then removes.
 // Response (stream=true):  an AI-SDK UI message stream
 
 import { createClient } from "@/lib/supabase/server";
@@ -16,10 +24,13 @@ import {
   AIRequestError,
   isDuplicateTurn,
   validateMessages,
+  type AIErrorCode,
   type AILocale,
 } from "@/lib/ai";
-import { checkCooldown, consumeQuota } from "@/lib/ai/limits";
-import { runAssistant, streamAssistant } from "@/lib/ai/router";
+import { checkCooldown, consumeQuota, refundQuota } from "@/lib/ai/limits";
+import { parseAskScope } from "@/lib/ai/ask-scope";
+import { runAssistant, streamAssistant, type AssistantInput } from "@/lib/ai/router";
+import type { AskEvent } from "@/lib/ask/events";
 import { recordAiRequest } from "@/lib/ai/telemetry";
 import { lockdownResponse } from "@/lib/security/lockdown";
 import { enforceGrounding } from "@/lib/ai/guardrails";
@@ -32,6 +43,8 @@ interface Body {
   messages?: unknown;
   context?: { slug?: string; slugType?: string; hadResults?: boolean };
   locale?: string;
+  scope?: unknown;
+  progress?: unknown;
   stream?: boolean;
 }
 
@@ -60,10 +73,14 @@ async function admit(req: Request) {
   if (isDuplicateTurn(validated.messages)) throw new AIRequestError("duplicate");
 
   if (!checkCooldown(user.id)) throw new AIRequestError("cooldown");
-  const { remaining } = await consumeQuota(user.id);
+  const { remaining, isAdmin } = await consumeQuota(user.id);
 
   const locale = body.locale === "km" || body.locale === "en" ? (body.locale as AILocale) : undefined;
   return {
+    /** Give the question back; see refundQuota. */
+    refund: () => refundQuota(user.id, { isAdmin }),
+    scope: parseAskScope(body.scope),
+    progress: body.progress === true,
     messages: validated.messages,
     remaining,
     locale,
@@ -95,16 +112,18 @@ export async function POST(req: Request) {
     return new AIRequestError("unavailable").toResponse();
   }
 
-  const { messages, remaining, locale, context, stream } = admitted;
+  const { messages, remaining, locale, context, scope, stream, progress, refund } = admitted;
+
+  if (progress) return progressResponse({ messages, locale, context, scope, remaining }, refund);
 
   try {
     if (!stream) {
-      const { response, telemetry } = await runAssistant({ messages, locale, context, remaining });
+      const { response, telemetry } = await runAssistant({ messages, locale, context, scope, remaining });
       recordAiRequest("/api/ai", telemetry.fallback === "error" ? "fallback" : "ok", telemetry);
       return Response.json({ ...response, remaining });
     }
 
-    const plan = await streamAssistant({ messages, locale, context, remaining });
+    const plan = await streamAssistant({ messages, locale, context, scope, remaining });
 
     if (!plan.streamed) {
       // Deterministic answer — deliver it as a one-shot UI message stream so a
@@ -145,9 +164,52 @@ export async function POST(req: Request) {
 
     return result.toUIMessageStreamResponse();
   } catch (err) {
-    if (err instanceof AIRequestError) return err.toResponse();
-    console.error("[/api/ai] request failed:", err);
-    recordAiRequest("/api/ai", "error", { intent: "general_knowledge" });
-    return new AIRequestError("unavailable").toResponse();
+    const { code, refunded } = await failed(err, refund);
+    return new AIRequestError(code).toResponse({ refunded });
   }
+}
+
+/** Log a failure after admission, and give the reader's question back. */
+async function failed(err: unknown, refund: () => Promise<boolean>): Promise<{ code: AIErrorCode; refunded: boolean }> {
+  const known = err instanceof AIRequestError;
+  if (!known) console.error("[/api/ai] request failed:", err);
+  recordAiRequest("/api/ai", "error", { intent: "general_knowledge" });
+  return { code: known ? err.code : "unavailable", refunded: await refund() };
+}
+
+/** The answer, preceded by the stages it really went through. */
+function progressResponse(input: AssistantInput, refund: () => Promise<boolean>): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let open = true;
+      // A reader who closed the tab ends the stream; the answer still finishes
+      // and is still recorded, and writing to a closed stream would throw.
+      const send = (event: AskEvent) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        } catch {
+          open = false;
+        }
+      };
+      try {
+        const { response, telemetry } = await runAssistant({ ...input, onStage: (stage) => send({ type: "stage", stage }) });
+        recordAiRequest("/api/ai", telemetry.fallback === "error" ? "fallback" : "ok", telemetry);
+        send({ type: "done", response, remaining: input.remaining ?? null });
+      } catch (err) {
+        const { code, refunded } = await failed(err, refund);
+        send({ type: "error", error: code, refunded });
+      }
+      if (open) controller.close();
+    },
+  });
+  return new Response(body, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "private, no-store, no-transform",
+      // Nginx-style proxies hold a small response back until it is complete.
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

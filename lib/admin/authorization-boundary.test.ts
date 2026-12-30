@@ -122,6 +122,7 @@ const ADMIN_ACTION_FILES = [
   "content-versions.ts",
   "data-quality.ts",
   "duplicates.ts",
+  "assistant-reports.ts",
   "ebooks.ts",
   "homepage-photos.ts",
   "journals.ts",

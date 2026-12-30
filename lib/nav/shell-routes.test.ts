@@ -14,6 +14,7 @@ import {
   shellTabIndex,
   stripLocale,
   tabBarVisible,
+  isAssistantRoute,
 } from "./shell-routes";
 
 describe("stripLocale", () => {
@@ -204,5 +205,11 @@ describe("backTarget", () => {
       const parent = backTarget(sample)!;
       expect(fs.existsSync(path.join(root, parent.slice(1), "page.tsx")), `${sample} → ${parent}`).toBe(true);
     }
+  });
+});
+
+describe("isAssistantRoute", () => {
+  it("is the assistant's own page in either locale and nothing beside it", () => {
+    expect(["/assistant", "/km/assistant", "/assistants", "/books/assistant"].map(isAssistantRoute)).toEqual([true, true, false, false]);
   });
 });

@@ -6,7 +6,7 @@
 //
 // Three deliberate choices:
 //
-// 1. BOTTOM-LEFT. The assistant FAB (components/ui/ask/AskWidget.tsx) is fixed
+// 1. BOTTOM-LEFT. The assistant FAB (components/ui/assistant/AssistantLauncher.tsx) is fixed
 //    bottom-right at z-40 on every public page, and on a phone it already sits
 //    above the tab bar. A second round button in that corner is either under
 //    it or on top of it.

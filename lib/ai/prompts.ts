@@ -27,6 +27,12 @@ export const NO_EVIDENCE_SENTENCE: Record<AILocale, string> = {
   km: "ខ្ញុំរកមិនឃើញភស្តុតាងគ្រប់គ្រាន់ក្នុងបណ្ណាល័យ វ.គ.ភ ដើម្បីឆ្លើយសំណួរនេះទេ។",
 };
 
+/** The same refusal when only one document was searched, as shown to the reader. */
+export const NO_EVIDENCE_IN_RECORD: Record<AILocale, string> = {
+  en: "The pages I can read in this document don’t answer that, and I haven’t guessed.",
+  km: "ទំព័រក្នុងឯកសារនេះដែលខ្ញុំអាចអានបាន មិនមានចម្លើយសម្រាប់សំណួរនេះទេ ហើយខ្ញុំមិនបានស្មានចម្លើយទេ។",
+};
+
 /** Policy that applies to every request, in every mode. */
 function base(org: PromptOrg, locale: AILocale): string {
   return [
@@ -87,9 +93,17 @@ const MODE_RIDER: Partial<Record<AIIntent, Rider>> = {
 
 const LENGTH_RIDER: Record<Verbosity, string> = {
   brief: "Answer in one or two sentences.",
-  normal: "Answer in two to four sentences.",
+  normal: "Answer in two to four sentences or points.",
   detailed: "Give a structured answer; use short paragraphs or a compact list.",
 };
+
+/**
+ * How an evidence answer is laid out. The reader sees the first paragraph as
+ * the answer and the list as its support, so the answer has to come first and
+ * a list is only worth drawing when there really are several points.
+ */
+const SHAPE_RIDER =
+  'Open with the direct answer. If there are two to four separate points, put each on its own line starting "- ", with its citation at the end of that line. No headings, no bold.';
 
 export function buildSystemPrompt(opts: {
   org: PromptOrg;
@@ -102,6 +116,7 @@ export function buildSystemPrompt(opts: {
   const parts = [base(opts.org, opts.locale)];
   parts.push(riderFor(opts.intent, opts.hasEvidence === true, opts.locale));
   parts.push(LENGTH_RIDER[opts.verbosity]);
+  if (opts.hasEvidence && opts.verbosity !== "brief") parts.push(SHAPE_RIDER);
   return parts.filter(Boolean).join("\n");
 }
 

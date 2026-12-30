@@ -204,7 +204,7 @@ const LEARNING_PATH_WORDS = [
   "how do i learn", "how can i learn", "i want to learn", "help me learn",
   "what comes next", "what should i learn next", "next step", "step by step guide",
   "guide me through", "path for", "roadmap",
-  "មាគ៌ាសិក្សា", "ផែនការសិក្សា", "កម្មវិធីសិក្សា", "ចាប់ផ្តើមពីណា",
+  "កន្លងសិក្សា", "មាគ៌ាសិក្សា", "ផែនការសិក្សា", "កម្មវិធីសិក្សា", "ចាប់ផ្តើមពីណា",
   "ចាប់ផ្ដើមពីណា", "គួរអានអ្វីមុន", "ចង់រៀន", "របៀបរៀន", "ជំហានបន្ទាប់",
 ];
 // A question answered ACROSS the collection's documents rather than from one.

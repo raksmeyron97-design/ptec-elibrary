@@ -106,6 +106,7 @@ describe("one JSON-LD block per page", () => {
   // Private and noindex utility pages carry no structured data; every other
   // public page renders exactly one graph, itself or through its shell.
   const WITHOUT = new Set([
+    "assistant/page.tsx",
     "dashboard/page.tsx",
     "dashboard/settings/page.tsx",
     "lists/[id]/page.tsx",

@@ -109,7 +109,7 @@ const GOAL_FRAME_TOKENS = new Set([
   // drops the interrogatives ("where", "which", "how"); these are the request
   // verbs that survive it, and none of them names a subject.
   "show", "tell", "give", "find", "need", "help", "suggest", "looking",
-  "មាគ៌ាសិក្សា", "ផែនការសិក្សា", "ចាប់ផ្តើម", "ចាប់ផ្ដើម", "ចង់រៀន", "របៀបរៀន",
+  "កន្លងសិក្សា", "មាគ៌ាសិក្សា", "ផែនការសិក្សា", "ចាប់ផ្តើម", "ចាប់ផ្ដើម", "ចង់រៀន", "របៀបរៀន",
 ]);
 
 /**

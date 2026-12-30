@@ -38,6 +38,7 @@ const ROOT: Record<string, SkeletonShape> = {
   theses: "papers",
   journals: "papers",
   authors: "list",
+  assistant: "text",
   about: "text",
   contact: "text",
   policy: "text",

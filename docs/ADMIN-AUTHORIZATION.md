@@ -238,6 +238,7 @@ of them on `/admin/roles`.
 | `/admin/inbox` | `inbox.manage` | `contact` / **read** | ✅ | ✅ | ✅ | ✅ | `inbox/page.tsx` |
 | `/admin/storage` | `storage.browse` | `storage` / **read** | ✅ | ✅ | ✅ | ✅ | `storage/page.tsx` |
 | `/admin/search-insights` | `insights.search` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `search-insights/page.tsx` |
+| `/admin/assistant-reports` | `insights.assistantReports` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `assistant-reports/page.tsx` |
 | `/admin/data-quality` | `insights.dataQuality` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `data-quality/page.tsx` |
 | `/admin/data-quality/descriptions` | `books.descriptions` | `books` / **read** | ✅ | ✅ | ✅ | ✅ | `data-quality/descriptions/page.tsx` (SEO Phase 5.2; mutations need `books.description.review` = `books` / **write**) |
 | `/admin/users` | `users.manage` | `users` / **read** | — | — | ✅ | ✅ | `users/page.tsx` |
@@ -301,6 +302,7 @@ of them on `/admin/roles`.
 | `homepagePhotos.manage` | `homepage_photos` / **write** | ✅ | ✅ | ✅ | ✅ |
 | `insights.recalculate` | `books` / **write** | — | ✅ | ✅ | ✅ |
 | `insights.searchCurate` | `books` / **write** | — | ✅ | ✅ | ✅ |
+| `insights.assistantResolve` | `books` / **write** | — | ✅ | ✅ | ✅ |
 | `inbox.reply` | `contact` / **write** | ✅ | ✅ | ✅ | ✅ |
 | `inbox.update` | `contact` / **write** | ✅ | ✅ | ✅ | ✅ |
 | `inbox.delete` | `contact` / **write** | ✅ | ✅ | ✅ | ✅ |

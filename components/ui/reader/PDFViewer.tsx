@@ -33,10 +33,10 @@ import {
   Save,
   Search as SearchIcon,
   Settings2,
-  Sparkles,
   Square,
 } from "lucide-react";
 import Icon from "@/components/ui/core/Icon";
+import AssistantIcon from "@/components/ui/assistant/AssistantIcon";
 import { openLibraryAssistant } from "@/lib/ask/open";
 import { useLocale, useTranslations } from "next-intl";
 import { incrementDownloadCount } from "@/app/actions/download";
@@ -1354,7 +1354,7 @@ export default function PDFViewer({
       ? [{
           id: "ask",
           label: t("askAboutBook"),
-          icon: <Sparkles className="h-4 w-4" />,
+          icon: <AssistantIcon className="h-4 w-4" />,
           onSelect: () => {
             setFocusMode(false);
             openLibraryAssistant();

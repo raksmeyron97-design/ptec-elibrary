@@ -236,6 +236,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
 
   // ── Insights (reports over the collection — read-level, like the collection) ─
   { id: "insights.search", route: "/admin/search-insights", requires: perm("books", "read") },
+  { id: "insights.assistantReports", route: "/admin/assistant-reports", requires: perm("books", "read") },
   { id: "insights.dataQuality", route: "/admin/data-quality", requires: perm("books", "read") },
   // SEO Phase 5.2 (0164): the book description review queue. Opening it is
   // READ; saving, approving or discarding a draft is `books.description.review`.
@@ -439,6 +440,7 @@ export const ACTION_POLICIES: Readonly<Record<string, Requirement>> = {
   // Insights — the reports are read, the recalculation is not
   "insights.recalculate": perm("books", "write"),
   "insights.searchCurate": perm("books", "write"),
+  "insights.assistantResolve": perm("books", "write"),
   // Communication
   "inbox.reply": perm("contact", "write"),
   "inbox.update": perm("contact", "write"),
